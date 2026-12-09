@@ -178,7 +178,7 @@ const TYPES=[null,
 const TOOLOF={30:'axe',31:'axe',19:'pick',20:'pick',21:'pick',23:'pick',24:'pick',26:'pick',25:'axe',3:'pick',12:'pick',7:'pick',13:'pick',4:'axe',11:'axe',15:'axe',1:'shovel',2:'shovel',6:'shovel',14:'shovel'};
 const WATER=10;
 for(let i=1;i<TYPES.length;i++){const t=TYPES[i];if(t.opaque===undefined)t.opaque=true;t.avg=tileAvg(t.tiles[4])}
-const isSolidT=t=>t!==0&&t!==WATER&&t!==27&&t!==28&&t!==31;const isTarg=t=>t!==0&&t!==WATER;
+const isSolidT=t=>t!==0&&t!==WATER&&t!==27&&t!==28&&t!==30;const isTarg=t=>t!==0&&t!==WATER;
 const EMIT={13:14,26:9,27:13,28:14,29:15};
 
 // ================= Mundo =================
@@ -1280,14 +1280,18 @@ function doPlace(){
  if(pendingBuild){const hh=raycast(80);if(!hh){showTip('Apunta al suelo y toca');return}const nm=pendingBuild;if(nm==='__DEL__'||nm==='__MOVE__'){const e=builtList.find(q=>hh.x>=q.x0-1&&hh.x<=q.x0+q.w&&hh.z>=q.z0-1&&hh.z<=q.z0+q.d+3);if(!e){showTip('Ahí no hay una construcción tuya. Toca una construida desde 🏗');return}pendingBuild=nm==='__MOVE__'?e.name:null;if(!pendingBuild)bBuild.style.background='';removeStruct(e,false);if(pendingBuild)showTip('Toca el suelo del nuevo lugar para '+pendingBuild);return}pendingBuild=null;bBuild.style.background='';buildStruct(nm,hh.x,hh.z,false);return}const mt=mobTarget();if(mt){hitMob(mt);return}
  const h=raycast(6);swing=1;if(!h)return;
  if(get(h.x,h.y,h.z)===15){openChest(h.x,h.y,h.z);return}
- {const g=get(h.x,h.y,h.z);if(g===30||g===31){const nt=g===30?31:30;for(const dy of[-1,0,1]){const yy=h.y+dy;const gg=get(h.x,yy,h.z);if(dy===0||gg===g){setBlock(h.x,yy,h.z,nt);pub(PFX+'/b/'+h.x+'/'+yy+'/'+h.z,String(nt),true)}}sPlace(11,1);return}}
+ {const g=get(h.x,h.y,h.z);if(g===29||g===30){const nt=g===29?30:29;const dcols=[[h.x,h.z]];
+  // puerta doble estilo Minecraft: si hay otra puerta pegada (mismo estado), se abre/cierra junta
+  for(const dd of [[1,0],[-1,0],[0,1],[0,-1]]){if(get(h.x+dd[0],h.y,h.z+dd[1])===g){dcols.push([h.x+dd[0],h.z+dd[1]]);break}}
+  for(const dc of dcols)for(const dy of[-1,0,1]){const yy=h.y+dy;const gg=get(dc[0],yy,dc[1]);if(dy===0||gg===g){setBlock(dc[0],yy,dc[1],nt);pub(PFX+'/b/'+dc[0]+'/'+yy+'/'+dc[1],String(nt),true)}}
+  sPlace(11,1);return}}
  const {px:x,py:y,pz:z}=h;if(!inb(x,y,z))return;
  const cur=world[idx(x,y,z)];if(cur!==0&&cur!==WATER)return;
  const t=me.hot[me.slot];if(TYPES[t].tool)return;
  if(me.mode!=='creative'&&!(me.inv[t]>0)){showTip('No tienes '+TYPES[t].n+'. Rompe bloques para conseguirlos');return}
  if(TYPES[t].egg){spawnEgg(TYPES[t].egg,x+.5,y,z+.5);me.k++;useInv(t);return}
  world[idx(x,y,z)]=t;const hit=collides(me.x,me.y,me.z);world[idx(x,y,z)]=cur;if(hit)return;
- if(t===30){const up=get(x,y+1,z);if(up!==0)return;setBlock(x,y+1,z,30);pub(PFX+'/b/'+x+'/'+(y+1)+'/'+z,'30',true)}
+ if(t===29){const up=get(x,y+1,z);if(up!==0)return;setBlock(x,y+1,z,29);pub(PFX+'/b/'+x+'/'+(y+1)+'/'+z,'29',true)}
  setBlock(x,y,z,t);sPlace(t,1);me.k++;useInv(t);
  pub(PFX+'/b/'+x+'/'+y+'/'+z,String(t),true);
  if(t===WATER)startFlow(x,y,z);
