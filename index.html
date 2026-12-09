@@ -104,7 +104,7 @@ paint(T.LOGT,(x,y,r)=>{const d=Math.max(Math.abs(x-7.5),Math.abs(y-7.5));const r
 paint(T.LEAF,(x,y,r)=>{if(r()<.18)return[0,0,0,0];return[...jit(r()<.4?[40,110,36]:[56,140,48],r,24),255]});
 paint(T.SAND,(x,y,r)=>jit(r()<.15?[205,190,130]:[224,212,152],r,16));
 paint(T.BRICK,(x,y,r)=>{const row=Math.floor(y/4);const off=row%2?4:0;const mortar=(y%4===3)||((x+off)%8===7);return mortar?jit([185,180,170],r,12):jit([158,64,52],r,24)});
-paint(T.GLASS,(x,y,r)=>{const e=x===0||y===0||x===TS-1||y===TS-1;if(e)return[170,215,235,255];if((x===3&&y>=3&&y<=6)||(x===4&&y===5)||(x===5&&y===4)||(x===6&&y===3))return[255,255,255,255];return[0,0,0,0]});
+paint(T.GLASS,(x,y,r)=>{const e=x===0||y===0||x===TS-1||y===TS-1;const mul=(x===7||x===8||y===7||y===8);if(e)return jit([128,166,188],r,6).concat([255]);if(mul)return jit([156,194,214],r,6).concat([255]);if((x===3&&y>=3&&y<=6)||(x===4&&y===5)||(x===5&&y===4)||(x===6&&y===3))return[248,253,255,255];return jit([198,226,240],r,8).concat([255])});
 paint(T.WOOL,(x,y,r)=>jit([236,236,236],r,16));
 paint(T.WATER,(x,y,r)=>{const w=Math.sin((x+y*0.6)*0.9)*10;return[50+w,100+w,200+w,255]});
 paint(T.PLANK,(x,y,r)=>{const g=(y%4===3)?-26:0;const nail=((x===2||x===13)&&(y%8===1));const c=nail?[90,70,40]:[176+g,138+g,84+g];return jit(c,r,14)});
