@@ -141,7 +141,10 @@ function camaras(){
  try{
   camPeli.position.set(c.p[0],c.p[1],c.p[2]);
   camPeli.lookAt(c.m[0],c.m[1],c.m[2]);
+  var propia=camsVis[camIdx]&&camsVis[camIdx].g;
+  if(propia)propia.visible=false;
   renPeli.render(sc,camPeli);
+  if(propia)propia.visible=true;
   texCam.needsUpdate=true;
  }catch(e){modoPeli='error:'+e.message}
 }
