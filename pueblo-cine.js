@@ -77,11 +77,12 @@ function hacerFila(){
 }
 var peliMalla=null,peliTex=null,peliVideo=null;
 var camPeli=null,renPeli=null,texCam=null,lienzoCam=null,camIdx=0,ultimoCambioCam=0,modoPeli='ninguno';
+// v17: las 4 camaras de rodaje suben a 12 bloques sobre el piso (y=26) con poste, brazo e inclinacion
 var CAMARAS=[
- {n:'plaza',p:[94,16.5,222],m:[79,13.2,203]},
- {n:'plaza oeste',p:[66,16.5,220],m:[82,13.2,205]},
- {n:'cine',p:[69,16.5,190],m:[80,13.6,199]},
- {n:'camino de entrada',p:[80,16.5,240],m:[80,13.2,214]}
+ {n:'plaza',p:[94,26,222],m:[79,13.2,203]},
+ {n:'plaza oeste',p:[66,26,220],m:[82,13.2,205]},
+ {n:'cine',p:[69,26,190],m:[80,13.6,199]},
+ {n:'camino de entrada',p:[80,26,240],m:[80,13.2,214]}
 ];
 function escenaPeli(){var W=w();try{return (W.camera&&W.camera.parent)||(W.mobs&&W.mobs[0]&&W.mobs[0].g&&W.mobs[0].g.parent)||null}catch(e){return null}}
 function planoPeli(){
@@ -120,20 +121,29 @@ function construirCamaras(){
  var i;
  for(i=0;i<CAMARAS.length;i++){
   var c=CAMARAS[i];
+  var base=14;                              // superficie del piso de la plaza
+  var alto=Math.max(4,c.p[1]-base);          // el poste llega hasta la camara
   var g=new THREE.Group();
-  var poste=new THREE.Mesh(new THREE.BoxGeometry(0.5,2,0.5),new THREE.MeshBasicMaterial({color:0x9a9a9a}));
-  poste.position.y=1;
+  var gris=new THREE.MeshBasicMaterial({color:0x9a9a9a});
+  var poste=new THREE.Mesh(new THREE.BoxGeometry(0.5,alto,0.5),gris);
+  poste.position.y=alto/2;
+  var brazo=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.28,1.15),gris);
+  brazo.position.set(0,alto-0.05,0.55);
+  var riostra=new THREE.Mesh(new THREE.BoxGeometry(0.18,1.3,0.18),gris);
+  riostra.position.set(0,alto-0.62,0.45);riostra.rotation.x=-0.72;
+  var cab=new THREE.Group();cab.position.set(0,alto-0.05,1.05);g.add(cab);
   var caja=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0x262626}));
-  caja.position.y=2.5;
   var lente=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.42,0.16),new THREE.MeshBasicMaterial({color:0x7fd4ff}));
-  lente.position.set(0,2.5,0.56);
+  lente.position.set(0,0,0.56);
   var luzMat=new THREE.MeshBasicMaterial({color:0x4a1010});
   var luz=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.34,0.34),luzMat);
-  luz.position.set(0,3.22,0);
-  g.add(poste);g.add(caja);g.add(lente);g.add(luz);
-  g.position.set(c.p[0],14,c.p[2]);
+  luz.position.set(0,0.68,0);
+  cab.add(caja);cab.add(lente);cab.add(luz);
+  g.add(poste);g.add(brazo);g.add(riostra);g.add(cab);
+  g.position.set(c.p[0],base,c.p[2]);
   var dx=c.m[0]-c.p[0],dz=c.m[2]-c.p[2];
   g.rotation.y=Math.atan2(dx,dz);
+  cab.rotation.x=Math.atan2(c.p[1]-c.m[1],Math.hypot(dx,dz));   // inclinada hacia abajo, apuntando a su zona
   sc.add(g);
   camsVis.push({g:g,luz:luzMat});
  }
