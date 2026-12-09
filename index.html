@@ -436,7 +436,7 @@ function onMsg(topic,buf){
   if(!buf||buf.length===0){removePeer(id);return}
   let d;try{d=JSON.parse(buf.toString())}catch(e){return}
   let pr=peers.get(id);if(!pr){pr=addPeer(id,d);if(typeof RTCPeerConnection!=='undefined'&&me.id<id)ensurePc(id)}
-  pr.tx=d.x;pr.ty=d.y;pr.tz=d.z;pr.tyaw=d.r;pr.tpitch=d.q||0;pr.seen=performance.now();
+  pr.v=d.v||0;pr.tx=d.x;pr.ty=d.y;pr.tz=d.z;pr.tyaw=d.r;pr.tpitch=d.q||0;pr.seen=performance.now();
   if(d.k!==undefined&&d.k!==pr.k){if(pr.k!==undefined)pr.act=1;pr.k=d.k}
  }
 }
@@ -452,7 +452,7 @@ function connect(){
  client.on('message',onMsg);
 }
 setInterval(()=>{
- pub(PFX+'/p/'+me.id,JSON.stringify({n:me.name,h:me.hue,x:+me.x.toFixed(2),y:+me.y.toFixed(2),z:+me.z.toFixed(2),r:+me.yaw.toFixed(2),q:+me.pitch.toFixed(2),k:me.k}),false);
+ pub(PFX+'/p/'+me.id,JSON.stringify({n:me.name,h:me.hue,x:+me.x.toFixed(2),y:+me.y.toFixed(2),z:+me.z.toFixed(2),r:+me.yaw.toFixed(2),q:+me.pitch.toFixed(2),k:me.k,v:4}),false);
  const now=performance.now();
  for(const [id,p] of peers)if(now-p.seen>6000)removePeer(id);
  renderList();
@@ -621,7 +621,7 @@ function updateHealth(dt){
 // ================= Criaturas (locales en cada dispositivo) =================
 const mobs=[];let mobSpawnT=0;let mobIdC=0;const ghosts=new Map();
 function livePlayers(){const a=[me],now=performance.now();for(const p of peers.values())if(now-p.seen<6000)a.push(p);return a}
-function amHost(){const now=performance.now();for(const [id,p] of peers)if(now-p.seen<6000&&id<me.id)return false;return true}
+function amHost(){const now=performance.now();for(const [id,p] of peers)if(now-p.seen<6000&&p.v>=4&&id<me.id)return false;return true}
 let wasHost=true,snapT=0;
 function mobModel(kind){
  const g=new THREE.Group();const mats=[];
