@@ -613,8 +613,9 @@ function floodTick(dt){
       else{const dirs=[[1,0],[-1,0],[0,1],[0,-1]];const d=dirs[(Math.random()*4)|0];const nx=x+d[0],nz=z+d[1],yy=yw-1;
        if(inb(nx,yy,nz)&&get(nx,yy,nz)===0&&roofY(nx,nz)<=yy){setWaterR(nx,yy,nz);startFlow(nx,yy,nz);placed++}}
      }else{
-      const h=(((x*73856093)^(z*19349663))>>>0)%1000;
-      if(h<35&&st>0.5&&get(x,ry,z)===0){setWaterR(x,ry,z);startFlow(x,ry,z);placed++}
+      let low=0;
+      for(const dd of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]])if(roofY(x+dd[0],z+dd[1])>ry)low++;
+      if(low>=3&&st>0.5&&get(x,ry,z)===0){setWaterR(x,ry,z);startFlow(x,ry,z);placed++}
      }
     }
    }
@@ -1180,8 +1181,11 @@ function updateMobs(dt,k){
   const vx=Math.sin(m.yaw)*sp+m.kx,vz=Math.cos(m.yaw)*sp+m.kz;m.kx*=Math.max(0,1-dt*6);m.kz*=Math.max(0,1-dt*6);
   const inW=get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))===WATER;
   m.vy-=(inW?6:26)*dt;if(inW&&m.vy<-2)m.vy=-2;if(inW&&sp>0)m.vy=Math.max(m.vy,1.8);
-  let nx=m.x+vx*dt;if(collides(nx,m.y,m.z,m.half,m.h)){if(m.ground&&sp>0)m.vy=8;nx=m.x}m.x=nx;
-  let nz=m.z+vz*dt;if(collides(m.x,m.y,nz,m.half,m.h)){if(m.ground&&sp>0)m.vy=8;nz=m.z}m.z=nz;
+  if(m.avoidT>0){m.avoidT-=dt;m.yaw+=m.avoidDir*2.4*dt}
+  let blk=0;
+  let nx=m.x+vx*dt;if(collides(nx,m.y,m.z,m.half,m.h)){if(sp>0){if(m.kind==='spider')m.vy=Math.max(m.vy,5.5);else if(m.ground)m.vy=inW?4:8}nx=m.x;blk=1}m.x=nx;
+  let nz=m.z+vz*dt;if(collides(m.x,m.y,nz,m.half,m.h)){if(sp>0){if(m.kind==='spider')m.vy=Math.max(m.vy,5.5);else if(m.ground)m.vy=inW?4:8}nz=m.z;blk=1}m.z=nz;
+  if(sp>0&&blk){m.stuckT=(m.stuckT||0)+dt;if(m.stuckT>0.7&&!(m.avoidT>0)){m.stuckT=0;m.avoidT=0.9+Math.random()*0.5;m.avoidDir=Math.random()<0.5?1:-1}}else m.stuckT=0;
   let ny=m.y+m.vy*dt;if(collides(m.x,ny,m.z,m.half,m.h)){if(m.vy<0){const sy=Math.floor(ny)+1;if(!collides(m.x,sy,m.z,m.half,m.h))m.y=sy;m.ground=true}m.vy=0}else{m.y=ny;m.ground=false}
   if(m.y<-5){scene.remove(m.g);mobs.splice(i,1);continue}
   m.ph+=sp*dt*3.2;const sw=Math.sin(m.ph)*(sp>0?.7:0);
@@ -1618,7 +1622,7 @@ function startGame(){const v=cleanName($('nmIn').value);if($('nmIn').value.trim(
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
 {const ws=$('wsel');for(const k in WORLDS){const b=document.createElement('button');b.id='w_'+k;b.textContent=(k===WORLD?'✔ ':'')+WORLDS[k];b.style.cssText='padding:12px;font-size:17px;font-weight:800;border:4px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(k===WORLD?'#c47a1a':'#4a6a8a');b.addEventListener('click',()=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()});ws.appendChild(b)}}
 requestAnimationFrame(frame);
-window.__w={setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
+window.__w={setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0]:null},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
 </script>
 </body>
