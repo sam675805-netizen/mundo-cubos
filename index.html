@@ -1649,7 +1649,7 @@ function mTower(x0,z0,hb){const w=11;flat(x0,z0,w,w,hb,2);
  for(let y=1;y<=H;y++)for(let x=x0+1;x<=x0+9;x++)for(let z=z0+1;z<=z0+9;z++){const e=(x===x0+1||x===x0+9||z===z0+1||z===z0+9);if(!e)continue;const cor=(x===x0+1||x===x0+9)&&(z===z0+1||z===z0+9);Sb(x,hb+y,z,(cor||y%4===0)?21:22)}
  for(let y=4;y<=H;y+=4)fillBox(x0+2,hb+y,z0+2,x0+8,hb+y,z0+8,21);
  // escalera interior (v103): vuelos alternados, este y oeste, 3 escalones + hueco en el piso de arriba
- for(let k=0;k<H/4;k++){const sx=(k%2===0)?x0+8:x0+2,y0=hb+4*k;for(let j=1;j<=3;j++){const zz=z0+8-j;for(let y=y0+1;y<=y0+j;y++)Sb(sx,y,zz,21)}fillBox(sx,y0+4,z0+5,sx,y0+4,z0+7,0)}
+ for(let k=0;k<H/4-1;k++){const sx=(k%2===0)?x0+8:x0+2,y0=hb+4*k;for(let j=1;j<=3;j++){const zz=z0+8-j;for(let y=y0+1;y<=y0+j;y++)Sb(sx,y,zz,21)}fillBox(sx,y0+4,z0+5,sx,y0+4,z0+7,0)}
  for(let y=1;y<=H;y+=4)Sb(x0+5,hb+y,z0+5,29);
  for(let y=1;y<=H;y+=4){Sb(x0+3,hb+y,z0+3,29);Sb(x0+7,hb+y,z0+7,29)}
  for(let y=1;y<=2;y++){Sb(x0+5,hb+y,z0+9,30)}
@@ -2053,7 +2053,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=104;
+const VER=105;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
