@@ -1401,35 +1401,55 @@ function doBreakAt(x,y,z){
 }
 // --- asentar el agua: la que tiene aire debajo cae, y la que queda colgando se quita ---
 // --- agua suelta: cae, se extiende y se adelgaza hasta contenerse o desaparecer ---
-const SW=new Map();let drainScan=0,drainAcc=0;
+const SW=new Map();let drainScan=0,drainAcc=0,drainCompT=0;
+const DIRS6=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
 function wIs(x,y,z){return inb(x,y,z)&&world[idx(x,y,z)]===WATER}
-function wSame(x,y,z){let n=0;if(wIs(x+1,y,z))n++;if(wIs(x-1,y,z))n++;if(wIs(x,y,z+1))n++;if(wIs(x,y,z-1))n++;return n}
 function inBuilt(x,y,z){for(const e of builtList){if(x>=e.x0-1&&x<=e.x0+e.w&&z>=e.z0-1&&z<=e.z0+e.d&&y>=e.hb)return true}return false}
-function swPut(x,y,z,life){const k=x+','+y+','+z;if(!SW.has(k)&&SW.size<200)SW.set(k,{x,y,z,life,done:false})}
-function swKill(c){SW.delete(c.x+','+c.y+','+c.z);if(get(c.x,c.y,c.z)===WATER){setBlock(c.x,c.y,c.z,0);pub(PFX+'/b/'+c.x+'/'+c.y+'/'+c.z,'0',true)}}
-function drainScanArea(){
- const cx=Math.floor(me.x),cz=Math.floor(me.z);
- for(let i=0;i<160;i++){drainScan=(drainScan+1)%4096;
-  const a=drainScan%64,b=(drainScan/64)|0;
-  const x=cx-32+a,z=cz-32+b;
+function swKey(x,y,z){return x+','+y+','+z}
+function swPut(x,y,z,life){const k=swKey(x,y,z);if(!SW.has(k)&&SW.size<200)SW.set(k,{x,y,z,life,done:false})}
+function swKill(c){SW.delete(swKey(c.x,c.y,c.z));if(get(c.x,c.y,c.z)===WATER){setBlock(c.x,c.y,c.z,0);pub(PFX+'/b/'+c.x+'/'+c.y+'/'+c.z,'0',true)}}
+// un bloque suelto = una vena de agua de 6 celdas o menos, toda por encima del nivel del mar
+function drainCompScan(){
+ const cx=Math.floor(me.x),cz=Math.floor(me.z),R=14,seen=new Set();
+ for(let dx=-R;dx<=R;dx++)for(let dz=-R;dz<=R;dz++){
+  const x=cx+dx,z=cz+dz;
   if(x<2||z<2||x>=SX-2||z>=SZ-2)continue;
-  for(let y=SY-2;y>SEA;y--){ if(wIs(x,y,z)){ if(!wIs(x,y-1,z)&&wSame(x,y,z)<2&&!inBuilt(x,y,z))swPut(x,y,z,2.2); break } }
+  for(let y=SEA+1;y<SY-1;y++){
+   if(!wIs(x,y,z))continue;
+   const k0=swKey(x,y,z);if(seen.has(k0))continue;
+   seen.add(k0);const comp=[[x,y,z]];const st=[x,y,z];let big=false;
+   while(st.length){
+    const cz2=st.pop(),cy2=st.pop(),cx2=st.pop();
+    for(const d of DIRS6){
+     const nx=cx2+d[0],ny=cy2+d[1],nz=cz2+d[2];
+     if(ny<=SEA||ny>=SY-1||nx<1||nz<1||nx>=SX-1||nz>=SZ-1)continue;
+     if(!wIs(nx,ny,nz))continue;
+     const kk=swKey(nx,ny,nz);if(seen.has(kk))continue;
+     seen.add(kk);comp.push([nx,ny,nz]);st.push(nx,ny,nz);
+     if(comp.length>6){big=true;break}
+    }
+    if(big)break;
+   }
+   if(big)continue;
+   if(comp.some(c=>inBuilt(c[0],c[1],c[2])))continue;
+   for(const c of comp)swPut(c[0],c[1],c[2],2.2);
+  }
  }
 }
 function drainTick(dt){
  drainAcc+=dt;if(drainAcc<0.12)return;const step=drainAcc;drainAcc=0;
- if(SW.size<80)drainScanArea();
+ drainCompT+=step;if(drainCompT>0.5&&SW.size<120){drainCompT=0;drainCompScan()}
  let n=0;
  for(const c of [...SW.values()]){
   if(n>=6)break;n++;
-  if(!wIs(c.x,c.y,c.z)){SW.delete(c.x+','+c.y+','+c.z);continue}
-  if(inBuilt(c.x,c.y,c.z)){SW.delete(c.x+','+c.y+','+c.z);continue}
+  if(!wIs(c.x,c.y,c.z)){SW.delete(swKey(c.x,c.y,c.z));continue}
+  if(inBuilt(c.x,c.y,c.z)){SW.delete(swKey(c.x,c.y,c.z));continue}
   const below=get(c.x,c.y-1,c.z);
   if(c.y-1>SEA&&below===0){
    setBlock(c.x,c.y-1,c.z,WATER);pub(PFX+'/b/'+c.x+'/'+(c.y-1)+'/'+c.z,String(WATER),true);
    setBlock(c.x,c.y,c.z,0);pub(PFX+'/b/'+c.x+'/'+c.y+'/'+c.z,'0',true);
-   SW.delete(c.x+','+c.y+','+c.z);swPut(c.x,c.y-1,c.z,c.life);continue}
-  if(below===WATER){SW.delete(c.x+','+c.y+','+c.z);continue}
+   SW.delete(swKey(c.x,c.y,c.z));swPut(c.x,c.y-1,c.z,c.life);continue}
+  if(below===WATER&&!SW.has(swKey(c.x,c.y-1,c.z))){SW.delete(swKey(c.x,c.y,c.z));continue}
   if(!c.done&&c.life>1.25){
    c.done=true;
    for(const dd of [[1,0],[-1,0],[0,1],[0,-1]]){
@@ -1477,7 +1497,7 @@ function settleWater(cx,cz,r,budget){
   let ch=0;
   for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)for(let y=SY-2;y>=2;y--){
    if(get(x,y,z)!==WATER)continue;
-   if(get(x,y-1,z)===0){setWaterAt(x,y-1,z);ch++;cambios++;if(cambios>=budget)return cambios}
+   if(get(x,y-1,z)===0){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);setWaterAt(x,y-1,z);ch++;cambios++;if(cambios>=budget)return cambios}
   }
   for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)for(let y=1;y<SY-1;y++){
    if(get(x,y,z)!==WATER)continue;
@@ -2005,7 +2025,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=91;
+const VER=92;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
