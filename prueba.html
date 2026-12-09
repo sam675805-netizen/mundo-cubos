@@ -1781,7 +1781,8 @@ function mTower(x0,z0,hb){const w=11;flat(x0,z0,w,w,hb,2);
  // ---- elevador (v126): hueco vertical en la esquina noreste interior
  const ex0=x0+4,ez0=z0+2,episos=Math.floor(H/4);
  for(let y=hb+1;y<=hb+episos*4;y++)for(let x=ex0;x<=ex0+1;x++)for(let z=ez0;z<=ez0+1;z++)Sb(x,y,z,0);
- for(let k=0;k<=episos;k++){const yy=hb+k*4;Sb(ex0,yy,ez0,26);Sb(ex0+1,yy,ez0,26)}
+ for(let k=0;k<=episos;k++){const yy=hb+k*4;Sb(ex0,yy,ez0,21);Sb(ex0,yy,ez0,21)}
+ Sb(ex0+1,hb+episos*4+1,ez0,26);Sb(ex0,hb+episos*4+1,ez0,0);Sb(ex0+1,hb+episos*4+1,ez0+1,0);Sb(ex0,hb+episos*4+1,ez0+1,0);
  LIFTS.push({sx:ex0,sz:ez0,y0:hb,top:hb+episos*4,step:4});
  mEntrance(x0+5,z0+9,hb);
  fillBox(x0+1,hb+H+1,z0+1,x0+9,hb+H+1,z0+9,21);
@@ -2230,7 +2231,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=126;
+const VER=127;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2278,16 +2279,17 @@ requestAnimationFrame(frame);
 const LIFTS=[];
 let liftRide=null,liftPanel=null;
 function liftHere(){
- for(const L of LIFTS){if(Math.abs(me.x-(L.sx+1))<1.7&&Math.abs(me.z-(L.sz+1))<1.7){
-  const rel=(me.y-L.y0)/L.step, fy=L.y0+Math.round(rel)*L.step;
-  if(Math.abs(me.y-fy)<1.4)return {L,fy};
+ for(const L of LIFTS){if(Math.abs(me.x-(L.sx+1))<1.9&&Math.abs(me.z-(L.sz+1))<1.9){
+  const k=Math.round((me.y-1-L.y0)/L.step);
+  const fy=L.y0+Math.max(0,Math.min(Math.round((L.top-L.y0)/L.step),k))*L.step;
+  if(Math.abs(me.y-(fy+1))<1.6)return {L,fy};
  }}return null}
 function liftGo(dir,ms){
  if(liftRide)return;
  const h=liftHere();if(!h)return;
  const ny=h.fy+dir*h.L.step;
  if(ny<h.L.y0||ny>h.L.top){showTip(dir>0?'Ya estás en el último piso':'Ya estás en la planta baja');return}
- liftRide={from:me.y,to:ny,t0:performance.now(),dur:ms||Math.max(500,Math.abs(ny-me.y)*110),sx:h.L.sx,sz:h.L.sz};
+ liftRide={from:me.y,to:ny+1,t0:performance.now(),dur:ms||Math.max(500,Math.abs(ny-me.y)*110),sx:h.L.sx,sz:h.L.sz,dir:dir};
  showTip(dir>0?'Subiendo al piso '+Math.round((ny-h.L.y0)/h.L.step):'Bajando al piso '+Math.round((ny-h.L.y0)/h.L.step));
 }
 function liftTick(){
@@ -2298,7 +2300,7 @@ function liftTick(){
  const k=Math.min(1,(performance.now()-liftRide.t0)/liftRide.dur);
  const y=liftRide.from+(liftRide.to-liftRide.from)*k;
  me.y=y;me.vy=0;me.fly=false;
- if(k>=1){liftRide=null}
+ if(k>=1){me.x=liftRide.sx+0.5;me.z=liftRide.sz+0.5;me.vy=0;liftRide=null}
 }
 function liftUI(){
  const d=document.createElement('div');d.id='liftUI';
