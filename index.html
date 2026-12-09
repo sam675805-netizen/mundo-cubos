@@ -1376,8 +1376,8 @@ function useTool(n){const sl=me.slot,it=TYPES[me.hot[sl]];if(!it.tool)return;me.
 let NOBREAK=false;const PERM=new Map();
 function soyAdmin(){try{return (me.name||'').trim().toLowerCase()==='sam'}catch(e){return false}}
 function permOf(n){const k=(n||'').trim();if(!PERM.has(k))PERM.set(k,{r:true,p:true});return PERM.get(k)}
-function puedeRomper(){if(soyAdmin())return true;if(NOBREAK)return false;return permOf(me.name).r!==false}
-function puedePoner(){if(soyAdmin())return true;if(NOBREAK)return false;return permOf(me.name).p!==false}
+function puedeRomper(){if(NOBREAK)return false;return permOf(me.name).r!==false}
+function puedePoner(){if(NOBREAK)return false;return permOf(me.name).p!==false}
 function setNoBreak(v){NOBREAK=!!v;pub(PFX+'/g/nb',NOBREAK?'1':'0',true);try{refreshSet()}catch(e){}showTip('Modo sin destruccion: '+(NOBREAK?'ACTIVADO':'desactivado'))}
 function setPerm(n,key,v){const q=permOf(n);q[key]=!!v;pub(PFX+'/g/p/'+encodeURIComponent(n),JSON.stringify(q),true);try{refreshSet()}catch(e){}showTip('Permiso de '+n+': '+key+'='+(v?'si':'no'))}
 function doBreakAt(x,y,z){
@@ -1435,7 +1435,6 @@ $('chput').addEventListener('click',()=>{if(!chestKey)return;const arr=chests.ge
 $('chclose').addEventListener('click',()=>{$('chest').style.display='none'});
 function doPlace(){
  if(me.dead)return;
- if(pendingBuild&&!puedePoner()){showTip('Sin destruccion: no puedes construir aqui');return}
  if(pendingBuild){const hh=raycast(80);if(!hh){showTip('Apunta al suelo y toca');return}const nm=pendingBuild;if(nm==='__DEL__'||nm==='__MOVE__'){const e=builtList.find(q=>hh.x>=q.x0-1&&hh.x<=q.x0+q.w&&hh.z>=q.z0-1&&hh.z<=q.z0+q.d+3);if(!e){showTip('Ahí no hay una construcción tuya. Toca una construida desde 🏗');return}pendingBuild=nm==='__MOVE__'?e.name:null;if(!pendingBuild)bBuild.style.background='';removeStruct(e,false,true);if(pendingBuild)showTip('Toca el suelo del nuevo lugar para '+pendingBuild);return}pendingBuild=null;bBuild.style.background='';buildStruct(nm,hh.x,hh.z,false);return}const mt=mobTarget();if(mt){hitMob(mt);return}
  const h=raycast(6);swing=1;if(!h)return;
  if(get(h.x,h.y,h.z)===15){openChest(h.x,h.y,h.z);return}
