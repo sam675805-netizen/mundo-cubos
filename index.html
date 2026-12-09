@@ -256,6 +256,18 @@ function flat(x0,z0,w,d,hb,m){for(let x=x0-m;x<x0+w+m;x++)for(let z=z0-m;z<z0+d+
  for(let y=hb+1;y<Math.min(SY,hb+18);y++)world[idx(x,y,z)]=0;heightMap[z*SX+x]=hb}}
 function siteOk(x0,z0,w,d,m){let mx=0,mn=99;for(let x=x0-m;x<x0+w+m;x++)for(let z=z0-m;z<z0+d+m;z++){if(x<3||z<3||x>=SX-3||z>=SZ-3)return null;const h=heightMap[z*SX+x];if(h<=SEA+2||h>26)return null;mx=Math.max(mx,h);mn=Math.min(mn,h)}return mx-mn<=5?[mx,mn]:null}
 const baseOf=r=>Math.floor((r[0]+r[1])/2)+1;
+function furn(x,y,z,t){if(!inb(x,y,z))return;if(world[idx(x,y,z)]!==0)return;Sb(x,y,z,t)}
+// muebles y decoración de una habitación (solo pone en celdas vacías y deja libre el paso de la puerta)
+function furnishRoom(x0,z0,x1,z1,hb,ceilY,doorX,doorZ){
+ const cx=Math.floor((x0+x1)/2),cz=Math.floor((z0+z1)/2);
+ const far=(x,z)=>!((x===doorX&&z===doorZ)||(Math.abs(x-doorX)+Math.abs(z-doorZ)<=1));
+ if(far(cx,cz)){furn(cx,hb+1,cz,11);furn(cx+1,hb+1,cz,11);furn(cx-1,hb+1,cz,25);furn(cx+2,hb+1,cz,25)}
+ if(far(cx,cz+1)){furn(cx,hb+1,cz+1,9);furn(cx+1,hb+1,cz+1,9)}
+ furn(x1,hb+1,z0,25);furn(x1,hb+2,z0,25);
+ furn(x0,hb+2,cz,24);furn(x1,hb+2,cz,24);
+ if(ceilY-1>hb+1)furn(cx,ceilY-1,cz,13);
+ furn(cx-1,hb+1,z0,15);
+}
 function house(x0,z0,w,d,hb,cx,cz){
  flat(x0,z0,w,d,hb,1);
  fillBox(x0,hb,z0,x0+w-1,hb,z0+d-1,11);
@@ -276,6 +288,7 @@ function house(x0,z0,w,d,hb,cx,cz){
  for(let y=hb+4;y<=hb+8;y++)Sb(x0+1,y,z0+1,12);Sb(x0+1,hb+9,z0+1,12);
  Sb(x0+1,hb+1,z0+d-2,9);Sb(x0+2,hb+1,z0+d-2,9);Sb(x0+w-3,hb+1,z0+d-2,11);Sb(x0+w-3,hb+2,z0+d-2,27);
  {const ex=doorx+(doorx===x0?-2:doorx===x0+w-1?2:0),ez=doorz+(doorz===z0?-2:doorz===z0+d-1?2:0);if(inb(ex,hb+1,ez)&&world[idx(ex,hb+1,ez)]===0){Sb(ex,hb+1,ez,25);Sb(ex,hb+2,ez,28)}}
+ furnishRoom(x0+1,z0+1,x0+w-2,z0+d-2,hb,hb+4,doorx,doorz);
  return [px,pz];
 }
 function tower(x0,z0,hb){
@@ -1369,6 +1382,7 @@ function mHouse(x0,z0,hb){const w=13,d=11;flat(x0,z0,w,d,hb,1);
  Sb(x0+8,hb+1,z0+4,29);Sb(x0+2,hb+1,z0+3,29);Sb(x0+8,hb+6,z0+4,29);
  for(let x=x0+1;x<=x0+9;x++)Sb(x,hb+5,z0+9,26); // luz neon en el borde
  mEntrance(x0+5,z0+8,hb);
+ furnishRoom(x0+1,z0+1,x0+9,z0+7,hb,hb+5,x0+5,z0+8);
  // alberca
  fillBox(x0+11,hb-1,z0+9,x0+12,hb-1,z0+10,10);}
 function mBigHouse(x0,z0,hb){const W=21,D=17,X1=x0+W-1,Z1=z0+D-1;flat(x0,z0,W,D+2,hb,1);
@@ -1394,9 +1408,11 @@ function mBigHouse(x0,z0,hb){const W=21,D=17,X1=x0+W-1,Z1=z0+D-1;flat(x0,z0,W,D+
  // muro divisor planta baja (x0+10) con puerta, y (z0+8) mitad derecha
  for(let y=1;y<=4;y++)for(let z=z0+1;z<=Z1-1;z++){if(z>=z0+7&&z<=z0+9&&y<=3)continue;Sb(x0+8,hb+y,z,11)}
  for(let y=1;y<=4;y++)for(let x=x0+11;x<=X1-1;x++){if(x>=x0+14&&x<=x0+16&&y<=3)continue;Sb(x,hb+y,z0+8,11)}
+ furnishRoom(x0+1,z0+1,x0+7,Z1-1,hb,hb+5,x0+10,Z1);
+ furnishRoom(x0+9,z0+1,X1-1,Z1-1,hb,hb+5,x0+10,Z1);
  // escalera al segundo piso (sala izquierda)
- for(let i=0;i<=4;i++)fillBox(x0+2,hb+1,z0+2+i,x0+2,hb+1+i,z0+2+i,12);
- for(let z=z0+2;z<=z0+5;z++)Sb(x0+2,hb+5,z,0);
+ for(let i=0;i<=4;i++)for(let xx=x0+2;xx<=x0+3;xx++)fillBox(xx,hb+1,z0+2+i,xx,hb+1+i,z0+2+i,12);
+ for(let z=z0+2;z<=z0+5;z++)for(let xx=x0+2;xx<=x0+3;xx++)Sb(xx,hb+5,z,0);
  for(let i=0;i<=4;i++)Sb(x0+1,hb+1+i,z0+2+i,25);
  // segundo piso
  for(let y=6;y<=9;y++)for(let x=x0+1;x<=X1-1;x++)for(let z=z0+1;z<=Z1-1;z++){const ex=(x===x0+1||x===X1-1),ez=(z===z0+1||z===Z1-1);if(!ex&&!ez)continue;const cor=ex&&ez;Sb(x,hb+y,z,cor?4:(y===6?12:11))}
