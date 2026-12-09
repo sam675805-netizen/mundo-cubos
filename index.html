@@ -2127,7 +2127,7 @@ function recCard(){
  mk('Guardar',()=>{const a=document.createElement('a');a.href=recLast.url;a.download=recLast.name;document.body.appendChild(a);a.click();a.remove()});
  mk('Compartir',async()=>{try{const f=new File([recLast.blob],recLast.name,{type:recLast.blob.type||'video/mp4'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Mundo Cubos'})}else{showTip('Este navegador no puede compartir: usa Guardar')}}catch(e){}});
  mk('Cerrar',()=>recCloseCard());
- c.appendChild(row);document.body.appendChild(c);
+ c.appendChild(row);(document.getElementById('recLayer')||document.body).appendChild(c);
  clearTimeout(recCardT);recCardT=setTimeout(()=>recCloseCard(),9000);
 }
 async function recStart(){
@@ -2423,7 +2423,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=151;
+const VER=152;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2510,13 +2510,21 @@ if(document.readyState!=='loading')liftUI();else document.addEventListener('DOMC
 // ================= Boton de grabar en pantalla (v128) =================
 function recButtonUI(){
  const b=document.createElement('button');b.id='recBtn';b.title='Grabar video';
- b.style.cssText='position:fixed;right:70px;top:48px;z-index:45;width:44px;height:44px;border-radius:50%;border:3px solid #373737;background:rgba(18,18,18,.72);display:flex;align-items:center;justify-content:center;padding:0;touch-action:manipulation';
+ b.style.cssText='position:absolute;right:70px;top:48px;width:44px;height:44px;border-radius:50%;border:3px solid #373737;background:rgba(18,18,18,.72);display:flex;align-items:center;justify-content:center;padding:0;touch-action:manipulation;transition:none;animation:none';
  const dot=document.createElement('span');dot.id='recDot';
  dot.style.cssText='width:20px;height:20px;border-radius:50%;background:#e33;display:block';
  b.appendChild(dot);
  b.addEventListener('pointerup',recTap);
  b.addEventListener('click',recTap);
- document.body.appendChild(b);
+ let layer=document.getElementById('recLayer');
+ if(!layer){layer=document.createElement('div');layer.id='recLayer';
+  layer.style.cssText='position:fixed;left:0;top:0;width:100%;height:100%;z-index:45;pointer-events:none;overflow:hidden;transition:none;animation:none;contain:strict';
+  document.documentElement.appendChild(layer)}
+ layer.appendChild(b);b.style.pointerEvents='auto';
+ const pinLayer=()=>{try{const vv=window.visualViewport;layer.style.height=(vv?vv.height:innerHeight)+'px';layer.style.width=(vv?vv.width:innerWidth)+'px';layer.style.top=(vv?vv.offsetTop:0)+'px';layer.style.left=(vv?vv.offsetLeft:0)+'px'}catch(e){}};
+ pinLayer();
+ try{if(window.visualViewport){visualViewport.addEventListener('resize',pinLayer);visualViewport.addEventListener('scroll',pinLayer)}}catch(e){}
+ window.addEventListener('orientationchange',()=>setTimeout(pinLayer,250));
  setInterval(()=>{const d=document.getElementById('recDot');if(!d)return;
   const nm=document.getElementById('nm');const enMenu=!!(nm&&getComputedStyle(nm).display!=='none');
   b.style.display=enMenu?'none':'flex';
