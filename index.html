@@ -1216,16 +1216,43 @@ function addBot(i){
  const p={id:'bot'+i,name:BOTNAMES[i%BOTNAMES.length],hue,g,headG,armL,armR,legL,legR,mats,x:0,y:0,z:0,yaw:0,pitch:0,ph:0,bot:true,tx:0,tz:0,wait:0};
  bots.push(p);botPlace(p);return p}
 function spawnBots(n){n=n||3;for(let i=bots.length;i<n;i++)addBot(i);return bots.map(b=>b.name)}
+const botPlaced=[];
+function botWork(p){
+ if(!amHost())return;
+ const vv=wonders.find(w=>w[0]==='Aldea');
+ const bx=vv?vv[1]:Math.floor(p.x),bz=vv?vv[2]:Math.floor(p.z);
+ const a=Math.random()*6.283,r=2+Math.random()*5;
+ const x=Math.floor(bx+Math.cos(a)*r),z=Math.floor(bz+Math.sin(a)*r);
+ if(x<2||z<2||x>=SX-2||z>=SZ-2)return;
+ const tp=topAt(x,z);if(!tp||tp.y<2)return;
+ const t=get(x,tp.y,z);
+ if(t!==1&&t!==2&&t!==3)return;
+ if(typeof inBuilt==='function'&&inBuilt(x,tp.y,z))return;
+ setBlock(x,tp.y,z,0);pub(PFX+'/b/'+x+'/'+tp.y+'/'+z,'0',true);
+ botPlaced.push({x:x,y:tp.y,z:z,t:t,until:performance.now()+2200});
+}
+function botWorkTick(){
+ if(!botPlaced.length)return;
+ const now=performance.now();
+ for(let i=botPlaced.length-1;i>=0;i--){const q=botPlaced[i];
+  if(now<q.until)continue;
+  if(get(q.x,q.y,q.z)===0){setBlock(q.x,q.y,q.z,q.t);pub(PFX+'/b/'+q.x+'/'+q.y+'/'+q.z,String(q.t),true)}
+  botPlaced.splice(i,1)}
+}
 function updateBots(dt){
  if(!nameOK){return}
  if(!amHost()){if(bots.length){for(const b of bots)try{scene.remove(b.g)}catch(e){}bots.length=0}return}
  if(!bots.length){try{if(document.getElementById('nm').style.display==='none')spawnBots(3)}catch(e){}return}
+ botWorkTick();
  for(const p of bots){
   if(Math.hypot(p.x-me.x,p.z-me.z)>42||solidBox(p.x,p.y+.1,p.z,.45))botPlace(p);
   if(p.wait>0){p.wait-=dt}
+  if(p.work>0){p.work-=dt}
   else{
-   if(!p.tx||Math.hypot(p.tx-p.x,p.tz-p.z)<0.7){const a=Math.random()*6.283,r=4+Math.random()*9;
-    p.tx=Math.max(4,Math.min(SX-5,me.x+Math.cos(a)*r));p.tz=Math.max(4,Math.min(SZ-5,me.z+Math.sin(a)*r));p.wait=Math.random()*1.2}
+   if(!p.tx||Math.hypot(p.tx-p.x,p.tz-p.z)<0.7){
+       if(p.tx&&!p.work){p.work=.9;botWork(p)}
+       const a=Math.random()*6.283,r=4+Math.random()*9;
+       p.tx=Math.max(4,Math.min(SX-5,me.x+Math.cos(a)*r));p.tz=Math.max(4,Math.min(SZ-5,me.z+Math.sin(a)*r));p.wait=Math.random()*1.2}
    const dx=p.tx-p.x,dz=p.tz-p.z,dd=Math.hypot(dx,dz)||1,sp=2.1*dt;
    const nx=p.x+dx/dd*sp,nz=p.z+dz/dd*sp;const ty=topAt(Math.floor(nx),Math.floor(nz));const fy=(ty?ty.y:14)+1;
    if(!solidBox(nx,p.y+.1,nz,.5)&&!solidBox(nx,p.y+1.1,nz,.5)&&Math.abs(fy-p.y)<1.3){p.x=nx;p.z=nz;p.y=fy;p.ph+=sp*2.4;p.yaw=Math.atan2(dx,dz)}
@@ -1444,7 +1471,15 @@ function updateMobs(dt,k){
   let sp=0;
   if((m.kind==='zombie'||m.kind==='spider')&&dist<20&&(tp!==me||!me.dead)){m.yaw=Math.atan2(dx,dz);sp=KD[m.kind].sp;
    m.atk-=dt;if(tp===me&&dist<1.15&&Math.abs(me.y-m.y)<1.6&&m.atk<=0&&losClear(m.x,m.y+1,m.z,me.x,me.y+1,me.z)){m.atk=1.1;hurtM(3);me.vx+=0;const l=dist||1;me.x+=dx/l*0.6;me.z+=dz/l*0.6;if(collides(me.x,me.y,me.z)){me.x-=dx/l*0.6;me.z-=dz/l*0.6}me.vy=Math.max(me.vy,4)}}
-  else{m.dirT-=dt;if(m.dirT<=0){m.dirT=2+Math.random()*4;m.mv=Math.random()<(m.kind==='villager'?0.8:0.6);m.yaw=Math.random()*6.283;if(m.home&&Math.hypot(m.home[0]-m.x,m.home[1]-m.z)>11)m.yaw=Math.atan2(m.home[0]-m.x,m.home[1]-m.z)}sp=m.mv?KD[m.kind].sp:0}
+  else if(m.kind==='villager'){
+     if(!m.job){const vv=wonders.find(w=>w[0]==='Aldea');const b=vv?[vv[1],vv[2]]:[me.x,me.z];const a=Math.random()*6.283,r=5+Math.random()*6;
+      m.homeP=b;m.job=[b[0]+Math.cos(a)*r,b[1]+Math.sin(a)*r];m.st='job';m.timer=7+Math.random()*4}
+     const nightV=k<0.35;
+     const tgt=(nightV||m.st==='home')?m.homeP:m.job;
+     const vdx=tgt[0]-m.x,vdz=tgt[1]-m.z,vd=Math.hypot(vdx,vdz);
+     if(vd>1.3){m.yaw=Math.atan2(vdx,vdz);sp=KD.villager.sp*0.95}
+     else{sp=0;if(!nightV){m.timer-=dt;if(m.timer<=0){m.st=(m.st==='home')?'job':'home';m.timer=7+Math.random()*5}}}
+    }  else{m.dirT-=dt;if(m.dirT<=0){m.dirT=2+Math.random()*4;m.mv=Math.random()<(m.kind==='villager'?0.8:0.6);m.yaw=Math.random()*6.283;if(m.home&&Math.hypot(m.home[0]-m.x,m.home[1]-m.z)>11)m.yaw=Math.atan2(m.home[0]-m.x,m.home[1]-m.z)}sp=m.mv?KD[m.kind].sp:0}
   const vx=Math.sin(m.yaw)*sp+m.kx,vz=Math.cos(m.yaw)*sp+m.kz;m.kx*=Math.max(0,1-dt*6);m.kz*=Math.max(0,1-dt*6);
   const inW=get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))===WATER;
   const deepW=inW&&get(Math.floor(m.x),Math.floor(m.y+m.h*0.8),Math.floor(m.z))===WATER;
@@ -2234,7 +2269,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=137;
+const VER=139;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
