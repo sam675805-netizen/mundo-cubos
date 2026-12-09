@@ -1,6 +1,6 @@
 /*! elevador.js — elevador con cabina para Mundo Cubos
  *  Módulo aparte: NO modifica index.html.
- *  Carga:  <script src="elevador.js?v=1"></script>   (después del script del juego)
+ *  Carga:  <script src="elevador.js?v=2"></script>   (después del script del juego)
  *  Expone: window.MundoElevador
  *
  *  Qué agrega: una torre de 4 pisos cerca del punto de inicio, con cabina real
@@ -30,7 +30,10 @@ var B={AIRE:0,PASTO:1,TIERRA:2,PIEDRA:3,TRONCO:4,HOJAS:5,ARENA:6,LADRILLO:7,
 var T={STONE:3,GLASS:9,PLANK:12,LAMP:14,SBRICK:17,MARBLE:18,CONC:19,TINT:20,
   TERRA:21,GOLD:22,DWOOD:23,NEON:24,LANT:26,GLOW:27,DOOR:28};
 var AT=6;
-var NATURAL={0:1,1:1,2:1,3:1,4:1,5:1,6:1,10:1,14:1};
+/* suelo firme: pasto, tierra, piedra, arena, nieve. Tronco y hojas quedan fuera
+   a proposito: asi la torre nunca se planta encima ni dentro de un arbol. */
+var NATURAL={1:1,2:1,3:1,6:1,14:1};
+var ARBOL={4:1,5:1};
 
 /* ---------------- acceso al motor ---------------- */
 var W=null,me=null,get=null,setB=null,scene=null,atlasTex=null,SY=48,SX=320,SZ=320;
@@ -51,7 +54,7 @@ function arrancar(w){
   SY=Math.round(w.world.length/(320*320))||48;
   if(!scene){console.warn('[elevador] sin escena');return;}
   buscarAtlas();
-  var sitio=elegirSitio();
+  var sitio=elegirSitio(true)||elegirSitio(false);
   if(!sitio){console.warn('[elevador] no encontré un lugar plano libre');return;}
   E.sitio=sitio;
   E.y=sitio.g0;
@@ -147,7 +150,7 @@ function topSolido(x,z){
   for(var y=SY-1;y>=0;y--){var t=get(x,y,z);if(t!==0&&t!==B.AGUA)return y;}
   return -1;
 }
-function elegirSitio(){
+function elegirSitio(despejado){
   var H=CFG.altoPiso, alto=(CFG.pisos-1)*H+4; // altura total de la torre
   var px=Math.floor(me.x), pz=Math.floor(me.z);
   var mejor=null,mejorNota=1e9;
@@ -171,7 +174,19 @@ function elegirSitio(){
           if(x>=px-1&&x<=px+1&&z>=pz-1&&z<=pz+1){ok=false;break;}
           tops[x+','+z]=ty;
           if(ty>mx)mx=ty; if(ty<mn)mn=ty;
+          /* el aire arriba del predio tiene que estar libre */
+          for(var cy=ty+1;cy<=ty+6;cy++){if(get(x,cy,z)!==B.AIRE){ok=false;break;}}
         }
+      }
+      if(!ok)continue;
+      /* nada de troncos ni hojas pegados al predio: la torre quedaria escondida */
+      if(despejado){
+      for(var bx=sx-2;bx<=sx+3&&ok;bx++){
+        for(var bz=sz-4;bz<=sz+3&&ok;bz++){
+          var by=topSolido(bx,bz);
+          for(var yy=by+1;yy<=by+9;yy++){if(ARBOL[get(bx,yy,bz)]){ok=false;break;}}
+        }
+      }
       }
       if(!ok)continue;
       spread=mx-mn;
@@ -271,18 +286,19 @@ function construirCabina(s){
   g.position.set(s.sx+1,s.g0,s.sz+1);
   var b=nuevoBuf(), A=CAB.ancho, P=CAB.pared, AL=CAB.alto, PU=CAB.puerta;
   var LIT=1, OSC=0.07;
-  /* piso */
-  caja(b,-A,-0.16,-A, A,0,A, [T.CONC,T.CONC,T.MARBLE,T.CONC,T.CONC,T.CONC], [OSC,OSC,LIT,OSC,OSC,OSC]);
+  /* piso de tablon oscuro */
+  caja(b,-A,-0.16,-A, A,0,A, [T.CONC,T.CONC,T.DWOOD,T.CONC,T.CONC,T.CONC], [OSC,OSC,LIT,OSC,OSC,OSC]);
   /* techo */
   caja(b,-A,AL,-A, A,AL+0.12,A, [T.CONC,T.CONC,T.CONC,T.MARBLE,T.CONC,T.CONC], [OSC,OSC,OSC,LIT,OSC,OSC]);
-  /* lámpara del techo */
-  caja(b,-0.42,AL-0.07,-0.42, 0.42,AL,0.42, T.GLOW, LIT);
-  /* pared del fondo (z+) */
-  caja(b,-A,0,A-P, A,AL,A, [T.CONC,T.CONC,T.CONC,T.CONC,T.CONC,T.MARBLE], [OSC,OSC,OSC,OSC,OSC,LIT]);
-  /* pared izquierda (x-) */
-  caja(b,-A,0,-A, -A+P,AL,A-P, [T.MARBLE,T.CONC,T.MARBLE,T.MARBLE,T.MARBLE,T.MARBLE], [LIT,OSC,LIT,LIT,LIT,LIT]);
-  /* pared derecha (x+) */
-  caja(b,A-P,0,-A, A,AL,A-P, [T.CONC,T.MARBLE,T.MARBLE,T.MARBLE,T.MARBLE,T.MARBLE], [OSC,LIT,LIT,LIT,LIT,LIT]);
+  /* lámpara del techo, mas ancha para que se note */
+  caja(b,-0.38,AL-0.09,-0.38, 0.38,AL,0.38, T.GLOW, LIT);
+  caja(b,-0.22,AL-0.12,-0.22, 0.22,AL-0.09,0.22, T.LANT, LIT);
+  /* pared del fondo (z+), cara interior de madera */
+  caja(b,-A,0,A-P, A,AL,A, [T.CONC,T.CONC,T.CONC,T.CONC,T.CONC,T.PLANK], [OSC,OSC,OSC,OSC,OSC,LIT]);
+  /* pared izquierda (x-), cara interior de madera */
+  caja(b,-A,0,-A, -A+P,AL,A-P, [T.PLANK,T.CONC,T.MARBLE,T.MARBLE,T.MARBLE,T.MARBLE], [LIT,OSC,LIT,LIT,LIT,LIT]);
+  /* pared derecha (x+), cara interior de madera */
+  caja(b,A-P,0,-A, A,AL,A-P, [T.CONC,T.PLANK,T.MARBLE,T.MARBLE,T.MARBLE,T.MARBLE], [OSC,LIT,LIT,LIT,LIT,LIT]);
   /* frente: jambas fijas y dintel */
   caja(b,-A,0,-A, -PU,AL,-A+P, T.MARBLE, LIT);
   caja(b,PU,0,-A, A,AL,-A+P, T.MARBLE, LIT);
@@ -303,8 +319,8 @@ function construirCabina(s){
   caja(b,0.52,0.10,0.68, A-P-0.06,0.40,0.80, T.DWOOD, LIT);
   caja(b,A-P-0.10,0.47,0.16, A-P-0.04,0.95,0.84, T.PLANK, LIT);  /* respaldo */
   /* espejo en la pared del fondo, con marco */
-  caja(b,-0.50,1.16,A-P-0.02, 0.50,1.98,A-P+0.01, T.GOLD, LIT);
-  caja(b,-0.43,1.23,A-P-0.045, 0.43,1.91,A-P-0.02, T.TINT, LIT);
+  caja(b,-0.34,1.30,A-P-0.02, 0.34,1.94,A-P+0.01, T.GOLD, LIT);
+  caja(b,-0.28,1.36,A-P-0.045, 0.28,1.88,A-P-0.02, T.TINT, LIT);
   /* panel de botones junto a la puerta (lado izquierdo al entrar) */
   caja(b,-0.80,0.95,-A+0.005, -0.46,1.66,-A+0.05, T.CONC, LIT);
   for(var k=0;k<CFG.pisos;k++){
@@ -534,7 +550,7 @@ function bucle(){
 /* ---------------- api pública ---------------- */
 function api(){
   return {
-    cargado:true,version:'elevador-1',
+    cargado:true,version:'elevador-2',
     pisos:CFG.pisos,
     irA:function(k){return pedir(k);},
     llamar:function(k){return pedir(k);},
