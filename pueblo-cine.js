@@ -81,13 +81,25 @@ function pelicula(){
   window.__peliLista=true;
  }catch(e){}
 }
-var ultimoAviso=0,ultimoSpawn=0;
+var ultimoAviso=0,ultimoSpawn=0,ultimoBots=0;
+function apartarBots(){
+ try{
+  var W=w();if(!W||!W.bots||!W.bots.length)return;
+  var sp=[80,220];try{if(window.MUNDOS&&MUNDOS.spawn&&MUNDOS.spawn.pueblo)sp=MUNDOS.spawn.pueblo}catch(e){}
+  for(var i=0;i<W.bots.length;i++){var b=W.bots[i];if(!b||typeof b.x!=='number')continue;
+   var d=Math.hypot(b.x-sp[0],b.z-sp[1]);
+   if(d<18){var lado=(i%2)?-1:1;b.x=sp[0]+lado*16;b.z=sp[1]-14;b.tx=b.x;b.tz=b.z;b.yaw=0;
+    if(b.g){b.g.position.set(b.x,b.y,b.z);b.g.rotation.y=0}}
+  }
+ }catch(e){}
+}
 function tick(){
  try{
   var W=w();if(!W||!W.me)return;
   if(W.WORLD!=='pueblo')return;
   if(!construido){construido=construir();if(construido)setTimeout(hacerFila,1200);return}
   pelicula();
+  if(performance.now()-ultimoBots>2000){ultimoBots=performance.now();apartarBots()}
   if(performance.now()-ultimoSpawn>3000){ultimoSpawn=performance.now();hacerFila()}
   for(var i=0;i<fila.length;i++){var m=fila[i];if(!m.__fila)continue;
    m.x=m.__fila[0];m.z=m.__fila[2];m.y=m.__fila[1];m.vy=0;m.yaw=Math.PI;m.ground=1;
