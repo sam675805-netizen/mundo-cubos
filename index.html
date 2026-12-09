@@ -1468,6 +1468,9 @@ function purgeGhosts(){
  }
 }
 function removeStruct(e,remote){
+ // nunca quitar una construcción con un jugador adentro: primero sale, luego se quita
+ if(!remote){let inside=false;try{for(const [id,pp] of peers){if(pp&&pp.x>e.x0-1&&pp.x<e.x0+e.w+1&&pp.z>e.z0-1&&pp.z<e.z0+e.d+1){inside=true;break}}}catch(err){}
+  if(inside){showTip('Hay un jugador dentro de '+e.name+': no se quita');return}}
  const bx0=e.x0-2,bx1=e.x0+e.w+1,bz0=e.z0-2,bz1=e.z0+e.d+3;
  for(let x=bx0;x<=bx1;x++)for(let z=bz0;z<=bz1;z++)for(let y=e.hb;y<SY;y++){if(inb(x,y,z)&&world[idx(x,y,z)]!==0)setBlock(x,y,z,0)}
  for(const [k] of [...edMap]){const q=k.split(',').map(Number);if(q[0]>=bx0&&q[0]<=bx1&&q[2]>=bz0&&q[2]<=bz1&&q[1]>=e.hb){edMap.delete(k);if(!remote)pub(PFX+'/b/'+q[0]+'/'+q[1]+'/'+q[2],'',true)}}
