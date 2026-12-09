@@ -67,7 +67,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 <canvas id="mm" width="100" height="100" style="position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 204px);z-index:6;border:3px solid #fff8;border-radius:6px;background:#0008;image-rendering:pixelated"></canvas>
 <div id="wpHud" style="position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 40px);z-index:5;background:#000a;color:#fff;padding:5px 12px;border-radius:14px;font:700 14px sans-serif;display:none;pointer-events:none"><span id="wpArr" style="display:inline-block;font-size:18px;color:#ffd400">➤</span> <span id="wpTxt"></span></div>
 <div id="mapov" style="position:fixed;inset:0;z-index:9;background:#000c;display:none;align-items:center;justify-content:center"><div style="background:#c6c6c6;border:4px solid #373737;padding:10px;border-radius:6px;width:min(94vw,360px);max-height:94vh;overflow:auto;color:#222;font:600 14px sans-serif"><canvas id="mapBig" width="320" height="320" style="width:100%;image-rendering:pixelated;border:3px solid #373737;background:#123;display:block"></canvas><div style="display:flex;gap:6px;margin-top:8px"><button id="mapMark" style="flex:1;padding:12px;font:800 15px sans-serif;border:0;border-radius:6px;background:#2d7a2d;color:#fff;touch-action:manipulation">Marcar aquí</button><button id="mapOff" style="padding:12px;font:800 15px sans-serif;border:0;border-radius:6px;background:#7a4d2d;color:#fff;touch-action:manipulation">Quitar guía</button><button id="mapClose" style="padding:12px;font:800 15px sans-serif;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation">Cerrar</button></div><div style="margin:6px 0 2px;font-size:12px">Toca el mapa para marcar un punto. Toca un lugar para que la flecha te guíe.</div><div id="mapList"></div></div></div>
-<div id="nm" style="position:fixed;inset:0;z-index:20;background:linear-gradient(#5aa0e0,#2a6a30);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-family:sans-serif;color:#fff"><div style="font-size:34px;font-weight:900;text-shadow:0 3px #000a">Mundo Cubos</div><div style="font-size:16px;font-weight:700">¿Cómo te llamas? (vacío = nombre automático)</div><input id="nmIn" maxlength="14" autocomplete="off" style="width:min(80vw,300px);padding:14px;font-size:20px;border:4px solid #373737;border-radius:6px;text-align:center;background:#fff;color:#222"><button id="nmGo" style="width:min(80vw,300px);padding:16px;font-size:22px;font-weight:900;border:4px solid #373737;border-radius:6px;background:#3a9a3a;color:#fff;touch-action:manipulation">Jugar</button></div>
+<div id="nm" style="position:fixed;inset:0;z-index:20;background:linear-gradient(#5aa0e0,#2a6a30);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-family:sans-serif;color:#fff"><div style="font-size:34px;font-weight:900;text-shadow:0 3px #000a">Mundo Cubos</div><div style="font-size:16px;font-weight:700">Elige tu mundo</div><div id="wsel" style="display:flex;flex-direction:column;gap:8px;width:min(80vw,300px)"></div><div style="font-size:16px;font-weight:700">¿Cómo te llamas? (vacío = nombre automático)</div><input id="nmIn" maxlength="14" autocomplete="off" style="width:min(80vw,300px);padding:14px;font-size:20px;border:4px solid #373737;border-radius:6px;text-align:center;background:#fff;color:#222"><button id="nmGo" style="width:min(80vw,300px);padding:16px;font-size:22px;font-weight:900;border:4px solid #373737;border-radius:6px;background:#3a9a3a;color:#fff;touch-action:manipulation">Jugar</button></div>
 <div id="chest" style="position:fixed;inset:0;z-index:9;background:#000b;display:none;align-items:center;justify-content:center"><div class="box" style="background:#c6c6c6;border:4px solid #373737;padding:14px;border-radius:6px;width:min(92vw,420px);color:#222"><h3 style="margin:0 0 10px;font-size:16px">Cofre (toca para sacar)</h3><div id="chgrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px"></div><button id="chput" style="margin-top:12px;width:100%;padding:12px;font-size:16px;font-weight:800;border:0;border-radius:6px;background:#2d7a2d;color:#fff;touch-action:manipulation">Guardar bloque en mano</button><button id="chclose" style="margin-top:8px;width:100%;padding:12px;font-size:16px;font-weight:800;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation">Cerrar</button></div></div>
 <div id="inv"><div class="box"><h3>Bloques (se asigna a la casilla elegida)</h3><div class="grid" id="invgrid"></div><button class="close" id="invclose">Cerrar</button></div></div>
 <div id="tip"></div>
@@ -173,6 +173,9 @@ const EMIT={13:14,26:9,27:13,28:14,29:15};
 
 // ================= Mundo =================
 const SX=160,SZ=160,SY=48,CH=16,SEA=10;
+const WORLDS={principal:'Mundo principal',plano:'Mundo plano (construir)',islas:'Mundo de islas (aventura)'};
+let WORLD='principal';try{const q=new URLSearchParams(location.search).get('w');WORLD=q||localStorage.getItem('mc_world')||'principal'}catch(e){}
+if(!WORLDS[WORLD])WORLD='principal';
 const world=new Uint8Array(SX*SY*SZ);
 const idx=(x,y,z)=>(y*SZ+z)*SX+x;
 const inb=(x,y,z)=>x>=0&&x<SX&&z>=0&&z<SZ&&y>=0&&y<SY;
@@ -188,6 +191,8 @@ function genWorld(){
   let h=5+n1*15+n2*9*(0.4+n1)+n3*3+n4;
   if(n1>0.66)h+=(n1-0.66)*45;
   h=Math.max(2,Math.min(SY-8,Math.floor(h)));
+  if(WORLD==='plano')h=SEA+4;
+  else if(WORLD==='islas'){const q=vnoise(x/20+50,z/20+70);h=q>0.52?Math.floor(SEA+1+(q-0.52)*40+n3*2):Math.floor(3+n4*2+n2*2);h=Math.max(2,Math.min(SY-8,h))}
   heightMap[z*SX+x]=h;
   for(let y=0;y<=h;y++){
    let t=3;
@@ -212,6 +217,8 @@ function genWorld(){
  }
 }
 genWorld();
+var _sp=null;
+if(WORLD==='islas'){let bd=1e9;for(let z=10;z<SZ-10;z++)for(let x=10;x<SX-10;x++){if(heightMap[z*SX+x]>SEA+3&&heightMap[z*SX+x]<24){const d=Math.hypot(x-80,z-80);if(d<bd){bd=d;_sp=[x,z]}}}}
 
 // ================= Estructuras (aldea, torres, templo) =================
 const structChests=[];
@@ -273,7 +280,7 @@ function well(cx,cz,hb){
 }
 function pathTo(x,z,cx,cz){let n=0;const step=(a,b)=>{if(a<2||b<2||a>=SX-2||b>=SZ-2)return;const h=heightMap[b*SX+a];const c=world[idx(a,h,b)];if(c===1||c===2||c===6)world[idx(a,h,b)]=12;n++;if(n%6===0&&inb(a,h+1,b)&&world[idx(a,h+1,b)]===0)world[idx(a,h+1,b)]=13};
  while(x!==cx){step(x,z);x+=x<cx?1:-1}while(z!==cz){step(x,z);z+=z<cz?1:-1}}
-const wonders=[];let spawnC=[48,48];
+const wonders=[];let spawnC=_sp||[48,48];
 
 function castle(x0,z0,hb){
  flat(x0,z0,33,33,hb,2);
@@ -365,6 +372,7 @@ function wColossus(x0,z0,hb){
  Sb(x0+1,hb+1,z0+1,13);Sb(x0+13,hb+1,z0+13,13);Sb(x0+1,hb+1,z0+13,13);Sb(x0+13,hb+1,z0+1,13);
 }
 function genStructures(){
+ if(WORLD==='plano'){spawnC=[80,80];return}
  const rng=mulberry(31337);const placed=[];
  const free=(x,z,r)=>placed.every(p=>Math.hypot(p[0]-x,p[1]-z)>p[2]+r);
 
@@ -643,7 +651,7 @@ function raycast(maxd){
 }
 
 // ================= Red (MQTT publico, sin cuenta) =================
-const PFX='mundocubos-sam675805-v3';
+const PFX='mundocubos-sam675805-v3'+(WORLD==='principal'?'':'-'+WORLD);
 let client=null,connected=false,connT=0;const peers=new Map();
 function netStatus(t,ok){const s=$('status');s.textContent=t;s.style.background=ok?'#1a7f3caa':'#7f1a1aaa'}
 function pub(topic,payload,retain){if(client&&connected)client.publish(topic,payload,{qos:0,retain:!!retain})}
@@ -838,7 +846,7 @@ function updatePeers(dt){
  }
 }
 function renderList(){
- const el=$('plist');let h='<div>'+(dayK>0.4?'☀️':'🌙')+' 👥 '+(peers.size+1)+' jugando</div>';
+ const el=$('plist');let h='<div>'+(dayK>0.4?'☀️':'🌙')+' 👥 '+(peers.size+1)+' jugando · 🌍 '+WORLDS[WORLD]+'</div>';
  h+='<div style="color:hsl('+me.hue+',90%,75%)">● '+me.name+' (tú)'+(micOn?(micLevel>0.02?' 🎙️':' 🎤'):'')+'</div>';
  let n=0;for(const p of peers.values()){if(n++>=5){h+='<div>…</div>';break}const e=pcs.get(p.id);h+='<div style="color:hsl('+p.hue+',90%,75%)">● '+p.name+(e&&e.talk?' 🔊':'')+'</div>'}
  el.innerHTML=h;
@@ -1216,11 +1224,12 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 function startGame(){const v=cleanName($('nmIn').value);if($('nmIn').value.trim())me.name=v;try{localStorage.setItem('mc_name',$('nmIn').value.trim())}catch(e){}
- $('me').textContent='Eres: '+me.name;$('nm').style.display='none';resumeAudio();connect();renderList()}
+ $('me').textContent='Eres: '+me.name+' · '+WORLDS[WORLD];$('nm').style.display='none';resumeAudio();connect();renderList()}
 {let sv='';try{sv=localStorage.getItem('mc_name')||''}catch(e){}$('nmIn').value=sv;$('nmIn').placeholder=me.name}
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
+{const ws=$('wsel');for(const k in WORLDS){const b=document.createElement('button');b.id='w_'+k;b.textContent=(k===WORLD?'✔ ':'')+WORLDS[k];b.style.cssText='padding:12px;font-size:17px;font-weight:800;border:4px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(k===WORLD?'#c47a1a':'#4a6a8a');b.addEventListener('click',()=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()});ws.appendChild(b)}}
 requestAnimationFrame(frame);
-window.__w={buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
+window.__w={WORLD,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
 </script>
 </body>
