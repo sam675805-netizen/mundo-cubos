@@ -1,10 +1,10 @@
-/* Pueblo de Cubos - cine: taquilla, fila, boleto, puerta, palomitas y pelicula (v2) */
+/* Pueblo de Cubos - cine: taquilla, fila, boleto, puerta, palomitas y pelicula (v3, sala grande) */
 (function(){
 "use strict";
 var CX=80,CZ=200;
-var SALA={x0:75,x1:85,z0:183,z1:189};
+var SALA={x0:74,x1:86,z0:177,z1:189};
 var TAQ={x0:84,x1:86,z0:192,z1:193,cx:85,cz:192.5};
-var PAL={x:84,z:185,cx:84.5,cz:185.5};
+var PAL={cx:77.5,cz:183.5};
 function tip(t,hold){try{var e=document.getElementById('tip');if(!e)return;e.textContent=t;e.style.opacity=1;clearTimeout(tip.t);tip.t=setTimeout(function(){e.style.opacity=0},hold||3600)}catch(e){}}
 function tipFuerte(t){tip(t,4200);setTimeout(function(){try{var e=document.getElementById('tip');if(e&&e.textContent!==t)tip(t,3600)}catch(x){}},450)}
 function w(){return window.__w}
@@ -30,7 +30,7 @@ function construir(){
  try{W.setBlock(TAQ.x0,y+1,TAQ.z0,4);W.setBlock(TAQ.x1,y+1,TAQ.z0,4)}catch(e){}
  try{W.setBlock(TAQ.x0,y+2,TAQ.z0,4);W.setBlock(TAQ.x1,y+2,TAQ.z0,4)}catch(e){}
  try{W.setBlock(TAQ.cx,y+3,TAQ.z0,4)}catch(e){}
- for(i=PAL.x-1;i<=PAL.x+1;i++){try{W.setBlock(i,14,PAL.z,4)}catch(e){}}
+ for(i=76;i<=78;i++){try{W.setBlock(i,14,183,4)}catch(e){}}
  window.__cineListo={taquilla:[TAQ.cx,TAQ.cz],palomitas:[PAL.cx,PAL.cz],sala:[SALA.x0,SALA.z0,SALA.x1,SALA.z1]};
  return true;
 }
@@ -56,8 +56,8 @@ function pelicula(){
   var cv=document.createElement('canvas');cv.width=512;cv.height=160;
   var g2=cv.getContext('2d');
   peliTex=new THREE.CanvasTexture(cv);
-  peliMalla=new THREE.Mesh(new THREE.PlaneGeometry(9,2.9),new THREE.MeshBasicMaterial({map:peliTex,side:THREE.DoubleSide}));
-  peliMalla.position.set(CX,15.4,183.25);peliMalla.rotation.y=0;
+  peliMalla=new THREE.Mesh(new THREE.PlaneGeometry(11,3.44),new THREE.MeshBasicMaterial({map:peliTex,side:THREE.DoubleSide}));
+  peliMalla.position.set(CX,16.6,177.25);peliMalla.rotation.y=0;
   sc.add(peliMalla);
   window.__peliDibujar=function(){
    var t=Date.now()/1000,seg=Math.floor(t/4)%4;
