@@ -1,0 +1,740 @@
+/* ============================================================================
+   Mundo Cubos · módulo BLOQUES EXTRA
+   Escaleras con orientación, barandales, arenisca, mármol, oro y diamante
+   (mena + material trabajado), inventario propio y catálogo de recetas.
+
+   Se monta ENCIMA de index.html sin tocarlo: usa la superficie que el motor ya
+   publica en window.__w (TYPES, setBlock, get, world, me, refreshBar, buildInv,
+   camera, uLight, addInv, teleportTo...). Todo lo que necesita y el motor
+   todavía no expone está en INTEGRACION.md.
+
+   Uso:  <script src="bloques-extra.js"></script>  después del motor.
+         MCX.demo()   construye la vitrina de prueba
+         MCX.limpiar() borra la vitrina
+   ==========================================================================*/
+(() => {
+'use strict';
+const W = window;
+const log = (...a) => { try { console.log('[MCX]', ...a); } catch (e) {} };
+const err = (e) => { W.MCX_ERR = String((e && e.stack) || e); try { console.error('[MCX]', e); } catch (_) {} };
+
+function boot() {
+  const E = W.__w;
+  if (!E || !E.TYPES) return false;
+  if (W.MCX && W.MCX.listo) return true;
+  try { montar(E); } catch (e) { err(e); }
+  return true;
+}
+
+/* ---------------------------------------------------------------- texturas */
+const TS = 16, AC = 4;                 // atlas propio 4x4 de 16px = 64x64
+const atlas = document.createElement('canvas');
+atlas.width = atlas.height = TS * AC;
+const ax = atlas.getContext('2d');
+const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+function pintar(ti, fn, seed) {
+  const r = mulberry(seed || ti * 977 + 13), img = ax.createImageData(TS, TS);
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+    const c = fn(x, y, r), o = (y * TS + x) * 4;
+    img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2];
+    img.data[o + 3] = c.length > 3 ? c[3] : 255;
+  }
+  ax.putImageData(img, (ti % AC) * TS, Math.floor(ti / AC) * TS);
+}
+const jit = (c, r, a) => { const d = (r() - .5) * a; return [c[0] + d, c[1] + d, c[2] + d]; };
+
+const TX = { AREN: 0, ARENL: 1, ARENB: 2, MORO: 3, MDIA: 4, OROB: 5, DIAM: 6, BDIA: 7, EP_T: 8, EP_L: 9, EM_T: 10, EM_L: 11, BAR: 12 };
+
+// arenisca: piedra arenosa con capas horizontales
+pintar(TX.AREN, (x, y, r) => {
+  const capa = (y % 5 === 0) ? -18 : 0;
+  const gran = ((x * 5 + y * 11) % 17 === 0) ? 14 : 0;
+  return jit([214 + capa + gran, 197 + capa + gran, 145 + capa + gran], r, 12);
+});
+pintar(TX.ARENL, (x, y, r) => {
+  const junta = (y % 8 === 7);
+  return jit(junta ? [176, 158, 112] : [206, 189, 138], r, 12);
+});
+pintar(TX.ARENB, (x, y, r) => jit([190, 172, 122], r, 12));
+
+// mena de oro: piedra con pepitas doradas
+pintar(TX.MORO, (x, y, r) => {
+  const b = ((x >> 2) + (y >> 2)) % 2 ? 126 : 138;
+  const n = ((x * 7 + y * 5) % 23) || ((x * 3 + y * 13) % 29 === 0);
+  if (n && !(x % 5 === 0 && y % 5 === 0)) return jit([250, 205, 55], r, 18);
+  return jit([b, b, b + 3], r, 16);
+});
+// mena de diamante: piedra con cristales celestes
+pintar(TX.MDIA, (x, y, r) => {
+  const b = ((x >> 2) + (y >> 2)) % 2 ? 122 : 134;
+  const n = ((x * 11 + y * 3) % 19 === 0) || ((x * 5 + y * 17) % 31 === 0);
+  if (n) return jit([120, 235, 235], r, 22);
+  return jit([b, b, b + 4], r, 16);
+});
+// oro en bruto (pepita): trozo dorado sobre fondo oscuro transparente
+pintar(TX.OROB, (x, y, r) => {
+  const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 8));
+  if (d > 6) return [0, 0, 0, 0];
+  const luz = (x + y < 12) ? 30 : 0;
+  return jit([238 + luz, 190 + luz, 40 + luz], r, 26);
+});
+// diamante: gema celeste facetada
+pintar(TX.DIAM, (x, y, r) => {
+  const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+  if (d > 6.5) return [0, 0, 0, 0];
+  const faceta = ((x + y) % 6 < 2) ? 45 : ((x - y) % 7 < 2 ? -30 : 0);
+  return jit([110 + faceta, 225 + faceta * .6, 235 + faceta * .4], r, 18);
+});
+// bloque de diamante trabajado
+pintar(TX.BDIA, (x, y, r) => {
+  const e = x < 1 || y < 1 || x > 14 || y > 14;
+  if (e) return jit([70, 170, 180], r, 8);
+  const h = Math.abs(x - y) < 2 || (x + y > 12 && x + y < 15 && x < 8);
+  return h ? jit([215, 255, 255], r, 8) : jit([120, 226, 226], r, 10);
+});
+// escalera de piedra (arriba / lado)
+pintar(TX.EP_T, (x, y, r) => {
+  const b = ((x >> 2) + (y >> 2)) % 2 ? 132 : 144;
+  return jit([b, b, b + 2], r, 14);
+});
+pintar(TX.EP_L, (x, y, r) => {
+  const junta = (y % 8 === 7);
+  return jit(junta ? [104, 104, 108] : [148, 148, 152], r, 14);
+});
+pintar(TX.EM_T, (x, y, r) => {
+  const g = (y % 4 === 3) ? -26 : 0;
+  return jit([176 + g, 138 + g, 84 + g], r, 14);
+});
+pintar(TX.EM_L, (x, y, r) => {
+  const g = (y % 4 === 3) ? -26 : 0;
+  const veta = (x % 6 === 0) ? -14 : 0;
+  return jit([168 + g + veta, 130 + g + veta, 78 + g + veta], r, 12);
+});
+// barandal de madera: dos travesaños y poste, con huecos transparentes
+pintar(TX.BAR, (x, y, r) => {
+  const poste = x >= 6 && x <= 9;
+  const rail = (y >= 2 && y <= 4) || (y >= 9 && y <= 11);
+  if (poste && y <= 13) return jit([112, 74, 36], r, 12);
+  if (rail && (y <= 4 || x < 6 || x > 9)) return jit([150, 104, 54], r, 12);
+  return [0, 0, 0, 0];
+});
+
+const atlasTex = new THREE.CanvasTexture(atlas);
+atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.NearestFilter;
+atlasTex.generateMipmaps = false;
+
+/* ------------------------------------------------------------ definiciones */
+// id 40 en adelante: el motor tiene 0..39
+const BASE = 40;
+const D = [];   // definiciones del módulo
+function def(o) { o.id = BASE + D.length; D.push(o); return o; }
+
+const T_AREN = def({ n: 'Arenisca', hard: .8, snd: 'dirt', tex: { t: TX.AREN, s: TX.ARENL, b: TX.ARENB }, forma: 'cubo' });
+const T_MORO = def({ n: 'Mena de oro', hard: 2.2, snd: 'stone', tex: { t: TX.MORO, s: TX.MORO, b: TX.MORO }, forma: 'cubo' });
+const T_MDIA = def({ n: 'Mena de diamante', hard: 2.6, snd: 'stone', tex: { t: TX.MDIA, s: TX.MDIA, b: TX.MDIA }, forma: 'cubo' });
+const T_OROB = def({ n: 'Oro en bruto', hard: 1.0, snd: 'stone', tex: { t: TX.OROB, s: TX.OROB, b: TX.OROB }, forma: 'cubo' });
+const T_DIAM = def({ n: 'Diamante', hard: 1.0, snd: 'stone', tex: { t: TX.DIAM, s: TX.DIAM, b: TX.DIAM }, forma: 'cubo' });
+const T_BDIA = def({ n: 'Bloque de diamante', hard: 2.4, snd: 'stone', tex: { t: TX.BDIA, s: TX.BDIA, b: TX.BDIA }, forma: 'cubo' });
+const DIRS = ['norte', 'este', 'sur', 'oeste'];
+const T_EP = DIRS.map((d, i) => def({ n: 'Escalera de piedra (' + d + ')', hard: 1.6, snd: 'stone', tex: { t: TX.EP_T, s: TX.EP_L, b: TX.EP_L }, forma: 'escalera', giro: i }));
+const T_EM = DIRS.map((d, i) => def({ n: 'Escalera de madera (' + d + ')', hard: .9, snd: 'wood', tex: { t: TX.EM_T, s: TX.EM_L, b: TX.EM_L }, forma: 'escalera', giro: i }));
+const T_BAR = def({ n: 'Barandal de madera', hard: .6, snd: 'wood', tex: { t: TX.BAR, s: TX.BAR, b: TX.BAR }, forma: 'barandal' });
+
+// poste invisible: le da al barandal 2 bloques de alto de colisión para que el
+// auto-escalón del motor no permita treparlo (no se dibuja, no va al inventario)
+const ID_POSTE = BASE + D.length;
+
+const ES_TODOS = D.map(d => d.id);
+const ES = new Set(ES_TODOS);
+const BARANDALES = new Set([T_BAR.id]);
+
+/* --------------------------------------------------------------- montaje */
+let escena = null, mat = null, malla = null, geoDatos = null, ultimoScan = 0;
+let MAPA = new Map();   // "x,y,z" -> id, celdas del módulo cerca del jugador
+
+function montar(E) {
+  // 1. registrar tipos en el motor (mismo array, por referencia)
+  D.forEach(d => {
+    const t = {
+      n: d.n, hard: d.hard, snd: d.snd,
+      tiles: [-1, -1, -1, -1, -1, -1],   // el motor no dibuja: los dibuja el módulo
+      icon: -1, opaque: d.forma !== 'barandal',
+      avg: [.7, .7, .7], mcx: true, forma: d.forma, giro: d.giro
+    };
+    E.TYPES[d.id] = t;
+  });
+  E.TYPES[ID_POSTE] = {
+    n: 'Poste de barandal', hard: .6, snd: 'wood',
+    tiles: [-1, -1, -1, -1, -1, -1], icon: -1, opaque: false,
+    avg: [.7, .7, .7], mcx: true, forma: 'nada', oculto: true
+  };
+  // el motor recorre TYPES[i].tiles[4] al arrancar; ya pasó, pero por si acaso
+  E.TYPES.length = Math.max(E.TYPES.length, ID_POSTE + 1);
+
+  // 2. escena y material (misma luz del día que el motor)
+  escena = E.camera && E.camera.parent;
+  if (!escena) throw new Error('sin escena');
+  mat = new THREE.MeshBasicMaterial({ map: atlasTex, vertexColors: true, alphaTest: .5, side: THREE.FrontSide });
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uLight = E.uLight;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float bl;varying float vBl;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBl=bl;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vBl;uniform float uLight;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=uLight+(1.0-uLight)*vBl;');
+  };
+
+  // 3. truco de invisibilidad del motor: los tipos nuevos usan tiles:-1, cuyas
+  //    UV caen (con clamp) en el texel (0,0) del atlas del motor. Lo hacemos
+  //    transparente para que el motor no pinte nada y no haya doble dibujo.
+  try {
+    escena.traverse(o => {
+      const m = o.material;
+      if (!m || !m.map || !m.map.image || m.map.image.width !== 96) return;
+      const cv = m.map.image, g = cv.getContext('2d');
+      g.clearRect(0, 0, 1, 1);
+      m.map.needsUpdate = true;
+    });
+  } catch (e) { log('atlas motor', e); }
+
+  // 4. UI e iconos
+  construirUI(E);
+  engancharBarra(E);
+  engancharInventario(E);
+  // 5. refresco de la geometría propia
+  setInterval(() => construirMalla(E), 320);
+  bucleGuarda(E);
+  W.MCX = api(E);
+  W.MCX.listo = true;
+  log('montado: ' + D.length + ' bloques');
+}
+
+/* ------------------------------------------------------------- geometría */
+const FACES = [
+  { d: [1, 0, 0], s: .82, v: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]] },
+  { d: [-1, 0, 0], s: .82, v: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]] },
+  { d: [0, 1, 0], s: 1, v: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]] },
+  { d: [0, -1, 0], s: .5, v: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
+  { d: [0, 0, 1], s: .68, v: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] },
+  { d: [0, 0, -1], s: .68, v: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]] }
+];
+const UVc = [[0, 0], [1, 0], [1, 1], [0, 1]];
+
+function nuevoBuf() { return { pos: [], col: [], bl: [], uv: [], ind: [], vi: 0 }; }
+function texUV(ti) {
+  const u0 = (ti % AC) / AC + .002, v1 = 1 - Math.floor(ti / AC) / AC - .002;
+  return [u0, v1 - 1 / AC + .004, u0 + 1 / AC - .004, v1];
+}
+// caja local dentro de la celda; min/max en 0..1
+function caja(B, cx, cy, cz, mn, mx, d, testigos, omitir) {
+  const t = d.tex, blv = d._bl || 1;
+  for (let f = 0; f < 6; f++) {
+    if (omitir && omitir.indexOf(f) >= 0) continue;
+    const F = FACES[f];
+    if (testigos) {
+      const nb = testigos[f];
+      if (nb !== null && nb !== 0 && E_TYPES(nb) && E_TYPES(nb).opaque) continue;
+    }
+    const ti = f === 2 ? t.t : (f === 3 ? t.b : t.s);
+    const u = texUV(ti);
+    const q = [];
+    for (let k = 0; k < 4; k++) {
+      const v = F.v[k];
+      q.push([
+        cx + (v[0] ? mx[0] : mn[0]),
+        cy + (v[1] ? mx[1] : mn[1]),
+        cz + (v[2] ? mx[2] : mn[2])
+      ]);
+    }
+    for (let k = 0; k < 4; k++) {
+      B.pos.push(q[k][0], q[k][1], q[k][2]);
+      B.col.push(F.s, F.s, F.s); B.bl.push(blv);
+      B.uv.push(UVc[k][0] ? u[2] : u[0], UVc[k][1] ? u[1] : u[3]);
+    }
+    B.ind.push(B.vi, B.vi + 1, B.vi + 2, B.vi, B.vi + 2, B.vi + 3); B.vi += 4;
+  }
+}
+let _TYPES = null;
+const E_TYPES = t => _TYPES[t];
+
+function vecinos(E, x, y, z) {
+  const out = [];
+  for (let f = 0; f < 6; f++) out.push(E.get(x + FACES[f].d[0], y + FACES[f].d[1], z + FACES[f].d[2]));
+  return out;
+}
+function cielo(E, x, y, z) {
+  for (let yy = y + 1; yy < 48; yy++) {
+    const t = E.get(x, yy, z);
+    if (t && E_TYPES(t) && E_TYPES(t).opaque) return .35;
+  }
+  return 1;
+}
+
+function construirMalla(E) {
+  if (!escena) return;
+  _TYPES = E.TYPES;
+  const cam = E.camera, R = 22;
+  const px = Math.floor(cam.position.x), py = Math.floor(cam.position.y), pz = Math.floor(cam.position.z);
+  const B = nuevoBuf();
+  MAPA.clear();
+  for (let x = px - R; x <= px + R; x++) for (let z = pz - R; z <= pz + R; z++) for (let y = py - 14; y <= py + 14; y++) {
+    if (y < 0 || y > 47 || x < 0 || x > 319 || z < 0 || z > 319) continue;
+    const t = E.get(x, y, z);
+    if (t === ID_POSTE) {
+      if (!BARANDALES.has(E.get(x, y - 1, z))) E.setBlock(x, y, z, 0);
+      continue;
+    }
+    if (!t || !ES.has(t)) continue;
+    if (BARANDALES.has(t) && E.get(x, y + 1, z) === 0) E.setBlock(x, y + 1, z, ID_POSTE);
+    MAPA.set(x + ',' + y + ',' + z, t);
+    const d = D[t - BASE];
+    const nb = vecinos(E, x, y, z);
+    d._bl = cielo(E, x, y, z);
+    if (d.forma === 'cubo') {
+      caja(B, x, y, z, [0, 0, 0], [1, 1, 1], d, nb, null);
+    } else if (d.forma === 'escalera') {
+      // losa completa abajo + media losa arriba del lado alto (orientacion giro)
+      const g = d.giro || 0;   // 0 norte(-z) 1 este(+x) 2 sur(+z) 3 oeste(-x)
+      const mnA = [0, 0, 0], mxA = [1, .5, 1];
+      const mnB = [0, .5, 0], mxB = [1, 1, 1];
+      if (g === 0) mxB[2] = .5;
+      if (g === 1) mnB[0] = .5;
+      if (g === 2) mnB[2] = .5;
+      if (g === 3) mxB[0] = .5;
+      caja(B, x, y, z, mnA, mxA, d, [nb[0], nb[1], nb[2], nb[3], nb[4], nb[5]], null);
+      caja(B, x, y, z, mnB, mxB, d, [nb[0], nb[1], nb[2], null, nb[4], nb[5]], [3]);
+    } else if (d.forma === 'barandal') {
+      const blv = d._bl;
+      // poste central
+      caja(B, x, y, z, [.4, 0, .4], [.6, 1.05, .6], d, null, null);
+      // travesaños hacia cada lado conectado
+      const conecta = (nx, ny, nz) => {
+        const t2 = E.get(nx, ny, nz);
+        if (!t2) return false;
+        if (BARANDALES.has(t2)) return true;
+        const tt = E_TYPES(t2);
+        return !!(tt && tt.opaque);
+      };
+      const rails = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+      for (const r of rails) {
+        if (!conecta(x + r[0], y, z + r[2])) continue;
+        for (const hh of [.36, .78]) {
+          let mn = [.4, hh, .4], mx = [.6, hh + .12, .6];
+          if (r[0] === 1) { mn[0] = .5; mx[0] = 1; }
+          if (r[0] === -1) { mn[0] = 0; mx[0] = .5; }
+          if (r[2] === 1) { mn[2] = .5; mx[2] = 1; }
+          if (r[2] === -1) { mn[2] = 0; mx[2] = .5; }
+          caja(B, x, y, z, mn, mx, d, null, null);
+        }
+      }
+      // remate del poste
+      caja(B, x, y, z, [.35, 1.05, .35], [.65, 1.12, .65], d, null, null);
+    }
+  }
+  if (malla) { escena.remove(malla); malla.geometry.dispose(); malla = null; }
+  if (!B.vi) return;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(B.col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2));
+  g.setAttribute('bl', new THREE.Float32BufferAttribute(B.bl, 1));
+  g.setIndex(B.ind); g.computeBoundingSphere();
+  malla = new THREE.Mesh(g, mat);
+  malla.frustumCulled = false;
+  escena.add(malla);
+}
+
+/* ------------------------------------------------------------ iconos y UI */
+function icono(id, px) {
+  const d = D[id - BASE], c = document.createElement('canvas');
+  c.width = c.height = px || 16; const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const ti = d.tex.t;
+  const draw = (t, dx, dy, w, h) => g.drawImage(atlas, (t % AC) * TS, Math.floor(t / AC) * TS, TS, TS, dx, dy, w, h);
+  if (d.forma === 'barandal') {
+    // barandal: poste + dos travesaños sobre fondo de madera
+    g.fillStyle = '#8a5a28'; g.fillRect(1, 1, 14, 14);
+    g.fillStyle = '#b07a3a'; g.fillRect(1, 3, 14, 3); g.fillRect(1, 10, 14, 3);
+    g.fillStyle = '#6a4420'; g.fillRect(6, 1, 4, 14);
+    g.strokeStyle = 'rgba(0,0,0,.45)'; g.strokeRect(.5, .5, 15, 15);
+    return c;
+  }
+  if (d.forma === 'escalera') {
+    // vista isométrica simple del peldaño
+    g.fillStyle = '#0000'; g.clearRect(0, 0, 16, 16);
+    g.fillStyle = '#8a8a90'; g.fillRect(1, 9, 14, 6);
+    g.fillStyle = '#a8a8ae'; g.fillRect(1, 3, 8, 6);
+    g.fillStyle = '#6f6f76'; g.fillRect(1, 14, 14, 2);
+    g.fillStyle = '#c0c0c6'; g.fillRect(1, 3, 8, 1);
+    g.strokeStyle = 'rgba(0,0,0,.5)'; g.strokeRect(.5, 2.5, 8, 12.5); g.strokeRect(.5, 8.5, 14, 6.5);
+    return c;
+  }
+  draw(ti, 0, 0, 16, 16);
+  return c;
+}
+
+function construirUI(E) {
+  const st = document.createElement('style');
+  st.textContent = '#mcxBtn{position:fixed;left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 96px);width:48px;height:48px;border-radius:50%;border:3px solid #fff8;background:#0007;color:#fff;font-size:22px;z-index:7;display:flex;align-items:center;justify-content:center;padding:0;touch-action:manipulation}' +
+    '#mcxP{position:fixed;inset:0;z-index:11;background:#000b;display:none;align-items:center;justify-content:center;touch-action:manipulation}' +
+    '#mcxP .bx{background:#c6c6c6;border:4px solid #373737;border-radius:6px;width:min(94vw,400px);max-height:88vh;overflow:auto;padding:12px;color:#222;font:700 14px system-ui,sans-serif}' +
+    '#mcxP h3{margin:0 0 8px;font-size:16px}#mcxP .tb{display:flex;gap:6px;margin-bottom:10px}#mcxP .tb button{flex:1;padding:9px;font:800 13px system-ui;border:3px solid #373737;border-radius:6px;background:#4a6a8a;color:#fff;touch-action:manipulation}' +
+    '#mcxP .tb button.on{background:#c47a1a}#mcxP .gr{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}' +
+    '#mcxP .gr button{aspect-ratio:1;border:3px solid #6b6b6b;background:#8b8b8b;padding:2px;position:relative;touch-action:manipulation}' +
+    '#mcxP .gr canvas{width:100%;height:100%;image-rendering:pixelated;display:block}' +
+    '#mcxP .gr .lb{position:absolute;left:0;right:0;bottom:0;font:800 8px/9px system-ui;color:#fff;text-shadow:1px 1px 0 #000;background:#0007;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '#mcxP .rc{display:flex;align-items:center;gap:8px;border:2px solid #8a8a8a;background:#dedede;border-radius:6px;padding:6px;margin-bottom:6px}' +
+    '#mcxP .rc .in{display:flex;gap:3px;align-items:center}#mcxP .rc canvas{width:26px;height:26px;image-rendering:pixelated;border:2px solid #777;background:#999}' +
+    '#mcxP .rc .nm{flex:1;font:800 12px system-ui;line-height:1.2}#mcxP .rc .go{padding:8px 10px;font:800 12px system-ui;border:0;border-radius:5px;background:#2d7a2d;color:#fff;touch-action:manipulation}' +
+    '#mcxP .rc .go:disabled{background:#888}#mcxP .gi{display:flex;gap:4px}#mcxP .gi button{width:26px;height:26px;padding:0;font:800 11px system-ui;border:2px solid #373737;border-radius:4px;background:#b9b9b9;color:#222}' +
+    '#mcxP .gi button.on{background:#c47a1a;color:#fff}' +
+    '#mcxP .cl{margin-top:10px;width:100%;padding:13px;font:800 16px system-ui;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation}';
+  document.head.appendChild(st);
+
+  const b = document.createElement('button');
+  b.id = 'mcxBtn'; b.textContent = '🧱'; b.setAttribute('aria-label', 'Bloques y recetas');
+  document.body.appendChild(b);
+
+  const p = document.createElement('div'); p.id = 'mcxP';
+  p.innerHTML = '<div class="bx"><h3>Bloques nuevos</h3><div class="tb"><button data-t="b" class="on">Bloques</button><button data-t="r">Recetas</button></div><div id="mcxBody"></div><button class="cl" id="mcxClose">Cerrar</button></div>';
+  document.body.appendChild(p);
+  const body = p.querySelector('#mcxBody');
+  let tab = 'b';
+
+  const pintarTab = () => {
+    body.innerHTML = '';
+    if (tab === 'b') {
+      const g = document.createElement('div'); g.className = 'gr';
+      D.forEach(d => {
+        const bt = document.createElement('button');
+        bt.appendChild(icono(d.id, 16));
+        const l = document.createElement('div'); l.className = 'lb'; l.textContent = d.n.replace(' de madera', '').replace(' de piedra', '');
+        bt.appendChild(l);
+        bt.title = d.n;
+        bt.addEventListener('click', () => {
+          E.me.hot[E.me.slot] = d.id; E.me.dur[E.me.slot] = 0;
+          if (E.me.inv[d.id] === undefined) E.me.inv[d.id] = E.me.mode === 'creative' ? 999 : 0;
+          try { E.refreshBar(); } catch (_) {}
+          p.style.display = 'none';
+          aviso(E, 'En la mano: ' + d.n);
+        });
+        g.appendChild(bt);
+      });
+      body.appendChild(g);
+      const nota = document.createElement('div');
+      nota.style.cssText = 'margin-top:8px;font:700 11px system-ui;color:#444;line-height:1.3';
+      nota.textContent = 'Toca un bloque para ponerlo en la mano y luego toca el mundo. En supervivencia necesitas tenerlo: fabrícalo en Recetas.';
+      body.appendChild(nota);
+    } else {
+      RECETAS.forEach(r => {
+        const fila = document.createElement('div'); fila.className = 'rc';
+        const inx = document.createElement('div'); inx.className = 'in';
+        r.ing.forEach((q, i) => {
+          inx.appendChild(iconoDe(E, q.t, 26));
+          if (i < r.ing.length - 1) { const s = document.createElement('span'); s.textContent = '+'; s.style.font = '800 11px system-ui'; inx.appendChild(s); }
+        });
+        const nm = document.createElement('div'); nm.className = 'nm';
+        nm.textContent = r.nombre;
+        const sub = document.createElement('div');
+        sub.style.cssText = 'font:700 10px system-ui;color:#444';
+        sub.textContent = r.ing.map(q => q.n + '×' + q.c).join(' + ') + ' → ' + r.out.n + '×' + r.out.c;
+        nm.appendChild(sub);
+        if (r.variantes) {
+          const gi = document.createElement('div'); gi.className = 'gi';
+          r.variantes.forEach((v, i) => {
+            const vb = document.createElement('button'); vb.textContent = 'NESO'[i];
+            if (i === r.varSel) vb.className = 'on';
+            vb.addEventListener('click', () => { r.varSel = i; pintarTab(); });
+            gi.appendChild(vb);
+          });
+          nm.appendChild(gi);
+        }
+        const go = document.createElement('button'); go.className = 'go'; go.textContent = 'Fabricar';
+        const puede = alcanza(E, r);
+        go.disabled = !puede && E.me.mode !== 'creative';
+        go.addEventListener('click', () => {
+          const res = fabricar(E, r);
+          aviso(E, res);
+          pintarTab();
+        });
+        fila.appendChild(inx); fila.appendChild(nm); fila.appendChild(go);
+        body.appendChild(fila);
+      });
+      const nota = document.createElement('div');
+      nota.style.cssText = 'margin-top:6px;font:700 11px system-ui;color:#444;line-height:1.3';
+      nota.textContent = 'Las menas se funden (mena → material) y los materiales se juntan en bloques trabajados. Las escaleras salen en la orientación elegida (Norte, Este, Sur, Oeste).';
+      body.appendChild(nota);
+    }
+  };
+  p.querySelectorAll('.tb button').forEach(bt => bt.addEventListener('click', () => {
+    tab = bt.dataset.t;
+    p.querySelectorAll('.tb button').forEach(o => o.classList.toggle('on', o === bt));
+    pintarTab();
+  }));
+  p.querySelector('#mcxClose').addEventListener('click', () => { p.style.display = 'none'; });
+  p.addEventListener('click', e => { if (e.target === p) p.style.display = 'none'; });
+  b.addEventListener('click', () => {
+    try { E.brk.holding = false; } catch (_) {}
+    pintarTab(); p.style.display = 'flex';
+  });
+  W.MCX_PANEL = { abrir: (t) => { if (t) { tab = t; p.querySelectorAll('.tb button').forEach(o => o.classList.toggle('on', o.dataset.t === t)); } pintarTab(); p.style.display = 'flex'; }, cerrar: () => { p.style.display = 'none'; } };
+}
+
+function iconoDe(E, t, px) {
+  if (ES.has(t)) return icono(t, px);
+  const c = document.createElement('canvas'); c.width = c.height = px || 26; const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const tt = E.TYPES[t];
+  const ti = tt && tt.icon >= 0 ? tt.icon : 3;
+  // copiamos del atlas del motor si se puede
+  try {
+    let src = null;
+    E.camera.parent.traverse(o => { if (!src && o.material && o.material.map && o.material.map.image && o.material.map.image.width === 96) src = o.material.map.image; });
+    if (src) { g.drawImage(src, (ti % 6) * 16, Math.floor(ti / 6) * 16, 16, 16, 0, 0, c.width, c.height); return c; }
+  } catch (_) {}
+  g.fillStyle = '#888'; g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+function aviso(E, t) {
+  try {
+    const tip = document.getElementById('tip');
+    if (tip) { tip.textContent = t; tip.style.opacity = 1; clearTimeout(aviso.t); aviso.t = setTimeout(() => { tip.style.opacity = 0; }, 2600); }
+  } catch (_) {}
+}
+
+/* ------------------------------------------------------------- recetas */
+function T(E, id) { return E.TYPES[id] ? E.TYPES[id].n : '?'; }
+function mk(E, ing, out) {
+  return {
+    ing: ing.map(q => ({ t: q[0], c: q[1], n: T(E, q[0]) })),
+    out: { t: out[0], c: out[1], n: T(E, out[0]) },
+    nombre: ''
+  };
+}
+let RECETAS = [];
+function armarRecetas(E) {
+  const r = [];
+  const add = (nombre, ing, out, variantes) => {
+    const o = mk(E, ing, out); o.nombre = nombre; o.varSel = 0;
+    if (variantes) { o.variantes = variantes; o.baseOut = out[0]; }
+    r.push(o); return o;
+  };
+  add('Arenisca', [[6, 4]], [T_AREN.id, 1]);                    // 4 arena -> arenisca
+  add('Mármol', [[3, 4]], [20, 1]);                             // 4 piedra -> mármol (bloque del motor)
+  add('Fundir mena de oro', [[T_MORO.id, 1]], [T_OROB.id, 1]);
+  add('Fundir mena de diamante', [[T_MDIA.id, 1]], [T_DIAM.id, 1]);
+  add('Bloque de oro', [[T_OROB.id, 4]], [24, 1]);               // 4 oro en bruto -> Oro del motor
+  add('Bloque de diamante', [[T_DIAM.id, 4]], [T_BDIA.id, 1]);
+  add('Escaleras de piedra', [[12, 6]], [T_EP[0].id, 4], T_EP.map(x => x.id));
+  add('Escaleras de madera', [[11, 6]], [T_EM[0].id, 4], T_EM.map(x => x.id));
+  add('Barandales de madera', [[11, 6]], [T_BAR.id, 4]);
+  RECETAS = r;
+}
+function alcanza(E, r) {
+  return r.ing.every(q => (E.me.inv[q.t] || 0) >= q.c);
+}
+function fabricar(E, r) {
+  const creative = E.me.mode === 'creative';
+  if (!creative && !alcanza(E, r)) return 'Faltan materiales';
+  if (!creative) r.ing.forEach(q => { E.me.inv[q.t] = (E.me.inv[q.t] || 0) - q.c; });
+  const outId = r.variantes ? r.variantes[r.varSel || 0] : r.out.t;
+  if (!creative) E.addInv(outId, r.out.c);
+  else if (E.me.inv[outId] === undefined) E.me.inv[outId] = 999;
+  try { E.refreshBar(); E.buildInv(); } catch (_) {}
+  return 'Fabricado: ' + E.TYPES[outId].n + ' ×' + r.out.c;
+}
+
+/* --------------------------------------------- enganches de la interfaz */
+function engancharBarra(E) {
+  const bar = document.getElementById('bar');
+  if (!bar) return;
+  const pinta = () => {
+    [...bar.children].forEach((bt, i) => {
+      const t = E.me.hot[i];
+      if (!ES.has(t)) return;
+      if (bt.dataset.mcx === String(t) && bt.querySelector('canvas.mcxi')) return;
+      bt.innerHTML = '';
+      const c = icono(t, 16); c.className = 'mcxi';
+      c.style.width = '100%'; c.style.height = '100%'; c.style.imageRendering = 'pixelated';
+      bt.appendChild(c);
+      bt.dataset.mcx = String(t);
+      if (E.me.mode !== 'creative') {
+        const n = E.me.inv[t] || 0;
+        const d = document.createElement('div');
+        d.textContent = n;
+        d.style.cssText = 'position:absolute;right:3px;bottom:1px;font:800 12px sans-serif;color:#fff;text-shadow:1px 1px 0 #000';
+        bt.style.position = 'relative'; bt.appendChild(d);
+        bt.style.opacity = n ? 1 : .45;
+      }
+    });
+  };
+  new MutationObserver(pinta).observe(bar, { childList: true, subtree: true });
+  pinta();
+  setInterval(pinta, 800);
+}
+
+function engancharInventario(E) {
+  const grid = document.getElementById('invgrid');
+  if (!grid) return;
+  const pinta = () => {
+    if (grid.querySelector('#mcxInvHead')) return;
+    const h = document.createElement('div');
+    h.id = 'mcxInvHead';
+    h.textContent = 'Bloques nuevos';
+    h.style.cssText = 'grid-column:1/-1;font:800 12px system-ui;color:#333;margin-top:4px';
+    grid.appendChild(h);
+    D.forEach(d => {
+      const bt = document.createElement('button');
+      bt.appendChild(icono(d.id, 16));
+      const l = document.createElement('div');
+      l.textContent = d.n.replace(' de madera', '').replace(' de piedra', '');
+      l.style.cssText = 'font:800 9px/10px sans-serif;color:#fff;text-shadow:1px 1px 0 #000;position:absolute;left:1px;right:1px;bottom:1px;text-align:center;background:#0006;overflow:hidden;white-space:nowrap;text-overflow:ellipsis';
+      bt.style.position = 'relative'; bt.appendChild(l);
+      bt.addEventListener('click', () => {
+        E.me.hot[E.me.slot] = d.id; E.me.dur[E.me.slot] = 0;
+        try { E.refreshBar(); } catch (_) {}
+        document.getElementById('inv').style.display = 'none';
+      });
+      grid.appendChild(bt);
+    });
+  };
+  new MutationObserver(() => { pinta(); }).observe(grid, { childList: true });
+  pinta();
+}
+
+/* ------------------------------------------------------------ demo/taller */
+function demo(E, cx, cz) {
+  const x0 = Math.floor(cx === undefined ? E.me.x + 3 : cx);
+  const z0 = Math.floor(cz === undefined ? E.me.z - 4 : cz);
+  const y0 = Math.floor(E.me.y);
+  const S = (x, y, z, t) => E.setBlock(x, y, z, t);
+  // plataforma de piedra
+  for (let x = x0; x < x0 + 11; x++) for (let z = z0; z < z0 + 9; z++) S(x, y0 - 1, z, 3);
+  // escalera de piedra que sube hacia el norte (4 peldaños)
+  for (let i = 0; i < 4; i++) S(x0 + 1, y0 + i, z0 + 6 - i, T_EP[0].id);
+  for (let x = x0; x <= x0 + 2; x++) S(x, y0 + 4, z0 + 2, 3);
+  // escalera de madera hacia el este
+  for (let i = 0; i < 4; i++) S(x0 + 5 + i, y0 + i, z0 + 1, T_EM[1].id);
+  // borde con barandales (borde sur de la plataforma alta)
+  for (let x = x0; x <= x0 + 2; x++) S(x, y0 + 4, z0 + 5, T_BAR.id);
+  S(x0 + 3, y0 + 4, z0 + 5, T_BAR.id);
+  // vitrina de bloques nuevos
+  const fila = [T_AREN.id, T_MORO.id, T_MDIA.id, T_OROB.id, T_DIAM.id, T_BDIA.id];
+  fila.forEach((t, i) => S(x0 + 5 + (i % 3) * 2, y0, z0 + 3 + Math.floor(i / 3) * 2, t));
+  S(x0 + 5, y0 + 1, z0 + 3, 20);   // mármol del motor
+  S(x0 + 7, y0 + 1, z0 + 3, 24);   // oro trabajado del motor
+  aviso(E, 'Vitrina lista: escaleras, barandal y bloques nuevos');
+}
+function limpiar(E, cx, cz) {
+  // borra los bloques del módulo cerca del jugador
+  const R = 26, px = Math.floor(cx === undefined ? E.me.x : cx), pz = Math.floor(cz === undefined ? E.me.z : cz);
+  let n = 0;
+  for (let x = px - R; x <= px + R; x++) for (let z = pz - R; z <= pz + R; z++) for (let y = 0; y < 48; y++) {
+    const t = E.get(x, y, z);
+    if (t && ES.has(t)) { E.setBlock(x, y, z, 0); n++; }
+  }
+  aviso(E, 'Quitados ' + n + ' bloques del módulo');
+  return n;
+}
+// minas: siembra menas y arenisca bajo tierra (una vez)
+function sembrar(E) {
+  const rnd = mulberry(20261209);
+  let puestas = 0;
+  const pon = (x, y, z, t) => {
+    const cur = E.get(x, y, z);
+    if (cur !== 3 && cur !== 2) return;
+    E.setBlock(x, y, z, t); puestas++;
+  };
+  for (let v = 0; v < 160; v++) {           // vetas de mena de oro
+    const x = 4 + Math.floor(rnd() * 312), z = 4 + Math.floor(rnd() * 312), y = 3 + Math.floor(rnd() * 16);
+    const n = 2 + Math.floor(rnd() * 4);
+    for (let i = 0; i < n; i++) pon(x + Math.floor(rnd() * 3) - 1, y + Math.floor(rnd() * 2), z + Math.floor(rnd() * 3) - 1, T_MORO.id);
+  }
+  for (let v = 0; v < 70; v++) {            // vetas de mena de diamante (hondo)
+    const x = 4 + Math.floor(rnd() * 312), z = 4 + Math.floor(rnd() * 312), y = 2 + Math.floor(rnd() * 8);
+    const n = 1 + Math.floor(rnd() * 3);
+    for (let i = 0; i < n; i++) pon(x + Math.floor(rnd() * 3) - 1, y + Math.floor(rnd() * 2), z + Math.floor(rnd() * 3) - 1, T_MDIA.id);
+  }
+  for (let v = 0; v < 120; v++) {           // bolsas de arenisca
+    const x = 4 + Math.floor(rnd() * 312), z = 4 + Math.floor(rnd() * 312), y = 3 + Math.floor(rnd() * 14);
+    const n = 3 + Math.floor(rnd() * 5);
+    for (let i = 0; i < n; i++) pon(x + Math.floor(rnd() * 3) - 1, y + Math.floor(rnd() * 3) - 1, z + Math.floor(rnd() * 3) - 1, T_AREN.id);
+  }
+  return puestas;
+}
+
+
+/* ------------------------------------------- guardia del barandal
+   El motor sube solo cualquier bloque de 1 de alto (auto-escalón), así que un
+   barandal de 1 cubo se podría pisar y luego caer. Esta guardia devuelve al
+   jugador a la última posición segura si queda parado sobre un barandal:
+   el barandal se comporta como una valla que no se puede trepar. */
+let _seguro = null;
+function guardia(E) {
+  const m = E.me;
+  if (!m || m.dead || m.fly || m.swim) { _seguro = null; return; }
+  const bajo = E.get(Math.floor(m.x), Math.floor(m.y - 0.02), Math.floor(m.z));
+  if (BARANDALES.has(bajo)) {
+    if (_seguro) { m.x = _seguro.x; m.z = _seguro.z; m.y = _seguro.y; m.vx = 0; m.vz = 0; m.vy = 0; m.ground = true; }
+    return;
+  }
+  if (m.ground) _seguro = { x: m.x, y: m.y, z: m.z };
+}
+function bucleGuarda(E) { const f = () => { try { guardia(E); } catch (_) {} requestAnimationFrame(f); }; requestAnimationFrame(f); }
+
+/* ------------------------------------------- escena de prueba (vitrina) */
+function vitrina(E) {
+  const g = E.get, S = (x, y, z, t) => E.setBlock(x, y, z, t);
+  E.teleportTo(240, 240);
+  const x0 = 236, z0 = 226, y0 = Math.floor(E.me.y);
+  for (let x = x0 - 6; x <= x0 + 36; x++) for (let z = z0 - 6; z <= z0 + 24; z++) {
+    for (let y = y0; y < y0 + 16; y++) if (g(x, y, z)) S(x, y, z, 0);
+    S(x, y0 - 1, z, 3);
+  }
+  // A · vitrina de bloques nuevos (2 grupos de 4)
+  const fila = [T_AREN.id, T_MORO.id, T_MDIA.id, T_OROB.id, T_DIAM.id, T_BDIA.id, 20, 24];
+  [2, 3, 4, 5, 8, 9, 10, 11].forEach((dx, i) => S(x0 + dx, y0, z0 + 2, fila[i]));
+  // B · escalera de piedra (3 de ancho) + plataforma con barandales al borde
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) S(x0 + 18 + k, y0 + i, z0 + 11 - i, T_EP[0].id);
+  for (let x = x0 + 18; x <= x0 + 20; x++) for (let z = z0 + 5; z <= z0 + 7; z++) S(x, y0 + 4, z, 3);
+  for (let x = x0 + 18; x <= x0 + 20; x++) S(x, y0 + 5, z0 + 5, T_BAR.id);
+  // C · las 4 orientaciones, piedra y madera
+  [T_EP[0].id, T_EP[1].id, T_EP[2].id, T_EP[3].id].forEach((t, i) => S(x0 + 2 + i, y0, z0 + 18, t));
+  [T_EM[0].id, T_EM[1].id, T_EM[2].id, T_EM[3].id].forEach((t, i) => S(x0 + 2 + i, y0, z0 + 20, t));
+  // D · escalera de madera (3 de ancho) que sube al este
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) S(x0 + 30 + i, y0 + i, z0 + 10 + k, T_EM[1].id);
+  return { x0: x0, y0: y0, z0: z0 };
+}
+
+/* --------------------------------------------------------------- API */
+function api(E) {
+  armarRecetas(E);
+  return {
+    tipos: D.map(d => ({ id: d.id, n: d.n, forma: d.forma })),
+    recetas: () => RECETAS.map(r => ({ nombre: r.nombre, ing: r.ing, out: r.out })),
+    inventario: () => E.me.inv,
+    dar: (t, n) => { E.addInv(t, n || 1); try { E.buildInv(); } catch (_) {} },
+    darTodo: () => { ES_TODOS.forEach(t => { if (E.me.inv[t] === undefined) E.me.inv[t] = 64; }); try { E.refreshBar(); E.buildInv(); } catch (_) {} },
+    demo: () => demo(E),
+    escena: () => vitrina(E),
+    limpiar: () => limpiar(E),
+    sembrar: () => sembrar(E),
+    panel: (t) => W.MCX_PANEL.abrir(t),
+    ponerEnMano: (t) => { E.me.hot[E.me.slot] = t; try { E.refreshBar(); } catch (_) {} },
+    celdas: () => MAPA.size,
+    recetasRaw: () => RECETAS,
+    fabricar: (i) => fabricar(E, RECETAS[i]),
+    E: E
+  };
+}
+
+/* --------------------------------------------------------------- arranque */
+if (!boot()) {
+  let n = 0;
+  const t = setInterval(() => {
+    if (boot() || ++n > 600) clearInterval(t);
+  }, 100);
+}
+})();
