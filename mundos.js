@@ -465,7 +465,7 @@ M.ponerLetreros=function(){
    var mh=new THREE.Mesh(new THREE.PlaneGeometry(ancho,ancho*0.1875),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));
    mh.position.set(px,py,pz);mh.rotation.y=rot;sc.add(mh);return mh};
   window.__letreros=[];
-  if(mk('CINE',80,16.95,190.08,0,7))window.__letreros.push('CINE');
+  if(mk('CINE',80,17.6,190.08,0,7))window.__letreros.push('CINE');
   if(mk('RESTAURANTE',89.92,15.6,200,-1.5708,6))window.__letreros.push('RESTAURANTE');
   if(mk('TIENDA',70.08,15.6,200,1.5708,5))window.__letreros.push('TIENDA');
   return true}catch(e){return false}};
@@ -520,7 +520,7 @@ M.gen.pueblo=function(ctx){
   var bx=[cx-10,cx+8,cx-5,cx+6][i2],bz=[cz+6,cz+6,cz-10,cz+8][i2],h=i2>1;
   for(var k=0;k<3;k++){if(!h){P(bx+k,by,bz,B.TABLON);P(bx+k,by+1,bz-1,B.TABLON)}else{P(bx,by,bz+k,B.TABLON);P(bx-1,by+1,bz+k,B.TABLON)}}
  }
- var faroles=[[-15,-15],[15,-15],[-15,15],[15,15],[-15,0],[15,0],[0,-15],[0,15]];
+ var faroles=[[-15,-15],[15,-15],[-15,15],[15,15],[-15,0],[15,0],[-6,-15],[0,15]];
  for(i2=0;i2<faroles.length;i2++){var fx=cx+faroles[i2][0],fz=cz+faroles[i2][1];
   P(fx,by,fz,B.PIEDRA);P(fx,by+1,fz,B.PIEDRA);P(fx,by+2,fz,B.PIEDRA);P(fx,by+3,fz,B.LUZ)}
  var arbs=[[-12,-12],[12,-12],[-12,12],[12,12],[-12,4],[12,4]];
