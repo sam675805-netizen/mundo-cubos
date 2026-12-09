@@ -528,7 +528,7 @@ M.gen.pueblo=function(ctx){
  var faroles=[[-15,-15],[15,-15],[-15,15],[15,15],[-15,0],[15,0],[-10,-15],[0,15]];
  for(i2=0;i2<faroles.length;i2++){var fx=cx+faroles[i2][0],fz=cz+faroles[i2][1];
   P(fx,by,fz,B.PIEDRA);P(fx,by+1,fz,B.PIEDRA);P(fx,by+2,fz,B.PIEDRA);P(fx,by+3,fz,B.LUZ)}
- var arbs=[[-12,-12],[12,-12],[-16,22],[12,12],[-16,-14],[12,4]];
+ var arbs=[[-12,-12],[12,-12],[16,22],[12,12],[-16,-14],[12,4]];
  for(i2=0;i2<arbs.length;i2++){var ax=cx+arbs[i2][0],az=cz+arbs[i2][1];
   for(y=by;y<by+4;y++)P(ax,y,az,B.TRONCO);
   box(ax-2,by+4,az-2,ax+2,by+4,az+2,B.HOJAS);box(ax-1,by+5,az-1,ax+1,by+5,az+1,B.HOJAS);P(ax,by+6,az,B.HOJAS)}
