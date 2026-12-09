@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <script src="portadas.js?v=1"></script>
+<script>window.addEventListener("error",function(e){try{var d=document.getElementById("__err");if(!d){d=document.createElement("div");d.id="__err";d.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#7a1f1f;color:#fff;font:700 12px system-ui;padding:8px;white-space:pre-wrap;max-height:40%;overflow:auto";document.body.appendChild(d)}d.textContent="Error: "+(e.message||"")+" @ "+((e.filename||"").split("/").pop())+":"+(e.lineno||"");}catch(_){}});</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#79b8ff">
@@ -2759,7 +2760,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=204;
+const VER=205;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2801,9 +2802,9 @@ function startGame(){
  wait()}
 {let sv='';try{sv=localStorage.getItem('mc_name')||''}catch(e){}$('nmIn').value=sv;$('nmIn').placeholder=me.name}
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
-{const ws=$('wsel');
+{const ws=$('wsel');try{
  const LUGAR={principal:'Bosque, castillo y aldea',plano:'Construir libre',islas:'Aventura entre islas',desierto:'Dunas, oasis y aldea',nieve:'Nieve, hielo y osos',flotantes:'Islas en el cielo',pueblo:'Plaza, cine, restaurante y tienda'};
- const portada=(k)=>{
+ const portada=(k)=>{try{
   const cv=document.createElement('canvas');cv.width=320;cv.height=150;const g=cv.getContext('2d');
   const ci=(window.MUNDOS&&MUNDOS.cielo&&MUNDOS.cielo[k])||null,no=(window.MUNDOS&&MUNDOS.noche&&MUNDOS.noche[k])||null;
   const hexi=(v,d)=>'#'+('000000'+((v||d)>>>0).toString(16)).slice(-6);
@@ -2825,12 +2826,12 @@ $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydow
    g.fillStyle='#8a8a8a';g.fillRect(150,96,26,30)}
   if(window.PORTADAS&&window.PORTADAS[k])return window.PORTADAS[k];
    try{const g2=localStorage.getItem('mc_cover_'+k);if(g2&&g2.length>800)return g2}catch(e){}
-  return cv.toDataURL('image/jpeg',0.72)};
+  return cv.toDataURL('image/jpeg',0.72)}catch(e){return 'data:image/gif;base64,R0lGODlhAQABAIAAADpkMwAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=='}};
  const entrar=(k)=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()};
  const tarjeta=(k,alto,ancho)=>{
   const b=document.createElement('button');b.id='w_'+k;
   b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;touch-action:manipulation;background:#222;height:'+alto+'px;width:'+ancho+';text-align:left';
-  const im=document.createElement('img');im.src=portada(k);im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';b.appendChild(im);
+  const im=document.createElement('img');im.addEventListener('error',function(){im.style.background='#4a7a3f';im.removeAttribute('src')});im.src=portada(k);im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';b.appendChild(im);
   const cap=document.createElement('div');cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';
   cap.textContent=(k===WORLD?'\u2714 ':'')+WORLDS[k];
   const sub=document.createElement('div');sub.style.cssText='font:600 11px system-ui;opacity:.92;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';sub.textContent=LUGAR[k]||'Mundo';
@@ -2847,7 +2848,7 @@ $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydow
  ws.appendChild(rr);
  const gr2=document.createElement('div');gr2.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
  for(const k in WORLDS){if(k===WORLD||REC.indexOf(k)>=0)continue;gr2.appendChild(tarjeta(k,96,'100%'))}
- ws.appendChild(gr2)}
+ ws.appendChild(gr2)}catch(err){try{ws.innerHTML='';const m=document.createElement('div');m.style.cssText='color:#fff;background:#7a1f1f;padding:10px;border-radius:10px;font:700 13px system-ui;margin:8px 0;white-space:pre-wrap';m.textContent='Error al dibujar el menu: '+((err&&err.message)||err);ws.appendChild(m);for(const k in WORLDS){const b=document.createElement('button');b.textContent=WORLDS[k];b.style.cssText='display:block;width:100%;margin:6px 0;padding:14px;border-radius:10px;border:3px solid #373737;background:#2a5d24;color:#fff;font:800 15px system-ui';b.addEventListener('click',function(){entrar(k)});ws.appendChild(b)}}catch(e2){}}
 requestAnimationFrame(frame);
 // ================= Elevador (v126) =================
 const LIFTS=[];
@@ -2997,7 +2998,7 @@ window.__w={botTrace:()=>bots.map(b=>({n:b.name,pers:b.pers||null,job:b.job?b.jo
 })();
 </script>
 <script src="bloques-extra.js?v=2"></script>
-<script src="elevador.js?v=1"></script>
+<script src="elevador.js?v=2"></script>
 <script src="golpeBots.js?v=2"></script>
 <script>
 /* barra de vida sobre la cabeza de cada bot y de cada jugador (solo lee vida y posiciones) */
