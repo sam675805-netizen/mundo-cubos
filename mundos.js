@@ -457,17 +457,22 @@ M.ponerLetreros=function(){
   var sc=(window.__w&&window.__w.mobs&&window.__w.mobs[0]&&window.__w.mobs[0].g&&window.__w.mobs[0].g.parent)||(window.__w&&window.__w.camera&&window.__w.camera.parent)||null;
   if(!sc)return false;
   if(window.__letreros&&window.__letreros.length)return true;
-  var mk=function(txt,px,py,pz,rot,ancho){
-   var cv=document.createElement('canvas');cv.width=1024;cv.height=192;
-   var g=cv.getContext('2d');g.fillStyle='#141414';g.fillRect(0,0,1024,192);
-   g.strokeStyle='#f2c14e';g.lineWidth=12;g.strokeRect(10,10,1004,172);
-   g.fillStyle='#f2c14e';g.font='bold 96px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,512,104);
-   var mh=new THREE.Mesh(new THREE.PlaneGeometry(ancho,ancho*0.1875),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));
+  // Letreros grandes: arriba en el borde del techo, ancho de fachada, letras de 2+ bloques, fondo oscuro y letras claras
+  var mk=function(txt,px,py,pz,rot,ancho,alto){
+   var cv=document.createElement('canvas');cv.width=1024;cv.height=256;
+   var g=cv.getContext('2d');g.fillStyle='#101010';g.fillRect(0,0,1024,256);
+   g.strokeStyle='#f2c14e';g.lineWidth=14;g.strokeRect(8,8,1008,240);
+   g.textAlign='center';g.textBaseline='middle';g.fillStyle='#ffe07a';
+   var fs=168;g.font='bold '+fs+'px system-ui,sans-serif';
+   var wpx=g.measureText(txt).width;if(wpx>950){fs=Math.floor(fs*950/wpx);g.font='bold '+fs+'px system-ui,sans-serif'}
+   g.fillText(txt,512,138);
+   var hh=alto||ancho*0.24;
+   var mh=new THREE.Mesh(new THREE.PlaneGeometry(ancho,hh),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));
    mh.position.set(px,py,pz);mh.rotation.y=rot;sc.add(mh);return mh};
   window.__letreros=[];
-  if(mk('CINE',80,18.2,190.08,0,7))window.__letreros.push('CINE');
-  if(mk('RESTAURANTE',54.08,18.4,208,1.5708,9))window.__letreros.push('RESTAURANTE');
-  if(mk('TIENDA',70.08,15.6,200,1.5708,5))window.__letreros.push('TIENDA');
+  if(mk('CINE',80,20.7,190.08,0,15,3.6))window.__letreros.push('CINE');
+  if(mk('RESTAURANTE',54.08,21.6,208,1.5708,16,3.8))window.__letreros.push('RESTAURANTE');
+  if(mk('TIENDA',70.08,18.4,200,1.5708,8,3.4))window.__letreros.push('TIENDA');
   return true}catch(e){return false}};
 
 M.init=function(){
