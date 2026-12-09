@@ -544,6 +544,49 @@ function updateSky(dt){
  return k;
 }
 
+
+// ================= Clima =================
+let WX_OVR=null,wxW=null,wxStorm=0,flash=0,thT=8,thPend=-1,rainSnd=0;
+const WXN=['auto','clear','rain','storm'];
+function wxSlot(){const sl=Math.floor(Date.now()/240000);let h=(sl*2654435761)>>>0;h=((h^(h>>>13))*1274126177)>>>0;const r=(h%1000)/1000;return r<0.5?'clear':r<0.82?'rain':'storm'}
+function wxType(){return WX_OVR||wxSlot()}
+const RN=900,rainGeo=new THREE.BufferGeometry(),rainPos=new Float32Array(RN*6),rainOff=new Float32Array(RN*3);
+{const r=mulberry(5);for(let i=0;i<RN;i++){rainOff[i*3]=r()*28-14;rainOff[i*3+1]=r()*18;rainOff[i*3+2]=r()*28-14}}
+rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));
+const rainMat=new THREE.LineBasicMaterial({color:0xb4c8ff,transparent:true,opacity:0.55,fog:false,depthWrite:false});
+const rainL=new THREE.LineSegments(rainGeo,rainMat);rainL.frustumCulled=false;rainL.visible=false;scene.add(rainL);
+const grayC=new THREE.Color(0x6b7380),darkC=new THREE.Color(0x2b3039);
+let rainT=0;
+function weatherTick(dt,k){
+ const t=wxType();const tg=t==='clear'?0:1;const ts=t==='storm'?1:0;
+ if(wxW===null){wxW=tg;wxStorm=ts}
+ wxW+=(tg-wxW)*Math.min(1,dt*0.25);wxStorm+=(ts-wxStorm)*Math.min(1,dt*0.25);
+ const w=wxW,st=wxStorm;
+ if(w>0.02){
+  const gc=grayC.clone().lerp(darkC,st*0.7).multiplyScalar(0.35+0.65*k);
+  skyCol.lerp(gc,Math.min(1,w*0.85));scene.fog.color.copy(skyCol);
+  scene.fog.near=40-w*30;scene.fog.far=115-w*50-st*15;
+  light=Math.max(0.35,light*(1-0.3*w-0.15*st));
+  cloudMat.color.lerp(gc,w*0.8);cloudMat.opacity=0.88+0.1*w;
+ }else{scene.fog.near=40;scene.fog.far=115;cloudMat.opacity=0.88}
+ if(st>0.5){thT-=dt;if(thT<=0){thT=7+Math.random()*14;flash=1;thPend=0.5+Math.random()*1.2}}
+ if(thPend>=0){thPend-=dt;if(thPend<0){noise(110,.7,1.8,.4,'lowpass',.5);noise(300,.6,1.0,.2,'lowpass',.4)}}
+ if(flash>0){flash=Math.max(0,flash-dt*3.5);skyCol.lerp(new THREE.Color(0xe8eeff),flash*0.8);scene.fog.color.copy(skyCol);light=Math.min(1,light+flash*0.6)}
+ uLight.value=light;
+ rainL.visible=w>0.15;
+ if(rainL.visible){
+  rainT+=dt;const cp=camera.position;const sp=st>0.5?30:22;const dens=Math.floor(RN*Math.min(1,w*(0.6+0.4*st)));
+  for(let i=0;i<RN;i++){const o=i*3,p=i*6;
+   if(i>=dens){for(let j=0;j<6;j++)rainPos[p+j]=0;continue}
+   const y=((rainOff[o+1]-rainT*sp)%18+18)%18;
+   const x=cp.x+rainOff[o]+(st>0.5?y*0.08:0),z=cp.z+rainOff[o+2],yy=cp.y-6+y;
+   rainPos[p]=x;rainPos[p+1]=yy;rainPos[p+2]=z;rainPos[p+3]=x+(st>0.5?0.1:0.03);rainPos[p+4]=yy-0.9;rainPos[p+5]=z}
+  rainGeo.attributes.position.needsUpdate=true;
+  rainSnd-=dt;if(rainSnd<=0){rainSnd=0.18;noise(5000,.4,.22,0.035*w,'highpass')}
+ }
+}
+function setWeather(v){WX_OVR=(v==='auto'||!v)?null:v;refreshSet();showTip('Clima: '+({auto:'automático',clear:'despejado',rain:'lluvia',storm:'tormenta'}[v||'auto']))}
+
 // ================= Audio =================
 let actxA=null,noiseBuf=null;
 function audio(){if(actxA)return actxA;try{actxA=new (window.AudioContext||window.webkitAudioContext)();
@@ -1184,10 +1227,10 @@ function buildStruct(name,cx,cz,remote,hbIn){
 const bSet=document.createElement('button');bSet.className='pbtn';bSet.id='bSet';bSet.textContent='⚙';bSet.setAttribute('aria-label','Ajustes');
 bSet.style.cssText='position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 366px);width:48px;height:48px;font-size:22px;z-index:6;display:flex';document.body.appendChild(bSet);
 const smenu=document.createElement('div');smenu.style.cssText='position:fixed;inset:0;z-index:9;background:#000b;display:none;align-items:center;justify-content:center';
-smenu.innerHTML='<div style="background:#c6c6c6;border:4px solid #373737;padding:14px;border-radius:6px;width:min(92vw,380px);color:#222;font:700 15px sans-serif"><div style="font-size:18px;margin-bottom:6px">Modo de juego</div><div id="smMode" style="display:flex;gap:8px"></div><div style="font-size:12px;margin:4px 0 10px;color:#444" id="smModeD"></div><div style="font-size:18px;margin-bottom:6px">Dificultad del mundo</div><div id="smDiff" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div><div style="font-size:12px;margin:4px 0 10px;color:#444">La dificultad vale para todos los jugadores de este mundo.</div><button id="smClose" style="width:100%;padding:14px;font:800 17px sans-serif;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation">Cerrar</button></div>';
+smenu.innerHTML='<div style="background:#c6c6c6;border:4px solid #373737;padding:14px;border-radius:6px;width:min(92vw,380px);color:#222;font:700 15px sans-serif"><div style="font-size:18px;margin-bottom:6px">Modo de juego</div><div id="smMode" style="display:flex;gap:8px"></div><div style="font-size:12px;margin:4px 0 10px;color:#444" id="smModeD"></div><div style="font-size:18px;margin-bottom:6px">Dificultad del mundo</div><div id="smDiff" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div><div style="font-size:12px;margin:4px 0 10px;color:#444">La dificultad vale para todos los jugadores de este mundo.</div><div style="font-size:18px;margin-bottom:6px">Clima (solo para ti)</div><div id="smWx" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"></div><button id="smClose" style="width:100%;padding:14px;font:800 17px sans-serif;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation">Cerrar</button></div>';
 document.body.appendChild(smenu);
 function refreshSet(){const sb=(el,txt,on,fn)=>{const b=document.createElement('button');b.textContent=txt;b.style.cssText='flex:1;padding:12px;font:800 15px sans-serif;border:3px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(on?'#c47a1a':'#4a6a8a');b.addEventListener('click',fn);el.appendChild(b)};
- const m=smenu.querySelector('#smMode'),d=smenu.querySelector('#smDiff');m.innerHTML='';d.innerHTML='';
+ const m=smenu.querySelector('#smMode'),d=smenu.querySelector('#smDiff'),wx=smenu.querySelector('#smWx');m.innerHTML='';d.innerHTML='';wx.innerHTML='';[['auto','Automático'],['clear','Despejado'],['rain','Lluvia'],['storm','Tormenta']].forEach(([v,n])=>sb(wx,n,(WX_OVR||'auto')===v,()=>setWeather(v)));
  sb(m,'Supervivencia',me.mode!=='creative',()=>setMode('survival'));sb(m,'Creativo',me.mode==='creative',()=>setMode('creative'));
  smenu.querySelector('#smModeD').textContent=me.mode==='creative'?'Creativo: no recibes daño, rompes bloques al instante y puedes volar (🕊).':'Supervivencia: recibes daño y puedes morir.';
  DIFFN.forEach((n,i)=>sb(d,n,DIFF===i,()=>{DIFF=i;pub(PFX+'/d',String(i),true);refreshSet();showTip('Dificultad: '+n)}))}
@@ -1316,7 +1359,7 @@ function frame(t){
  const dt=Math.min(0.05,(t-last)/1000);last=t;
  physics(dt);setCam(t);updatePeers(dt);updateParts(dt);
  let n=0;for(const ci of dirty){buildChunk(ci);dirty.delete(ci);if(++n>=4)break}
- const k=updateSky(dt);dayK=k;
+ const k=updateSky(dt);weatherTick(dt,k);dayK=k;
  updateHealth(dt);mobsTick(dt,k);updateFlow(dt);mapTick(dt);updateVoice(dt);
  updateBreaking(dt);
  const h=raycast(6);if(h){selBox.visible=true;selBox.position.set(h.x+.5,h.y+.5,h.z+.5)}else selBox.visible=false;
@@ -1385,8 +1428,8 @@ function startGame(){const v=cleanName($('nmIn').value);if($('nmIn').value.trim(
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
 {const ws=$('wsel');for(const k in WORLDS){const b=document.createElement('button');b.id='w_'+k;b.textContent=(k===WORLD?'✔ ':'')+WORLDS[k];b.style.cssText='padding:12px;font-size:17px;font-weight:800;border:4px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(k===WORLD?'#c47a1a':'#4a6a8a');b.addEventListener('click',()=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()});ws.appendChild(b)}}
 requestAnimationFrame(frame);
-window.__w={get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
+window.__w={setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
 </script>
 </body>
-          </html>
+ </html>
