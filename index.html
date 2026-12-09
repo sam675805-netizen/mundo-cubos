@@ -2758,7 +2758,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=196;
+const VER=197;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2800,7 +2800,50 @@ function startGame(){
  wait()}
 {let sv='';try{sv=localStorage.getItem('mc_name')||''}catch(e){}$('nmIn').value=sv;$('nmIn').placeholder=me.name}
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
-{const ws=$('wsel');for(const k in WORLDS){const b=document.createElement('button');b.id='w_'+k;b.textContent=(k===WORLD?'✔ ':'')+WORLDS[k];b.style.cssText='padding:12px;font-size:17px;font-weight:800;border:4px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(k===WORLD?'#c47a1a':'#4a6a8a');b.addEventListener('click',()=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()});ws.appendChild(b)}}
+{const ws=$('wsel');
+ const LUGAR={principal:'Bosque, castillo y aldea',plano:'Construir libre',islas:'Aventura entre islas',desierto:'Dunas, oasis y aldea',nieve:'Nieve, hielo y osos',flotantes:'Islas en el cielo',pueblo:'Plaza, cine, restaurante y tienda'};
+ const portada=(k)=>{
+  const cv=document.createElement('canvas');cv.width=320;cv.height=150;const g=cv.getContext('2d');
+  const ci=(window.MUNDOS&&MUNDOS.cielo&&MUNDOS.cielo[k])||null,no=(window.MUNDOS&&MUNDOS.noche&&MUNDOS.noche[k])||null;
+  const hexi=(v,d)=>'#'+('000000'+((v||d)>>>0).toString(16)).slice(-6);
+  const gr=g.createLinearGradient(0,0,0,150);gr.addColorStop(0,hexi(ci,0x9ec9e8));gr.addColorStop(1,hexi(no,0x2a5a3a));
+  g.fillStyle=gr;g.fillRect(0,0,320,150);
+  g.fillStyle='#ffffff22';for(let i=0;i<5;i++){g.beginPath();g.ellipse(40+i*62,26+(i%2)*12,26,9,0,0,6.3);g.fill()}
+  if(k==='desierto'){g.fillStyle='#e2c88e';g.fillRect(0,86,320,64);g.fillStyle='#d3b273';for(let i=0;i<4;i++){g.beginPath();g.ellipse(50+i*80,120,60,18,0,0,6.3);g.fill()}}
+  else if(k==='nieve'){g.fillStyle='#eef6ff';g.fillRect(0,86,320,64);g.fillStyle='#cfe2f0';for(let i=0;i<4;i++){g.beginPath();g.ellipse(60+i*80,118,54,16,0,0,6.3);g.fill()}}
+  else if(k==='islas'||k==='flotantes'){g.fillStyle='#2f6fa8';g.fillRect(0,86,320,64);g.fillStyle='#5aa04a';for(let i=0;i<5;i++){g.beginPath();g.ellipse(30+i*68,104+(i%2)*16,30,12,0,0,6.3);g.fill()}}
+  else if(k==='pueblo'){g.fillStyle='#6cb84f';g.fillRect(0,86,320,64);
+   g.fillStyle='#9a9a9a';g.fillRect(96,92,128,52);
+   g.fillStyle='#2f7fd0';g.fillRect(148,110,24,16);
+   g.fillStyle='#b5793a';g.fillRect(100,94,34,20);g.fillRect(186,94,34,20);g.fillRect(140,88,40,14);
+   g.fillStyle='#4a7f4a';g.fillRect(0,132,320,18)}
+  else if(k==='plano'){g.fillStyle='#7fd36a';g.fillRect(0,86,320,64);g.strokeStyle='#ffffff33';g.lineWidth=1;
+   for(let i=0;i<9;i++){g.beginPath();g.moveTo(i*40,86);g.lineTo(i*40,150);g.stroke()}
+   for(let j=0;j<4;j++){g.beginPath();g.moveTo(0,86+j*20);g.lineTo(320,86+j*20);g.stroke()}}
+  else{g.fillStyle='#4f9a44';g.fillRect(0,86,320,64);g.fillStyle='#3d7a35';for(let i=0;i<6;i++){g.beginPath();g.arc(30+i*52,100+(i%3)*14,11,0,6.3);g.fill()}
+   g.fillStyle='#8a8a8a';g.fillRect(150,96,26,30)}
+  return cv.toDataURL('image/jpeg',0.72)};
+ const entrar=(k)=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()};
+ const tarjeta=(k,alto,ancho)=>{
+  const b=document.createElement('button');b.id='w_'+k;
+  b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;touch-action:manipulation;background:#222;height:'+alto+'px;width:'+ancho+';text-align:left';
+  const im=document.createElement('img');im.src=portada(k);im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';b.appendChild(im);
+  const cap=document.createElement('div');cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';
+  cap.textContent=(k===WORLD?'\u2714 ':'')+WORLDS[k];
+  const sub=document.createElement('div');sub.style.cssText='font:600 11px system-ui;opacity:.9;margin-top:2px';sub.textContent=LUGAR[k]||'Mundo';
+  cap.appendChild(sub);b.appendChild(cap);
+  b.addEventListener('click',()=>entrar(k));
+  return b};
+ ws.style.cssText='display:flex;flex-direction:column;gap:10px;width:100%;max-width:520px;margin:0 auto';
+ const dest=document.createElement('div');dest.style.cssText='width:100%';dest.appendChild(tarjeta(WORLD,140,'100%'));ws.appendChild(dest);
+ const gr2=document.createElement('div');gr2.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
+ for(const k in WORLDS){if(k===WORLD)continue;gr2.appendChild(tarjeta(k,96,'100%'))}
+ ws.appendChild(gr2);
+ const tt=document.createElement('div');tt.textContent='Lanzado recientemente';tt.style.cssText='font:800 14px system-ui;color:#fff;margin-top:6px';
+ ws.appendChild(tt);
+ const rr=document.createElement('div');rr.style.cssText='display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;width:100%';
+ ['pueblo','principal','plano'].forEach(k=>{if(!WORLDS[k])return;const c=tarjeta(k,80,'150px');c.style.flex='0 0 150px';rr.appendChild(c)});
+ ws.appendChild(rr)}
 requestAnimationFrame(frame);
 // ================= Elevador (v126) =================
 const LIFTS=[];
