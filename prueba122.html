@@ -1764,7 +1764,7 @@ function mTower(x0,z0,hb){const w=11;flat(x0,z0,w,w,hb,2);
  for(let y=4;y<=H;y+=4)fillBox(x0+2,hb+y,z0+2,x0+8,hb+y,z0+8,21);
  // escalera interior (v103): vuelos alternados, este y oeste, 3 escalones + hueco en el piso de arriba
  for(let k=0;k<H/4-1;k++){const sx=(k%2===0)?x0+8:x0+2,y0=hb+4*k;for(let j=1;j<=3;j++){const zz=z0+8-j;for(let y=y0+1;y<=y0+j;y++)Sb(sx,y,zz,21)}fillBox(sx,y0+4,z0+5,sx,y0+4,z0+7,0)}
- // muebles en cada piso (v121): una sala amueblada por piso, sin tapar la escalera ni las ventanas
+ // muebles en cada piso (v122): una sala amueblada por piso, sin tapar la escalera ni las ventanas
  for(let k=0;k<H/4-1;k++){const y0=hb+4*k,sx=(k%2===0)?x0+8:x0+2;
   try{furnishTowerFloor(x0+2,z0+2,y0)}catch(e){}}
  for(let y=1;y<=H;y+=4)Sb(x0+5,hb+y,z0+5,29);
