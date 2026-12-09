@@ -129,7 +129,7 @@ function camaras(){
    lienzoCam=document.createElement('canvas');lienzoCam.width=640;lienzoCam.height=200;
    renPeli=new THREE.WebGLRenderer({canvas:lienzoCam,antialias:false});
    renPeli.setSize(640,200,false);
-   camPeli=new THREE.PerspectiveCamera(40,3.2,0.1,320);
+   camPeli=new THREE.PerspectiveCamera(16,3.2,0.1,320);
    texCam=new THREE.CanvasTexture(lienzoCam);
    m.material.map=texCam;m.material.needsUpdate=true;
    modoPeli='camara';
