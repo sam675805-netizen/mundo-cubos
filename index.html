@@ -1677,8 +1677,9 @@ function refreshSet(){const sb=(el,txt,on,fn)=>{const b=document.createElement('
   for(const n of names){const q=permOf(n);const row=document.createElement('div');row.style.cssText='border:2px solid #8a8a8a;border-radius:6px;padding:6px;background:#dedede';
    const lb=document.createElement('div');lb.textContent=n+(n===me.name?' (tú)':'');lb.style.cssText='font:800 13px sans-serif;color:#222;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis';row.appendChild(lb);
    const bb=document.createElement('div');bb.style.cssText='display:flex;gap:6px';
-   const mk=(txt,on,fn)=>{const bt=document.createElement('button');bt.textContent=txt;bt.style.cssText='flex:1;padding:8px;font:800 12px sans-serif;border:2px solid #373737;border-radius:5px;color:#fff;background:'+(on?'#2f8f4a':'#a33b3b');bt.addEventListener('click',fn);bb.appendChild(bt)};
-   mk('Romper: '+(q.r===false?'bloqueado':'permitido'),q.r!==false,()=>setPerm(n,'r',q.r===false));mk('Poner: '+(q.p===false?'bloqueado':'permitido'),q.p!==false,()=>setPerm(n,'p',q.p===false));
+   const mk=(txt,on,fn)=>{const bt=document.createElement('button');bt.textContent=txt;bt.style.cssText='flex:1;padding:8px;font:800 12px sans-serif;border:2px solid #373737;border-radius:5px;color:#fff;background:'+(NOBREAK?'#6b6b6b':(on?'#2f8f4a':'#a33b3b'));bt.addEventListener('click',fn);bb.appendChild(bt)};
+   const eR=NOBREAK?false:(q.r!==false),eP=NOBREAK?false:(q.p!==false);
+   mk('Romper: '+(eR?'permitido':'bloqueado'),eR,()=>setPerm(n,'r',q.r===false));mk('Poner: '+(eP?'permitido':'bloqueado'),eP,()=>setPerm(n,'p',q.p===false));
    row.appendChild(bb);pm.appendChild(row)}}
 [['auto','Automático'],['clear','Despejado'],['rain','Lluvia'],['storm','Tormenta'],['snow','Nieve'],['blizzard','Ventisca']].forEach(([v,n])=>sb(wx,n,(WX_OVR||'auto')===v,()=>setWeather(v)));
  sb(m,'Supervivencia',me.mode!=='creative',()=>setMode('survival'));sb(m,'Creativo',me.mode==='creative',()=>setMode('creative'));
