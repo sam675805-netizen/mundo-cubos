@@ -635,6 +635,17 @@ const FN=1400,flakeGeo=new THREE.BufferGeometry(),flakePos=new Float32Array(FN*3
 flakeGeo.setAttribute('position',new THREE.BufferAttribute(flakePos,3));
 const flakes=new THREE.Points(flakeGeo,new THREE.PointsMaterial({color:0xffffff,size:3.2,sizeAttenuation:false,transparent:true,opacity:0.9,fog:false,depthWrite:false}));flakes.frustumCulled=false;flakes.visible=false;scene.add(flakes);
 let rainT=0;const roofC=new Map();let roofT=0;
+const boltGeo=new THREE.BufferGeometry();const boltPos=new Float32Array(12*6);
+boltGeo.setAttribute('position',new THREE.BufferAttribute(boltPos,3));
+const boltL=new THREE.LineSegments(boltGeo,new THREE.LineBasicMaterial({color:0xf4f8ff,transparent:true,opacity:0.95,fog:false,depthWrite:false}));
+boltL.frustumCulled=false;boltL.visible=false;scene.add(boltL);let boltT=0;
+function strikeBolt(){
+ const cp=camera.position;const bx=Math.floor(cp.x+(Math.random()*30-15)),bz=Math.floor(cp.z+(Math.random()*30-15));
+ const gy=Math.max(2,roofY(bx,bz)||2);const top=Math.max(gy+20,SY-6);let x=bx+0.5,z=bz+0.5,y=top;
+ for(let i=0;i<12;i++){const ny=top-(top-gy)*(i+1)/12;const nx=x+(Math.random()*2-1)*1.2,nz=z+(Math.random()*2-1)*1.2;
+  boltPos[i*6]=x;boltPos[i*6+1]=y;boltPos[i*6+2]=z;boltPos[i*6+3]=nx;boltPos[i*6+4]=ny;boltPos[i*6+5]=nz;x=nx;y=ny;z=nz}
+ boltGeo.attributes.position.needsUpdate=true;boltL.visible=true;boltT=0.3}
+
 function roofY(x,z){const k=x*1000+z;let v=roofC.get(k);if(v!==undefined)return v;v=0;if(x>=0&&z>=0&&x<SX&&z<SZ){for(let y=SY-1;y>=0;y--){const t=get(x,y,z);if(t&&t!==WATER){v=y+1;break}}}roofC.set(k,v);return v}
 
 // charcos y nieve acumulada
@@ -749,7 +760,8 @@ function weatherTick(dt,k){
   light=Math.max(0.35,light*(1-0.3*w-0.15*st));
   cloudMat.color.lerp(gc,w*0.8);cloudMat.opacity=0.88+0.1*w;
  }else{scene.fog.near=40;scene.fog.far=115;cloudMat.opacity=0.88}
- if(t==='storm'&&st>0.5){thT-=dt;if(thT<=0){thT=5+Math.random()*10;flash=1;thPend=0.3+Math.random()*2.7}}
+ if(t==='storm'&&st>0.5){thT-=dt;if(thT<=0){thT=5+Math.random()*10;flash=1;thPend=0.3+Math.random()*2.7;strikeBolt()}}
+ if(boltT>0){boltT-=dt;if(boltT<=0)boltL.visible=false}
  if(thPend>=0){thPend-=dt;if(thPend<0){noise(70,.5,3.5,.55,'lowpass',.6);noise(160,.5,2.5,.3,'lowpass',.5);noise(1800,.8,.3,.12,'bandpass',.4)}}
  if(flash>0){flash=Math.max(0,flash-dt*3.5);skyCol.lerp(new THREE.Color(0xe8eeff),flash*0.8);scene.fog.color.copy(skyCol);light=Math.min(1,light+flash*0.6)}
  uLight.value=light;
@@ -2077,7 +2089,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=113;
+const VER=114;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2121,7 +2133,7 @@ function startGame(){
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
 {const ws=$('wsel');for(const k in WORLDS){const b=document.createElement('button');b.id='w_'+k;b.textContent=(k===WORLD?'✔ ':'')+WORLDS[k];b.style.cssText='padding:12px;font-size:17px;font-weight:800;border:4px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(k===WORLD?'#c47a1a':'#4a6a8a');b.addEventListener('click',()=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()});ws.appendChild(b)}}
 requestAnimationFrame(frame);
-window.__w={get wxDbg(){return {flash:+flash.toFixed(2),thT:+thT.toFixed(1),thPend:+thPend.toFixed(2),light:+light.toFixed(2),sky:skyCol.getHexString(),rg:rainG?+rainG.gain.value.toFixed(3):-1,type:wxType(),w:+wxW.toFixed(2),st:+wxStorm.toFixed(2)}},setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,removeTestBuilds,settleWater,cleanStrayWater,SW,drainTick,bots,spawnBots,get NOBREAK(){return NOBREAK},setNoBreak,puedeRomper,puedePoner,setPerm,PERM,get testLog(){return TESTLOG},structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
+window.__w={strikeBolt:(t)=>{strikeBolt();if(t)boltT=t},get wxDbg(){return {flash:+flash.toFixed(2),thT:+thT.toFixed(1),thPend:+thPend.toFixed(2),light:+light.toFixed(2),sky:skyCol.getHexString(),rg:rainG?+rainG.gain.value.toFixed(3):-1,type:wxType(),w:+wxW.toFixed(2),st:+wxStorm.toFixed(2)}},setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,removeTestBuilds,settleWater,cleanStrayWater,SW,drainTick,bots,spawnBots,get NOBREAK(){return NOBREAK},setNoBreak,puedeRomper,puedePoner,setPerm,PERM,get testLog(){return TESTLOG},structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
 </script>
 </body>
