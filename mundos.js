@@ -512,7 +512,7 @@ M.gen.pueblo=function(ctx){
  function box(x0,y0,z0,x1,y1,z1,t){for(y=y0;y<=y1;y++)for(x=x0;x<=x1;x++)for(z=z0;z<=z1;z++)P(x,y,z,t)}
  function walls(x0,z0,x1,z1,y0,y1,t){for(y=y0;y<=y1;y++){for(x=x0;x<=x1;x++){P(x,y,z0,t);P(x,y,z1,t)}for(z=z0;z<=z1;z++){P(x0,y,z,t);P(x1,y,z,t)}}}
  function piso(x0,z0,x1,z1,t){for(x=x0;x<=x1;x++)for(z=z0;z<=z1;z++)F(x,z,t)}
- piso(cx-18,cz-18,cx+18,cz+22,B.ADOQUIN);
+ piso(cx-18,cz-18,cx+18,cz+26,B.ADOQUIN);
  walls(cx-3,cz-3,cx+3,cz+3,by,by+1,B.PIEDRA);
  box(cx-2,by,cz-2,cx+2,by,cz+2,B.AGUA);
  box(cx,by+1,cz,cx,by+2,cz,B.PIEDRA);S(cx,by+3,cz,B.AGUA);
@@ -549,7 +549,7 @@ M.gen.pueblo=function(ctx){
  for(y=by;y<=by+1;y++)for(z=cz-1;z<=cz;z++)S(t1x,y,z,B.AIRE);
  for(z=cz-3;z<=cz+3;z++)S(t0x+2,by,z,B.PIEDRA);
  for(y=by+1;y<=by+2;y++)for(z=cz-3;z<=cz+3;z++)S(t0x+1,y,z,B.TABLON);
-M.spawn.pueblo=[80,214];
+M.spawn.pueblo=[80,220];
  M.lugares.pueblo={plaza:[cx,cz]};
  if(ctx.wonders)ctx.wonders.push(['Plaza de Cubos',cx,cz]);
  try{window.__plazaListo={cx:cx,cz:cz,by:by,bloques:n,desde:'mundos.js'}}catch(e){}
