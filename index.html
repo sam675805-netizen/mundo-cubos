@@ -788,6 +788,16 @@ function physics(dt){
  if(me.fly&&me.ground&&!jump)me.fly=me.fly;
  if(me.y<-10){const p=pickSpawn();me.x=p[0];me.y=p[1];me.z=p[2];me.vx=me.vy=me.vz=0;me.peak=me.y;showTip('Caíste del mundo: de vuelta al inicio')}
  me.x=Math.max(1.6,Math.min(SX-1.6,me.x));me.z=Math.max(1.6,Math.min(SZ-1.6,me.z));
+ // anti-atrapamiento: si el jugador queda dentro de bloques sólidos (p.ej. al colocar una construcción), empujarlo al espacio libre más cercano
+ if(collides(me.x,me.y,me.z)){
+  let freed=false;
+  for(let r=0.7;r<=9&&!freed;r+=0.45)for(let a=0;a<10;a++){
+   const anx=me.x+Math.cos(a*0.6283)*r,anz=me.z+Math.sin(a*0.6283)*r;
+   if(!collides(anx,me.y,anz)){me.x=anx;me.z=anz;freed=true;break}
+  }
+  if(!freed)for(let yy=me.y+1;yy<SY-2;yy++){if(!collides(me.x,yy,me.z)){me.y=yy;freed=true;break}}
+  if(freed){me.vx=me.vz=0;showTip('Te saqué de los bloques')}
+ }
  const hs=Math.hypot(me.vx,me.vz);
  if(me.ground&&hs>1&&!me.fly){stepAcc+=hs*dt;if(stepAcc>2.0){stepAcc=0;sStep(1)}}
 }
