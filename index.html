@@ -2758,7 +2758,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=190;
+const VER=191;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2898,6 +2898,55 @@ function pantallaLimpiaInit(){
  }catch(e){}},600);
 }
 if(document.readyState!=='loading')pantallaLimpiaInit();else document.addEventListener('DOMContentLoaded',pantallaLimpiaInit);
+// ---- Plaza de Cubos (v191): plaza con fuente, bancas, arboles, faroles y tres locales ----
+function plazaCubos(){
+ if(window.__plazaListo)return window.__plazaListo;
+ if(typeof WORLD!=='undefined'&&WORLD!=='plano')return null;
+ const cx=80,cz=200,by=14;let n=0;
+ const A=(x,y,z)=>{try{return get(x,y,z)===0}catch(e){return false}};
+ const P=(x,y,z,t)=>{try{if(A(x,y,z)){setBlock(x,y,z,t);n++}}catch(e){}};
+ const S=(x,y,z,t)=>{try{setBlock(x,y,z,t);n++}catch(e){}};
+ const F=(x,z,t)=>{try{const c=get(x,13,z);if(c===1||c===2||c===6||c===12){setBlock(x,13,z,t);n++}}catch(e){}};
+ const box=(x0,y0,z0,x1,y1,z1,t)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)P(x,y,z,t)};
+ const walls=(x0,z0,x1,z1,y0,y1,t)=>{for(let y=y0;y<=y1;y++){for(let x=x0;x<=x1;x++){P(x,y,z0,t);P(x,y,z1,t)}for(let z=z0;z<=z1;z++){P(x0,y,z,t);P(x1,y,z,t)}}};
+ const piso=(x0,z0,x1,z1,t)=>{for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)F(x,z,t)};
+ piso(cx-18,cz-18,cx+18,cz+18,12);
+ walls(cx-3,cz-3,cx+3,cz+3,by,by+1,3);
+ box(cx-2,by,cz-2,cx+2,by,cz+2,10);
+ box(cx,by+1,cz,cx,by+2,cz,3);S(cx,by+3,cz,10);
+ const banca=(x,z,h)=>{for(let i=0;i<3;i++){if(h===0){P(x+i,by,z,11);P(x+i,by+1,z-1,11)}else{P(x,by,z+i,11);P(x-1,by+1,z+i,11)}}};
+ banca(cx-10,cz,0);banca(cx+8,cz,0);banca(cx,cz-10,1);banca(cx,cz+8,1);
+ const farol=(x,z)=>{P(x,by,z,3);P(x,by+1,z,3);P(x,by+2,z,3);P(x,by+3,z,29)};
+ for(const d of [[-15,-15],[15,-15],[-15,15],[15,15],[-15,0],[15,0],[0,-15],[0,15]])farol(cx+d[0],cz+d[1]);
+ const arbol=(x,z)=>{for(let y=by;y<by+4;y++)P(x,y,z,4);box(x-2,by+4,z-2,x+2,by+4,z+2,5);box(x-1,by+5,z-1,x+1,by+5,z+1,5);P(x,by+6,z,5)};
+ for(const d of [[-12,-12],[12,-12],[-12,12],[12,12],[-12,4],[12,4]])arbol(cx+d[0],cz+d[1]);
+ // cine: sala con pantalla y butacas (frente a la plaza)
+ const c0=cx-6,c1=cx+6,f0=cz-18,f1=cz-10;
+ piso(c0,f0,c1,f1,19);walls(c0,f0,c1,f1,by,by+3,11);box(c0,by+4,f0,c1,by+4,f1,19);
+ for(let x=cx-1;x<=cx+1;x++)for(let y=by;y<=by+2;y++)S(x,y,f1,0);
+ for(let x=c0+1;x<=c1-1;x++)for(let y=by+1;y<=by+3;y++)S(x,y,f0,22);
+ for(let z=f0+2;z<=f1-2;z+=2)for(let x=c0+2;x<=c1-2;x++)P(x,by,z,22);
+ // restaurante: mesas, sillas y mostrador
+ const r0x=cx+10,r1x=cx+18;
+ piso(r0x,cz-4,r1x,cz+4,19);walls(r0x,cz-4,r1x,cz+4,by,by+2,11);box(r0x,cz-4,r1x,cz+4,by+3,by+3,19);
+ for(let y=by;y<=by+1;y++)for(let z=cz-1;z<=cz;z++)S(r0x,y,z,0);
+ for(let z=cz-3;z<=cz+3;z++)S(r1x-2,by,z,3);
+ const mesa=(x,z)=>{S(x,by,z,11);P(x+1,by,z,22);P(x-1,by,z,22);P(x,by,z+1,22);P(x,by,z-1,22)};
+ mesa(cx+12,cz-2);mesa(cx+13,cz+2);mesa(cx+11,cz+3);
+ // tienda: mostrador y estantes
+ const t0x=cx-18,t1x=cx-10;
+ piso(t0x,cz-4,t1x,cz+4,19);walls(t0x,cz-4,t1x,cz+4,by,by+2,11);box(t0x,cz-4,t1x,cz+4,by+3,by+3,19);
+ for(let y=by;y<=by+1;y++)for(let z=cz-1;z<=cz;z++)S(t1x,y,z,0);
+ for(let z=cz-3;z<=cz+3;z++)S(t0x+2,by,z,3);
+ for(let y=by+1;y<=by+2;y++)for(let z=cz-3;z<=cz+3;z++)S(t0x+1,y,z,11);
+ // aldeanos atendiendo
+ try{spawnMob('villager',r1x-1,15,cz);spawnMob('villager',t0x+1,15,cz);spawnMob('villager',cx+2,15,cz-9)}catch(e){}
+ try{wonders.push(['Plaza de Cubos',cx,cz])}catch(e){}
+ window.__plazaListo={cx:cx,cz:cz,bloques:n};
+ return window.__plazaListo;
+}
+try{plazaCubos()}catch(e){console.warn('plaza',e)}
+window.__plaza=plazaCubos;
 window.__w={botTrace:()=>bots.map(b=>({n:b.name,pers:b.pers||null,job:b.job?b.job.type:null,porque:b.job?b.job.porque:null,fails:b.fails||0,trace:(b.trace||[]).slice(-8)})),botCtx:n=>{const b=bots.find(x=>x.name===n);return b?botContext(b):null},aguaNivel:(x,y,z)=>aguaNivel(x,y,z),aguaCeldas:()=>aguaLvl.size,aguaCola2:()=>flowQ.length,aguaStats:()=>aguaStats,aguaCola:()=>aguaQ.length,get chunksDbg(){return {built:builtN,dropped:dropN,live:chunks.filter(c=>c.mo||c.mw).length,total:chunks.length,queued:dirty.size}},strikeBolt:(t,fx,fz)=>{strikeBolt(fx,fz);if(t)boltT=t},get wxDbg(){return {flash:+flash.toFixed(2),thT:+thT.toFixed(1),thPend:+thPend.toFixed(2),light:+light.toFixed(2),sky:skyCol.getHexString(),rg:rainG?+rainG.gain.value.toFixed(3):-1,type:wxType(),w:+wxW.toFixed(2),st:+wxStorm.toFixed(2)}},setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,removeTestBuilds,settleWater,cleanStrayWater,cycleCam,setCamView,recStart,recStop,get recState(){return {on:!!recM,bytes:recLastBytes,t:recM?+((performance.now()-recT0)/1000).toFixed(1):0}},get camView(){return camView},limpiarDerrame,limpiezaPermitida,LIFTS,liftGo,liftHere,enZonaPruebas,ZONA_PRUEBAS,aguaProtegida,ZONAS_AGUA_SEGURA,SW,drainTick,bots,spawnBots,get NOBREAK(){return NOBREAK},setNoBreak,puedeRomper,puedePoner,setPerm,PERM,get testLog(){return TESTLOG},structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get,vidaBot:b=>b?b.hp:undefined,hpMaxBot:b=>b?b.hpMax:undefined,golpearJugador:(id,d)=>{const b=bots.find(x=>x.id===id);return b?hitBot(b,d):null},golpearon:()=>GOLPES.filter(g=>g.a===me.name).slice(-10),jugadores:()=>bots.map(b=>({id:b.id,nombre:b.name,x:b.x,z:b.z,hp:b.hp,vivo:!b.caido}))};
 })();
 </script>
