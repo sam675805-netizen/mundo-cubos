@@ -183,6 +183,83 @@ function genWorld(){
 }
 genWorld();
 
+// ================= Estructuras (aldea, torres, templo) =================
+const structChests=[];
+function Sb(x,y,z,t){if(inb(x,y,z))world[idx(x,y,z)]=t}
+function fillBox(x0,y0,z0,x1,y1,z1,t){for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)Sb(x,y,z,t)}
+function flat(x0,z0,w,d,hb,m){for(let x=x0-m;x<x0+w+m;x++)for(let z=z0-m;z<z0+d+m;z++){if(x<1||z<1||x>=SX-1||z>=SZ-1)continue;
+ for(let y=0;y<=hb;y++){const c=world[idx(x,y,z)];if(y<hb){if(c===0||c===WATER)world[idx(x,y,z)]=2}else world[idx(x,y,z)]=1}
+ for(let y=hb+1;y<Math.min(SY,hb+18);y++)world[idx(x,y,z)]=0;heightMap[z*SX+x]=hb}}
+function siteOk(x0,z0,w,d,m){let mx=0,mn=99;for(let x=x0-m;x<x0+w+m;x++)for(let z=z0-m;z<z0+d+m;z++){if(x<3||z<3||x>=SX-3||z>=SZ-3)return null;const h=heightMap[z*SX+x];if(h<=SEA+2||h>26)return null;mx=Math.max(mx,h);mn=Math.min(mn,h)}return mx-mn<=5?[mx,mn]:null}
+const baseOf=r=>Math.floor((r[0]+r[1])/2)+1;
+function house(x0,z0,w,d,hb,cx,cz){
+ flat(x0,z0,w,d,hb,1);
+ fillBox(x0,hb,z0,x0+w-1,hb,z0+d-1,11);
+ for(let y=hb+1;y<=hb+3;y++)for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+d;z++){const ex=x===x0||x===x0+w-1,ez=z===z0||z===z0+d-1;if(!ex&&!ez)continue;Sb(x,y,z,ex&&ez?4:11)}
+ const mx=x0+(w>>1),mz=z0+(d>>1);
+ Sb(mx,hb+2,z0,8);Sb(mx,hb+2,z0+d-1,8);Sb(x0,hb+2,mz,8);Sb(x0+w-1,hb+2,mz,8);
+ const dx=cx-(x0+w/2),dz=cz-(z0+d/2);let doorx,doorz,px,pz;
+ if(Math.abs(dx)>Math.abs(dz)){doorx=dx>0?x0+w-1:x0;doorz=mz;px=doorx+(dx>0?1:-1);pz=doorz}else{doorz=dz>0?z0+d-1:z0;doorx=mx;px=doorx;pz=doorz+(dz>0?1:-1)}
+ Sb(doorx,hb+1,doorz,0);Sb(doorx,hb+2,doorz,0);
+ for(let k=0;k<6;k++){const a=x0-1+k,b=x0+w-k,c=z0-1+k,e=z0+d-k;if(a>b||c>e)break;fillBox(a,hb+4+k,c,b,hb+4+k,e,7)}
+ Sb(mx,hb+3,mz,13);
+ Sb(x0+1,hb+1,z0+1,15);structChests.push([x0+1,hb+1,z0+1,[9,11,12,13,8,0,0,0,0]]);
+ Sb(x0+w-2,hb+1,z0+1,9);Sb(x0+w-2,hb+1,z0+2,9);
+ Sb(doorx+(doorx===x0?-1:doorx===x0+w-1?1:0),hb+1,doorz+(doorz===z0?-1:doorz===z0+d-1?1:0),0);
+ return [px,pz];
+}
+function tower(x0,z0,hb){
+ flat(x0,z0,5,5,hb,1);
+ fillBox(x0,hb,z0,x0+4,hb,z0+4,11);
+ for(let y=hb+1;y<=hb+13;y++)for(let x=x0;x<x0+5;x++)for(let z=z0;z<z0+5;z++){if(x===x0||x===x0+4||z===z0||z===z0+4)Sb(x,y,z,12)}
+ for(let x=x0;x<x0+5;x+=2){Sb(x,hb+14,z0,12);Sb(x,hb+14,z0+4,12)}for(let z=z0;z<z0+5;z+=2){Sb(x0,hb+14,z,12);Sb(x0+4,hb+14,z,12)}
+ Sb(x0+2,hb+1,z0+4,0);Sb(x0+2,hb+2,z0+4,0);
+ const ring=[[1,1],[2,1],[3,1],[3,2],[3,3],[2,3],[1,3]];
+ ring.forEach((c,i)=>{for(let y=hb+1;y<=hb+1+i;y++)Sb(x0+c[0],y,z0+c[1],11)});
+ for(let x=1;x<=3;x++)for(let z=1;z<=3;z++){const skip=ring.slice(3).some(c=>c[0]===x&&c[1]===z);if(!skip)Sb(x0+x,hb+8,z0+z,11)}
+ for(const y of [hb+10]){Sb(x0+2,y,z0,8);Sb(x0+2,y,z0+4,8);Sb(x0,y,z0+2,8);Sb(x0+4,y,z0+2,8)}
+ Sb(x0+2,hb+4,z0,8);Sb(x0+1,hb+12,z0+2,13);Sb(x0+3,hb+12,z0+2,13);
+ Sb(x0+1,hb+9,z0+1,15);structChests.push([x0+1,hb+9,z0+1,[16,13,12,12,8,0,0,0,0]]);
+ Sb(x0+2,hb+2,z0+5,13);
+}
+function temple(x0,z0,hb){
+ flat(x0,z0,13,13,hb,1);
+ for(let k=0;k<=6;k++)fillBox(x0+k,hb+1+k,z0+k,x0+12-k,hb+1+k,z0+12-k,7);
+ for(let k=0;k<=3;k++){for(let i=k;i<=12-k;i++){Sb(x0+i,hb+1+k,z0+k,8);Sb(x0+i,hb+1+k,z0+12-k,8);Sb(x0+k,hb+1+k,z0+i,8);Sb(x0+12-k,hb+1+k,z0+i,8)}}
+ fillBox(x0+4,hb+1,z0+4,x0+8,hb+3,z0+8,0);
+ fillBox(x0+5,hb+1,z0+9,x0+7,hb+2,z0+12,0);
+ fillBox(x0+4,hb,z0+4,x0+8,hb,z0+8,11);
+ Sb(x0+4,hb+2,z0+4,13);Sb(x0+8,hb+2,z0+4,13);Sb(x0+4,hb+2,z0+8,13);Sb(x0+8,hb+2,z0+8,13);
+ Sb(x0+6,hb+1,z0+6,15);structChests.push([x0+6,hb+1,z0+6,[16,17,18,13,13,8,15,9,0]]);
+ Sb(x0+6,hb+8,z0+6,13);
+}
+function well(cx,cz,hb){
+ flat(cx-2,cz-2,5,5,hb,0);
+ for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++){Sb(x,hb+1,z,12);Sb(x,hb+4,z,11)}
+ Sb(cx,hb+1,cz,0);Sb(cx,hb,cz,WATER);
+ for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]){Sb(cx+a,hb+2,cz+b,4);Sb(cx+a,hb+3,cz+b,4)}
+ Sb(cx-1,hb+1,cz,12);
+}
+function pathTo(x,z,cx,cz){let n=0;const step=(a,b)=>{if(a<2||b<2||a>=SX-2||b>=SZ-2)return;const h=heightMap[b*SX+a];const c=world[idx(a,h,b)];if(c===1||c===2||c===6)world[idx(a,h,b)]=12;n++;if(n%6===0&&inb(a,h+1,b)&&world[idx(a,h+1,b)]===0)world[idx(a,h+1,b)]=13};
+ while(x!==cx){step(x,z);x+=x<cx?1:-1}while(z!==cz){step(x,z);z+=z<cz?1:-1}}
+function genStructures(){
+ const rng=mulberry(31337);const placed=[];
+ const free=(x,z,r)=>placed.every(p=>Math.hypot(p[0]-x,p[1]-z)>p[2]+r);
+ let vc=null,plan=null;
+ for(let t=0;t<400&&!vc;t++){const wide=t>150?14:0;const cx=40-wide+Math.floor(rng()*(17+2*wide)),cz=40-wide+Math.floor(rng()*(17+2*wide));
+  if(!siteOk(cx-2,cz-2,5,5,1))continue;
+  const pl=[];for(let k=0;k<6;k++){const a=k*1.0472+0.3,R=12+(k%2)*2;const w=k%2?7:5,d=k%3?5:7;const x0=Math.round(cx+Math.cos(a)*R-w/2),z0=Math.round(cz+Math.sin(a)*R-d/2);const r=siteOk(x0,z0,w,d,1);if(r)pl.push([x0,z0,w,d,baseOf(r)])}
+  if(pl.length>=4){vc=[cx,cz];plan=pl}}
+ if(vc){const r=siteOk(vc[0]-2,vc[1]-2,5,5,1);const wb=baseOf(r);well(vc[0],vc[1],wb);placed.push([vc[0],vc[1],18]);
+  const doors=[];for(const h of plan){doors.push(house(h[0],h[1],h[2],h[3],h[4],vc[0],vc[1]))}
+  for(const dr of doors)pathTo(dr[0],dr[1],vc[0],vc[1]);
+  const ta=2.2,TR=22,tx=Math.round(vc[0]+Math.cos(ta)*TR-2),tz=Math.round(vc[1]+Math.sin(ta)*TR-2);const tr=siteOk(tx,tz,5,5,1);if(tr){tower(tx,tz,baseOf(tr));placed.push([tx+2,tz+2,6])}}
+ for(let n=0;n<3;n++)for(let t=0;t<300;t++){const x0=6+Math.floor(rng()*(SX-20)),z0=6+Math.floor(rng()*(SZ-20));if(!free(x0+6,z0+6,12))continue;const r=siteOk(x0,z0,13,13,1);if(r){temple(x0,z0,baseOf(r));placed.push([x0+6,z0+6,12]);break}}
+ for(let n=0;n<2;n++)for(let t=0;t<300;t++){const x0=6+Math.floor(rng()*(SX-14)),z0=6+Math.floor(rng()*(SZ-14));if(!free(x0+2,z0+2,8))continue;const r=siteOk(x0,z0,5,5,1);if(r){tower(x0,z0,baseOf(r));placed.push([x0+2,z0+2,8]);break}}
+ for(let n=0;n<3;n++)for(let t=0;t<300;t++){const x0=6+Math.floor(rng()*(SX-16)),z0=6+Math.floor(rng()*(SZ-16));if(!free(x0+3,z0+3,8))continue;const w=5+2*(n%2),d=5;const r=siteOk(x0,z0,w,d,1);if(r){house(x0,z0,w,d,baseOf(r),x0+w/2,z0+d+4);placed.push([x0+3,z0+3,8]);break}}
+}
+genStructures();
+
 // ================= Three =================
 const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
@@ -744,6 +821,7 @@ function updateFlow(dt){flowT-=dt;if(flowT>0||!flowQ.length)return;flowT=.18;
  }}
 // cofres
 const chests=new Map();
+for(const c of structChests){const a=c[3].slice();while(a.length<9)a.push(0);chests.set(c[0]+','+c[1]+','+c[2],a)}
 function chestPub(k,a){const [x,y,z]=k.split(',');pub(PFX+'/c/'+x+'/'+y+'/'+z,JSON.stringify(a),true)}
 let chestKey=null;
 function chestRender(){const g=$('chgrid');g.innerHTML='';const a=chests.get(chestKey)||new Array(9).fill(0);
@@ -890,7 +968,7 @@ function startGame(){const v=cleanName($('nmIn').value);if($('nmIn').value.trim(
 {let sv='';try{sv=localStorage.getItem('mc_name')||''}catch(e){}$('nmIn').value=sv;$('nmIn').placeholder=me.name}
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
 requestAnimationFrame(frame);
-window.__w={mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
+window.__w={structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
 </script>
 </body>
