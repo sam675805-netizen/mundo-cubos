@@ -643,10 +643,10 @@ let wxWet=0,snowAcc=0,decT=0;const dMat=new THREE.Matrix4(),dQ=new THREE.Quatern
 function decalTick(dt,w,st,snowT){
  floodTick(dt);waterSettle(dt);
  const rainy=w>0.3&&!snowT;
- if(rainy)wxWet=Math.min(1,wxWet+dt/(st>0.5?25:45));else wxWet=Math.max(0,wxWet-dt/90);
+ if(rainy)wxWet=Math.min(1,wxWet+dt/(st>0.5?25:45));else wxWet=Math.max(0,wxWet-dt/45);
  if(snowT&&w>0.3)snowAcc=Math.min(1,snowAcc+dt/(st>0.5?20:40));else snowAcc=Math.max(0,snowAcc-dt/(w>0.05?200:90));
  decT-=dt;if(decT>0)return;decT=0.5;
- puddleIM.material.opacity=Math.min(0.62,wxWet*0.7);
+ puddleIM.material.opacity=Math.min(0.42,wxWet*0.5);
  const cp=camera.position,cx=Math.floor(cp.x),cz=Math.floor(cp.z);
  let np=0,ns=0;
  if(wxWet>0.04||snowAcc>0.04){
@@ -655,7 +655,8 @@ function decalTick(dt,w,st,snowT){
    const tt=get(x,ry-1,z);if(tt===5||tt===10||tt===0)continue;
    if(get(x,ry,z)===WATER)continue;
    const h=(((x*73856093)^(z*19349663))>>>0)%1000;
-   if(wxWet>0.04&&np<DN&&h<50*Math.min(1,wxWet*1.5)+(wxWet>0.7?30:0)){dP.set(x+.5,ry+0.03,z+.5);const sz=1.4+((h*7)%10)/10;dS.set(sz,1,sz);dMat.compose(dP,dQ,dS);puddleIM.setMatrixAt(np++,dMat)}
+   const nat=(tt===1||tt===2||tt===3||tt===6||tt===14||tt===12||tt===19);
+   if(wxWet>0.25&&nat&&np<DN&&h<14*Math.min(1,wxWet*1.2)){dP.set(x+.5,ry+0.03,z+.5);const sz=0.45+((h*7)%10)/25;dS.set(sz,1,sz);dMat.compose(dP,dQ,dS);puddleIM.setMatrixAt(np++,dMat)}
    if(snowAcc>0.04&&ns<DN&&h<(900*snowAcc)){dP.set(x+.5,ry+0.04,z+.5);dS.set(1.02,1,1.02);dMat.compose(dP,dQ,dS);snowIM.setMatrixAt(ns++,dMat)}
   }
  }
@@ -1671,6 +1672,9 @@ function chatSend(){
 chatGo.addEventListener('click',chatSend);
 chatIn.addEventListener('keydown',e=>{if(e.key==='Enter')chatSend();e.stopPropagation()});
 chatIn.addEventListener('keyup',e=>e.stopPropagation());
+const rcol=document.createElement('div');rcol.id='rcol';rcol.style.cssText='position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 0px);z-index:6;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none';document.body.appendChild(rcol);
+function stackBtn(id){const b=$(id);if(!b)return;rcol.appendChild(b);b.style.position='static';b.style.left='';b.style.right='';b.style.top='';b.style.bottom='';b.style.margin='0';b.style.pointerEvents='auto'}
+['bFly','bInv','bMic','bBuild','bSet','bChat','bDown'].forEach(stackBtn);
 bChat.addEventListener('click',()=>{const v=chatBar.style.display==='none';chatBar.style.display=v?'flex':'none';if(v)chatIn.focus();else chatIn.blur()});
 const bSet=document.createElement('button');bSet.className='pbtn';bSet.id='bSet';bSet.textContent='⚙';bSet.setAttribute('aria-label','Ajustes');
 bSet.style.cssText='position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 366px);width:48px;height:48px;font-size:22px;z-index:6;display:flex';document.body.appendChild(bSet);
@@ -1924,7 +1928,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=86;
+const VER=87;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
