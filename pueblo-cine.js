@@ -18,7 +18,14 @@ function chip(id,txt,bg,fg){
  c.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:'+(id==='cineBoleto'?'96px':'136px')+';z-index:41;padding:6px 12px;border-radius:8px;background:'+bg+';color:'+fg+';font:800 13px system-ui;border:2px solid #7a4a12';
  document.body.appendChild(c);
 }
-function enMenu(){try{var nm=document.getElementById('nm');return !!(nm&&nm.style.display!=='none')}catch(e){return false}}
+function enMenu(){try{var nm=document.getElementById('nm');return !!(nm&&getComputedStyle(nm).display!=='none')}catch(e){return false}}
+function guardiaMenu(){
+ var abierto=enMenu(),ids=['cineBoleto','cinePalomitas','verTag'],i;
+ for(i=0;i<ids.length;i++){var e=document.getElementById(ids[i]);if(!e)continue;
+  if(abierto){if(e.style.display!=='none'){e.setAttribute('data-antes',e.style.display||'');e.style.display='none'}}
+  else if(e.style.display==='none'){e.style.display=e.getAttribute('data-antes')||''}
+ }
+}
 function chips(){
  if(enMenu()){var a=document.getElementById('cineBoleto'),b=document.getElementById('cinePalomitas');if(a&&a.parentNode)a.parentNode.removeChild(a);if(b&&b.parentNode)b.parentNode.removeChild(b);return}
  chip('cineBoleto','\uD83C\uDF9F Boleto del cine','#f2c14e','#241a00');chip('cinePalomitas','\uD83C\uDF7F Palomitas','#fff3c4','#3a2a00')}
@@ -53,10 +60,10 @@ function hacerFila(){
 var peliMalla=null,peliTex=null,peliVideo=null;
 var camPeli=null,renPeli=null,texCam=null,lienzoCam=null,camIdx=0,ultimoCambioCam=0,modoPeli='ninguno';
 var CAMARAS=[
- {n:'plaza',p:[94,22,230],m:[78,15,198]},
- {n:'plaza oeste',p:[66,20,194],m:[86,15,208]},
- {n:'cine desde arriba',p:[80,30,208],m:[80,15,183]},
- {n:'camino de entrada',p:[80,17,240],m:[80,15,210]}
+ {n:'plaza',p:[94,16.5,222],m:[80,15,198]},
+ {n:'plaza oeste',p:[66,16.5,220],m:[86,15,200]},
+ {n:'cine',p:[73,16.5,195],m:[80,15,189]},
+ {n:'camino de entrada',p:[80,16.5,240],m:[80,15,210]}
 ];
 function escenaPeli(){var W=w();try{return (W.camera&&W.camera.parent)||(W.mobs&&W.mobs[0]&&W.mobs[0].g&&W.mobs[0].g.parent)||null}catch(e){return null}}
 function planoPeli(){
@@ -89,6 +96,30 @@ function videoRespaldo(){
   modoPeli='video';
  }catch(e){}
 }
+var camsVis=[];
+function construirCamaras(){
+ var sc=escenaPeli();if(!sc||camsVis.length)return;
+ var i;
+ for(i=0;i<CAMARAS.length;i++){
+  var c=CAMARAS[i];
+  var g=new THREE.Group();
+  var poste=new THREE.Mesh(new THREE.BoxGeometry(0.5,2,0.5),new THREE.MeshBasicMaterial({color:0x9a9a9a}));
+  poste.position.y=1;
+  var caja=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0x262626}));
+  caja.position.y=2.5;
+  var lente=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.42,0.16),new THREE.MeshBasicMaterial({color:0x7fd4ff}));
+  lente.position.set(0,2.5,0.56);
+  var luzMat=new THREE.MeshBasicMaterial({color:0x4a1010});
+  var luz=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.34,0.34),luzMat);
+  luz.position.set(0,3.22,0);
+  g.add(poste);g.add(caja);g.add(lente);g.add(luz);
+  g.position.set(c.p[0],14,c.p[2]);
+  var dx=c.m[0]-c.p[0],dz=c.m[2]-c.p[2];
+  g.rotation.y=Math.atan2(dx,dz);
+  sc.add(g);
+  camsVis.push({g:g,luz:luzMat});
+ }
+}
 function camaras(){
  var W=w();if(!W||W.WORLD!=='pueblo')return;
  var sc=escenaPeli();if(!sc)return;
@@ -114,7 +145,7 @@ function camaras(){
   texCam.needsUpdate=true;
  }catch(e){modoPeli='error:'+e.message}
 }
-var ultimoCamRender=0;
+var ultimoCamRender=0,ultimoAvisoCam=0;
 var ultimoAviso=0,ultimoSpawn=0,ultimoBots=0;
 var pitchListo=false;
 function apartarBots(){
@@ -129,11 +160,13 @@ function apartarBots(){
  }catch(e){}
 }
 function tick(){
+ try{guardiaMenu()}catch(e){}
  try{
   var W=w();if(!W||!W.me)return;
   if(W.WORLD!=='pueblo')return;
   if(!construido){construido=construir();if(construido)setTimeout(hacerFila,1200);return}
-  if(performance.now()-ultimoCamRender>250){ultimoCamRender=performance.now();camaras();if(modoPeli==='ninguno')videoRespaldo()}
+  if(performance.now()-ultimoCamRender>250){ultimoCamRender=performance.now();construirCamaras();camaras();if(modoPeli==='ninguno')videoRespaldo();
+   var vi;for(vi=0;vi<camsVis.length;vi++){try{camsVis[vi].luz.color.setHex(vi===camIdx?0xff2020:0x4a1010)}catch(e){}}}
   if(!pitchListo){pitchListo=true;try{var sp0=[80,220];if(window.MUNDOS&&MUNDOS.spawn&&MUNDOS.spawn.pueblo)sp0=MUNDOS.spawn.pueblo;if(Math.hypot(me.x-sp0[0],me.z-sp0[1])<12&&Math.abs(me.pitch)<0.05)me.pitch=0.10}catch(e){}}
   if(performance.now()-ultimoBots>2000){ultimoBots=performance.now();apartarBots()}
   if(performance.now()-ultimoSpawn>3000){ultimoSpawn=performance.now();hacerFila()}
@@ -148,10 +181,15 @@ function tick(){
    if(performance.now()-ultimoAviso>2500){ultimoAviso=performance.now();tipFuerte('Sin boleto no se entra a la sala. La taquilla est\u00e1 en la plaza.')}
   }
   if(dentro&&bandera('mc_boleto')&&!bandera('mc_palomitas')&&Math.hypot(me.x-PAL.cx,me.z-PAL.cz)<2.6){marcar('mc_palomitas');chips();tip('Palomitas listas. Disfruta la pel\u00edcula.')}
+  if(performance.now()-ultimoAvisoCam>3000){
+   for(var ci=0;ci<CAMARAS.length;ci++){var cc=CAMARAS[ci];
+    if(Math.hypot(me.x-cc.p[0],me.z-cc.p[2])<4.6){ultimoAvisoCam=performance.now();
+     tip('C\u00e1mara de '+cc.n+(ci===camIdx?' \u00b7 transmitiendo':' \u00b7 en espera'));break}}
+  }
  }catch(e){}
 }
 chips();
 setTimeout(function(){try{tick()}catch(e){}},1500);
 setInterval(tick,250);
-window.__cine={get listo(){return !!window.__cineListo},get fila(){return fila.length},get boleto(){return bandera('mc_boleto')},get palomitas(){return bandera('mc_palomitas')},get peli(){return modoPeli},get camara(){return {modo:modoPeli,indice:camIdx,nombre:(CAMARAS[camIdx]||{}).n}},dar:function(){marcar('mc_boleto');chips()},quitar:function(){try{localStorage.removeItem('mc_boleto');localStorage.removeItem('mc_palomitas')}catch(e){}chips()}};
+window.__cine={get listo(){return !!window.__cineListo},get fila(){return fila.length},get boleto(){return bandera('mc_boleto')},get palomitas(){return bandera('mc_palomitas')},get peli(){return modoPeli},get camara(){return {modo:modoPeli,indice:camIdx,nombre:(CAMARAS[camIdx]||{}).n,visibles:camsVis.length}},dar:function(){marcar('mc_boleto');chips()},quitar:function(){try{localStorage.removeItem('mc_boleto');localStorage.removeItem('mc_palomitas')}catch(e){}chips()}};
 })();
