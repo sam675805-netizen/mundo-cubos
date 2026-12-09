@@ -2758,7 +2758,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=192;
+const VER=193;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2901,7 +2901,7 @@ if(document.readyState!=='loading')pantallaLimpiaInit();else document.addEventLi
 // ---- Plaza de Cubos (v192): plaza con fuente, bancas, arboles, faroles y tres locales ----
 function plazaCubos(){
  if(window.__plazaListo)return window.__plazaListo;
- if(typeof WORLD!=='undefined'&&WORLD!=='plano')return null;
+ if(typeof WORLD!=='undefined'&&WORLD!=='pueblo')return null;
  const cx=80,cz=200;let by=13;
  try{for(;by<26;by++){if(get(cx,by,cz)===0)break}}catch(e){return null}
  const fy=by-1;let n=0;
@@ -2940,7 +2940,7 @@ function plazaCubos(){
  for(let y=by+1;y<=by+2;y++)for(let z=cz-3;z<=cz+3;z++)S(t0x+1,y,z,11);
  try{spawnMob('villager',r1x-1,by+1,cz);spawnMob('villager',t0x+1,by+1,cz);spawnMob('villager',cx+2,by+1,cz-9)}catch(e){}
  try{for(let x=cx-20;x<=cx+20;x++)for(let z=cz-20;z<=cz+20;z++)markDirty(x,z)}catch(e){}
- try{wonders.push(['Plaza de Cubos',cx,cz])}catch(e){}
+ try{if(!wonders.some(function(w){return w[0]==='Plaza de Cubos'}))wonders.push(['Plaza de Cubos',cx,cz])}catch(e){}
  window.__plazaListo={cx:cx,cz:cz,by:by,bloques:n};
  return window.__plazaListo;
 }
