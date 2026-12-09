@@ -692,10 +692,10 @@ const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stu
 let voiceEnabled=false;
 function sig(to,obj){obj.f=me.id;pub(PFX+'/rtc/'+to,JSON.stringify(obj),false)}
 function attachRemote(e,stream){
- if(e.audioEl)return;
- try{const el=document.createElement('audio');el.autoplay=true;el.setAttribute('playsinline','');el.playsInline=true;el.srcObject=stream;el.style.display='none';document.body.appendChild(el);e.audioEl=el;
-  const p=el.play();if(p&&p.catch)p.catch(()=>{e.blocked=true});}catch(err){}
- try{const a=audio();if(a){const src=a.createMediaStreamSource(stream);e.an=a.createAnalyser();e.an.fftSize=512;src.connect(e.an);e.buf=new Uint8Array(e.an.fftSize)}}catch(err){}
+ if(e.an)return;const a=audio();if(!a)return;
+ try{e.audioEl=new Audio();e.audioEl.srcObject=stream;e.audioEl.muted=true;e.audioEl.play().catch(()=>{});
+  const src=a.createMediaStreamSource(stream);e.gain=a.createGain();e.gain.gain.value=0.9;e.an=a.createAnalyser();e.an.fftSize=512;
+  src.connect(e.gain);e.gain.connect(a.destination);src.connect(e.an);e.buf=new Uint8Array(e.an.fftSize)}catch(err){}
 }
 function ensurePc(id){
  let e=pcs.get(id);if(e)return e;
@@ -751,7 +751,7 @@ function updateVoice(dt){
  voiceT+=dt;
  for(const [id,e] of pcs){
   const pr=peers.get(id);
-  if(e.audioEl&&pr){const d=Math.hypot(pr.x-me.x,pr.y-me.y,pr.z-me.z);try{e.audioEl.volume=Math.max(0,Math.min(1,1.15-d/55))}catch(err){}if(e.blocked&&voiceEnabled){e.blocked=false;e.audioEl.play().catch(()=>{e.blocked=true})}}
+  if(e.gain&&pr){const d=Math.hypot(pr.x-me.x,pr.y-me.y,pr.z-me.z);e.gain.gain.value=Math.max(0,Math.min(1,1.15-d/55))}
   if(e.an){const r=rms(e.an,e.buf);e.level=e.level*.7+r*.3;e.talk=e.level>0.02}
  }
  if(micAn){micLevel=micLevel*.7+rms(micAn,micBuf)*.3}else micLevel=0;
