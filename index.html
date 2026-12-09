@@ -1083,7 +1083,7 @@ function onMsg(topic,buf){
   if(!buf||buf.length===0){removePeer(id);return}
   let d;try{d=JSON.parse(buf.toString())}catch(e){return}
   let pr=peers.get(id);if(!pr){pr=addPeer(id,d);if(d.dv!=='bot'&&typeof RTCPeerConnection!=='undefined'&&me.id<id)ensurePc(id)}
-  pr.dv=d.dv;pr.v=d.v||0;pr.tx=d.x;pr.ty=d.y;pr.tz=d.z;pr.tyaw=d.r;pr.tpitch=d.q||0;pr.seen=performance.now();pr.hp=(d.hp===undefined?(pr.hp===undefined?(pr.hpMax||20):pr.hp):d.hp);pr.hpMax=d.mx||pr.hpMax||20;pr.caido=!!d.mu;
+  pr.dv=d.dv;pr.v=d.v||0;pr.tx=d.x;pr.ty=d.y;pr.tz=d.z;pr.tyaw=d.r;pr.tpitch=d.q||0;pr.seen=performance.now();if(d.hp!==undefined&&(!pr.hpTs||(d.ts||0)>=pr.hpTs)){pr.hp=d.hp;pr.hpTs=d.ts||0}if(pr.hp===undefined)pr.hp=pr.hpMax||20;pr.hpMax=d.mx||pr.hpMax||20;pr.caido=!!d.mu;
   if(d.k!==undefined&&d.k!==pr.k){if(pr.k!==undefined)pr.act=1;pr.k=d.k}
  }
 }
@@ -1100,7 +1100,7 @@ function connect(){
 }
 setInterval(()=>{
  if(nameOK&&bots.length)for(let i=0;i<bots.length;i++){const b=bots[i];pub(PFX+'/p/bot'+i,JSON.stringify({dv:'bot',n:b.name,h:b.hue,x:+b.x.toFixed(2),y:+b.y.toFixed(2),z:+b.z.toFixed(2),r:+(b.yaw+Math.PI).toFixed(2),q:0,k:0,v:3}),false)}
- if(nameOK)pub(PFX+'/p/'+me.id,JSON.stringify({dv:DEV,n:me.name,h:me.hue,x:+me.x.toFixed(2),y:+me.y.toFixed(2),z:+me.z.toFixed(2),r:+me.yaw.toFixed(2),q:+me.pitch.toFixed(2),k:me.k,v:4,hp:Math.round(me.hp),mx:20,mu:me.dead?1:0}),false);
+ if(nameOK)pub(PFX+'/p/'+me.id,JSON.stringify({dv:DEV,n:me.name,h:me.hue,x:+me.x.toFixed(2),y:+me.y.toFixed(2),z:+me.z.toFixed(2),r:+me.yaw.toFixed(2),q:+me.pitch.toFixed(2),k:me.k,v:4,hp:Math.round(me.hp),mx:20,mu:me.dead?1:0,ts:Date.now()}),false);
  const now=performance.now();
  for(const [id,p] of peers)if(now-p.seen>6000)removePeer(id);
  renderList();
@@ -1610,7 +1610,7 @@ function applyHit(m,d,sx,sz){m.hp-=d;m.flash=.3;const dx=m.x-sx,dz=m.z-sz,l=Math
 function onPlayerHit(buf){let d;try{d=JSON.parse(buf.toString())}catch(e){return}if(me.dead)return;
  if(typeof losClear==='function'&&!losClear(d.x,me.y+1,d.z,me.x,me.y+1,me.z))return;const dm=Math.min(6,Math.max(1,+d.d||2));hurt(dm);const dx=me.x-d.x,dz=me.z-d.z,l=Math.hypot(dx,dz)||1;me.x+=dx/l*.5;me.z+=dz/l*.5;if(collides(me.x,me.y,me.z)){me.x-=dx/l*.5;me.z-=dz/l*.5}me.vy=Math.max(me.vy,3.5);showTip(cleanName(d.f)+' te golpeó')}
 function hitMob(m){let d=3;const ct=curTool();if(ct==='axe'||ct==='pick'){d=5;useTool(1)}
- if(m.peer){const pd=ct?4:2;swing=1;me.k++;tone(220,.1,.25,.6);pub(PFX+'/ph/'+m.id,JSON.stringify({d:pd,x:me.x,z:me.z,f:me.name}),false);return}
+ if(m.peer){const pd=(ct==="axe"||ct==="pick")?5:3;swing=1;me.k++;tone(220,.1,.25,.6);pub(PFX+'/ph/'+m.id,JSON.stringify({d:pd,x:me.x,z:me.z,f:me.name}),false);return}
  swing=1;me.k++;if(!(KD[m.kind]&&KD[m.kind].hostile))tone(520,.12,.25,.6);else tone(180,.12,.25,.6);
  if(m.ghost){m.flash=.3;pub(PFX+'/mh',JSON.stringify({id:m.id,x:me.x,z:me.z,d}),false)}else applyHit(m,d,me.x,me.z)}
 function onMobHit(buf){if(!amHost())return;let d;try{d=JSON.parse(buf.toString())}catch(e){return}const m=mobs.find(o=>o.id===d.id);if(m)applyHit(m,d.d||3,d.x,d.z)}
@@ -2534,7 +2534,7 @@ let atkCd=0;
 function updateBreaking(dt){
  if(me.dead){brk.holding=false}
  atkCd-=dt;
- if(brk.holding){const mt=mobTarget();if(mt){brk.prog=0;brk.tx=-1;crackMesh.visible=false;if(atkCd<=0){atkCd=.5;if(mt.bot)hitBot(mt.botRef);else hitMob(mt)}return}}
+ if(brk.holding){const mt=mobTarget();if(mt){brk.prog=0;brk.tx=-1;crackMesh.visible=false;if(atkCd<=0){atkCd=.7;if(mt.bot)hitBot(mt.botRef);else hitMob(mt)}return}}
  if(!brk.holding){brk.prog=0;brk.tx=-1;crackMesh.visible=false;return}
  swing=Math.max(swing,0.55+0.45*Math.sin(performance.now()*0.018));
  const h=raycast(5.5);
@@ -2627,7 +2627,7 @@ stick.addEventListener('touchstart',e=>{lastTouch=performance.now();resumeAudio(
 stick.addEventListener('touchmove',e=>{lastTouch=performance.now();for(const t of e.changedTouches)if(t.identifier===jId)stickMove(t)});
 const jEnd=e=>{lastTouch=performance.now();for(const t of e.changedTouches)if(t.identifier===jId)stickEnd()};
 stick.addEventListener('touchend',jEnd);stick.addEventListener('touchcancel',jEnd);
-const HOLD_MS=240,MOVE_PX=12;
+const HOLD_MS=560,MOVE_PX=12;
 zone.addEventListener('touchstart',e=>{lastTouch=performance.now();resumeAudio();if(lookT)return;const t=e.changedTouches[0];
  lookT={id:t.identifier,x:t.clientX,y:t.clientY,sx:t.clientX,sy:t.clientY,t0:performance.now(),mode:'wait',timer:null};setAim(t.clientX,t.clientY);
  lookT.timer=setTimeout(()=>{if(lookT&&lookT.mode==='wait'){lookT.mode='break';brk.holding=true}},HOLD_MS)});
@@ -2731,7 +2731,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=187;
+const VER=188;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
