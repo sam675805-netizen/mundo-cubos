@@ -643,7 +643,7 @@ function raycast(maxd){
 }
 
 // ================= Red (MQTT publico, sin cuenta) =================
-const PFX='mundocubos-sam675805-v2';
+const PFX='mundocubos-sam675805-v3';
 let client=null,connected=false,connT=0;const peers=new Map();
 function netStatus(t,ok){const s=$('status');s.textContent=t;s.style.background=ok?'#1a7f3caa':'#7f1a1aaa'}
 function pub(topic,payload,retain){if(client&&connected)client.publish(topic,payload,{qos:0,retain:!!retain})}
@@ -1173,9 +1173,9 @@ function mapBuild(){const img=mapCx.createImageData(SX,SZ);
   else{const a=TYPES[t]?TYPES[t].avg:[.5,.5,.5];const sh=.65+.35*Math.min(1,y/36);r=a[0]*255*sh;g=a[1]*255*sh;b=a[2]*255*sh}
   const o=(z*SX+x)*4;img.data[o]=r;img.data[o+1]=g;img.data[o+2]=b;img.data[o+3]=255}
  mapCx.putImageData(img,0,0);mapDirty=false}
-let marks=[];try{marks=JSON.parse(localStorage.getItem('mc_wp')||'[]')}catch(e){marks=[]}
+let marks=[];try{marks=JSON.parse(localStorage.getItem('mc_wp3')||'[]')}catch(e){marks=[]}
 let wpActive=null;const mmC=$('mm').getContext('2d'),bigC=$('mapBig').getContext('2d');
-function saveMarks(){try{localStorage.setItem('mc_wp',JSON.stringify(marks))}catch(e){}}
+function saveMarks(){try{localStorage.setItem('mc_wp3',JSON.stringify(marks))}catch(e){}}
 const beacon=new THREE.Mesh(new THREE.BoxGeometry(.5,140,.5),new THREE.MeshBasicMaterial({color:0xffd400,transparent:true,opacity:.5,fog:false}));beacon.visible=false;scene.add(beacon);
 function setActive(w){wpActive=w;if(w){beacon.position.set(w.x+.5,70,w.z+.5);beacon.visible=true;$('wpHud').style.display='block'}else{beacon.visible=false;$('wpHud').style.display='none'}}
 function arrow(c,x,y,yaw,col,sz){c.save();c.translate(x,y);c.rotate(-yaw);c.fillStyle=col;c.strokeStyle='#000';c.lineWidth=1;c.beginPath();c.moveTo(0,-sz);c.lineTo(sz*.7,sz*.8);c.lineTo(0,sz*.4);c.lineTo(-sz*.7,sz*.8);c.closePath();c.fill();c.stroke();c.restore()}
