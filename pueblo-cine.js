@@ -2,9 +2,9 @@
 (function(){
 "use strict";
 var CX=80,CZ=200;
-var SALA={x0:74,x1:86,z0:177,z1:189};
-var TAQ={x0:84,x1:86,z0:192,z1:193,cx:85,cz:192.5};
-var PAL={cx:77.5,cz:183.5};
+var SALA={x0:74,x1:86,z0:174,z1:195};
+var TAQ={x0:84,x1:86,z0:198,z1:199,cx:85,cz:198.5};
+var PAL={cx:80,cz:195.5};
 function tip(t,hold){try{var e=document.getElementById('tip');if(!e)return;e.textContent=t;e.style.opacity=1;clearTimeout(tip.t);tip.t=setTimeout(function(){e.style.opacity=0},hold||3600)}catch(e){}}
 function tipFuerte(t){tip(t,4200);setTimeout(function(){try{var e=document.getElementById('tip');if(e&&e.textContent!==t)tip(t,3600)}catch(x){}},450)}
 function w(){return window.__w}
@@ -40,7 +40,7 @@ function construir(){
  try{W.setBlock(TAQ.x0,y+1,TAQ.z0,4);W.setBlock(TAQ.x1,y+1,TAQ.z0,4)}catch(e){}
  try{W.setBlock(TAQ.x0,y+2,TAQ.z0,4);W.setBlock(TAQ.x1,y+2,TAQ.z0,4)}catch(e){}
  try{W.setBlock(TAQ.cx,y+3,TAQ.z0,4)}catch(e){}
- for(i=76;i<=78;i++){try{W.setBlock(i,14,183,4)}catch(e){}}
+ for(i=76;i<=78;i++){try{W.setBlock(i,16,195,4)}catch(e){}}
  window.__cineListo={taquilla:[TAQ.cx,TAQ.cz],palomitas:[PAL.cx,PAL.cz],sala:[SALA.x0,SALA.z0,SALA.x1,SALA.z1]};
  return true;
 }
@@ -62,7 +62,7 @@ var camPeli=null,renPeli=null,texCam=null,lienzoCam=null,camIdx=0,ultimoCambioCa
 var CAMARAS=[
  {n:'plaza',p:[94,16.5,222],m:[80,15,198]},
  {n:'plaza oeste',p:[66,16.5,220],m:[86,15,200]},
- {n:'cine',p:[73,16.5,195],m:[80,15,189]},
+ {n:'cine',p:[69,16.5,190],m:[80,17,196]},
  {n:'camino de entrada',p:[80,16.5,240],m:[80,15,210]}
 ];
 function escenaPeli(){var W=w();try{return (W.camera&&W.camera.parent)||(W.mobs&&W.mobs[0]&&W.mobs[0].g&&W.mobs[0].g.parent)||null}catch(e){return null}}
@@ -72,7 +72,7 @@ function planoPeli(){
  try{
   var mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
   peliMalla=new THREE.Mesh(new THREE.PlaneGeometry(11,3.44),mat);
-  peliMalla.position.set(CX,16.6,177.25);peliMalla.rotation.y=0;
+  peliMalla.position.set(CX,17.2,173.25);peliMalla.rotation.y=0;
   sc.add(peliMalla);
  }catch(e){return null}
  return peliMalla;
@@ -177,7 +177,7 @@ function tick(){
   if(!bandera('mc_boleto')&&Math.hypot(me.x-TAQ.cx,me.z-TAQ.cz)<3.2){marcar('mc_boleto');chips();tip('Taquilla: aqu\u00ed tienes tu boleto del cine. Ya puedes entrar a la sala.')}
   var dentro=me.x>=SALA.x0&&me.x<=SALA.x1&&me.z>=SALA.z0&&me.z<=SALA.z1;
   if(dentro&&!bandera('mc_boleto')){
-   me.x=CX;me.z=191.5;me.y=14.6;me.vy=0;
+   me.x=CX;me.z=198.5;me.y=14.6;me.vy=0;
    if(performance.now()-ultimoAviso>2500){ultimoAviso=performance.now();tipFuerte('Sin boleto no se entra a la sala. La taquilla est\u00e1 en la plaza.')}
   }
   if(dentro&&bandera('mc_boleto')&&!bandera('mc_palomitas')&&Math.hypot(me.x-PAL.cx,me.z-PAL.cz)<2.6){marcar('mc_palomitas');chips();tip('Palomitas listas. Disfruta la pel\u00edcula.')}
