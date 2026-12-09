@@ -1308,6 +1308,8 @@ function doPlace(){
   // puerta doble estilo Minecraft: si hay otra puerta pegada (mismo estado), se abre/cierra junta
   for(const dd of [[1,0],[-1,0],[0,1],[0,-1]]){if(get(h.x+dd[0],h.y,h.z+dd[1])===g){dcols.push([h.x+dd[0],h.z+dd[1]]);break}}
   for(const dc of dcols)for(const dy of[-1,0,1]){const yy=h.y+dy;const gg=get(dc[0],yy,dc[1]);if(dy===0||gg===g){setBlock(dc[0],yy,dc[1],nt);pub(PFX+'/b/'+dc[0]+'/'+yy+'/'+dc[1],String(nt),true)}}
+  // curar puertas viejas de 1 cubo: si abajo no hay puerta y arriba hay aire, completar el segundo bloque
+  for(const dc of dcols){const blw=get(dc[0],h.y-1,dc[1]);if(blw!==29&&blw!==30&&blw!==31&&get(dc[0],h.y+1,dc[1])===0){setBlock(dc[0],h.y+1,dc[1],nt);pub(PFX+'/b/'+dc[0]+'/'+(h.y+1)+'/'+dc[1],String(nt),true)}}
   sPlace(11,1);return}}
  const {px:x,py:y,pz:z}=h;if(!inb(x,y,z)&&!(WORLD==='plano'&&y>=0&&y<SY))return;
  const cur=get(x,y,z);if(cur!==0&&cur!==WATER)return;
