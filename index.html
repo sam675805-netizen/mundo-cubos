@@ -1410,7 +1410,7 @@ function swPut(x,y,z,life){const k=swKey(x,y,z);if(!SW.has(k)&&SW.size<200)SW.se
 function swKill(c){SW.delete(swKey(c.x,c.y,c.z));if(get(c.x,c.y,c.z)===WATER){setBlock(c.x,c.y,c.z,0);pub(PFX+'/b/'+c.x+'/'+c.y+'/'+c.z,'0',true)}}
 // un bloque suelto = una vena de agua de 6 celdas o menos, toda por encima del nivel del mar
 function drainCompScan(){
- const cx=Math.floor(me.x),cz=Math.floor(me.z),R=14,seen=new Set();
+ const cx=Math.floor(me.x),cz=Math.floor(me.z),R=22,seen=new Set();
  for(let dx=-R;dx<=R;dx++)for(let dz=-R;dz<=R;dz++){
   const x=cx+dx,z=cz+dz;
   if(x<2||z<2||x>=SX-2||z>=SZ-2)continue;
@@ -1464,7 +1464,6 @@ function drainTick(dt){
  for(const c of [...SW.values()]){c.life-=step*0.75;if(c.life<=0)swKill(c)}
 }
 function cleanStrayWater(){
- try{if(localStorage.getItem('stray91'))return 0}catch(e){}
  if(WORLD==='plano')return 0;
  const seen=new Set();let removed=0;const log=[];
  for(let y=SEA+1;y<SY-1;y++)for(let x=2;x<SX-2;x++)for(let z=2;z<SZ-2;z++){
@@ -2024,7 +2023,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=93;
+const VER=94;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2060,7 +2059,7 @@ function startGame(){
    for(let t=0;t<40&&nameTaken(name);t++)name=ANI[(Math.random()*ANI.length)|0]+' '+ADJ[(Math.random()*ADJ.length)|0]}
   me.name=name;me.hue=pickHue();nameOK=true;nmMsg('');
   try{localStorage.setItem('mc_name',raw)}catch(e){}
-  setTimeout(cleanStrayWater,5000);setTimeout(()=>{cleanStrayWater();try{localStorage.setItem('stray91','1')}catch(e){}},15000);
+  [4000,10000,20000,35000,60000,120000].forEach(ms=>setTimeout(()=>{try{cleanStrayWater()}catch(e){}},ms));
   $('me').style.background='hsl('+me.hue+',60%,35%)';
   $('me').textContent='Eres: '+me.name+' · '+WORLDS[WORLD];$('nm').style.display='none';resumeAudio();renderList()};
  wait()}
