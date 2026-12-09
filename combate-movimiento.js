@@ -16,7 +16,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'mov3';
+  var VERSION = 'mov4';
   var ajustes = {
     pasoMax: 4.9,          // lo que se le permite avanzar en un cuadro (jugador corriendo)
     saltoMax: 0.9,         // tolerancia por cuadro antes de considerarlo salto
@@ -225,8 +225,9 @@
       // un bot puede teletransportarse como cualquier jugador, pero no cada rato delante de ti
       var atrapado = solido(s.x, num(s.y, b.y) + 0.1, s.z, 0.45);
       var ultimo = num(s.ultimoSalto, -1e9);
+      var lejos = Math.hypot(b.x - me.x, b.z - me.z) > 18;      // lejos de ti si puede recolocarse
       s.saltos = (s.saltos || 0) + 1;
-      if (atrapado || (ahora - ultimo) > ajustes.teleSaltoMin * 1000) {
+      if (lejos || atrapado || (ahora - ultimo) > ajustes.teleSaltoMin * 1000) {
         s.ultimoSalto = ahora;
         s.permitidos = (s.permitidos || 0) + 1;
       } else {
@@ -247,9 +248,13 @@
       }
     }
 
-    // --- si se aleja demasiado, vuelve caminando (el juego teletransporta a los 42)
+    // --- si se aleja demasiado, vuelve caminando hacia el jugador
     var distMe = Math.hypot(b.x - me.x, b.z - me.z);
-    if (distMe > 30 && s.modo !== 'volver') { s.modo = 'volver'; s.hasta = ahora + 20000; }
+    if (distMe > 26 && !s.volviendo) {
+      var casa = rescate(b, me);
+      if (casa) { s.destino = casa; s.modo = 'andar'; s.hasta = ahora + 9000; s.bloqueos = 0; s.sinSitio = 0; s.volviendo = 1; }
+    }
+    if (distMe < 14) s.volviendo = 0;
 
     // --- separacion: dos bots no se enciman
     for (var j = 0; j < w.bots.length; j++) {
@@ -278,11 +283,7 @@
     s.px = b.x; s.pz = b.z;
 
     // --- decidir: andar / parar
-    if (s.modo === 'volver') {
-      var a2 = Math.atan2(me.x - b.x, me.z - b.z);
-      b.job = { type: 'follow', x: me.x + Math.cos(a2) * -3, z: me.z + Math.sin(a2) * -3, until: ahora + 8000, porque: 'volver con el grupo' };
-      if (distMe < 12) { s.modo = 'parar'; s.hasta = ahora + 900; }
-    } else if (s.modo === 'andar') {
+    if (s.modo === 'andar') {
       if (!s.destino || ahora > s.hasta) { s.modo = 'parar'; s.hasta = ahora + ajustes.pausaMin * 1000 + Math.random() * (ajustes.pausaMax - ajustes.pausaMin) * 1000; b.job = null; }
       else {
         var vx = s.destino.x - b.x, vz = s.destino.z - b.z, vl = Math.hypot(vx, vz);
@@ -346,12 +347,10 @@
       }
     }
 
-    // --- si el juego le cambio el trabajo por su cuenta, lo devuelvo al mio
-    if (!b.job || (b.job.type !== 'follow' && b.job.type !== 'mirar')) {
-      b.job = s.modo === 'andar' && s.destino
-        ? { type: 'follow', x: s.destino.x, z: s.destino.z, until: ahora + 1200, porque: 'pasear' }
-        : { type: 'mirar', x: b.x, z: b.z, until: ahora + 5000, porque: 'parado mirando' };
-    }
+    // --- el trabajo del bot es siempre el mio: si el juego le pone otro, lo piso
+    b.job = s.modo === 'andar' && s.destino
+      ? { type: 'follow', x: s.destino.x, z: s.destino.z, until: ahora + 1200, porque: 'pasear' }
+      : { type: 'mirar', x: b.x, z: b.z, until: ahora + 5000, porque: 'parado mirando' };
 
     s.x = b.x; s.z = b.z; s.yaw = b.yaw; s.ultimo = ahora;
   }
