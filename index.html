@@ -688,13 +688,14 @@ addEventListener('pagehide',()=>{try{pub(PFX+'/p/'+me.id,'',false);client&&clien
 
 // ================= Chat de voz (WebRTC, senalizacion por MQTT) =================
 const pcs=new Map();let micTrack=null,micStream=null,micOn=false,micLevel=0,micAn=null,micBuf=null,voiceT=0;
-const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}],iceCandidatePoolSize:2};
+let voiceEnabled=false;
 function sig(to,obj){obj.f=me.id;pub(PFX+'/rtc/'+to,JSON.stringify(obj),false)}
 function attachRemote(e,stream){
- if(e.an)return;const a=audio();if(!a)return;
- try{e.audioEl=new Audio();e.audioEl.srcObject=stream;e.audioEl.muted=true;e.audioEl.play().catch(()=>{});
-  const src=a.createMediaStreamSource(stream);e.gain=a.createGain();e.gain.gain.value=0.9;e.an=a.createAnalyser();e.an.fftSize=512;
-  src.connect(e.gain);e.gain.connect(a.destination);src.connect(e.an);e.buf=new Uint8Array(e.an.fftSize)}catch(err){}
+ if(e.audioEl)return;
+ try{const el=document.createElement('audio');el.autoplay=true;el.setAttribute('playsinline','');el.playsInline=true;el.srcObject=stream;el.style.display='none';document.body.appendChild(el);e.audioEl=el;
+  const p=el.play();if(p&&p.catch)p.catch(()=>{e.blocked=true});}catch(err){}
+ try{const a=audio();if(a){const src=a.createMediaStreamSource(stream);e.an=a.createAnalyser();e.an.fftSize=512;src.connect(e.an);e.buf=new Uint8Array(e.an.fftSize)}}catch(err){}
 }
 function ensurePc(id){
  let e=pcs.get(id);if(e)return e;
@@ -702,6 +703,7 @@ function ensurePc(id){
  e={pc,sender:null,initiator:me.id<id,level:0,talk:false,t0:performance.now(),retries:0,pend:[],remoteSet:false,an:null};
  pcs.set(id,e);
  pc.onicecandidate=ev=>{if(ev.candidate)sig(id,{t:'ice',c:ev.candidate})};
+ pc.oniceconnectionstatechange=()=>{e.ice=pc.iceConnectionState;if(pc.iceConnectionState==='failed'){try{pc.restartIce()}catch(err){}}};
  pc.ontrack=ev=>attachRemote(e,ev.streams&&ev.streams[0]?ev.streams[0]:new MediaStream([ev.track]));
  if(e.initiator){
   const tr=pc.addTransceiver('audio',{direction:'sendrecv'});e.sender=tr.sender;if(micTrack)e.sender.replaceTrack(micTrack);
@@ -709,7 +711,7 @@ function ensurePc(id){
  }
  return e;
 }
-function closePc(id){const e=pcs.get(id);if(!e)return;try{e.pc.close()}catch(err){}try{e.audioEl&&(e.audioEl.srcObject=null)}catch(err){}pcs.delete(id)}
+function closePc(id){const e=pcs.get(id);if(!e)return;try{e.pc.close()}catch(err){}try{if(e.audioEl){e.audioEl.srcObject=null;e.audioEl.remove()}}catch(err){}pcs.delete(id)}
 async function handleSignal(d){
  const id=d.f;if(!id||id===me.id)return;
  try{
@@ -749,7 +751,7 @@ function updateVoice(dt){
  voiceT+=dt;
  for(const [id,e] of pcs){
   const pr=peers.get(id);
-  if(e.gain&&pr){const d=Math.hypot(pr.x-me.x,pr.y-me.y,pr.z-me.z);e.gain.gain.value=Math.max(0,Math.min(1,1.15-d/55))}
+  if(e.audioEl&&pr){const d=Math.hypot(pr.x-me.x,pr.y-me.y,pr.z-me.z);try{e.audioEl.volume=Math.max(0,Math.min(1,1.15-d/55))}catch(err){}if(e.blocked&&voiceEnabled){e.blocked=false;e.audioEl.play().catch(()=>{e.blocked=true})}}
   if(e.an){const r=rms(e.an,e.buf);e.level=e.level*.7+r*.3;e.talk=e.level>0.02}
  }
  if(micAn){micLevel=micLevel*.7+rms(micAn,micBuf)*.3}else micLevel=0;
@@ -757,6 +759,18 @@ function updateVoice(dt){
   for(const [id,e] of [...pcs]){if(e.initiator&&e.pc.connectionState!=='connected'&&now-e.t0>12000&&e.retries<5&&peers.has(id)){const r=e.retries+1;closePc(id);const n=ensurePc(id);n.retries=r}}}
 }
 $('bMic').addEventListener('click',toggleMic);
+function voiceState(){return [...pcs].map(([id,e])=>({id,conn:e.pc.connectionState,ice:e.ice||e.pc.iceConnectionState,gather:e.pc.iceGatheringState,hasAudioEl:!!e.audioEl,blocked:!!e.blocked,sending:!!(e.sender&&e.sender.track),talk:e.talk}))}
+const bVoice=document.createElement('button');bVoice.id='bVoice';bVoice.textContent='🔊 Activar voz';
+bVoice.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 4px);z-index:8;padding:10px 16px;border:3px solid #fff;border-radius:22px;background:#d9822b;color:#fff;font:800 14px sans-serif;touch-action:manipulation;display:none';
+document.body.appendChild(bVoice);
+bVoice.addEventListener('click',async()=>{resumeAudio();voiceEnabled=true;for(const e of pcs.values()){if(e.audioEl)e.audioEl.play().then(()=>{e.blocked=false}).catch(()=>{})}
+ if(!micOn)await toggleMic();updateVoiceBtn()});
+function updateVoiceBtn(){const n=[...pcs.values()].filter(e=>e.pc.connectionState==='connected').length;const t=pcs.size;
+ if(!voiceEnabled){bVoice.style.display=(isTouch||true)&&peers.size>0?'block':'none';return}
+ bVoice.style.display='block';bVoice.style.background=micOn?'#2fd16a':'#7a7a7a';
+ bVoice.textContent=(micOn?'🎙 Voz activa':'🎙 Micrófono apagado')+' · '+n+'/'+Math.max(t,peers.size)+' conectados'}
+setInterval(updateVoiceBtn,1000);
+bVoice.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('click',resumeAudio);document.addEventListener('touchend',resumeAudio);
 
 // ================= Otros jugadores =================
@@ -1163,7 +1177,7 @@ function startGame(){const v=cleanName($('nmIn').value);if($('nmIn').value.trim(
 {let sv='';try{sv=localStorage.getItem('mc_name')||''}catch(e){}$('nmIn').value=sv;$('nmIn').placeholder=me.name}
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
 requestAnimationFrame(frame);
-window.__w={uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
+window.__w={voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
 </script>
 </body>
