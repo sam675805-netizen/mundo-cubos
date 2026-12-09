@@ -1020,7 +1020,45 @@ function doPlace(){
  if(t===WATER)startFlow(x,y,z);
 }
 // ================= Elegir construcciones =================
-const STRUCTS=[['Casa',7,5],['Torre',5,5],['Templo',13,13],['Castillo',33,33],['Pozo',5,5],['Gran Pirámide',35,35],['Faro de Alejandría',11,11],['Gran Arco',21,21],['Coloso',15,15]];
+function mHouse(x0,z0,hb){const w=13,d=11;flat(x0,z0,w,d,hb,1);
+ fillBox(x0,hb,z0,x0+w-1,hb,z0+d-1,21);
+ // planta baja 11x9
+ for(let y=1;y<=4;y++)for(let x=x0;x<=x0+10;x++)for(let z=z0;z<=z0+8;z++){const e=(x===x0||x===x0+10||z===z0||z===z0+8);if(!e)continue;const corner=(x===x0||x===x0+10)&&(z===z0||z===z0+8);Sb(x,hb+y,z,(corner||y===4)?21:(z===z0+8||x===x0+10?22:21))}
+ fillBox(x0,hb+5,z0,x0+11,hb+5,z0+9,21);fillBox(x0+1,hb+5,z0+1,x0+10,hb+5,z0+8,21);
+ // piso 2 (voladizo) 7x7
+ for(let y=6;y<=8;y++)for(let x=x0+3;x<=x0+12;x++)for(let z=z0+1;z<=z0+7;z++){if(!(x===x0+3||x===x0+12||z===z0+1||z===z0+7))continue;Sb(x,hb+y,z,(y===8||x===x0+3||z===z0+1)?21:22)}
+ fillBox(x0+3,hb+9,z0+1,x0+12,hb+9,z0+7,21);
+ // puerta frontal (z=z0+8)
+ for(let y=1;y<=2;y++)Sb(x0+5,hb+y,z0+8,30);
+ for(let x=x0+2;x<=x0+8;x+=3){Sb(x,hb+4,z0+7,29)}
+ Sb(x0+8,hb+1,z0+4,29);Sb(x0+2,hb+1,z0+3,29);Sb(x0+8,hb+6,z0+4,29);
+ for(let x=x0+1;x<=x0+9;x++)Sb(x,hb+5,z0+9,26); // luz neon en el borde
+ // alberca
+ fillBox(x0+11,hb-1,z0+9,x0+12,hb-1,z0+10,10);}
+function mTower(x0,z0,hb){const w=11;flat(x0,z0,w,w,hb,2);
+ fillBox(x0,hb,z0,x0+10,hb,z0+10,20);
+ const H=Math.max(8,Math.min(32,Math.floor((SY-3-hb-8)/4)*4));
+ for(let y=1;y<=H;y++)for(let x=x0+1;x<=x0+9;x++)for(let z=z0+1;z<=z0+9;z++){const e=(x===x0+1||x===x0+9||z===z0+1||z===z0+9);if(!e)continue;const cor=(x===x0+1||x===x0+9)&&(z===z0+1||z===z0+9);Sb(x,hb+y,z,(cor||y%4===0)?21:22)}
+ for(let y=4;y<=H;y+=4)fillBox(x0+2,hb+y,z0+2,x0+8,hb+y,z0+8,21);
+ for(let y=1;y<=H;y+=4)Sb(x0+5,hb+y,z0+5,29);
+ for(let y=1;y<=H;y+=4){Sb(x0+3,hb+y,z0+3,29);Sb(x0+7,hb+y,z0+7,29)}
+ for(let y=1;y<=2;y++){Sb(x0+5,hb+y,z0+9,30)}
+ for(let y=1;y<=4;y++){Sb(x0+4,hb+y,z0+9,22);Sb(x0+6,hb+y,z0+9,22)}
+ fillBox(x0+1,hb+H+1,z0+1,x0+9,hb+H+1,z0+9,21);
+ fillBox(x0+4,hb+H+2,z0+4,x0+6,hb+H+2,z0+6,21);
+ for(let y=H+3;y<=H+8;y++)Sb(x0+5,hb+y,z0+5,y===H+8?26:21);
+ for(const [a,b] of [[1,1],[9,1],[1,9],[9,9]])Sb(x0+a,hb+H+2,z0+b,26)}
+function mPlaza(x0,z0,hb){const w=15;flat(x0,z0,w,w,hb,1);
+ fillBox(x0,hb,z0,x0+14,hb,z0+14,20);
+ for(let i=0;i<15;i++)for(let j=0;j<15;j++){if((i+j)%2===0&&(i%7===0||j%7===0))Sb(x0+i,hb,z0+j,21)}
+ // fuente
+ for(let x=x0+5;x<=x0+9;x++)for(let z=z0+5;z<=z0+9;z++){const e=(x===x0+5||x===x0+9||z===z0+5||z===z0+9);Sb(x,hb+1,z,e?21:10);if(!e)Sb(x,hb,z,21)}
+ for(let y=1;y<=3;y++)Sb(x0+7,hb+y,z0+7,y===3?26:21);
+ // farolas
+ for(const [a,b] of [[1,1],[13,1],[1,13],[13,13]]){for(let y=1;y<=4;y++)Sb(x0+a,hb+y,z0+b,21);Sb(x0+a,hb+5,z0+b,29)}
+ // bancas
+ for(const [a,b] of [[3,7],[11,7],[7,3],[7,11]]){Sb(x0+a,hb+1,z0+b,25)}}
+const STRUCTS=[['Casa',7,5],['Torre',5,5],['Templo',13,13],['Castillo',33,33],['Pozo',5,5],['Gran Pirámide',35,35],['Faro de Alejandría',11,11],['Gran Arco',21,21],['Coloso',15,15],['Casa moderna',13,11],['Rascacielos',11,11],['Plaza moderna',15,15]];
 const builtKeys=new Set();let pendingBuild=null;
 function groundY(x,z){let y=SY-1;while(y>0){const t=world[idx(x,y,z)];if(t!==0&&t!==WATER&&!(TYPES[t]&&!TYPES[t].opaque))break;y--}return y}
 function buildStruct(name,cx,cz,remote){
@@ -1031,6 +1069,7 @@ function buildStruct(name,cx,cz,remote){
   if(name==='Casa')house(x0,z0,7,5,hb,cx,cz+12);else if(name==='Torre')tower(x0,z0,hb);else if(name==='Templo')temple(x0,z0,hb);
   else if(name==='Castillo')castle(x0,z0,hb);else if(name==='Pozo')well(cx,cz,hb);else if(name==='Gran Pirámide')wPyramid(x0,z0,hb);
   else if(name==='Faro de Alejandría')wLighthouse(x0,z0,hb);else if(name==='Gran Arco')wArch(x0,z0,hb);else if(name==='Coloso')wColossus(x0,z0,hb);
+  else if(name==='Casa moderna')mHouse(x0,z0,hb);else if(name==='Rascacielos')mTower(x0,z0,hb);else if(name==='Plaza moderna')mPlaza(x0,z0,hb);
  }catch(err){}
  for(let i=n0;i<structChests.length;i++){const c=structChests[i];const a=c[3].slice();while(a.length<9)a.push(0);chests.set(c[0]+','+c[1]+','+c[2],a)}
  for(let a=Math.floor((x0-3)/CH);a<=Math.floor((x0+w+3)/CH);a++)for(let b=Math.floor((z0-3)/CH);b<=Math.floor((z0+d+3)/CH);b++)if(a>=0&&a<NCX&&b>=0&&b<NCZ)dirty.add(b*NCX+a);
