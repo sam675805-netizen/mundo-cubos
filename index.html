@@ -1208,8 +1208,8 @@ function updateMobs(dt,k){
   else if(m.air<240)m.air=Math.min(240,m.air+dt*60);
   if(m.avoidT>0){m.avoidT-=dt;m.yaw+=m.avoidDir*2.4*dt}
   let blk=0;
-  let nx=m.x+vx*dt;if(collides(nx,m.y,m.z,m.half,m.h)){if(sp>0){if(m.kind==='spider')m.vy=Math.max(m.vy,5.5);else if(m.ground)m.vy=inW?4:8}nx=m.x;blk=1}m.x=nx;
-  let nz=m.z+vz*dt;if(collides(m.x,m.y,nz,m.half,m.h)){if(sp>0){if(m.kind==='spider')m.vy=Math.max(m.vy,5.5);else if(m.ground)m.vy=inW?4:8}nz=m.z;blk=1}m.z=nz;
+  let nx=m.x+vx*dt;if(collides(nx,m.y,m.z,m.half,m.h)){if(sp>0){if(m.kind==='spider')m.vy=Math.max(m.vy,5.5);else if(m.ground&&!(inW&&m.kind==='zombie'))m.vy=inW?4:8}nx=m.x;blk=1}m.x=nx;
+  let nz=m.z+vz*dt;if(collides(m.x,m.y,nz,m.half,m.h)){if(sp>0){if(m.kind==='spider')m.vy=Math.max(m.vy,5.5);else if(m.ground&&!(inW&&m.kind==='zombie'))m.vy=inW?4:8}nz=m.z;blk=1}m.z=nz;
   if(sp>0&&blk){m.stuckT=(m.stuckT||0)+dt;if(m.stuckT>0.7&&!(m.avoidT>0)){m.stuckT=0;m.avoidT=0.9+Math.random()*0.5;m.avoidDir=Math.random()<0.5?1:-1}}else m.stuckT=0;
   let ny=m.y+m.vy*dt;if(collides(m.x,ny,m.z,m.half,m.h)){if(m.vy<0){const sy=Math.floor(ny)+1;if(!collides(m.x,sy,m.z,m.half,m.h))m.y=sy;m.ground=true}m.vy=0}else{m.y=ny;m.ground=false}
   if(m.y<-5){scene.remove(m.g);mobs.splice(i,1);continue}
