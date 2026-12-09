@@ -1295,9 +1295,15 @@ function updateBreaking(dt){
 }
 
 // ================= Hotbar e inventario =================
-function toolIcon(t,g){const k=TYPES[t].tool;const hc='#8a5a25',hd='#5a3a15';for(let i=0;i<9;i++){g.fillStyle=i%2?hc:hd;g.fillRect(3+i,12-i,2,2)}
- const hc2=k==='pick'?'#b8bcc4':k==='axe'?'#c9ccd2':'#d6d9de';g.fillStyle=hc2;
- if(k==='pick'){g.fillRect(2,2,12,2);g.fillRect(2,3,2,3);g.fillRect(12,3,2,3)}else if(k==='axe'){g.fillRect(8,1,5,6);g.fillRect(7,3,2,3)}else{g.fillRect(9,1,4,6);g.fillRect(10,0,2,1)}}
+function toolIcon(t,g){const k=TYPES[t].tool;const P=[];for(let i=0;i<16;i++)P.push(new Array(16).fill(0));
+ const set=(x,y,c)=>{if(x>=0&&y>=0&&x<16&&y<16)P[y][x]=c};
+ for(let i=0;i<9;i++){const x=2+i,y=14-i;set(x,y,'b');set(x+1,y,'d')}
+ if(k==='pick'){for(let t2=-5;t2<=5;t2++){const off=Math.round(t2*t2/6);const x=10+t2-off,y=5+t2+off;set(x,y,'g');set(x+1,y,'w');set(x,y+1,'s')}}
+ else if(k==='axe'){for(let y=2;y<=8;y++)for(let x=8;x<=13;x++){if((x-8)+(y-2)>8&&y>3)continue;set(x,y,(x<10?'w':y>6?'s':'g'))}}
+ else{for(let y=1;y<=6;y++)for(let x=9;x<=13;x++){if(Math.abs(x-11)+Math.abs(y-3.5)>3.4)continue;set(x,y,x<11?'w':'g')}}
+ const col={b:'#9a6a2c',d:'#5a3a15',g:'#b8bcc4',w:'#e6e9ee',s:'#80868f'};
+ const O=P.map(r=>r.slice());for(let y=0;y<16;y++)for(let x=0;x<16;x++){if(P[y][x])continue;let n=false;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<16&&yy<16&&P[yy][xx])n=true}if(n)O[y][x]='k'}
+ col.k='#1c1c1c';for(let y=0;y<16;y++)for(let x=0;x<16;x++){const c=O[y][x];if(c){g.fillStyle=col[c];g.fillRect(x,y,1,1)}}}
 function icon(t){const c=document.createElement('canvas');c.width=c.height=TS;const g=c.getContext('2d');g.imageSmoothingEnabled=false;if(TYPES[t].tool){toolIcon(t,g);return c}const ti=TYPES[t].icon;
  g.drawImage(atlasCv,(ti%AT)*TS,Math.floor(ti/AT)*TS,TS,TS,0,0,TS,TS);
  if(t===1){g.globalAlpha=1;g.drawImage(atlasCv,(T.GS%AT)*TS,Math.floor(T.GS/AT)*TS,TS,TS,0,0,TS,TS);g.drawImage(atlasCv,0,0,TS,5,0,0,TS,5)}
@@ -1322,7 +1328,8 @@ function buildInv(){
   const b=document.createElement('button');b.title=TYPES[t].n;b.style.position='relative';
   if(isT){b.style.background='#d4b25a';b.style.borderColor='#7a5a10'}
   b.appendChild(icon(t));
-  const l=document.createElement('div');l.textContent=isT?TYPES[t].n:(surv?me.inv[t]:'');l.style.cssText=isT?'font:800 10px sans-serif;color:#222;position:absolute;left:0;right:0;bottom:1px':'font:800 13px sans-serif;color:#fff;text-shadow:1px 1px 0 #000;position:absolute;right:4px;bottom:1px';b.appendChild(l);
+  const l=document.createElement('div');l.textContent=TYPES[t].n.replace('Huevo: ','');l.style.cssText='font:800 9px/10px sans-serif;color:#fff;text-shadow:1px 1px 0 #000;position:absolute;left:1px;right:1px;bottom:1px;text-align:center;background:#0006;overflow:hidden;white-space:nowrap;text-overflow:ellipsis';b.appendChild(l);
+  if(surv&&!isT){const q=document.createElement('div');q.textContent=me.inv[t];q.style.cssText='font:800 13px sans-serif;color:#fff;text-shadow:1px 1px 0 #000;position:absolute;right:3px;top:1px';b.appendChild(q)}
   b.addEventListener('click',()=>{me.hot[me.slot]=t;me.dur[me.slot]=TYPES[t].dur||0;refreshBar();$('inv').style.display='none'});invg.appendChild(b)});
  if(!shown){const e=document.createElement('div');e.textContent='Vacío. Rompe bloques para conseguirlos.';e.style.cssText='grid-column:1/-1;padding:14px;font:700 14px sans-serif;color:#444';invg.appendChild(e)}
 }
