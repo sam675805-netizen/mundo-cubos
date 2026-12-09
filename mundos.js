@@ -465,7 +465,7 @@ M.ponerLetreros=function(){
    var mh=new THREE.Mesh(new THREE.PlaneGeometry(ancho,ancho*0.1875),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));
    mh.position.set(px,py,pz);mh.rotation.y=rot;sc.add(mh);return mh};
   window.__letreros=[];
-  if(mk('CINE',80,17.6,190.08,0,7))window.__letreros.push('CINE');
+  if(mk('CINE',80,18.2,196.08,0,7))window.__letreros.push('CINE');
   if(mk('RESTAURANTE',89.92,15.6,200,-1.5708,6))window.__letreros.push('RESTAURANTE');
   if(mk('TIENDA',70.08,15.6,200,1.5708,5))window.__letreros.push('TIENDA');
   return true}catch(e){return false}};
@@ -520,21 +520,27 @@ M.gen.pueblo=function(ctx){
   var bx=[cx-10,cx+8,cx-5,cx+6][i2],bz=[cz+6,cz+6,cz-10,cz+8][i2],h=i2>1;
   for(var k=0;k<3;k++){if(!h){P(bx+k,by,bz,B.TABLON);P(bx+k,by+1,bz-1,B.TABLON)}else{P(bx,by,bz+k,B.TABLON);P(bx-1,by+1,bz+k,B.TABLON)}}
  }
- var faroles=[[-15,-15],[15,-15],[-15,15],[15,15],[-15,0],[15,0],[-6,-15],[0,15]];
+ var faroles=[[-15,-15],[15,-15],[-15,15],[15,15],[-15,0],[15,0],[-10,-15],[0,15]];
  for(i2=0;i2<faroles.length;i2++){var fx=cx+faroles[i2][0],fz=cz+faroles[i2][1];
   P(fx,by,fz,B.PIEDRA);P(fx,by+1,fz,B.PIEDRA);P(fx,by+2,fz,B.PIEDRA);P(fx,by+3,fz,B.LUZ)}
  var arbs=[[-12,-12],[12,-12],[-12,12],[12,12],[-12,4],[12,4]];
  for(i2=0;i2<arbs.length;i2++){var ax=cx+arbs[i2][0],az=cz+arbs[i2][1];
   for(y=by;y<by+4;y++)P(ax,y,az,B.TRONCO);
   box(ax-2,by+4,az-2,ax+2,by+4,az+2,B.HOJAS);box(ax-1,by+5,az-1,ax+1,by+5,az+1,B.HOJAS);P(ax,by+6,az,B.HOJAS)}
- var c0=cx-7,c1=cx+7,f0=cz-24,f1=cz-10;
- for(y=by;y<=by+5;y++)for(x=c0;x<=c1;x++)for(z=f0;z<=f1;z++)S(x,y,z,B.AIRE);
- piso(c0,f0,c1,f1,B.SBRICK);walls(c0,f0,c1,f1,by,by+4,B.TABLON);box(c0,by+5,f0,c1,by+5,f1,B.SBRICK);
- for(x=cx-1;x<=cx+1;x++)for(y=by;y<=by+2;y++)S(x,y,f1,B.AIRE);
- for(x=c0+1;x<=c1-1;x++)for(y=by+1;y<=by+4;y++)S(x,y,f0,B.HIELO);
- for(var fz=0;fz<3;fz++){var zr=f1-2-fz*2;
-  for(x=c0+1;x<=c1-1;x++){if(x>=cx-1&&x<=cx+1)continue;S(x,by,zr,B.HIELO);P(x,by+1,zr+1,B.TABLON)}}
- S(cx-4,by+5,f0+4,B.LUZ);S(cx+4,by+5,f0+4,B.LUZ);S(cx-4,by+5,f1-3,B.LUZ);S(cx+4,by+5,f1-3,B.LUZ);
+ var c0=cx-7,c1=cx+7,f0=cz-28,f1=cz-4;
+ for(y=by;y<=by+6;y++)for(x=c0;x<=c1;x++)for(z=f0;z<=f1;z++)S(x,y,z,B.AIRE);
+ piso(c0,f0,c1,f1,B.SBRICK);walls(c0,f0,c1,f1,by,by+5,B.TABLON);box(c0,by+6,f0,c1,by+6,f1,B.SBRICK);
+ for(x=cx-1;x<=cx+1;x++)for(y=by+2;y<=by+4;y++)S(x,y,f1,B.AIRE);
+ for(x=cx-1;x<=cx+1;x++)S(x,by,f1+1,B.SBRICK);
+ for(x=c0+1;x<=c1-1;x++)for(y=by+1;y<=by+5;y++)S(x,y,f0,B.HIELO);
+ for(var fz=0;fz<3;fz++){
+  var zr=f1-6+fz*2;
+  for(x=c0+1;x<=c1-1;x++){
+   for(var yy=by;yy<by+fz;yy++){S(x,yy,zr,B.PIEDRA);S(x,yy,zr+1,B.PIEDRA)}
+   if(x>=cx-1&&x<=cx+1)continue;
+   S(x,by+fz,zr,B.HIELO);P(x,by+fz+1,zr+1,B.TABLON)}}
+ for(x=c0+1;x<=c1-1;x++){S(x,by,f1-1,B.PIEDRA);S(x,by+1,f1-1,B.PIEDRA);S(x,by,f1,B.PIEDRA);S(x,by+1,f1,B.PIEDRA)}
+ S(cx-4,by+5,f0+4,B.LUZ);S(cx+4,by+5,f0+4,B.LUZ);S(cx-4,by+5,f1-6,B.LUZ);S(cx+4,by+5,f1-6,B.LUZ);S(cx-4,by+5,f1-2,B.LUZ);S(cx+4,by+5,f1-2,B.LUZ);
  var r0x=cx+10,r1x=cx+18;
  for(y=by;y<=by+3;y++)for(x=r0x;x<=r1x;x++)for(z=cz-4;z<=cz+4;z++)S(x,y,z,B.AIRE);
  piso(r0x,cz-4,r1x,cz+4,B.SBRICK);walls(r0x,cz-4,r1x,cz+4,by,by+2,B.TABLON);box(r0x,cz-4,r1x,cz+4,by+3,by+3,B.SBRICK);
