@@ -641,7 +641,7 @@ function mkDecal(color){const g=new THREE.PlaneGeometry(1,1);g.rotateX(-Math.PI/
 const puddleIM=mkDecal(0x3d6fb0),snowIM=mkDecal(0xffffff);snowIM.material.opacity=0.95;
 let wxWet=0,snowAcc=0,decT=0;const dMat=new THREE.Matrix4(),dQ=new THREE.Quaternion(),dP=new THREE.Vector3(),dS=new THREE.Vector3();
 function decalTick(dt,w,st,snowT){
- floodTick(dt);waterSettle(dt);
+ floodTick(dt);waterSettle(dt);drainTick(dt);
  const rainy=w>0.3&&!snowT;
  if(rainy)wxWet=Math.min(1,wxWet+dt/(st>0.5?25:45));else wxWet=Math.max(0,wxWet-dt/45);
  if(snowT&&w>0.3)snowAcc=Math.min(1,snowAcc+dt/(st>0.5?20:40));else snowAcc=Math.max(0,snowAcc-dt/(w>0.05?200:90));
@@ -692,7 +692,7 @@ function floodTick(dt){
  if((st>0.5&&wxWet>0.55)||wxWet>0.94)floodF=Math.min(1,floodF+dt/25);
  else floodF=Math.max(0,floodF-dt/20);
  if(floodF>0.05)floodOn=true;
- if(floodF>0.25&&typeof amHost==='function'&&amHost()){
+ if(false&&floodF>0.25&&typeof amHost==='function'&&amHost()){ // desactivado: la lluvia no pone bloques de agua
   floodT-=dt;
   if(floodT<=0){floodT=4;
    if(floodCells.size<FLOODMAX){
@@ -1400,6 +1400,34 @@ function doBreakAt(x,y,z){
  for(const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,0,1],[0,0,-1]])if(get(x+dx,y+dy,z+dz)===WATER){startFlow(x+dx,y+dy,z+dz)}
 }
 // --- asentar el agua: la que tiene aire debajo cae, y la que queda colgando se quita ---
+// --- agua suelta: cae, se extiende y se adelgaza hasta contenerse o desaparecer ---
+const DRAIN_Q=[];let drainAcc=0,drainScan=0;
+function wIs(x,y,z){return inb(x,y,z)&&world[idx(x,y,z)]===WATER}
+function wSame(x,y,z){let n=0;if(wIs(x+1,y,z))n++;if(wIs(x-1,y,z))n++;if(wIs(x,y,z+1))n++;if(wIs(x,y,z-1))n++;return n}
+function inBuilt(x,y,z){for(const e of builtList){if(x>=e.x0-1&&x<=e.x0+e.w&&z>=e.z0-1&&z<=e.z0+e.d&&y>=e.hb)return true}return false}
+function drainScanArea(){
+ const cx=Math.floor(me.x),cz=Math.floor(me.z);
+ for(let i=0;i<220;i++){drainScan=(drainScan+1)%4096;
+  const a=drainScan%64,b=(drainScan/64)|0;
+  const x=cx-32+a,z=cz-32+b;
+  if(x<2||z<2||x>=SX-2||z>=SZ-2)continue;
+  for(let y=SY-2;y>SEA;y--){ if(wIs(x,y,z)){ if(!wIs(x,y-1,z)&&wSame(x,y,z)<2&&!inBuilt(x,y,z))DRAIN_Q.push([x,y,z]); break } }
+ }
+}
+function drainTick(dt){
+ drainAcc+=dt;if(drainAcc<0.2)return;drainAcc=0;
+ if(DRAIN_Q.length<40)drainScanArea();
+ let n=0;
+ while(DRAIN_Q.length&&n<6){const c=DRAIN_Q.shift();const x=c[0],y=c[1],z=c[2];n++;
+  if(!wIs(x,y,z)||y<=SEA||wIs(x,y-1,z)||inBuilt(x,y,z))continue;
+  if(y-1>0&&get(x,y-1,z)===0){setBlock(x,y-1,z,WATER);setBlock(x,y,z,0);DRAIN_Q.push([x,y-1,z]);continue}
+  let moved=false;
+  for(const dd of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dd[0],nz=z+dd[1];
+   if(!inb(nx,y,nz)||get(nx,y,nz)!==0||inBuilt(nx,y,nz))continue;
+   if(get(nx,y-1,nz)!==0&&get(nx,y-1,nz)!==WATER){setBlock(nx,y,nz,WATER);setBlock(x,y,z,0);DRAIN_Q.push([nx,y,nz]);moved=true;break}}
+  if(!moved)setBlock(x,y,z,0);
+ }
+}
 function settleWater(cx,cz,r,budget){
  budget=budget||250;let cambios=0;
  const x0=Math.max(1,cx-r),x1=Math.min(SX-2,cx+r),z0=Math.max(1,cz-r),z1=Math.min(SZ-2,cz+r);
@@ -1935,7 +1963,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=89;
+const VER=90;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
