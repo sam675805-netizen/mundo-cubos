@@ -1364,6 +1364,8 @@ function updateMobs(dt,k){
    continue}
   if(m.kind==='zombie'&&k>0.6&&get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))!==WATER){m.hp-=dt*2.2;m.flash=.15;if(Math.random()<dt*8)burst(Math.floor(m.x),Math.floor(m.y+1),Math.floor(m.z),3,2);if(m.hp<=0){killMob(m,i);continue}}
   if(collides(m.x,m.y,m.z,m.half,m.h))mobUnstick(m);
+  m.sealChk=(m.sealChk||0)+dt;
+  if(m.sealChk>=0.25){m.sealChk=0;if(mobSealed(m)){m.sealT=(m.sealT||0)+0.25;if(m.sealT>=2.5){mobUnstick(m);m.sealT=0;m.ax=m.x;m.az=m.z;m.noProg=0}}else m.sealT=0}
   let sp=0;
   if((m.kind==='zombie'||m.kind==='spider')&&dist<20&&(tp!==me||!me.dead)){m.yaw=Math.atan2(dx,dz);sp=KD[m.kind].sp;
    m.atk-=dt;if(tp===me&&dist<1.15&&Math.abs(me.y-m.y)<1.6&&m.atk<=0&&losClear(m.x,m.y+1,m.z,me.x,me.y+1,me.z)){m.atk=1.1;hurtM(3);me.vx+=0;const l=dist||1;me.x+=dx/l*0.6;me.z+=dz/l*0.6;if(collides(me.x,me.y,me.z)){me.x-=dx/l*0.6;me.z-=dz/l*0.6}me.vy=Math.max(me.vy,4)}}
@@ -1383,7 +1385,7 @@ function updateMobs(dt,k){
   if(m.ax===undefined){m.ax=m.x;m.az=m.z;m.anchT=0;m.noProg=0}
   m.anchT+=dt;
   if(Math.hypot(m.x-m.ax,m.z-m.az)>0.7){m.ax=m.x;m.az=m.z;m.noProg=0;m.anchT=0}
-  else if(m.anchT>=1.5&&sp>0){m.anchT=0;m.noProg++;
+  else if(m.anchT>=1.5&&(blk||sp>0)){m.anchT=0;m.noProg++;
    if(m.noProg>=2&&mobSealed(m)){mobUnstick(m);m.noProg=0;m.ax=m.x;m.az=m.z}
    else{m.avoidT=0;m.stuckT=0;if(m.escDir===undefined)m.escDir=Math.random()<0.5?1:-1;m.yaw+=m.escDir*1.9;if(m.ground&&!collides(m.x,m.y+1.2,m.z,m.half,m.h))m.vy=8}
   }
@@ -2075,7 +2077,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=111;
+const VER=112;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
