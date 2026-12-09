@@ -922,7 +922,7 @@ function buildMeModel(){
  const B=(w,h,dd,m)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,dd),m);
  const C=c=>new THREE.MeshBasicMaterial({color:c});
  const shirt=new THREE.Color().setHSL(((me.hue||200)%360)/360,.62,.5).getHex();
- const skinC=0xe8b98f,hairC=0x4a3220,pantsC=0x35507a;
+ const skinC='#e8b98f',hairC='#4a3220',pantsC='#35507a';
  const torso=B(.5,.7,.26,C(shirt));torso.position.y=1.0;g.add(torso);
  const headG=new THREE.Group();headG.position.y=1.35;g.add(headG);
  const sk=C(skinC),hr=C(hairC);
