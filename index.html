@@ -633,7 +633,17 @@ function floodTick(dt){
      }else{
       let low=0,mxh=0;
       for(const dd of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const g2=roofY(x+dd[0],z+dd[1]);if(g2>ry)low++;if(g2>mxh)mxh=g2}
-      if(low>=3&&mxh-ry<=3&&st>0.5&&get(x,ry,z)===0&&NATB.has(get(x,ry-1,z))){setWaterR(x,ry,z);floodFlow(x,ry,z);placed++}
+      if(low>=3&&mxh-ry<=3&&st>0.5&&get(x,ry,z)===0&&NATB.has(get(x,ry-1,z))){
+       // Minecraft: el agua rellena la depresión nivelada, sin huecos ni bloques colgados
+       setWaterR(x,ry,z);
+       let filled=1;const fq=[[x,z]],fseen=new Set([x+','+z]);
+       while(fq.length&&filled<24){const fp=fq.shift();
+        for(const dd of [[1,0],[-1,0],[0,1],[0,-1]]){const fx=fp[0]+dd[0],fz=fp[1]+dd[1],fk=fx+','+fz;
+         if(fseen.has(fk)||filled>=24)continue;fseen.add(fk);
+         if(!inb(fx,ry,fz)||get(fx,ry,fz)!==0)continue;
+         const fbl=get(fx,ry-1,fz);if(fbl===0||fbl===WATER)continue;
+         setWaterR(fx,ry,fz);filled++;fq.push([fx,fz])}}
+       floodFlow(x,ry,z);placed++}
      }
     }
    }
@@ -1253,7 +1263,7 @@ function updateFlow(dt){flowT-=dt;if(flowT>0||!flowQ.length)return;flowT=.18;
   if(get(c.x,c.y,c.z)!==WATER)continue;
   const below=get(c.x,c.y-1,c.z);
   if(c.y>1&&below===0){setWaterAt(c.x,c.y-1,c.z);c.b.n--;flowQ.push({x:c.x,y:c.y-1,z:c.z,d:c.d,b:c.b})}
-  else if(below!==0&&below!==WATER&&c.d<4){for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=c.x+dx,nz=c.z+dz;if(inb(nx,c.y,nz)&&get(nx,c.y,nz)===0&&get(nx,c.y-1,nz)!==WATER){setWaterAt(nx,c.y,nz);c.b.n--;flowQ.push({x:nx,y:c.y,z:nz,d:c.d+1,b:c.b})}}}
+  else if(below!==0&&below!==WATER&&c.d<7){for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=c.x+dx,nz=c.z+dz;if(inb(nx,c.y,nz)&&get(nx,c.y,nz)===0&&get(nx,c.y-1,nz)!==WATER){setWaterAt(nx,c.y,nz);c.b.n--;flowQ.push({x:nx,y:c.y,z:nz,d:c.d+1,b:c.b})}}}
  }}
 // cofres
 const chests=new Map();
