@@ -2758,7 +2758,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=191;
+const VER=192;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2898,15 +2898,17 @@ function pantallaLimpiaInit(){
  }catch(e){}},600);
 }
 if(document.readyState!=='loading')pantallaLimpiaInit();else document.addEventListener('DOMContentLoaded',pantallaLimpiaInit);
-// ---- Plaza de Cubos (v191): plaza con fuente, bancas, arboles, faroles y tres locales ----
+// ---- Plaza de Cubos (v192): plaza con fuente, bancas, arboles, faroles y tres locales ----
 function plazaCubos(){
  if(window.__plazaListo)return window.__plazaListo;
  if(typeof WORLD!=='undefined'&&WORLD!=='plano')return null;
- const cx=80,cz=200,by=14;let n=0;
+ const cx=80,cz=200;let by=13;
+ try{for(;by<26;by++){if(get(cx,by,cz)===0)break}}catch(e){return null}
+ const fy=by-1;let n=0;
  const A=(x,y,z)=>{try{return get(x,y,z)===0}catch(e){return false}};
  const P=(x,y,z,t)=>{try{if(A(x,y,z)){setBlock(x,y,z,t);n++}}catch(e){}};
  const S=(x,y,z,t)=>{try{setBlock(x,y,z,t);n++}catch(e){}};
- const F=(x,z,t)=>{try{const c=get(x,13,z);if(c===1||c===2||c===6||c===12){setBlock(x,13,z,t);n++}}catch(e){}};
+ const F=(x,z,t)=>{try{const c=get(x,fy,z);if(c===1||c===2||c===6||c===12){setBlock(x,fy,z,t);n++}}catch(e){}};
  const box=(x0,y0,z0,x1,y1,z1,t)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)P(x,y,z,t)};
  const walls=(x0,z0,x1,z1,y0,y1,t)=>{for(let y=y0;y<=y1;y++){for(let x=x0;x<=x1;x++){P(x,y,z0,t);P(x,y,z1,t)}for(let z=z0;z<=z1;z++){P(x0,y,z,t);P(x1,y,z,t)}}};
  const piso=(x0,z0,x1,z1,t)=>{for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)F(x,z,t)};
@@ -2920,29 +2922,26 @@ function plazaCubos(){
  for(const d of [[-15,-15],[15,-15],[-15,15],[15,15],[-15,0],[15,0],[0,-15],[0,15]])farol(cx+d[0],cz+d[1]);
  const arbol=(x,z)=>{for(let y=by;y<by+4;y++)P(x,y,z,4);box(x-2,by+4,z-2,x+2,by+4,z+2,5);box(x-1,by+5,z-1,x+1,by+5,z+1,5);P(x,by+6,z,5)};
  for(const d of [[-12,-12],[12,-12],[-12,12],[12,12],[-12,4],[12,4]])arbol(cx+d[0],cz+d[1]);
- // cine: sala con pantalla y butacas (frente a la plaza)
  const c0=cx-6,c1=cx+6,f0=cz-18,f1=cz-10;
  piso(c0,f0,c1,f1,19);walls(c0,f0,c1,f1,by,by+3,11);box(c0,by+4,f0,c1,by+4,f1,19);
  for(let x=cx-1;x<=cx+1;x++)for(let y=by;y<=by+2;y++)S(x,y,f1,0);
  for(let x=c0+1;x<=c1-1;x++)for(let y=by+1;y<=by+3;y++)S(x,y,f0,22);
  for(let z=f0+2;z<=f1-2;z+=2)for(let x=c0+2;x<=c1-2;x++)P(x,by,z,22);
- // restaurante: mesas, sillas y mostrador
  const r0x=cx+10,r1x=cx+18;
  piso(r0x,cz-4,r1x,cz+4,19);walls(r0x,cz-4,r1x,cz+4,by,by+2,11);box(r0x,cz-4,r1x,cz+4,by+3,by+3,19);
  for(let y=by;y<=by+1;y++)for(let z=cz-1;z<=cz;z++)S(r0x,y,z,0);
  for(let z=cz-3;z<=cz+3;z++)S(r1x-2,by,z,3);
  const mesa=(x,z)=>{S(x,by,z,11);P(x+1,by,z,22);P(x-1,by,z,22);P(x,by,z+1,22);P(x,by,z-1,22)};
  mesa(cx+12,cz-2);mesa(cx+13,cz+2);mesa(cx+11,cz+3);
- // tienda: mostrador y estantes
  const t0x=cx-18,t1x=cx-10;
  piso(t0x,cz-4,t1x,cz+4,19);walls(t0x,cz-4,t1x,cz+4,by,by+2,11);box(t0x,cz-4,t1x,cz+4,by+3,by+3,19);
  for(let y=by;y<=by+1;y++)for(let z=cz-1;z<=cz;z++)S(t1x,y,z,0);
  for(let z=cz-3;z<=cz+3;z++)S(t0x+2,by,z,3);
  for(let y=by+1;y<=by+2;y++)for(let z=cz-3;z<=cz+3;z++)S(t0x+1,y,z,11);
- // aldeanos atendiendo
- try{spawnMob('villager',r1x-1,15,cz);spawnMob('villager',t0x+1,15,cz);spawnMob('villager',cx+2,15,cz-9)}catch(e){}
+ try{spawnMob('villager',r1x-1,by+1,cz);spawnMob('villager',t0x+1,by+1,cz);spawnMob('villager',cx+2,by+1,cz-9)}catch(e){}
+ try{for(let x=cx-20;x<=cx+20;x++)for(let z=cz-20;z<=cz+20;z++)markDirty(x,z)}catch(e){}
  try{wonders.push(['Plaza de Cubos',cx,cz])}catch(e){}
- window.__plazaListo={cx:cx,cz:cz,bloques:n};
+ window.__plazaListo={cx:cx,cz:cz,by:by,bloques:n};
  return window.__plazaListo;
 }
 try{plazaCubos()}catch(e){console.warn('plaza',e)}
