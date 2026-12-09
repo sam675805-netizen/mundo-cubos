@@ -2723,6 +2723,8 @@ function drawMarkers(c,sc,ox,oy,full){
  for(const w of wonders){const X=(w.x?w.x:w[1])*sc-ox,Z=(w.z?w.z:w[2])*sc-oy;c.fillStyle='#ffd400';c.strokeStyle='#000';c.beginPath();c.moveTo(X,Z-5);c.lineTo(X+4,Z);c.lineTo(X,Z+5);c.lineTo(X-4,Z);c.closePath();c.fill();c.stroke();if(full){c.fillStyle='#fff';c.font='bold 10px sans-serif';c.fillText(w[0],X+6,Z+3)}}
  marks.forEach(m=>{const X=m.x*sc-ox,Z=m.z*sc-oy;c.fillStyle='#ff3b3b';c.strokeStyle='#fff';c.beginPath();c.arc(X,Z,4,0,6.3);c.fill();c.stroke();if(full){c.fillStyle='#fff';c.font='bold 10px sans-serif';c.fillText(m.n,X+6,Z+3)}});
  const now=performance.now();for(const p of peers.values())if(now-p.seen<6000){c.fillStyle='hsl('+((p.hue||200))+',90%,60%)';c.beginPath();c.arc(p.x*sc-ox,p.z*sc-oy,3,0,6.3);c.fill()}
+  // los bots locales tambien van en el mapa, aunque no esten en la lista de conectados
+  try{for(const b of bots){if(b.caido)continue;c.fillStyle='hsl('+((b.hue||200))+',90%,60%)';c.beginPath();c.arc(b.x*sc-ox,b.z*sc-oy,3,0,6.3);c.fill()}}catch(e){}
  arrow(c,me.x*sc-ox,me.z*sc-oy,Math.atan2(Math.sin(me.yaw),Math.cos(me.yaw))*-1+0,'#fff',full?7:5);
  if(wpActive){const X=wpActive.x*sc-ox,Z=wpActive.z*sc-oy;c.strokeStyle='#ffd400';c.lineWidth=2;c.beginPath();c.arc(X,Z,7,0,6.3);c.stroke()}
 }
@@ -2756,7 +2758,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=189;
+const VER=190;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
