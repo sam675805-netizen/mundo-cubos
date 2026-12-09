@@ -522,13 +522,13 @@ M.gen.pueblo=function(ctx){
  box(cx-2,by,cz-2,cx+2,by,cz+2,B.AGUA);
  box(cx,by+1,cz,cx,by+2,cz,B.PIEDRA);S(cx,by+3,cz,B.AGUA);
  for(i2=0;i2<4;i2++){
-  var bx=[cx-10,cx+8,cx-5,cx+6][i2],bz=[cz+6,cz+6,cz-10,cz+8][i2],h=i2>1;
+  var bx=[cx+12,cx+8,cx+10,cx+6][i2],bz=[cz+18,cz+6,cz-14,cz+8][i2],h=i2>1;
   for(var k=0;k<3;k++){if(!h){P(bx+k,by,bz,B.TABLON);P(bx+k,by+1,bz-1,B.TABLON)}else{P(bx,by,bz+k,B.TABLON);P(bx-1,by+1,bz+k,B.TABLON)}}
  }
  var faroles=[[-15,-15],[15,-15],[-15,15],[15,15],[-15,0],[15,0],[-10,-15],[0,15]];
  for(i2=0;i2<faroles.length;i2++){var fx=cx+faroles[i2][0],fz=cz+faroles[i2][1];
   P(fx,by,fz,B.PIEDRA);P(fx,by+1,fz,B.PIEDRA);P(fx,by+2,fz,B.PIEDRA);P(fx,by+3,fz,B.LUZ)}
- var arbs=[[-12,-12],[12,-12],[-12,12],[12,12],[-12,4],[12,4]];
+ var arbs=[[-12,-12],[12,-12],[-16,22],[12,12],[-16,-14],[12,4]];
  for(i2=0;i2<arbs.length;i2++){var ax=cx+arbs[i2][0],az=cz+arbs[i2][1];
   for(y=by;y<by+4;y++)P(ax,y,az,B.TRONCO);
   box(ax-2,by+4,az-2,ax+2,by+4,az+2,B.HOJAS);box(ax-1,by+5,az-1,ax+1,by+5,az+1,B.HOJAS);P(ax,by+6,az,B.HOJAS)}
