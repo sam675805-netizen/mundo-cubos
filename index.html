@@ -270,6 +270,8 @@ function furnishRoom(x0,z0,x1,z1,hb,ceilY,doorX,doorZ){
   furn(x1,hb+1,fz,15);                              // cofre
   furn(x1,hb+1,z1-1,25);furn(x1,hb+2,z1-1,25);      // ropero
   furn(x0,hb+2,cz,26);furn(x1,hb+2,cz,26);          // luces de pared
+  for(let x=cx-1;x<=cx+2;x++)for(let z=fz;z<=fz+1;z++)if(inb(x,hb,z))Sb(x,hb,z,9); // alfombra
+  {const wz=(doorZ>=z1)?z0:z1;Sb(cx-1,hb+3,wz,25);Sb(cx,hb+3,wz,22);Sb(cx+1,hb+3,wz,25)} // cuadro
  }else{
   const fx=(doorX>=x1)?x0+1:x1-1;
   furn(fx,hb+1,cz,11);furn(fx,hb+1,cz+1,11);
@@ -279,6 +281,8 @@ function furnishRoom(x0,z0,x1,z1,hb,ceilY,doorX,doorZ){
   furn(fx,z1,15);
   furn(x0,hb+1,z1-1,25);furn(x0,hb+2,z1-1,25);
   furn(cx,hb+2,z0,26);furn(cx,hb+2,z1,26);
+  for(let z=cz-1;z<=cz+2;z++)for(let x=fx;x<=fx+1;x++)if(inb(x,hb,z))Sb(x,hb,z,9);
+  {const wx=(doorX>=x1)?x0:x1;Sb(wx,hb+3,cz-1,25);Sb(wx,hb+3,cz,22);Sb(wx,hb+3,cz+1,25)}
  }
  if(ceilY-1>hb+1)furn(cx,ceilY-1,cz,13);           // lámpara del techo
 }
