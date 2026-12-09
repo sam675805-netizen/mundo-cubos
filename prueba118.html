@@ -936,7 +936,7 @@ function buildMeModel(){
  scene.add(g);g.visible=false;return g;
 }
 function cycleCam(){setCamView((camView+1)%3)}
-function setCamView(v){camView=(v+2)%3;
+function setCamView(v){camView=((v|0)%3+3)%3;
  showTip(camView===0?'Cámara: 1ª persona':(camView===1?'Cámara: 3ª persona detrás':'Cámara: 3ª persona delante'));
  try{refreshSet()}catch(e){}}
 function setCam(t){
