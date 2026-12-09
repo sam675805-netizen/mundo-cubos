@@ -189,6 +189,10 @@ const TYPES=[null,
 ];
 const TOOLOF={30:'axe',31:'axe',19:'pick',20:'pick',21:'pick',23:'pick',24:'pick',26:'pick',25:'axe',3:'pick',12:'pick',7:'pick',13:'pick',4:'axe',11:'axe',15:'axe',1:'shovel',2:'shovel',6:'shovel',14:'shovel'};
 const WATER=10;
+const aguaLvl=new Map();
+function aguaKey(x,y,z){return x+','+y+','+z}
+function aguaNivel(x,y,z){const v=aguaLvl.get(aguaKey(x,y,z));return v===undefined?8:v}
+function aguaAltura(lvl){return 0.12+0.095*Math.max(1,Math.min(8,lvl))}
 for(let i=1;i<TYPES.length;i++){const t=TYPES[i];if(t.opaque===undefined)t.opaque=true;t.avg=tileAvg(t.tiles[4])}
 const isSolidT=t=>t!==0&&t!==WATER&&t!==27&&t!==28&&t!==31;const isTarg=t=>t!==0&&t!==WATER;
 const EMIT={13:14,26:9,27:13,28:14,29:15};
@@ -564,7 +568,12 @@ function buildChunk(ci){
   for(let f=0;f<6;f++){
    const F=FACES[f];const nb=get(x+F.d[0],y+F.d[1],z+F.d[2]);
    let draw;
-   if(t===WATER)draw=(nb===0);
+   let aguaEscalon=0;
+   if(t===WATER){
+    if(nb===0)draw=true;
+    else if(nb===WATER&&F.d[1]===0){const ln=aguaNivel(x+F.d[0],y,z);if(ln<aguaNivel(x,y,z)){draw=true;aguaEscalon=aguaAltura(ln)}else draw=false}
+    else draw=false;
+   }
    else draw=(nb===0)||(!TYPES[nb].opaque&&nb!==t);
    if(!draw)continue;
    const B=t===WATER?bw:bo;let ti=TY.tiles[f];
@@ -572,8 +581,10 @@ function buildChunk(ci){
    const u0=(ti%AT)/AT+e,v1=1-Math.floor(ti/AT)/AT-e,u1=u0+1/AT-2*e,v0=v1-1/AT+2*e;
    const blv=EMIT[t]?1:Math.pow(lightAt(x+F.d[0],y+F.d[1],z+F.d[2])/15,1.3);
    const lowTop=t===WATER&&get(x,y+1,z)===0;
+   const wTop=t===WATER?aguaAltura(aguaNivel(x,y,z)):1;
    for(let k=0;k<4;k++){
-    const v=F.v[k];let vy=v[1];if(lowTop&&vy===1)vy=0.88;
+    const v=F.v[k];let vy=v[1];
+    if(t===WATER){if(vy===1)vy=wTop;else if(vy===0&&aguaEscalon>0)vy=aguaEscalon}
     B.pos.push(x+v[0],y+vy,z+v[2]);B.col.push(F.s,F.s,F.s);B.bl.push(blv);
     B.uv.push(UVc[k][0]?u1:u0,UVc[k][1]?v1:v0);
    }
@@ -593,6 +604,8 @@ function setBlock(x,y,z,t){
   if(WORLD==='plano'&&y>=0&&y<SY&&x>-20000&&x<20160&&z>-20000&&z<20160){ext.set(x+','+y+','+z,t);markDirty(x,z);return true}
   return false}
  const old=world[idx(x,y,z)];world[idx(x,y,z)]=t;markDirty(x,z);mapDirty=true;
+ if(t!==WATER)aguaLvl.delete(aguaKey(x,y,z));
+ if(t===0&&y<SY-1){try{if(get(x,y+1,z)===WATER&&flowQ.length<400)flowQ.push({x:x,y:y+1,z:z})}catch(e){}}
  const oo=old?!!TYPES[old].opaque:false,no=t?!!TYPES[t].opaque:false;
  if(EMIT[old]||EMIT[t]||oo!==no){lightDirty=true;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const cx=Math.floor((x+a*15)/CH),cz=Math.floor((z+b*15)/CH);if(cx>=0&&cx<NCX&&cz>=0&&cz<NCZ)dirty.add(cz*NCX+cx)}}
  return true}
@@ -1721,14 +1734,32 @@ let lastSettle=0;
 // agua que fluye
 const flowQ=[];let flowT=0;
 function startFlow(x,y,z){flowQ.push({x,y,z,d:0,b:{n:140}})}
-function setWaterAt(x,y,z){setBlock(x,y,z,WATER);pub(PFX+'/b/'+x+'/'+y+'/'+z,String(WATER),true);if(floodOn)floodCells.add(x+','+y+','+z)}
-function updateFlow(dt){flowT-=dt;if(flowT>0||!flowQ.length)return;flowT=.18;
- for(let n=0;n<8&&flowQ.length;n++){const c=flowQ.shift();if(c.b.n<=0)continue;
-  if(get(c.x,c.y,c.z)!==WATER)continue;
-  const below=get(c.x,c.y-1,c.z);
-  if(c.y>1&&below===0){setWaterAt(c.x,c.y-1,c.z);c.b.n--;flowQ.push({x:c.x,y:c.y-1,z:c.z,d:c.d,b:c.b})}
-  else if(below!==0&&below!==WATER&&c.d<7){for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=c.x+dx,nz=c.z+dz;if(inb(nx,c.y,nz)&&get(nx,c.y,nz)===0&&get(nx,c.y-1,nz)!==WATER){setWaterAt(nx,c.y,nz);c.b.n--;flowQ.push({x:nx,y:c.y,z:nz,d:c.d+1,b:c.b})}}}
- }}
+function setWaterAt(x,y,z,lvl){setBlock(x,y,z,WATER);aguaLvl.set(aguaKey(x,y,z),lvl===undefined?8:lvl);pub(PFX+'/b/'+x+'/'+y+'/'+z,String(WATER),true);if(floodOn)floodCells.add(x+','+y+','+z);try{if(flowQ.length<400)flowQ.push({x:x,y:y,z:z})}catch(e){}}
+function updateFlow(dt){
+ flowT-=dt;if(flowT>0||!flowQ.length)return;flowT=.18;
+ const presupuesto=8;
+ for(let n=0;n<presupuesto&&flowQ.length;n++){
+  const c=flowQ.shift();if(!c)continue;
+  if(get(c.x,c.y,c.z)!==WATER){aguaLvl.delete(aguaKey(c.x,c.y,c.z));continue}
+  const lvl=aguaNivel(c.x,c.y,c.z);
+  const below=c.y>1?get(c.x,c.y-1,c.z):1;
+  if(below===0){setWaterAt(c.x,c.y-1,c.z,lvl);continue}
+  if(below===WATER&&lvl<8){setBlock(c.x,c.y,c.z,0);aguaLvl.delete(aguaKey(c.x,c.y,c.z));pub(PFX+'/b/'+c.x+'/'+c.y+'/'+c.z,'0',true);continue}
+  if(lvl>1&&aguaLvl.size<900){
+   for(const dd of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const nx=c.x+dd[0],nz=c.z+dd[1];
+    if(!inb(nx,c.y,nz))continue;
+    if(get(nx,c.y,nz)!==0)continue;
+    const abajo=get(nx,c.y-1,nz);
+    if(abajo===0)continue;
+    const actual=aguaLvl.get(aguaKey(nx,c.y,nz));
+    if(actual!==undefined&&actual>=lvl-1)continue;
+    setWaterAt(nx,c.y,nz,lvl-1);
+   }
+  }
+ }
+ if(flowQ.length>600)flowQ.length=600;
+}
 // cofres
 const chests=new Map();
 for(const c of structChests){const a=c[3].slice();while(a.length<9)a.push(0);chests.set(c[0]+','+c[1]+','+c[2],a)}
@@ -2323,7 +2354,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=153;
+const VER=155;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2460,7 +2491,7 @@ function pantallaLimpiaInit(){
  }catch(e){}},600);
 }
 if(document.readyState!=='loading')pantallaLimpiaInit();else document.addEventListener('DOMContentLoaded',pantallaLimpiaInit);
-window.__w={aguaStats:()=>aguaStats,aguaCola:()=>aguaQ.length,get chunksDbg(){return {built:builtN,dropped:dropN,live:chunks.filter(c=>c.mo||c.mw).length,total:chunks.length,queued:dirty.size}},strikeBolt:(t,fx,fz)=>{strikeBolt(fx,fz);if(t)boltT=t},get wxDbg(){return {flash:+flash.toFixed(2),thT:+thT.toFixed(1),thPend:+thPend.toFixed(2),light:+light.toFixed(2),sky:skyCol.getHexString(),rg:rainG?+rainG.gain.value.toFixed(3):-1,type:wxType(),w:+wxW.toFixed(2),st:+wxStorm.toFixed(2)}},setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,removeTestBuilds,settleWater,cleanStrayWater,cycleCam,setCamView,recStart,recStop,get recState(){return {on:!!recM,bytes:recLastBytes,t:recM?+((performance.now()-recT0)/1000).toFixed(1):0}},get camView(){return camView},limpiarDerrame,limpiezaPermitida,LIFTS,liftGo,liftHere,enZonaPruebas,ZONA_PRUEBAS,aguaProtegida,ZONAS_AGUA_SEGURA,SW,drainTick,bots,spawnBots,get NOBREAK(){return NOBREAK},setNoBreak,puedeRomper,puedePoner,setPerm,PERM,get testLog(){return TESTLOG},structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
+window.__w={aguaNivel:(x,y,z)=>aguaNivel(x,y,z),aguaCeldas:()=>aguaLvl.size,aguaCola2:()=>flowQ.length,aguaStats:()=>aguaStats,aguaCola:()=>aguaQ.length,get chunksDbg(){return {built:builtN,dropped:dropN,live:chunks.filter(c=>c.mo||c.mw).length,total:chunks.length,queued:dirty.size}},strikeBolt:(t,fx,fz)=>{strikeBolt(fx,fz);if(t)boltT=t},get wxDbg(){return {flash:+flash.toFixed(2),thT:+thT.toFixed(1),thPend:+thPend.toFixed(2),light:+light.toFixed(2),sky:skyCol.getHexString(),rg:rainG?+rainG.gain.value.toFixed(3):-1,type:wxType(),w:+wxW.toFixed(2),st:+wxStorm.toFixed(2)}},setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,removeTestBuilds,settleWater,cleanStrayWater,cycleCam,setCamView,recStart,recStop,get recState(){return {on:!!recM,bytes:recLastBytes,t:recM?+((performance.now()-recT0)/1000).toFixed(1):0}},get camView(){return camView},limpiarDerrame,limpiezaPermitida,LIFTS,liftGo,liftHere,enZonaPruebas,ZONA_PRUEBAS,aguaProtegida,ZONAS_AGUA_SEGURA,SW,drainTick,bots,spawnBots,get NOBREAK(){return NOBREAK},setNoBreak,puedeRomper,puedePoner,setPerm,PERM,get testLog(){return TESTLOG},structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
 </script>
 </body>
