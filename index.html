@@ -2118,23 +2118,24 @@ function botFraseCtx(p){
  const cl=ctx.mundo.clima,dia=ctx.mundo.dia,hp=ctx.mundo.hp,hac=ctx.jugador.haciendo;
  if(cl==="storm"||cl==="blizzard")c.push("Con esta tormenta mejor no salir.","Va a caer un rayo, cuidado.");
  else if(cl==="rain"||cl==="snow")c.push("No para de llover.","Con esta lluvia no se ve nada.");
- if(dia==="noche")c.push("Ya es de noche, cuidado con los monstruos.","De noche salen los zombis.");
- if(hp<=6)c.push("Estás mal herido, come algo.");
- if(hac==="rompiendo")c.push("Le estás dando duro a eso.");
- if(ctx.jugador.dist>12)c.push("Espérame, voy para allá.");
+ else if(dia==="noche")c.push("Ya es de noche, cuidado con los monstruos.","De noche salen los zombis.");
+ else if(hp<=6)c.push("Estás mal herido, come algo.");
+ else if(hac==="rompiendo")c.push("Le estás dando duro a eso.");
+ else if(ctx.jugador.dist>12)c.push("Espérame, voy para allá.");
  const pool=c.length?c:BOTLINES;
  let t=pool[Math.floor(Math.random()*pool.length)];
  if(pool.length>1&&t===p.ultima)t=pool[(pool.indexOf(t)+1)%pool.length];
  p.ultima=t;return t;
 }
+const BOTAVISADOS={};
 function botAviso(p){
  const now=performance.now();
- if(!p.avisados)p.avisados={};
+ const avisos=BOTAVISADOS;
  const cerca=[];
  for(const m of mobs){const kd=KD[m.kind];if(!kd||!kd.hostile)continue;const d=Math.hypot(m.x-p.x,m.z-p.z);if(d<8)cerca.push({m:m,d:d});}
- for(const id in p.avisados){if(!cerca.some(c=>c.m.id===id))delete p.avisados[id];}
- if(cerca.length){const nuevo=cerca.find(c=>!p.avisados[c.m.id]);
-  if(nuevo){p.avisados[nuevo.m.id]=1;
+ for(const id in avisos){if(!cerca.some(c=>c.m.id===id))delete avisos[id];}
+ if(cerca.length){const nuevo=cerca.find(c=>!avisos[c.m.id]);
+  if(nuevo){if(now<botQuiet||now<botSayCd)return;avisos[nuevo.m.id]=1;
    if(now>botQuiet){const nom=BOTNOMB[nuevo.m.kind]||"algo";const d=Math.round(nuevo.d);
     botSay(p,cerca.length>1?("Cuidado, "+nom+" a "+d+" bloques y hay más."):("Hay "+nom+" a "+d+" bloques."));}
    return;}}
@@ -2521,7 +2522,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=173;
+const VER=174;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
