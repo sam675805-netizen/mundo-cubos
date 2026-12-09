@@ -1203,6 +1203,9 @@ function updateMobs(dt,k){
   const inW=get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))===WATER;
   const deepW=inW&&get(Math.floor(m.x),Math.floor(m.y+m.h*0.8),Math.floor(m.z))===WATER;
   m.vy-=(inW?6:26)*dt;if(inW&&m.vy<-2)m.vy=-2;if(deepW)m.vy=Math.max(m.vy,2.6);
+  if(m.air===undefined)m.air=240;
+  if(deepW){m.air-=dt*20;if(m.air<=0){m.hp-=dt*2;m.flash=0.15;if(m.hp<=0){killMob(m,i);continue}}}
+  else if(m.air<240)m.air=Math.min(240,m.air+dt*60);
   if(m.avoidT>0){m.avoidT-=dt;m.yaw+=m.avoidDir*2.4*dt}
   let blk=0;
   let nx=m.x+vx*dt;if(collides(nx,m.y,m.z,m.half,m.h)){if(sp>0){if(m.kind==='spider')m.vy=Math.max(m.vy,5.5);else if(m.ground)m.vy=inW?4:8}nx=m.x;blk=1}m.x=nx;
