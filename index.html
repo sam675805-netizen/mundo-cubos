@@ -1677,8 +1677,7 @@ rcolA.id='rcolA';rcolB.id='rcolB';
 for(const c of [rcolA,rcolB]){c.style.cssText='position:fixed;z-index:6;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none;top:0px';document.body.appendChild(c)}
 rcolA.style.right='8px';rcolB.style.right='66px';
 function stackBtn(id,col){const b=$(id);if(!b)return;col.appendChild(b);b.style.position='static';b.style.left='';b.style.right='';b.style.top='';b.style.bottom='';b.style.margin='0';b.style.pointerEvents='auto'}
-['bBuild','bSet','bChat','bDown'].forEach(id=>stackBtn(id,rcolA));
-['bVoice','bMic','bInv','bFly'].forEach(id=>stackBtn(id,rcolB));
+setTimeout(()=>{['bBuild','bSet','bChat','bDown'].forEach(id=>stackBtn(id,rcolA));['bVoice','bMic','bInv','bFly'].forEach(id=>stackBtn(id,rcolB));layoutRight()},0);
 function layoutRight(){try{const mm=$('mm').getBoundingClientRect();const hA=rcolA.getBoundingClientRect().height,hB=rcolB.getBoundingClientRect().height;const hh=Math.max(hA,hB);
  let t=Math.round(mm.bottom)+8;const maxT=Math.round(innerHeight)-hh-10;if(t>maxT)t=Math.max(8,maxT);
  rcolA.style.top=t+'px';rcolB.style.top=t+'px'}catch(e){}}
@@ -1936,7 +1935,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=88;
+const VER=89;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
