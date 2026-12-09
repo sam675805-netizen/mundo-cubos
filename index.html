@@ -1348,7 +1348,7 @@ zone.addEventListener('mousedown',e=>{
  if(e.button===0)brk.holding=true;else if(e.button===2)doPlace()});
 addEventListener('mouseup',e=>{if(e.button===0&&performance.now()-lastTouch>800)brk.holding=false});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===zone)look(e.movementX,e.movementY,LOOK_M)});
-zone.addEventListener('contextmenu',e=>e.preventDefault());
+zone.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('contextmenu',e=>e.preventDefault(),true);
 document.addEventListener('wheel',e=>{if(document.pointerLockElement!==zone)return;selSlot((me.slot+(e.deltaY>0?1:8))%9)},{passive:true});
 
 // tactil (TouchEvent): joystick fijo a la izquierda; arrastrar en cualquier parte = mirar;
@@ -1380,7 +1380,7 @@ const lEnd=e=>{lastTouch=performance.now();if(!lookT)return;for(const t of e.cha
 zone.addEventListener('touchend',lEnd);zone.addEventListener('touchcancel',lEnd);
 // boton saltar (toque doble = volar). Botones reales.
 function press(el,down,up){let ts=0;
- el.addEventListener('touchstart',()=>{ts=performance.now();lastTouch=ts;down()});
+ el.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault();ts=performance.now();lastTouch=ts;down()},{passive:false});el.addEventListener('contextmenu',e=>e.preventDefault());
  const tu=()=>{lastTouch=performance.now();up()};el.addEventListener('touchend',tu);el.addEventListener('touchcancel',tu);
  el.addEventListener('mousedown',()=>{if(performance.now()-lastTouch<800)return;down()});
  el.addEventListener('mouseup',()=>{if(performance.now()-lastTouch<800)return;up()});
