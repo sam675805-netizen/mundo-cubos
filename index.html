@@ -568,7 +568,7 @@ function mkDecal(color){const g=new THREE.PlaneGeometry(1,1);g.rotateX(-Math.PI/
 const puddleIM=mkDecal(0x3d6fb0),snowIM=mkDecal(0xffffff);snowIM.material.opacity=0.95;
 let wxWet=0,snowAcc=0,decT=0;const dMat=new THREE.Matrix4(),dQ=new THREE.Quaternion(),dP=new THREE.Vector3(),dS=new THREE.Vector3();
 function decalTick(dt,w,st,snowT){
- floodTick(dt);
+ floodTick(dt);waterSettle(dt);
  const rainy=w>0.3&&!snowT;
  if(rainy)wxWet=Math.min(1,wxWet+dt/(st>0.5?25:45));else wxWet=Math.max(0,wxWet-dt/90);
  if(snowT&&w>0.3)snowAcc=Math.min(1,snowAcc+dt/(st>0.5?20:40));else snowAcc=Math.max(0,snowAcc-dt/(w>0.05?200:90));
@@ -589,6 +589,24 @@ function decalTick(dt,w,st,snowT){
  puddleIM.count=np;snowIM.count=ns;puddleIM.instanceMatrix.needsUpdate=true;snowIM.instanceMatrix.needsUpdate=true;
 }
 
+
+// gravedad del agua: el agua colocada que queda flotando cae hasta el suelo
+let settleT=0;
+function waterSettle(dt){
+ if(typeof amHost!=='function'||!amHost())return;
+ settleT-=dt;if(settleT>0)return;settleT=0.6;
+ let n=0;
+ for(const [k,t] of edMap){
+  if(t!==WATER)continue;
+  const q=k.split(',');const x=+q[0],y=+q[1],z=+q[2];
+  if(y<=1||get(x,y-1,z)!==0)continue;
+  let near=false;for(const p of livePlayers()){if(Math.abs(p.x-x)<48&&Math.abs(p.z-z)<48){near=true;break}}
+  if(!near)continue;
+  setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);
+  setWaterAt(x,y-1,z);
+  if(++n>=10)break;
+ }
+}
 // inundación real: el host coloca agua que fluye (compartida por MQTT) y se retira al secar
 let floodF=0,floodOn=false,floodT=0;const floodCells=new Set();
 const FLOODMAX=260;
@@ -1413,7 +1431,7 @@ const bChat=document.createElement('button');bChat.className='pbtn';bChat.textCo
 bChat.style.cssText='position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 420px);width:48px;height:48px;font-size:22px;z-index:6;display:flex;align-items:center;justify-content:center';
 document.body.appendChild(bChat);
 const chatBar=document.createElement('div');chatBar.style.cssText='position:fixed;left:8px;right:66px;bottom:158px;z-index:7;display:none;gap:6px';
-const chatIn=document.createElement('input');chatIn.maxLength=140;chatIn.placeholder='Escribe un mensaje…';chatIn.style.cssText='flex:1;padding:10px;font:600 14px sans-serif;border-radius:10px;border:2px solid #444;background:rgba(0,0,0,.6);color:#fff';
+const chatIn=document.createElement('input');chatIn.id='chatIn';chatIn.maxLength=140;chatIn.placeholder='Escribe un mensaje…';chatIn.style.cssText='flex:1;padding:10px;font:600 14px sans-serif;border-radius:10px;border:2px solid #444;background:rgba(0,0,0,.6);color:#fff';
 const chatGo=document.createElement('button');chatGo.textContent='➤';chatGo.style.cssText='width:46px;border-radius:10px;border:2px solid #444;background:rgba(0,0,0,.6);color:#fff;font-size:18px';
 chatBar.appendChild(chatIn);chatBar.appendChild(chatGo);document.body.appendChild(chatBar);
 let chatLast=0;
