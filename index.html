@@ -849,10 +849,10 @@ function physics(dt){
  let sp=me.fly?10:(me.swim?2.6:(sprint?6.4:4.8));
  const s=Math.sin(me.yaw),c=Math.cos(me.yaw);
  me.vx=(fx*c+fz*s)*sp;me.vz=(-fx*s+fz*c)*sp;
- const jump=keys['Space'],down=keys['ShiftLeft']||keys['KeyQ']||keys['_down'];
+ const _tn=performance.now();const jump=keys['Space']||(_tn-jLatchT<50),jumpBuf=jump||(_tn-jLatchT<140),down=keys['ShiftLeft']||keys['KeyQ']||keys['_down']||(_tn-dLatchT<50);
  if(me.fly){me.vy=jump?8:(down?-8:0)}
  else if(me.swim){me.vy-=9*dt;if(me.vy<-3)me.vy=-3;if(jump)me.vy=3.4}
- else{if(jump&&me.ground){me.vy=8.4;me.ground=false}me.vy-=26*dt;if(me.vy<-45)me.vy=-45}
+ else{if(jumpBuf&&me.ground){me.vy=8.4;me.ground=false;jLatchT=-1e9}me.vy-=26*dt;if(me.vy<-45)me.vy=-45}
  let nx=me.x+me.vx*dt;
  if(collides(nx,me.y,me.z)){if(me.ground&&!me.fly&&!collides(nx,me.y+1.01,me.z)&&!collides(me.x,me.y+1.01,me.z)){me.y+=1.01}else nx=me.x}
  me.x=nx;
@@ -1144,14 +1144,14 @@ function updateBots(dt){
  if(!amHost()){if(bots.length){for(const b of bots)try{scene.remove(b.g)}catch(e){}bots.length=0}return}
  if(!bots.length){try{if(document.getElementById('nm').style.display==='none')spawnBots(3)}catch(e){}return}
  for(const p of bots){
-  if(Math.hypot(p.x-me.x,p.z-me.z)>42)botPlace(p);
+  if(Math.hypot(p.x-me.x,p.z-me.z)>42||solidBox(p.x,p.y+.1,p.z,.45))botPlace(p);
   if(p.wait>0){p.wait-=dt}
   else{
    if(!p.tx||Math.hypot(p.tx-p.x,p.tz-p.z)<0.7){const a=Math.random()*6.283,r=4+Math.random()*9;
     p.tx=Math.max(4,Math.min(SX-5,me.x+Math.cos(a)*r));p.tz=Math.max(4,Math.min(SZ-5,me.z+Math.sin(a)*r));p.wait=Math.random()*1.2}
    const dx=p.tx-p.x,dz=p.tz-p.z,dd=Math.hypot(dx,dz)||1,sp=2.1*dt;
    const nx=p.x+dx/dd*sp,nz=p.z+dz/dd*sp;const ty=topAt(Math.floor(nx),Math.floor(nz));const fy=(ty?ty.y:14)+1;
-   if(!solidBox(nx,p.y+.1,nz,.28)&&Math.abs(fy-p.y)<1.3){p.x=nx;p.z=nz;p.y=fy;p.ph+=sp*2.4;p.yaw=Math.atan2(dx,dz)}
+   if(!solidBox(nx,p.y+.1,nz,.5)&&!solidBox(nx,p.y+1.1,nz,.5)&&Math.abs(fy-p.y)<1.3){p.x=nx;p.z=nz;p.y=fy;p.ph+=sp*2.4;p.yaw=Math.atan2(dx,dz)}
    else{p.tx=0;p.wait=.5+Math.random()}
   }
   p.g.position.set(p.x,p.y,p.z);p.g.rotation.y=p.yaw+Math.PI;
@@ -1842,9 +1842,9 @@ function press(el,down,up){let ts=0;
  el.addEventListener('mousedown',()=>{if(performance.now()-lastTouch<800)return;down()});
  el.addEventListener('mouseup',()=>{if(performance.now()-lastTouch<800)return;up()});
  el.addEventListener('mouseleave',()=>{if(performance.now()-lastTouch<800)return;up()})}
-let lastJ=0;
-press($('bJump'),()=>{keys['Space']=true;const n=performance.now();if(n-lastJ<320)toggleFly();lastJ=n},()=>{keys['Space']=false});
-press($('bDown'),()=>{keys['_down']=true},()=>{keys['_down']=false});
+var jLatchT=-1e9,dLatchT=-1e9;let lastJ=0;
+press($('bJump'),()=>{keys['Space']=true;jLatchT=performance.now();const n=performance.now();if(n-lastJ<320)toggleFly();lastJ=n},()=>{keys['Space']=false});
+press($('bDown'),()=>{keys['_down']=true;dLatchT=performance.now()},()=>{keys['_down']=false});
 $('bFly').addEventListener('click',()=>{if(performance.now()-lastTouch<10)return;toggleFly()});
 if(isTouch){stick.style.display='block';['bJump','bFly','bInv','bMic'].forEach(i=>$(i).style.display='flex')}
 else{$('bInv').style.display='flex';$('bFly').style.display='flex';$('bMic').style.display='flex'}
@@ -1924,7 +1924,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=84;
+const VER=85;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
