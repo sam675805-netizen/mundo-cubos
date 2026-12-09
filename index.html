@@ -556,8 +556,12 @@ const me={id:Math.random().toString(36).slice(2,10),
  name:ANI[(Math.random()*ANI.length)|0]+' '+ADJ[(Math.random()*ADJ.length)|0],
  hue:Math.floor(Math.random()*360),
  x:0,y:0,z:0,vx:0,vy:0,vz:0,yaw:0,pitch:0,ground:false,fly:false,slot:0,hot:[16,17,18,30,27,1,2,3,4],dur:[60,50,50,0,0,0,0,0,0],k:0,swim:false};
-function pickSpawn(){let tries=0,sx,sz;do{sx=Math.max(3,Math.min(SX-4,Math.floor(spawnC[0]-8+Math.random()*16)));sz=Math.max(3,Math.min(SZ-4,Math.floor(spawnC[1]-8+Math.random()*16)));tries++}while(tries<200&&!(heightMap[sz*SX+sx]>SEA+1&&get(sx,heightMap[sz*SX+sx]+1,sz)===0&&get(sx,heightMap[sz*SX+sx]+2,sz)===0));
- return[sx+.5,heightMap[sz*SX+sx]+1,sz+.5]}
+function colTop(x,z){for(let y=SY-2;y>=0;y--){const t=world[idx(x,y,z)];if(t!==0&&t!==WATER&&isSolidT(t)&&!(TYPES[t]&&!TYPES[t].opaque&&t===5&&false))return y}return -1}
+function pickSpawn(){let tries=0,sx,sz,gy=-1;
+ do{const R=tries<120?8:(tries<200?20:60);sx=Math.max(3,Math.min(SX-4,Math.floor(spawnC[0]-R+Math.random()*2*R)));sz=Math.max(3,Math.min(SZ-4,Math.floor(spawnC[1]-R+Math.random()*2*R)));tries++;gy=colTop(sx,sz);
+  var ok=gy>SEA&&gy<SY-4&&world[idx(sx,gy,sz)]!==5&&get(sx,gy+1,sz)===0&&get(sx,gy+2,sz)===0&&get(sx,gy+3,sz)===0&&get(sx+1,gy+1,sz)===0&&get(sx-1,gy+1,sz)===0&&get(sx,gy+1,sz+1)===0&&get(sx,gy+1,sz-1)===0}while(tries<500&&!ok);
+ if(!ok){gy=Math.max(colTop(sx,sz),SEA+1)}
+ return[sx+.5,gy+1,sz+.5]}
 {const p=pickSpawn();me.x=p[0];me.y=p[1];me.z=p[2];me.hp=20;me.peak=me.y;me.dead=false}
 $('me').textContent='Eres: '+me.name;$('me').style.background='hsl('+me.hue+',60%,35%)';
 const keys={};let joy={x:0,y:0};
