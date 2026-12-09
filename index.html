@@ -1332,12 +1332,11 @@ function mobTarget(){
  if(best&&raycast(Math.max(0.2,bt-0.3)))return null;return best;
 }
 function mobUnstick(m){
- for(let r=1;r<=3;r++)for(let a=0;a<12;a++){const ang=a*Math.PI/6;
-  const nx=m.x+Math.cos(ang)*r,nz=m.z+Math.sin(ang)*r;
-  for(const dy of [0,1,2,3,-1,-2]){const ny=m.y+dy;
-   if(ny<2)continue;
-   if(!collides(nx,ny,nz,m.half,m.h)&&solidAt(nx,ny-0.1,nz)){m.x=nx;m.y=ny;m.z=nz;m.vy=0;m.kx=0;m.kz=0;m.stuckT=0;m.avoidT=0;m.dirT=0;return true}
-  }}
+ for(const dy of [0,-1,1,2,-2])for(let r=1;r<=3;r++)for(let a=0;a<12;a++){const ang=a*Math.PI/6;
+  const nx=m.x+Math.cos(ang)*r,nz=m.z+Math.sin(ang)*r,ny=m.y+dy;
+  if(ny<2)continue;
+  if(!collides(nx,ny,nz,m.half,m.h)&&solidAt(nx,ny-0.1,nz)){m.x=nx;m.y=ny;m.z=nz;m.vy=0;m.kx=0;m.kz=0;m.stuckT=0;m.avoidT=0;m.dirT=0;return true}
+ }
  return false
 }
 function updateMobs(dt,k){
@@ -2075,7 +2074,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=108;
+const VER=109;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
