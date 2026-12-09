@@ -1350,7 +1350,7 @@ function botHearChat(n,t,fromBot){
  const low=(''+t).toLowerCase();
  const named=bots.find(b=>low.indexOf(b.name.toLowerCase())>=0);
  if(!named&&now<botChatCd)return;
- const b=named||bots[Math.floor(Math.random()*bots.length)];
+ const b=named||bots[Math.floor(Math.random()*bots.length)];if(b){b.preg=null;b.pregT=performance.now();}
  if(!b)return;
  botChatCd=now+2500;
  const rep=named?['Aquí estoy, '+n+'.','Dime, '+n+'.','Te escucho, '+n+'.','¿Qué necesitas, '+n+'?']:['Hola, '+n+'.','Buenas, '+n+'.','Estoy por aquí, '+n+'.','Saludos, '+n+'.'];
@@ -1384,7 +1384,7 @@ function updateBots(dt){
      try{
       if(j.type==='mine'&&amHost()){const t=get(j.bx,j.by,j.bz);if(t===1||t===2||t===3||t===7){setBlock(j.bx,j.by,j.bz,0);pub(PFX+'/b/'+j.bx+'/'+j.by+'/'+j.bz,'0',true);p.ph+=2.2;p.fails=0}}
       else if(j.type==='place'&&amHost()){const t=get(j.bx,j.by,j.bz);if(t===0){setBlock(j.bx,j.by,j.bz,11);pub(PFX+'/b/'+j.bx+'/'+j.by+'/'+j.bz,'11',true);p.ph+=2.2;p.fails=0}}
-      else if(j.type==='talk'){if(amHost()&&performance.now()>botQuiet){botSay(p,BOTLINES[Math.floor(Math.random()*BOTLINES.length)])}}
+      else if(j.type==='talk'){if(amHost()&&performance.now()>botQuiet){botSay(p,botFraseCtx(p))}}
      }catch(e){}
     }
     p.job=null;p.wait=0.5+Math.random()*0.9;
@@ -2110,6 +2110,44 @@ function repararCasaMaciza(x0,z0,w,d,hb){
  lightDirty=true;mapDirty=true;
  return {reparada:true,air:air,sol:sol};
 }
+// --- bots: frases con contexto, aviso de monstruos y preguntas ---
+const BOTPREG=["¿Qué estás construyendo?","¿Vamos por piedra?","¿Ya viste el faro?","¿Qué hacemos ahora?","¿Tienes tablones?"];
+const BOTNOMB={zombie:"un zombi",spider:"una araña",dragon:"un dragón"};
+function botFraseCtx(p){
+ const ctx=botContext(p);const c=[];
+ const cl=ctx.mundo.clima,dia=ctx.mundo.dia,hp=ctx.mundo.hp,hac=ctx.jugador.haciendo;
+ if(cl==="storm"||cl==="blizzard")c.push("Con esta tormenta mejor no salir.","Va a caer un rayo, cuidado.");
+ else if(cl==="rain"||cl==="snow")c.push("No para de llover.","Con esta lluvia no se ve nada.");
+ if(dia==="noche")c.push("Ya es de noche, cuidado con los monstruos.","De noche salen los zombis.");
+ if(hp<=6)c.push("Estás mal herido, come algo.");
+ if(hac==="rompiendo")c.push("Le estás dando duro a eso.");
+ if(ctx.jugador.dist>12)c.push("Espérame, voy para allá.");
+ const pool=c.length?c:BOTLINES;
+ let t=pool[Math.floor(Math.random()*pool.length)];
+ if(pool.length>1&&t===p.ultima)t=pool[(pool.indexOf(t)+1)%pool.length];
+ p.ultima=t;return t;
+}
+function botAviso(p){
+ const now=performance.now();
+ if(!p.avisados)p.avisados={};
+ const cerca=[];
+ for(const m of mobs){const kd=KD[m.kind];if(!kd||!kd.hostile)continue;const d=Math.hypot(m.x-p.x,m.z-p.z);if(d<8)cerca.push({m:m,d:d});}
+ for(const id in p.avisados){if(!cerca.some(c=>c.m.id===id))delete p.avisados[id];}
+ if(cerca.length){const nuevo=cerca.find(c=>!p.avisados[c.m.id]);
+  if(nuevo){p.avisados[nuevo.m.id]=1;
+   if(now>botQuiet){const nom=BOTNOMB[nuevo.m.kind]||"algo";const d=Math.round(nuevo.d);
+    botSay(p,cerca.length>1?("Cuidado, "+nom+" a "+d+" bloques y hay más."):("Hay "+nom+" a "+d+" bloques."));}
+   return;}}
+ if(p.preg){if(now-p.preg.t>25000){p.preg=null;p.pregT=now;p.pregEspera=now+45000;}return;}
+ if(now<(p.pregEspera||0))return;
+ if(now-(p.pregT||0)<60000)return;
+ if(Math.hypot(me.x-p.x,me.z-p.z)>12)return;
+ if(now<botQuiet)return;
+ let q=BOTPREG[Math.floor(Math.random()*BOTPREG.length)];
+ if(q===p.pregUlt)q=BOTPREG[(BOTPREG.indexOf(q)+1)%BOTPREG.length];
+ p.pregUlt=q;p.pregT=now;p.preg={t:now,q:q};
+ botSay(p,q);
+}
 // chat de texto entre jugadores
 const chatLog=document.createElement('div');chatLog.style.cssText='position:fixed;left:8px;bottom:210px;max-width:64%;z-index:6;pointer-events:none;display:flex;flex-direction:column;gap:3px';
 document.body.appendChild(chatLog);
@@ -2483,7 +2521,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=171;
+const VER=172;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
