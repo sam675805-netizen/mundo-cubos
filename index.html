@@ -204,7 +204,7 @@ function genWorld(){
  }
  for(let z=3;z<SZ-3;z++)for(let x=3;x<SX-3;x++){
   const h=heightMap[z*SX+x];
-  if(h>SEA+1&&h<27&&hash(x*7+1,z*13+5)>0.972){
+  if(WORLD!=='plano'&&h>SEA+1&&h<27&&hash(x*7+1,z*13+5)>0.972){
    const th=4+Math.floor(hash(x,z)*3);
    for(let y=1;y<=th;y++)world[idx(x,h+y,z)]=4;
    for(let dy=th-2;dy<=th+1;dy++)for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
