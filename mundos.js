@@ -517,7 +517,7 @@ M.gen.pueblo=function(ctx){
  box(cx-2,by,cz-2,cx+2,by,cz+2,B.AGUA);
  box(cx,by+1,cz,cx,by+2,cz,B.PIEDRA);S(cx,by+3,cz,B.AGUA);
  for(i2=0;i2<4;i2++){
-  var bx=[cx-10,cx+8,cx,cx][i2],bz=[cz,cz,cz-10,cz+8][i2],h=i2>1;
+  var bx=[cx-10,cx+8,cx-5,cx+6][i2],bz=[cz+6,cz+6,cz-10,cz+8][i2],h=i2>1;
   for(var k=0;k<3;k++){if(!h){P(bx+k,by,bz,B.TABLON);P(bx+k,by+1,bz-1,B.TABLON)}else{P(bx,by,bz+k,B.TABLON);P(bx-1,by+1,bz+k,B.TABLON)}}
  }
  var faroles=[[-15,-15],[15,-15],[-15,15],[15,15],[-15,0],[15,0],[0,-15],[0,15]];
@@ -549,7 +549,7 @@ M.gen.pueblo=function(ctx){
  for(y=by;y<=by+1;y++)for(z=cz-1;z<=cz;z++)S(t1x,y,z,B.AIRE);
  for(z=cz-3;z<=cz+3;z++)S(t0x+2,by,z,B.PIEDRA);
  for(y=by+1;y<=by+2;y++)for(z=cz-3;z<=cz+3;z++)S(t0x+1,y,z,B.TABLON);
-M.spawn.pueblo=[80,212];
+M.spawn.pueblo=[80,214];
  M.lugares.pueblo={plaza:[cx,cz]};
  if(ctx.wonders)ctx.wonders.push(['Plaza de Cubos',cx,cz]);
  try{window.__plazaListo={cx:cx,cz:cz,by:by,bloques:n,desde:'mundos.js'}}catch(e){}
