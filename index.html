@@ -827,6 +827,7 @@ function onMsg(topic,buf){
  }else if(p[1]==='ph'){onPlayerHit(buf)
  }else if(p[1]==='m'){onMobSnap(buf)
  }else if(p[1]==='mh'){onMobHit(buf)
+ }else if(p[1]==='ch'){let d;try{d=JSON.parse(buf.toString())}catch(e){return}if(d&&d.i!==me.id&&d.t)chatAdd(d.n||'Jugador',String(d.t).slice(0,140),false)
  }else if(p[1]==='rtc'){
   let d;try{d=JSON.parse(buf.toString())}catch(e){return}handleSignal(d);
  }else if(p[1]==='p'){
@@ -842,7 +843,7 @@ function connect(){
  if(typeof mqtt==='undefined'){netStatus('sin red (solo local)',false);return}
  client=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mc2_'+me.id,reconnectPeriod:2000,connectTimeout:8000,clean:true,
   will:{topic:PFX+'/p/'+me.id,payload:'',qos:0,retain:false}});
- client.on('connect',()=>{connected=true;connT=performance.now();netStatus('en línea',true);client.subscribe([PFX+'/b/#',PFX+'/c/#',PFX+'/s/#',PFX+'/m',PFX+'/mh',PFX+'/mk',PFX+'/d',PFX+'/p/+',PFX+'/rtc/'+me.id,PFX+'/ph/'+me.id],{qos:0})});
+ client.on('connect',()=>{connected=true;connT=performance.now();netStatus('en línea',true);client.subscribe([PFX+'/b/#',PFX+'/c/#',PFX+'/s/#',PFX+'/m',PFX+'/mh',PFX+'/mk',PFX+'/d',PFX+'/p/+',PFX+'/rtc/'+me.id,PFX+'/ph/'+me.id,PFX+'/ch'],{qos:0})});
  client.on('reconnect',()=>{connected=false;netStatus('reconectando…',false)});
  client.on('offline',()=>{connected=false;netStatus('sin conexión',false)});
  client.on('error',()=>{netStatus('error de red',false)});
@@ -1395,6 +1396,37 @@ function buildStruct(name,cx,cz,remote,hbIn){
  if(!remote){pub(PFX+'/s/'+cx0+'/'+cz0,name+'|'+hb,true);showTip(name+' construido')}
  return true;
 }
+// chat de texto entre jugadores
+const chatLog=document.createElement('div');chatLog.style.cssText='position:fixed;left:8px;bottom:210px;max-width:64%;z-index:6;pointer-events:none;display:flex;flex-direction:column;gap:3px';
+document.body.appendChild(chatLog);
+const chatRows=[];
+function chatAdd(n,t,own){
+ const d=document.createElement('div');d.style.cssText='background:rgba(0,0,0,.55);color:#fff;font:600 13px sans-serif;padding:4px 8px;border-radius:8px;text-shadow:1px 1px 0 #000;word-break:break-word';
+ d.innerHTML='<span style="color:'+(own?'#8f8':'#fd5')+'"></span> ';
+ d.firstChild.textContent=n+':';
+ d.appendChild(document.createTextNode(t));
+ chatLog.appendChild(d);chatRows.push(d);
+ if(chatRows.length>6){const o=chatRows.shift();o.remove()}
+ setTimeout(()=>{d.style.transition='opacity 1s';d.style.opacity='0';setTimeout(()=>d.remove(),1100)},9000);
+}
+const bChat=document.createElement('button');bChat.className='pbtn';bChat.textContent='💬';bChat.setAttribute('aria-label','Chat');
+bChat.style.cssText='position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 420px);width:48px;height:48px;font-size:22px;z-index:6;display:flex;align-items:center;justify-content:center';
+document.body.appendChild(bChat);
+const chatBar=document.createElement('div');chatBar.style.cssText='position:fixed;left:8px;right:66px;bottom:158px;z-index:7;display:none;gap:6px';
+const chatIn=document.createElement('input');chatIn.maxLength=140;chatIn.placeholder='Escribe un mensaje…';chatIn.style.cssText='flex:1;padding:10px;font:600 14px sans-serif;border-radius:10px;border:2px solid #444;background:rgba(0,0,0,.6);color:#fff';
+const chatGo=document.createElement('button');chatGo.textContent='➤';chatGo.style.cssText='width:46px;border-radius:10px;border:2px solid #444;background:rgba(0,0,0,.6);color:#fff;font-size:18px';
+chatBar.appendChild(chatIn);chatBar.appendChild(chatGo);document.body.appendChild(chatBar);
+let chatLast=0;
+function chatSend(){
+ const t=chatIn.value.trim();if(!t)return;
+ const now=performance.now();if(now-chatLast<800)return;chatLast=now;
+ chatAdd(me.name,t,true);pub(PFX+'/ch',JSON.stringify({i:me.id,n:me.name,t:t.slice(0,140)}),false);
+ chatIn.value='';chatIn.blur();chatBar.style.display='none';
+}
+chatGo.addEventListener('click',chatSend);
+chatIn.addEventListener('keydown',e=>{if(e.key==='Enter')chatSend();e.stopPropagation()});
+chatIn.addEventListener('keyup',e=>e.stopPropagation());
+bChat.addEventListener('click',()=>{const v=chatBar.style.display==='none';chatBar.style.display=v?'flex':'none';if(v)chatIn.focus();else chatIn.blur()});
 const bSet=document.createElement('button');bSet.className='pbtn';bSet.id='bSet';bSet.textContent='⚙';bSet.setAttribute('aria-label','Ajustes');
 bSet.style.cssText='position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 366px);width:48px;height:48px;font-size:22px;z-index:6;display:flex';document.body.appendChild(bSet);
 const smenu=document.createElement('div');smenu.style.cssText='position:fixed;inset:0;z-index:9;background:#000b;display:none;align-items:center;justify-content:center';
