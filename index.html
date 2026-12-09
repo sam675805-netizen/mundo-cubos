@@ -788,7 +788,8 @@ function physics(dt){
  else if(me.ground){if(!prevG){const dmg=Math.floor(me.peak-me.y-3);if(dmg>0)hurt(dmg*2);}me.peak=me.y}
  else if(me.y>me.peak)me.peak=me.y;
  if(me.fly&&me.ground&&!jump)me.fly=me.fly;
- if(me.y<-10){me.y=SY;me.vy=0}
+ if(me.y<-10){const p=pickSpawn();me.x=p[0];me.y=p[1];me.z=p[2];me.vx=me.vy=me.vz=0;me.peak=me.y;showTip('Caíste del mundo: de vuelta al inicio')}
+ me.x=Math.max(1.6,Math.min(SX-1.6,me.x));me.z=Math.max(1.6,Math.min(SZ-1.6,me.z));
  const hs=Math.hypot(me.vx,me.vz);
  if(me.ground&&hs>1&&!me.fly){stepAcc+=hs*dt;if(stepAcc>2.0){stepAcc=0;sStep(1)}}
 }
@@ -1213,6 +1214,7 @@ function updateMobs(dt,k){
   if(sp>0&&blk){m.stuckT=(m.stuckT||0)+dt;if(m.stuckT>0.7&&!(m.avoidT>0)){m.stuckT=0;m.avoidT=0.9+Math.random()*0.5;m.avoidDir=Math.random()<0.5?1:-1}}else m.stuckT=0;
   let ny=m.y+m.vy*dt;if(collides(m.x,ny,m.z,m.half,m.h)){if(m.vy<0){const sy=Math.floor(ny)+1;if(!collides(m.x,sy,m.z,m.half,m.h))m.y=sy;m.ground=true}m.vy=0}else{m.y=ny;m.ground=false}
   if(m.y<-5){scene.remove(m.g);mobs.splice(i,1);continue}
+  m.x=Math.max(1.6,Math.min(SX-1.6,m.x));m.z=Math.max(1.6,Math.min(SZ-1.6,m.z));
   m.ph+=sp*dt*3.2;const sw=Math.sin(m.ph)*(sp>0?.7:0);
   legsAnim(m,inW?sw*0.3:sw);
   m.g.position.set(m.x,m.y,m.z);m.g.rotation.y=m.yaw;
