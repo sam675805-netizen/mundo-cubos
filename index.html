@@ -64,6 +64,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 <div id="dmg"></div>
 <div id="death">Has muerto<div style="font-size:16px;font-weight:700">Reapareciendo…</div></div>
 <div id="bar"></div>
+<div id="nm" style="position:fixed;inset:0;z-index:20;background:linear-gradient(#5aa0e0,#2a6a30);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-family:sans-serif;color:#fff"><div style="font-size:34px;font-weight:900;text-shadow:0 3px #000a">Mundo Cubos</div><div style="font-size:16px;font-weight:700">¿Cómo te llamas? (vacío = nombre automático)</div><input id="nmIn" maxlength="14" autocomplete="off" style="width:min(80vw,300px);padding:14px;font-size:20px;border:4px solid #373737;border-radius:6px;text-align:center;background:#fff;color:#222"><button id="nmGo" style="width:min(80vw,300px);padding:16px;font-size:22px;font-weight:900;border:4px solid #373737;border-radius:6px;background:#3a9a3a;color:#fff;touch-action:manipulation">Jugar</button></div>
 <div id="chest" style="position:fixed;inset:0;z-index:9;background:#000b;display:none;align-items:center;justify-content:center"><div class="box" style="background:#c6c6c6;border:4px solid #373737;padding:14px;border-radius:6px;width:min(92vw,420px);color:#222"><h3 style="margin:0 0 10px;font-size:16px">Cofre (toca para sacar)</h3><div id="chgrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px"></div><button id="chput" style="margin-top:12px;width:100%;padding:12px;font-size:16px;font-weight:800;border:0;border-radius:6px;background:#2d7a2d;color:#fff;touch-action:manipulation">Guardar bloque en mano</button><button id="chclose" style="margin-top:8px;width:100%;padding:12px;font-size:16px;font-weight:800;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation">Cerrar</button></div></div>
 <div id="inv"><div class="box"><h3>Bloques (se asigna a la casilla elegida)</h3><div class="grid" id="invgrid"></div><button class="close" id="invclose">Cerrar</button></div></div>
 <div id="tip"></div>
@@ -430,6 +431,7 @@ function onMsg(topic,buf){
  }else if(p[1]==='c'){
   const k=p[2]+','+p[3]+','+p[4];const str=buf.toString();if(!str){chests.delete(k);return}
   try{const a=JSON.parse(str);if(Array.isArray(a)){chests.set(k,a);if(chestKey===k&&$('chest').style.display==='flex')chestRender()}}catch(e){}
+ }else if(p[1]==='ph'){onPlayerHit(buf)
  }else if(p[1]==='m'){onMobSnap(buf)
  }else if(p[1]==='mh'){onMobHit(buf)
  }else if(p[1]==='rtc'){
@@ -447,7 +449,7 @@ function connect(){
  if(typeof mqtt==='undefined'){netStatus('sin red (solo local)',false);return}
  client=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mc2_'+me.id,reconnectPeriod:2000,connectTimeout:8000,clean:true,
   will:{topic:PFX+'/p/'+me.id,payload:'',qos:0,retain:false}});
- client.on('connect',()=>{connected=true;connT=performance.now();netStatus('en línea',true);client.subscribe([PFX+'/b/#',PFX+'/c/#',PFX+'/m',PFX+'/mh',PFX+'/p/+',PFX+'/rtc/'+me.id],{qos:0})});
+ client.on('connect',()=>{connected=true;connT=performance.now();netStatus('en línea',true);client.subscribe([PFX+'/b/#',PFX+'/c/#',PFX+'/m',PFX+'/mh',PFX+'/p/+',PFX+'/rtc/'+me.id,PFX+'/ph/'+me.id],{qos:0})});
  client.on('reconnect',()=>{connected=false;netStatus('reconectando…',false)});
  client.on('offline',()=>{connected=false;netStatus('sin conexión',false)});
  client.on('error',()=>{netStatus('error de red',false)});
@@ -551,6 +553,7 @@ function faceTex(skin,hair){
  const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;return t;
 }
 const SKINS=['#f1c27d','#e0ac69','#c68642','#8d5524','#ffdbac'],HAIRS=['#2b1b10','#5a3a1a','#d9b44a','#111111','#8a3b12'];
+function cleanName(n){return String(n||'Jugador').replace(/[^\p{L}\p{N} _.\-]/gu,'').trim().slice(0,14)||'Jugador'}
 function addPeer(id,d){
  const hue=d.h||0;const mats=[];
  const mk=(col)=>{const m=new THREE.MeshBasicMaterial({color:col});mats.push({m,base:new THREE.Color(col)});return m};
@@ -569,9 +572,9 @@ function addPeer(id,d){
  const armL=mkArm(-1),armR=mkArm(1);
  const mkLeg=(sx)=>{const a=new THREE.Group();a.position.set(sx*.13,.68,0);const b=box(.24,.68,.26,mk(pants));b.position.y=-.34;a.add(b);g.add(a);return a};
  const legL=mkLeg(-1),legR=mkLeg(1);
- const sp=nameSprite(d.n||'Jugador');sp.position.set(0,2.35,0);g.add(sp);
+ const sp=nameSprite(cleanName(d.n));sp.position.set(0,2.35,0);g.add(sp);
  scene.add(g);
- const p={id,name:d.n||'Jugador',hue,g,headG,armL,armR,legL,legR,mats,x:d.x,y:d.y,z:d.z,yaw:d.r||0,pitch:0,tx:d.x,ty:d.y,tz:d.z,tyaw:d.r||0,tpitch:0,seen:performance.now(),ph:0,act:0,k:undefined};
+ const p={id,name:cleanName(d.n),hue,g,headG,armL,armR,legL,legR,mats,x:d.x,y:d.y,z:d.z,yaw:d.r||0,pitch:0,tx:d.x,ty:d.y,tz:d.z,tyaw:d.r||0,tpitch:0,seen:performance.now(),ph:0,act:0,k:undefined};
  g.position.set(p.x,p.y,p.z);peers.set(id,p);return p;
 }
 function removePeer(id){closePc(id);const p=peers.get(id);if(!p)return;scene.remove(p.g);peers.delete(id)}
@@ -657,7 +660,9 @@ function spawnMob(kind){
 }
 function killMob(m,i){burst(Math.floor(m.x),Math.floor(m.y),Math.floor(m.z),m.kind==='pig'?9:2,14);if(m.kind==='pig')tone(320,.2,.3,.5);else tone(120,.25,.3,.4);scene.remove(m.g);mobs.splice(i,1)}
 function applyHit(m,d,sx,sz){m.hp-=d;m.flash=.3;const dx=m.x-sx,dz=m.z-sz,l=Math.hypot(dx,dz)||1;m.kx=dx/l*7;m.kz=dz/l*7;m.vy=4;if(m.hp<=0)killMob(m,mobs.indexOf(m))}
+function onPlayerHit(buf){let d;try{d=JSON.parse(buf.toString())}catch(e){return}if(me.dead)return;const dm=Math.min(6,Math.max(1,+d.d||2));hurt(dm);const dx=me.x-d.x,dz=me.z-d.z,l=Math.hypot(dx,dz)||1;me.x+=dx/l*.5;me.z+=dz/l*.5;if(collides(me.x,me.y,me.z)){me.x-=dx/l*.5;me.z-=dz/l*.5}me.vy=Math.max(me.vy,3.5);showTip(cleanName(d.f)+' te golpeó')}
 function hitMob(m){let d=3;const ct=curTool();if(ct==='axe'||ct==='pick'){d=5;useTool(1)}
+ if(m.peer){const pd=ct?4:2;swing=1;me.k++;tone(220,.1,.25,.6);pub(PFX+'/ph/'+m.id,JSON.stringify({d:pd,x:me.x,z:me.z,f:me.name}),false);return}
  swing=1;me.k++;if(m.kind==='pig')tone(520,.12,.25,.6);else tone(180,.12,.25,.6);
  if(m.ghost){m.flash=.3;pub(PFX+'/mh',JSON.stringify({id:m.id,x:me.x,z:me.z,d}),false)}else applyHit(m,d,me.x,me.z)}
 function onMobHit(buf){if(!amHost())return;let d;try{d=JSON.parse(buf.toString())}catch(e){return}const m=mobs.find(o=>o.id===d.id);if(m)applyHit(m,d.d||3,d.x,d.z)}
@@ -680,8 +685,9 @@ function mobsTick(dt,k){const h=amHost();
  else updateGhosts(dt,k)}
 function mobTarget(){
  const dir=new THREE.Vector3();aimDir(dir);const o=camera.position;let best=null,bt=1e9;
- for(const m of mobs.concat([...ghosts.values()])){const cx=m.x-o.x,cy=m.y+m.h/2-o.y,cz=m.z-o.z;const t=cx*dir.x+cy*dir.y+cz*dir.z;if(t<0||t>3.8)continue;
-  const px=cx-dir.x*t,py=cy-dir.y*t,pz=cz-dir.z*t;if(Math.hypot(px,py,pz)<m.half+0.3&&t<bt){bt=t;best=m}}
+ const tgs=mobs.concat([...ghosts.values()]);{const now=performance.now();for(const [pid,p] of peers)if(now-p.seen<6000)tgs.push({peer:true,id:pid,kind:'player',x:p.x,y:p.y,z:p.z,half:.35,h:1.8})}
+ for(const m of tgs){const cx=m.x-o.x,cy=m.y+m.h/2-o.y,cz=m.z-o.z;const t=cx*dir.x+cy*dir.y+cz*dir.z;if(t<0||t>3.8)continue;
+  const px=cx-dir.x*t,py=cy-dir.y*t,pz=cz-dir.z*t;if(Math.hypot(px,py,pz)<m.half+(aim?0.55:0.3)&&t<bt){bt=t;best=m}}
  if(best&&raycast(Math.max(0.2,bt-0.3)))return null;return best;
 }
 function updateMobs(dt,k){
@@ -879,7 +885,10 @@ function frame(t){
 }
 for(let i=0;i<chunks.length;i++)buildChunk(i);dirty.clear();
 $('load').style.display='none';
-connect();renderList();
+function startGame(){const v=cleanName($('nmIn').value);if($('nmIn').value.trim())me.name=v;try{localStorage.setItem('mc_name',$('nmIn').value.trim())}catch(e){}
+ $('me').textContent='Eres: '+me.name;$('nm').style.display='none';resumeAudio();connect();renderList()}
+{let sv='';try{sv=localStorage.getItem('mc_name')||''}catch(e){}$('nmIn').value=sv;$('nmIn').placeholder=me.name}
+$('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
 requestAnimationFrame(frame);
 window.__w={chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
