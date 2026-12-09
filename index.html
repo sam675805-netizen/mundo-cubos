@@ -1202,6 +1202,65 @@ function mHouse(x0,z0,hb){const w=13,d=11;flat(x0,z0,w,d,hb,1);
  mEntrance(x0+5,z0+8,hb);
  // alberca
  fillBox(x0+11,hb-1,z0+9,x0+12,hb-1,z0+10,10);}
+function mBigHouse(x0,z0,hb){const W=21,D=17,X1=x0+W-1,Z1=z0+D-1;flat(x0,z0,W,D+2,hb,1);
+ fillBox(x0,hb,z0,X1,hb,Z1+2,11);
+ // paredes planta baja
+ for(let y=1;y<=4;y++)for(let x=x0;x<=X1;x++)for(let z=z0;z<=Z1;z++){const ex=(x===x0||x===X1),ez=(z===z0||z===Z1);if(!ex&&!ez)continue;const cor=ex&&ez;Sb(x,hb+y,z,cor?4:(y===1?12:11))}
+ // ventanas planta baja
+ for(const x of [x0+3,x0+4,x0+16,x0+17])for(const y of [2,3]){Sb(x,hb+y,Z1,8)}
+ for(const x of [x0+4,x0+5,x0+15,x0+16])for(const y of [2,3]){Sb(x,hb+y,z0,8)}
+ for(const z of [z0+4,z0+5,z0+11,z0+12])for(const y of [2,3]){Sb(x0,hb+y,z,8);Sb(X1,hb+y,z,8)}
+ // marcos de madera oscura en ventanas frontales
+ for(const x of [x0+2,x0+5,x0+15,x0+18])for(const y of [2,3])Sb(x,hb+y,Z1,25);
+ // puerta principal
+ const dx=x0+10;Sb(dx,hb+1,Z1,30);Sb(dx,hb+2,Z1,30);Sb(dx,hb+3,Z1,8);Sb(dx-1,hb+1,Z1,25);Sb(dx+1,hb+1,Z1,25);Sb(dx-1,hb+2,Z1,25);Sb(dx+1,hb+2,Z1,25);Sb(dx-1,hb+3,Z1,25);Sb(dx+1,hb+3,Z1,25);
+ Sb(dx-2,hb+2,Z1+1,28);Sb(dx+2,hb+2,Z1+1,28);
+ // porche
+ fillBox(dx-3,hb+4,Z1+1,dx+3,hb+4,Z1+2,11);
+ for(const px of [dx-3,dx+3])for(let y=1;y<=3;y++)Sb(px,hb+y,Z1+2,4);
+ for(const px of [dx-1,dx+1])Sb(px,hb+4,Z1+2,25);
+ for(let x=dx-1;x<=dx+1;x++){Sb(x,hb,Z1+1,12);Sb(x,hb,Z1+2,12)}
+ // losa entre pisos
+ fillBox(x0,hb+5,z0,X1,hb+5,Z1,11);
+ // muro divisor planta baja (x0+10) con puerta, y (z0+8) mitad derecha
+ for(let y=1;y<=4;y++)for(let z=z0+1;z<=Z1-1;z++){if(z>=z0+7&&z<=z0+9&&y<=3)continue;Sb(x0+10,hb+y,z,11)}
+ for(let y=1;y<=4;y++)for(let x=x0+11;x<=X1-1;x++){if(x>=x0+14&&x<=x0+16&&y<=3)continue;Sb(x,hb+y,z0+8,11)}
+ // escalera al segundo piso (sala izquierda)
+ for(let i=0;i<=4;i++)fillBox(x0+2,hb+1,z0+2+i,x0+2,hb+1+i,z0+2+i,12);
+ for(let z=z0+2;z<=z0+5;z++)Sb(x0+2,hb+5,z,0);
+ for(let i=0;i<=4;i++)Sb(x0+1,hb+1+i,z0+2+i,25);
+ // segundo piso
+ for(let y=6;y<=9;y++)for(let x=x0+1;x<=X1-1;x++)for(let z=z0+1;z<=Z1-1;z++){const ex=(x===x0+1||x===X1-1),ez=(z===z0+1||z===Z1-1);if(!ex&&!ez)continue;const cor=ex&&ez;Sb(x,hb+y,z,cor?4:(y===6?12:11))}
+ for(let x=x0+3;x<=X1-3;x+=4)for(const y of [7,8]){Sb(x,hb+y,Z1-1,8);Sb(x+1,hb+y,Z1-1,8);Sb(x,hb+y,z0+1,8);Sb(x+1,hb+y,z0+1,8)}
+ for(let z=z0+4;z<=Z1-4;z+=4)for(const y of [7,8]){Sb(x0+1,hb+y,z,8);Sb(X1-1,hb+y,z,8)}
+ // balcon frontal
+ fillBox(x0+4,hb+5,Z1+1,X1-4,hb+5,Z1+2,11);
+ for(let x=x0+4;x<=X1-4;x++){Sb(x,hb+6,Z1+2,25)}
+ Sb(dx,hb+6,Z1-1,30);Sb(dx,hb+7,Z1-1,30);
+ for(let y=6;y<=9;y++)for(let z=z0+2;z<=Z1-2;z++){if(z>=z0+8&&z<=z0+9&&y<=8)continue;Sb(x0+10,hb+y,z,11)}
+ // techo a dos aguas
+ for(let k=0;k<9;k++){const a=x0-1+k,b=X1+1-k,c=z0-1+k,e=Z1+1-k;if(a>b||c>e)break;fillBox(a,hb+10+k,c,b,hb+10+k,e,7)}
+ // chimenea
+ for(let y=hb+1;y<=hb+19;y++)Sb(X1-2,y,z0+3,12);
+ Sb(X1-3,hb+1,z0+3,12);Sb(X1-1,hb+1,z0+3,12);Sb(X1-2,hb+1,z0+2,12);
+ // muebles planta baja: sala (izq)
+ fillBox(x0+4,hb+1,z0+11,x0+8,hb+1,z0+11,9);Sb(x0+4,hb+1,z0+12,9);Sb(x0+8,hb+1,z0+12,9);
+ Sb(x0+6,hb+1,z0+4,11);Sb(x0+6,hb+2,z0+4,27);fillBox(x0+4,hb,z0+3,x0+8,hb,z0+5,9);
+ // cocina/comedor (der)
+ fillBox(x0+13,hb+1,z0+3,x0+17,hb+1,z0+3,11);Sb(x0+15,hb+2,z0+3,27);
+ Sb(x0+18,hb+1,z0+6,15);structChests.push([x0+18,hb+1,z0+6,[9,11,12,13,8,0,0,0,0]]);
+ Sb(x0+13,hb+1,z0+6,25);Sb(x0+14,hb+1,z0+6,25);
+ // habitacion trasera derecha: mesa
+ Sb(x0+15,hb+1,z0+12,11);Sb(x0+15,hb+2,z0+12,28);Sb(x0+14,hb+1,z0+12,25);Sb(x0+16,hb+1,z0+12,25);
+ // luces
+ for(const [lx,lz] of [[x0+5,z0+8],[x0+16,z0+5],[x0+16,z0+12],[x0+5,z0+13],[x0+5,z0+3]])Sb(lx,hb+4,lz,13);
+ // segundo piso: camas y luces
+ for(const [bx,bz] of [[x0+4,z0+4],[x0+14,z0+4],[x0+4,z0+12],[x0+14,z0+12]]){Sb(bx,hb+6,bz,9);Sb(bx+1,hb+6,bz,9);Sb(bx-1,hb+6,bz,25);Sb(bx,hb+7,bz+1,0)}
+ for(const [lx,lz] of [[x0+6,z0+8],[x0+16,z0+8],[x0+6,z0+14],[x0+16,z0+14]])Sb(lx,hb+9,lz,13);
+ for(const [cx,cz] of [[x0+7,z0+5],[x0+17,z0+5]]){Sb(cx,hb+6,cz,15);structChests.push([cx,hb+6,cz,[11,12,27,9,0,0,0,0,0]])}
+ // jardin delantero: faroles
+ Sb(x0+1,hb+1,Z1+2,25);Sb(x0+1,hb+2,Z1+2,28);Sb(X1-1,hb+1,Z1+2,25);Sb(X1-1,hb+2,Z1+2,28);
+}
 function mTower(x0,z0,hb){const w=11;flat(x0,z0,w,w,hb,2);
  fillBox(x0,hb,z0,x0+10,hb,z0+10,20);
  const H=Math.max(8,Math.min(32,Math.floor((SY-3-hb-8)/4)*4));
@@ -1226,7 +1285,7 @@ function mPlaza(x0,z0,hb){const w=15;flat(x0,z0,w,w,hb,1);
  for(const [a,b] of [[1,1],[13,1],[1,13],[13,13]]){for(let y=1;y<=4;y++)Sb(x0+a,hb+y,z0+b,21);Sb(x0+a,hb+5,z0+b,29)}
  // bancas
  for(const [a,b] of [[3,7],[11,7],[7,3],[7,11]]){Sb(x0+a,hb+1,z0+b,25)}}
-const STRUCTS=[['Casa',7,5],['Torre',5,5],['Templo',13,13],['Castillo',33,33],['Pozo',5,5],['Gran Pirámide',35,35],['Faro de Alejandría',11,11],['Gran Arco',21,21],['Coloso',15,15],['Casa moderna',13,11],['Rascacielos',11,11],['Plaza moderna',15,15]];
+const STRUCTS=[['Casa',7,5],['Torre',5,5],['Templo',13,13],['Castillo',33,33],['Pozo',5,5],['Gran Pirámide',35,35],['Faro de Alejandría',11,11],['Gran Arco',21,21],['Coloso',15,15],['Casa moderna',13,11],['Rascacielos',11,11],['Plaza moderna',15,15],['Casa grande',21,19]];
 const builtKeys=new Set();let pendingBuild=null;
 function groundY(x,z){let y=SY-1;while(y>0){const t=world[idx(x,y,z)];if(t!==0&&t!==WATER&&!(TYPES[t]&&!TYPES[t].opaque))break;y--}return y}
 const builtList=[];
@@ -1255,7 +1314,7 @@ function buildStruct(name,cx,cz,remote,hbIn){
   if(name==='Casa')house(x0,z0,7,5,hb,cx,cz+12);else if(name==='Torre')tower(x0,z0,hb);else if(name==='Templo')temple(x0,z0,hb);
   else if(name==='Castillo')castle(x0,z0,hb);else if(name==='Pozo')well(cx,cz,hb);else if(name==='Gran Pirámide')wPyramid(x0,z0,hb);
   else if(name==='Faro de Alejandría')wLighthouse(x0,z0,hb);else if(name==='Gran Arco')wArch(x0,z0,hb);else if(name==='Coloso')wColossus(x0,z0,hb);
-  else if(name==='Casa moderna')mHouse(x0,z0,hb);else if(name==='Rascacielos')mTower(x0,z0,hb);else if(name==='Plaza moderna')mPlaza(x0,z0,hb);
+  else if(name==='Casa moderna')mHouse(x0,z0,hb);else if(name==='Rascacielos')mTower(x0,z0,hb);else if(name==='Plaza moderna')mPlaza(x0,z0,hb);else if(name==='Casa grande')mBigHouse(x0,z0,hb);
  }catch(err){}
  for(let i=n0;i<structChests.length;i++){const c=structChests[i];const a=c[3].slice();while(a.length<9)a.push(0);chests.set(c[0]+','+c[1]+','+c[2],a)}
  for(let a=Math.floor((x0-3)/CH);a<=Math.floor((x0+w+3)/CH);a++)for(let b=Math.floor((z0-3)/CH);b<=Math.floor((z0+d+3)/CH);b++)if(a>=0&&a<NCX&&b>=0&&b<NCZ)dirty.add(b*NCX+a);
