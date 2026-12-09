@@ -244,6 +244,11 @@ function house(x0,z0,w,d,hb,cx,cz){
  Sb(x0+1,hb+1,z0+1,15);structChests.push([x0+1,hb+1,z0+1,[9,11,12,13,8,0,0,0,0]]);
  Sb(x0+w-2,hb+1,z0+1,9);Sb(x0+w-2,hb+1,z0+2,9);
  Sb(doorx+(doorx===x0?-1:doorx===x0+w-1?1:0),hb+1,doorz+(doorz===z0?-1:doorz===z0+d-1?1:0),0);
+ // detalles v21: contraventanas, chimenea, cama y mesa, linterna de entrada
+ for(const [sx,sz] of [[mx-1,z0],[mx+1,z0],[mx-1,z0+d-1],[mx+1,z0+d-1],[x0,mz-1],[x0,mz+1],[x0+w-1,mz-1],[x0+w-1,mz+1]]){if(inb(sx,hb+2,sz)&&world[idx(sx,hb+2,sz)]===11)Sb(sx,hb+2,sz,25)}
+ for(let y=hb+4;y<=hb+8;y++)Sb(x0+1,y,z0+1,12);Sb(x0+1,hb+9,z0+1,12);
+ Sb(x0+1,hb+1,z0+d-2,9);Sb(x0+2,hb+1,z0+d-2,9);Sb(x0+w-3,hb+1,z0+d-2,11);Sb(x0+w-3,hb+2,z0+d-2,27);
+ {const ex=doorx+(doorx===x0?-2:doorx===x0+w-1?2:0),ez=doorz+(doorz===z0?-2:doorz===z0+d-1?2:0);if(inb(ex,hb+1,ez)&&world[idx(ex,hb+1,ez)]===0){Sb(ex,hb+1,ez,25);Sb(ex,hb+2,ez,28)}}
  return [px,pz];
 }
 function tower(x0,z0,hb){
@@ -259,6 +264,11 @@ function tower(x0,z0,hb){
  Sb(x0+2,hb+4,z0,8);Sb(x0+1,hb+12,z0+2,13);Sb(x0+3,hb+12,z0+2,13);
  Sb(x0+1,hb+9,z0+1,15);structChests.push([x0+1,hb+9,z0+1,[16,13,12,12,8,0,0,0,0]]);
  Sb(x0+2,hb+2,z0+5,13);
+ // detalles v21: antorchas en almenas, ventanas extra, bandera dorada
+ for(const [a,b] of [[0,0],[4,0],[0,4],[4,4]])Sb(x0+a,hb+15,z0+b,27);
+ for(const y of [hb+6,hb+12]){Sb(x0,y,z0+2,8);Sb(x0+4,y,z0+2,8);Sb(x0+2,y,z0,8)}
+ Sb(x0+1,hb+4,z0+4,27);Sb(x0+3,hb+4,z0+4,27);
+ for(let y=hb+15;y<=hb+18;y++)Sb(x0+2,y,z0+2,25);Sb(x0+3,hb+18,z0+2,24);Sb(x0+3,hb+17,z0+2,24);Sb(x0+4,hb+18,z0+2,24);
 }
 function temple(x0,z0,hb){
  flat(x0,z0,13,13,hb,1);
@@ -270,6 +280,8 @@ function temple(x0,z0,hb){
  Sb(x0+4,hb+2,z0+4,13);Sb(x0+8,hb+2,z0+4,13);Sb(x0+4,hb+2,z0+8,13);Sb(x0+8,hb+2,z0+8,13);
  Sb(x0+6,hb+1,z0+6,15);structChests.push([x0+6,hb+1,z0+6,[16,17,18,13,13,8,15,9,0]]);
  Sb(x0+6,hb+8,z0+6,13);
+ fillBox(x0+4,hb,z0+4,x0+8,hb,z0+8,20);fillBox(x0+5,hb,z0+9,x0+7,hb,z0+12,20);Sb(x0+6,hb,z0+6,24);
+ Sb(x0+6,hb+9,z0+6,24);Sb(x0+5,hb+1,z0+11,27);Sb(x0+7,hb+1,z0+11,27);Sb(x0+4,hb+3,z0+6,29);Sb(x0+8,hb+3,z0+6,29);
 }
 function well(cx,cz,hb){
  flat(cx-2,cz-2,5,5,hb,0);
@@ -1272,4 +1284,4 @@ window.__w={WORLD,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlo
 })();
 </script>
 </body>
-</html>
+ </html>
