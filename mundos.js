@@ -465,9 +465,9 @@ M.ponerLetreros=function(){
    var mh=new THREE.Mesh(new THREE.PlaneGeometry(ancho,ancho*0.25),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));
    mh.position.set(px,py,pz);mh.rotation.y=rot;sc.add(mh);return mh};
   window.__letreros=[];
-  if(mk('CINE',80,17.1,190.07,0,11))window.__letreros.push('CINE');
-  if(mk('RESTAURANTE',89.93,16.5,200,-1.5708,11))window.__letreros.push('RESTAURANTE');
-  if(mk('TIENDA',70.07,16.5,200,1.5708,9))window.__letreros.push('TIENDA');
+  if(mk('CINE',80,16.95,190.08,0,7))window.__letreros.push('CINE');
+  if(mk('RESTAURANTE',89.92,15.6,200,-1.5708,6))window.__letreros.push('RESTAURANTE');
+  if(mk('TIENDA',70.08,15.6,200,1.5708,5))window.__letreros.push('TIENDA');
   return true}catch(e){return false}};
 
 M.init=function(){
