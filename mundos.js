@@ -482,15 +482,57 @@ M.noche.pueblo=0x101a2e;
 M.clima.pueblo='clear';
 M.semillas.pueblo=777;
 M.gen.pueblo=function(ctx){
- var x,z,y;
+ var x,z,y,n=0,cx=80,cz=200,by=14,i2;
  ctx.world.fill(0);
  for(z=0;z<SZ;z++)for(x=0;x<SX;x++){
   ctx.heightMap[z*SX+x]=13;
   for(y=0;y<=13;y++)ctx.world[ctx.idx(x,y,z)]=(y>=12)?B.PASTO:B.TIERRA;
  }
- M.spawn.pueblo=[80,214];
- M.lugares.pueblo={plaza:[80,200]};
- if(ctx.wonders)ctx.wonders.push(['Plaza de Cubos',80,200]);
+ function dentro(x,y,z){return x>=0&&z>=0&&x<SX&&z<SZ&&y>=0&&y<SY}
+ function set(x,y,z,t){if(!dentro(x,y,z))return;ctx.world[ctx.idx(x,y,z)]=t;n++}
+ function air(x,y,z){return dentro(x,y,z)&&ctx.world[ctx.idx(x,y,z)]===0}
+ function P(x,y,z,t){if(air(x,y,z))set(x,y,z,t)}
+ function S(x,y,z,t){set(x,y,z,t)}
+ function F(x,z,t){if(!dentro(x,13,z))return;var c=ctx.world[ctx.idx(x,13,z)];if(c===B.PASTO||c===B.TIERRA||c===B.ADOQUIN)set(x,13,z,t)}
+ function box(x0,y0,z0,x1,y1,z1,t){for(y=y0;y<=y1;y++)for(x=x0;x<=x1;x++)for(z=z0;z<=z1;z++)P(x,y,z,t)}
+ function walls(x0,z0,x1,z1,y0,y1,t){for(y=y0;y<=y1;y++){for(x=x0;x<=x1;x++){P(x,y,z0,t);P(x,y,z1,t)}for(z=z0;z<=z1;z++){P(x0,y,z,t);P(x1,y,z,t)}}}
+ function piso(x0,z0,x1,z1,t){for(x=x0;x<=x1;x++)for(z=z0;z<=z1;z++)F(x,z,t)}
+ piso(cx-18,cz-18,cx+18,cz+18,B.ADOQUIN);
+ walls(cx-3,cz-3,cx+3,cz+3,by,by+1,B.PIEDRA);
+ box(cx-2,by,cz-2,cx+2,by,cz+2,B.AGUA);
+ box(cx,by+1,cz,cx,by+2,cz,B.PIEDRA);S(cx,by+3,cz,B.AGUA);
+ for(i2=0;i2<4;i2++){
+  var bx=[cx-10,cx+8,cx,cx][i2],bz=[cz,cz,cz-10,cz+8][i2],h=i2>1;
+  for(var k=0;k<3;k++){if(!h){P(bx+k,by,bz,B.TABLON);P(bx+k,by+1,bz-1,B.TABLON)}else{P(bx,by,bz+k,B.TABLON);P(bx-1,by+1,bz+k,B.TABLON)}}
+ }
+ var faroles=[[-15,-15],[15,-15],[-15,15],[15,15],[-15,0],[15,0],[0,-15],[0,15]];
+ for(i2=0;i2<faroles.length;i2++){var fx=cx+faroles[i2][0],fz=cz+faroles[i2][1];
+  P(fx,by,fz,B.PIEDRA);P(fx,by+1,fz,B.PIEDRA);P(fx,by+2,fz,B.PIEDRA);P(fx,by+3,fz,B.LUZ)}
+ var arbs=[[-12,-12],[12,-12],[-12,12],[12,12],[-12,4],[12,4]];
+ for(i2=0;i2<arbs.length;i2++){var ax=cx+arbs[i2][0],az=cz+arbs[i2][1];
+  for(y=by;y<by+4;y++)P(ax,y,az,B.TRONCO);
+  box(ax-2,by+4,az-2,ax+2,by+4,az+2,B.HOJAS);box(ax-1,by+5,az-1,ax+1,by+5,az+1,B.HOJAS);P(ax,by+6,az,B.HOJAS)}
+ var c0=cx-6,c1=cx+6,f0=cz-18,f1=cz-10;
+ piso(c0,f0,c1,f1,B.SBRICK);walls(c0,f0,c1,f1,by,by+3,B.TABLON);box(c0,by+4,f0,c1,by+4,f1,B.SBRICK);
+ for(x=cx-1;x<=cx+1;x++)for(y=by;y<=by+2;y++)S(x,y,f1,B.AIRE);
+ for(x=c0+1;x<=c1-1;x++)for(y=by+1;y<=by+3;y++)S(x,y,f0,B.HIELO);
+ for(z=f0+2;z<=f1-2;z+=2)for(x=c0+2;x<=c1-2;x++)P(x,by,z,B.HIELO);
+ var r0x=cx+10,r1x=cx+18;
+ piso(r0x,cz-4,r1x,cz+4,B.SBRICK);walls(r0x,cz-4,r1x,cz+4,by,by+2,B.TABLON);box(r0x,cz-4,r1x,cz+4,by+3,by+3,B.SBRICK);
+ for(y=by;y<=by+1;y++)for(z=cz-1;z<=cz;z++)S(r0x,y,z,B.AIRE);
+ for(z=cz-3;z<=cz+3;z++)S(r1x-2,by,z,B.PIEDRA);
+ var mesas=[[cx+12,cz-2],[cx+13,cz+2],[cx+11,cz+3]];
+ for(i2=0;i2<mesas.length;i2++){var mx=mesas[i2][0],mz=mesas[i2][1];
+  S(mx,by,mz,B.TABLON);P(mx+1,by,mz,B.HIELO);P(mx-1,by,mz,B.HIELO);P(mx,by,mz+1,B.HIELO);P(mx,by,mz-1,B.HIELO)}
+ var t0x=cx-18,t1x=cx-10;
+ piso(t0x,cz-4,t1x,cz+4,B.SBRICK);walls(t0x,cz-4,t1x,cz+4,by,by+2,B.TABLON);box(t0x,cz-4,t1x,cz+4,by+3,by+3,B.SBRICK);
+ for(y=by;y<=by+1;y++)for(z=cz-1;z<=cz;z++)S(t1x,y,z,B.AIRE);
+ for(z=cz-3;z<=cz+3;z++)S(t0x+2,by,z,B.PIEDRA);
+ for(y=by+1;y<=by+2;y++)for(z=cz-3;z<=cz+3;z++)S(t0x+1,y,z,B.TABLON);
+ M.spawn.pueblo=[80,215];
+ M.lugares.pueblo={plaza:[cx,cz]};
+ if(ctx.wonders)ctx.wonders.push(['Plaza de Cubos',cx,cz]);
+ try{window.__plazaListo={cx:cx,cz:cz,by:by,bloques:n,desde:'mundos.js'}}catch(e){}
 };
 M.mobs.pueblo={suelo:[B.PASTO,B.ADOQUIN],
  pasivos:[{k:'cow',n:'Vaca',t:0x8a5a2b},{k:'sheep',n:'Oveja',t:0xf2f2f2}],
