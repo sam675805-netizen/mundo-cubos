@@ -472,7 +472,7 @@ M.ponerLetreros=function(){
   window.__letreros=[];
   if(mk('CINE',80,20.7,190.62,0,15,3.6))window.__letreros.push('CINE');
   if(mk('RESTAURANTE',55.05,23.4,208,1.5708,16,3.8))window.__letreros.push('RESTAURANTE');
-  if(mk('TIENDA',70.62,18.4,200,1.5708,8,3.4))window.__letreros.push('TIENDA');
+  if(mk('TIENDA',55.05,23.4,237,1.5708,16,3.8))window.__letreros.push('TIENDA');
   return true}catch(e){return false}};
 
 M.init=function(){
@@ -561,15 +561,23 @@ M.gen.pueblo=function(ctx){
  for(i2=0;i2<mesas.length;i2++){var mx=mesas[i2][0],mz=mesas[i2][1];
   S(mx,by,mz,B.TABLON);P(mx+1,by,mz,B.HIELO);P(mx-1,by,mz,B.HIELO);P(mx,by,mz+1,B.HIELO);P(mx,by,mz-1,B.HIELO)}
  S(cx-36,by+6,cz+2,B.LUZ);S(cx-30,by+6,cz+2,B.LUZ);S(cx-36,by+6,cz+12,B.LUZ);S(cx-30,by+6,cz+12,B.LUZ);
- piso(r1x+1,r0z,r1x+2,r1z,B.SBRICK);
- piso(r1x+3,r0z,r1x+7,r1z,B.HORMIGON);
- piso(r1x+8,r0z,r1x+8,r1z,B.ADOQUIN);
- var t0x=cx-18,t1x=cx-10;
- for(y=by;y<=by+3;y++)for(x=t0x;x<=t1x;x++)for(z=cz-4;z<=cz+4;z++)S(x,y,z,B.AIRE);
- piso(t0x,cz-4,t1x,cz+4,B.SBRICK);walls(t0x,cz-4,t1x,cz+4,by,by+2,B.TABLON);box(t0x,by+3,cz-4,t1x,by+3,cz+4,B.SBRICK);
- for(y=by;y<=by+1;y++)for(z=cz-1;z<=cz;z++)S(t1x,y,z,B.AIRE);
- for(z=cz-3;z<=cz+3;z++)S(t0x+2,by,z,B.PIEDRA);
- for(y=by+1;y<=by+2;y++)for(z=cz-3;z<=cz+3;z++)S(t0x+1,y,z,B.TABLON);
+ piso(r1x+1,r0z,r1x+2,cz+52,B.SBRICK);
+ piso(r1x+3,r0z,r1x+7,cz+52,B.HORMIGON);
+ piso(r1x+8,r0z,r1x+8,cz+52,B.ADOQUIN);
+ // TIENDA a escala del cine: 15x24 en su manzana al sur, sobre la misma calle que el restaurante
+ var t0x=cx-40,t1x=cx-26,t0z=cz+26,t1z=cz+49;
+ for(y=by;y<=by+8;y++)for(x=t0x;x<=t1x;x++)for(z=t0z;z<=t1z;z++)S(x,y,z,B.AIRE);
+ piso(t0x,t0z,t1x,t1z,B.SBRICK);
+ walls(t0x,t0z,t1x,t1z,by,by+6,B.TABLON);
+ box(t0x,by+7,t0z,t1x,by+7,t1z,B.SBRICK);
+ for(z=cz+36;z<=cz+37;z++)for(y=by;y<=by+2;y++)S(t1x,y,z,B.AIRE);
+ for(z=cz+29;z<=cz+31;z++)for(y=by+3;y<=by+4;y++)S(t1x,y,z,B.HIELO);
+ for(z=cz+42;z<=cz+44;z++)for(y=by+3;y<=by+4;y++)S(t1x,y,z,B.HIELO);
+ for(z=t0z+2;z<=t1z-2;z++){S(t0x+2,by,z,B.TABLON);S(t0x+2,by+1,z,B.TABLON)}
+ for(x=t0x+3;x<=t0x+5;x++){S(x,by,t0z+2,B.PIEDRA);S(x,by+1,t0z+2,B.COFRE)}
+ for(x=t0x+3;x<=t0x+5;x++){S(x,by,t1z-2,B.PIEDRA);S(x,by+1,t1z-2,B.COFRE)}
+ S(t1x-2,by,t0z+6,B.PIEDRA);S(t1x-2,by+1,t0z+6,B.COFRE);S(t1x-2,by,t1z-6,B.PIEDRA);S(t1x-2,by+1,t1z-6,B.COFRE);
+ S(cx-36,by+6,cz+28,B.LUZ);S(cx-30,by+6,cz+28,B.LUZ);S(cx-36,by+6,cz+47,B.LUZ);S(cx-30,by+6,cz+47,B.LUZ);
 M.spawn.pueblo=[80,220];
  M.lugares.pueblo={plaza:[cx,cz]};
  if(ctx.wonders)ctx.wonders.push(['Plaza de Cubos',cx,cz]);
