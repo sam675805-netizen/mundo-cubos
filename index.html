@@ -1339,9 +1339,9 @@ function botWorkTick(){
   if(get(q.x,q.y,q.z)===0){setBlock(q.x,q.y,q.z,q.t);pub(PFX+'/b/'+q.x+'/'+q.y+'/'+q.z,String(q.t),true)}
   botPlaced.splice(i,1)}
 }
-let botChatCd=0;
+let botChatCd=0;let BOTSPEAK_UNTIL=0;
 let botSayCd=0,botQuiet=0;
-function botSay(p,t){const now=performance.now();if(now<botSayCd)return;botSayCd=now+4000;pub(PFX+'/ch',JSON.stringify({i:p.id,n:p.name,t:t}),false)}
+function botSay(p,t){const now=performance.now();if(now<BOTSPEAK_UNTIL)return;BOTSPEAK_UNTIL=now+2000;pub(PFX+'/ch',JSON.stringify({i:p.id,n:p.name,t:t}),false)}
 function botHearChat(n,t,fromBot){
  if(!amHost()||!bots.length)return;
  if(fromBot)return;
@@ -1384,7 +1384,7 @@ function updateBots(dt){
      try{
       if(j.type==='mine'&&amHost()){const t=get(j.bx,j.by,j.bz);if(t===1||t===2||t===3||t===7){setBlock(j.bx,j.by,j.bz,0);pub(PFX+'/b/'+j.bx+'/'+j.by+'/'+j.bz,'0',true);p.ph+=2.2;p.fails=0}}
       else if(j.type==='place'&&amHost()){const t=get(j.bx,j.by,j.bz);if(t===0){setBlock(j.bx,j.by,j.bz,11);pub(PFX+'/b/'+j.bx+'/'+j.by+'/'+j.bz,'11',true);p.ph+=2.2;p.fails=0}}
-      else if(j.type==='talk'){if(amHost()&&performance.now()>botQuiet){const fr=botFraseCtx(p);if(fr)botSay(p,fr)}}
+      else if(j.type==='talk'){if(amHost()&&performance.now()>botQuiet){botHablar(p)}}
      }catch(e){}
     }
     p.job=null;p.wait=0.5+Math.random()*0.9;
@@ -2113,6 +2113,31 @@ function repararCasaMaciza(x0,z0,w,d,hb){
 // --- bots: frases con contexto, aviso de monstruos y preguntas ---
 const BOTPREG=["¿Qué estás construyendo?","¿Vamos por piedra?","¿Ya viste el faro?","¿Qué hacemos ahora?","¿Tienes tablones?"];
 const BOTNOMB={zombie:"un zombi",spider:"una araña",dragon:"un dragón"};const BOTPLUR={zombie:"zombis",spider:"arañas",dragon:"dragones"};const BOTKIND={};
+function botHablar(p){
+ const now=performance.now();
+ if(!p.nextTalk)p.nextTalk=now+2000+Math.random()*18000;
+ if(now<p.nextTalk)return;
+ if(now<BOTSPEAK_UNTIL)return;
+ if(now<botQuiet)return;
+ const c=[];
+ const dp=Math.hypot(me.x-p.x,me.z-p.z);
+ let mob=null,md=99;
+ for(const m of mobs){const kd=KD[m.kind];if(!kd||!kd.hostile)continue;const d=Math.hypot(m.x-p.x,m.z-p.z);if(d<md){md=d;mob=m}}
+ if(mob&&md<10)c.push("Tengo "+(BOTNOMB[mob.kind]||"algo")+" a "+Math.round(md)+" bloques de mi.");
+ if(dp<6)c.push("Estas aqui al lado.","Te veo cerca.");
+ else if(dp>20)c.push("¿Donde andas? No te veo.","Voy hacia ti.");
+ const jt=p.job?p.job.type:null;
+ if(jt==="mine")c.push("Estoy picando por aqui.","Esta piedra esta dura.");
+ else if(jt==="place")c.push("Estoy poniendo un bloque aqui.");
+ const cl=(typeof wxType==="function")?wxType():"clear";
+ if(cl==="storm"||cl==="blizzard")c.push("Con esta tormenta no se puede trabajar.");
+ else if(cl==="rain"||cl==="snow")c.push("Me estoy mojando.");
+ if((typeof dayK!=="undefined")&&dayK<=0.35)c.push("Se hizo de noche.","Ya es tarde, ¿seguimos?");
+ const fr=botPick(p,c);
+ if(!fr)return;
+ p.nextTalk=now+12000+Math.random()*14000;
+ botSay(p,fr);
+}
 function botPick(p,arr){if(!p.hist)p.hist=[];const pool=arr.filter(x=>p.hist.indexOf(x)<0&&x!==BOTULT);if(!pool.length)return null;const t=pool[Math.floor(Math.random()*pool.length)];p.hist.push(t);if(p.hist.length>5)p.hist.shift();p.ultima=t;BOTULT=t;return t;}
 function botFraseCtx(p){
  const ctx=botContext(p);const c=[];
@@ -2133,7 +2158,7 @@ function botAviso(p){
  for(const m of mobs){const kd=KD[m.kind];if(!kd||!kd.hostile)continue;const d=Math.hypot(m.x-p.x,m.z-p.z);if(d<8)cerca.push({m:m,d:d});}
  for(const id in avisos){if(!cerca.some(c=>c.m.id===id))delete avisos[id];}
  if(!cerca.length){for(const kk in BOTKIND)delete BOTKIND[kk];} if(cerca.length){const nuevo=cerca.find(c=>!avisos[c.m.id]);
-  if(nuevo){if(now<botQuiet||now<botSayCd)return;avisos[nuevo.m.id]=1;
+  if(nuevo){if(now<botQuiet||now<BOTSPEAK_UNTIL)return;avisos[nuevo.m.id]=1;
    if(now>botQuiet){const nom=BOTNOMB[nuevo.m.kind]||"algo";const d=Math.round(nuevo.d);
     const pl=BOTPLUR[nuevo.m.kind]||"más";const ig=cerca.filter(c=>c.m.kind===nuevo.m.kind).length;const ya=BOTKIND[nuevo.m.kind];BOTKIND[nuevo.m.kind]=1;botSay(p,ig>1?("Cuidado, "+ig+" "+pl+" cerca."):(ya?("Otra "+nom+" a "+d+" bloques."):("Hay "+nom+" a "+d+" bloques.")));}
    return;}}
@@ -2520,7 +2545,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=177;
+const VER=178;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
