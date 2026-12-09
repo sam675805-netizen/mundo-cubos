@@ -610,7 +610,9 @@ function waterSettle(dt){
 // inundación real: el host coloca agua que fluye (compartida por MQTT) y se retira al secar
 let floodF=0,floodOn=false,floodT=0;const floodCells=new Set();
 const FLOODMAX=260;
+const NATB=new Set([1,2,3,6,14]);
 function setWaterR(x,y,z){setWaterAt(x,y,z);floodCells.add(x+','+y+','+z)}
+function floodFlow(x,y,z){flowQ.push({x:x,y:y,z:z,d:0,b:{n:45}})}
 function floodTick(dt){
  const st=wxStorm;
  if((st>0.5&&wxWet>0.55)||wxWet>0.94)floodF=Math.min(1,floodF+dt/25);
@@ -627,13 +629,13 @@ function floodTick(dt){
      const ry=roofY(x,z);if(ry<=1)continue;
      let yw=ry;while(yw<SY-2&&get(x,yw,z)===WATER)yw++;
      if(yw>ry){
-      if(Math.random()<0.5&&get(x,yw,z)===0){setWaterR(x,yw,z);startFlow(x,yw,z);placed++}
+      if(Math.random()<0.5&&get(x,yw,z)===0){setWaterR(x,yw,z);floodFlow(x,yw,z);placed++}
       else{const dirs=[[1,0],[-1,0],[0,1],[0,-1]];const d=dirs[(Math.random()*4)|0];const nx=x+d[0],nz=z+d[1],yy=yw-1;
-       if(inb(nx,yy,nz)&&get(nx,yy,nz)===0&&roofY(nx,nz)<=yy){setWaterR(nx,yy,nz);startFlow(nx,yy,nz);placed++}}
+       if(inb(nx,yy,nz)&&get(nx,yy,nz)===0&&roofY(nx,nz)<=yy&&NATB.has(get(nx,roofY(nx,nz)-1,nz))){setWaterR(nx,yy,nz);floodFlow(nx,yy,nz);placed++}}
      }else{
-      let low=0;
-      for(const dd of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]])if(roofY(x+dd[0],z+dd[1])>ry)low++;
-      if(low>=3&&st>0.5&&get(x,ry,z)===0){setWaterR(x,ry,z);startFlow(x,ry,z);placed++}
+      let low=0,mxh=0;
+      for(const dd of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const g2=roofY(x+dd[0],z+dd[1]);if(g2>ry)low++;if(g2>mxh)mxh=g2}
+      if(low>=3&&mxh-ry<=3&&st>0.5&&get(x,ry,z)===0&&NATB.has(get(x,ry-1,z))){setWaterR(x,ry,z);floodFlow(x,ry,z);placed++}
      }
     }
    }
