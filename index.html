@@ -1624,7 +1624,7 @@ function updateMobs(dt,k){
      const nightV=k<0.35;
      const tgt=(nightV||m.st==='home')?m.homeP:m.job;
      const vdx=tgt[0]-m.x,vdz=tgt[1]-m.z,vd=Math.hypot(vdx,vdz);
-     if(vd>1.3){m.yaw=Math.atan2(vdx,vdz);sp=KD.villager.sp*0.95}
+     if(m.detourT>0){m.detourT-=dt;m.yaw=m.detourYaw;sp=KD.villager.sp*0.95}else if(vd>1.3){m.yaw=Math.atan2(vdx,vdz);sp=KD.villager.sp*0.95}
      else{sp=0;if(!nightV){m.timer-=dt;if(m.timer<=0){m.st=(m.st==='home')?'job':'home';m.timer=7+Math.random()*5}}}
     }  else{m.dirT-=dt;if(m.dirT<=0){m.dirT=2+Math.random()*4;m.mv=Math.random()<(m.kind==='villager'?0.8:0.6);m.yaw=Math.random()*6.283;if(m.home&&Math.hypot(m.home[0]-m.x,m.home[1]-m.z)>11)m.yaw=Math.atan2(m.home[0]-m.x,m.home[1]-m.z)}sp=m.mv?KD[m.kind].sp:0}
   const vx=Math.sin(m.yaw)*sp+m.kx,vz=Math.cos(m.yaw)*sp+m.kz;m.kx*=Math.max(0,1-dt*6);m.kz*=Math.max(0,1-dt*6);
@@ -1638,13 +1638,13 @@ function updateMobs(dt,k){
   let blk=0;
   let nx=m.x+vx*dt;if(collides(nx,m.y,m.z,m.half,m.h)){if(sp>0){if(m.kind==='spider')m.vy=Math.max(m.vy,5.5);else if(m.ground&&!(inW&&m.kind==='zombie'))m.vy=inW?4:8}nx=m.x;blk=1}m.x=nx;
   let nz=m.z+vz*dt;if(collides(m.x,m.y,nz,m.half,m.h)){if(sp>0){if(m.kind==='spider')m.vy=Math.max(m.vy,5.5);else if(m.ground&&!(inW&&m.kind==='zombie'))m.vy=inW?4:8}nz=m.z;blk=1}m.z=nz;
-  if(sp>0&&blk){m.stuckT=(m.stuckT||0)+dt;if(m.stuckT>0.45&&!(m.avoidT>0)){m.stuckT=0;if(m.avoidDir===undefined)m.avoidDir=Math.random()<0.5?1:-1;m.avoidT=0.7+Math.random()*0.3}else if(!(m.avoidT>0))m.avoidDir=undefined}else{m.stuckT=0;if(!(m.avoidT>0))m.avoidDir=undefined}
+  if(sp>0&&blk){m.stuckT=(m.stuckT||0)+dt;if(m.stuckT>0.45&&!(m.avoidT>0)){m.stuckT=0;if(m.avoidDir===undefined)m.avoidDir=Math.random()<0.5?1:-1;m.avoidT=0.7+Math.random()*0.3;if(m.kind==="villager"){m.detourT=1+Math.random()*0.6;m.detourYaw=m.yaw+m.avoidDir*1.15}}else if(!(m.avoidT>0))m.avoidDir=undefined}else{m.stuckT=0;if(!(m.avoidT>0))m.avoidDir=undefined}
   if(m.ax===undefined){m.ax=m.x;m.az=m.z;m.anchT=0;m.noProg=0}
   m.anchT+=dt;
   if(Math.hypot(m.x-m.ax,m.z-m.az)>0.7){m.ax=m.x;m.az=m.z;m.noProg=0;m.anchT=0}
   else if(m.anchT>=1.5&&(blk||sp>0)){m.anchT=0;m.noProg++;
    if(m.noProg>=2&&mobSealed(m)){mobUnstick(m);m.noProg=0;m.ax=m.x;m.az=m.z}
-   else{m.avoidT=0;m.stuckT=0;if(m.escDir===undefined)m.escDir=Math.random()<0.5?1:-1;m.yaw+=m.escDir*1.9;if(m.ground&&!collides(m.x,m.y+1.2,m.z,m.half,m.h))m.vy=8}
+   else{m.avoidT=0;m.stuckT=0;if(m.escDir===undefined)m.escDir=Math.random()<0.5?1:-1;m.yaw+=m.escDir*1.9;if(m.kind==="villager"){m.detourT=1.2+Math.random()*0.6;m.detourYaw=m.yaw}if(m.ground&&!collides(m.x,m.y+1.2,m.z,m.half,m.h))m.vy=8}
   }
   let ny=m.y+m.vy*dt;if(collides(m.x,ny,m.z,m.half,m.h)){if(m.vy<0){const sy=Math.floor(ny)+1;if(!collides(m.x,sy,m.z,m.half,m.h))m.y=sy;m.ground=true}m.vy=0}else{m.y=ny;m.ground=false}
   if(m.y<-5){scene.remove(m.g);mobs.splice(i,1);continue}
@@ -2435,7 +2435,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=161;
+const VER=162;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
