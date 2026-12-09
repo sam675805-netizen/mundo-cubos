@@ -1441,7 +1441,16 @@ function updateBots(dt){
      j.done=true;
      try{
       if(j.type==='mine'&&amHost()){const t=get(j.bx,j.by,j.bz);if(t===1||t===2||t===3||t===7){setBlock(j.bx,j.by,j.bz,0);pub(PFX+'/b/'+j.bx+'/'+j.by+'/'+j.bz,'0',true);if(!p.huecos)p.huecos=[];p.huecos.push({x:j.bx,y:j.by,z:j.bz,t:t,t0:performance.now()});p.ph+=2.2;p.fails=0}}
-      else if(j.type==='place'&&amHost()){const t=get(j.bx,j.by,j.bz);if(t===0){setBlock(j.bx,j.by,j.bz,11);pub(PFX+'/b/'+j.bx+'/'+j.by+'/'+j.bz,'11',true);p.ph+=2.2;p.fails=0}}
+      else if(j.type==="tapar"&&amHost()){
+      if(get(j.bx,14,j.bz)===0&&get(j.bx,13,j.bz)){
+        let nb=0,mat=0;const vs=[[1,0],[-1,0],[0,1],[0,-1]];
+        for(const v of vs){const t2=get(j.bx+v[0],14,j.bz+v[1]);if(t2){nb++;if(!mat)mat=t2}}
+        if(nb>=2&&mat){
+          setBlock(j.bx,14,j.bz,mat);pub(PFX+"/b/"+j.bx+"/14/"+j.bz,String(mat),true);
+          p.tapados=(p.tapados||0)+1;p.ph+=2.2;p.fails=0;
+        }
+      }
+    } else if(j.type==='place'&&amHost()){const t=get(j.bx,j.by,j.bz);if(t===0){setBlock(j.bx,j.by,j.bz,11);pub(PFX+'/b/'+j.bx+'/'+j.by+'/'+j.bz,'11',true);p.ph+=2.2;p.fails=0}}
       else if(j.type==='talk'){if(amHost()&&performance.now()>botQuiet){botHablar(p)}}
      }catch(e){}
     }
@@ -2278,24 +2287,40 @@ function botPiso(p,dt){
  else {p.y=suelo;p.vy=0}
 }
 function botTapa(p,now){
- now=now||performance.now();
- if(WORLD!=="plano")return false;
- if(!amHost()||NOBREAK)return false;
- if(now-(p.tapaT||0)<700)return false;
- p.tapaT=now;
- const R=26,px=Math.floor(p.x),pz=Math.floor(p.z);
- for(let x=px-R;x<=px+R;x++)for(let z=pz-R;z<=pz+R;z++){
-  if(get(x,14,z)!==0)continue;
-  if(!get(x,13,z))continue;
-  if(typeof inBuilt==="function"&&inBuilt(x,14,z))continue;
-  let nb=0,mat=0;const vs=[[1,0],[-1,0],[0,1],[0,-1]];
-  for(const v of vs){const t2=get(x+v[0],14,z+v[1]);if(t2){nb++;if(!mat)mat=t2}}
-  if(nb<2||!mat)continue;
-  setBlock(x,14,z,mat);pub(PFX+"/b/"+x+"/14/"+z,String(mat),true);
-  p.tapados=(p.tapados||0)+1;
-  return true;
- }
- return false;
+  now=now||performance.now();
+  if(WORLD!=="plano")return false;
+  if(!amHost()||NOBREAK)return false;
+  if(now-(p.tapaT||0)<700)return false;
+  p.tapaT=now;
+  const R=26,px=Math.floor(p.x),pz=Math.floor(p.z);
+  const cava=(x,z)=>{
+    if(get(x,14,z)!==0)return 0;
+    if(!get(x,13,z))return 0;
+    if(typeof inBuilt==="function"&&inBuilt(x,14,z))return 0;
+    let nb=0,mat=0;const vs=[[1,0],[-1,0],[0,1],[0,-1]];
+    for(const v of vs){const t2=get(x+v[0],14,z+v[1]);if(t2){nb++;if(!mat)mat=t2}}
+    if(nb<2||!mat)return 0;
+    return mat;
+  };
+  for(let x=px-R;x<=px+R;x++)for(let z=pz-R;z<=pz+R;z++){
+    const mat=cava(x,z);if(!mat)continue;
+    setBlock(x,14,z,mat);pub(PFX+"/b/"+x+"/14/"+z,String(mat),true);
+    p.tapados=(p.tapados||0)+1;
+    return true;
+  }
+  if(!p.job){
+    let best=null,bd=1e9;const R2=60;
+    for(let x=px-R2;x<=px+R2;x++)for(let z=pz-R2;z<=pz+R2;z++){
+      if(!cava(x,z))continue;
+      const dd=Math.hypot(x-p.x,z-p.z);
+      if(dd<bd){bd=dd;best={x:x,z:z}}
+    }
+    if(best){
+      p.job={type:"tapar",x:best.x+0.5,z:best.z+0.5,bx:best.x,by:14,bz:best.z,until:now+9000,porque:"tapar un hoyo lejano"};
+      return true;
+    }
+  }
+  return false;
 }
 const GOLPES=[];
 function hitBot(p,dano){
@@ -2731,7 +2756,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=188;
+const VER=189;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
