@@ -465,7 +465,7 @@ M.ponerLetreros=function(){
    var mh=new THREE.Mesh(new THREE.PlaneGeometry(ancho,ancho*0.1875),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));
    mh.position.set(px,py,pz);mh.rotation.y=rot;sc.add(mh);return mh};
   window.__letreros=[];
-  if(mk('CINE',80,18.2,196.08,0,7))window.__letreros.push('CINE');
+  if(mk('CINE',80,18.2,190.08,0,7))window.__letreros.push('CINE');
   if(mk('RESTAURANTE',89.92,15.6,200,-1.5708,6))window.__letreros.push('RESTAURANTE');
   if(mk('TIENDA',70.08,15.6,200,1.5708,5))window.__letreros.push('TIENDA');
   return true}catch(e){return false}};
@@ -527,7 +527,7 @@ M.gen.pueblo=function(ctx){
  for(i2=0;i2<arbs.length;i2++){var ax=cx+arbs[i2][0],az=cz+arbs[i2][1];
   for(y=by;y<by+4;y++)P(ax,y,az,B.TRONCO);
   box(ax-2,by+4,az-2,ax+2,by+4,az+2,B.HOJAS);box(ax-1,by+5,az-1,ax+1,by+5,az+1,B.HOJAS);P(ax,by+6,az,B.HOJAS)}
- var c0=cx-7,c1=cx+7,f0=cz-28,f1=cz-4;
+ var c0=cx-7,c1=cx+7,f0=cz-34,f1=cz-10;
  for(y=by;y<=by+6;y++)for(x=c0;x<=c1;x++)for(z=f0;z<=f1;z++)S(x,y,z,B.AIRE);
  piso(c0,f0,c1,f1,B.SBRICK);walls(c0,f0,c1,f1,by,by+5,B.TABLON);box(c0,by+6,f0,c1,by+6,f1,B.SBRICK);
  for(x=cx-1;x<=cx+1;x++)for(y=by+2;y<=by+4;y++)S(x,y,f1,B.AIRE);
