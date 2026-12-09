@@ -915,9 +915,52 @@ function physics(dt){
  const hs=Math.hypot(me.vx,me.vz);
  if(me.ground&&hs>1&&!me.fly){stepAcc+=hs*dt;if(stepAcc>2.0){stepAcc=0;sStep(1)}}
 }
+// --- camara: 3 vistas, como Minecraft (tecla F5 o V, y en Ajustes) ---
+let camView=0;const CAMD=4.0;let meModel=null;
+function buildMeModel(){
+ const g=new THREE.Group();
+ const B=(w,h,dd,m)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,dd),m);
+ const C=c=>new THREE.MeshBasicMaterial({color:c});
+ const shirt=new THREE.Color().setHSL(((me.hue||200)%360)/360,.62,.5).getHex();
+ const skinC='#e8b98f',hairC='#4a3220',pantsC='#35507a';
+ const torso=B(.5,.7,.26,C(shirt));torso.position.y=1.0;g.add(torso);
+ const headG=new THREE.Group();headG.position.y=1.35;g.add(headG);
+ const sk=C(skinC),hr=C(hairC);
+ const faceM=new THREE.MeshBasicMaterial({map:faceTex(skinC,hairC)});
+ const head=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),[sk,sk,hr,sk,faceM,hr]);head.position.y=.25;headG.add(head);
+ const mkArm=sx=>{const a=new THREE.Group();a.position.set(sx*.35,1.33,0);const b=B(.2,.7,.22,C(shirt));b.position.y=-.3;a.add(b);const h=B(.2,.14,.22,sk);h.position.y=-.66;a.add(h);g.add(a);return a};
+ const armL=mkArm(-1),armR=mkArm(1);
+ const mkLeg=sx=>{const a=new THREE.Group();a.position.set(sx*.13,.68,0);const b=B(.24,.68,.26,C(pantsC));b.position.y=-.34;a.add(b);g.add(a);return a};
+ const legL=mkLeg(-1),legR=mkLeg(1);
+ g.userData={headG,armL,armR,legL,legR,ph:0};
+ scene.add(g);g.visible=false;return g;
+}
+function cycleCam(){setCamView((camView+1)%3)}
+function setCamView(v){camView=((v|0)%3+3)%3;
+ showTip(camView===0?'Cámara: 1ª persona':(camView===1?'Cámara: 3ª persona detrás':'Cámara: 3ª persona delante'));
+ try{refreshSet()}catch(e){}}
 function setCam(t){
  const bob=(me.ground&&Math.hypot(me.vx,me.vz)>1)?Math.sin(t*0.012)*0.03:0;
- camera.position.set(me.x,me.y+EYE+bob,me.z);camera.rotation.y=me.yaw;camera.rotation.x=me.pitch;
+ const hy=me.y+EYE+bob;
+ if(camView===0){
+  camera.position.set(me.x,hy,me.z);camera.rotation.y=me.yaw;camera.rotation.x=me.pitch;
+ }else{
+  const cp=Math.cos(me.pitch);
+  const fx=-Math.sin(me.yaw)*cp,fy=Math.sin(me.pitch),fz=-Math.cos(me.yaw)*cp;
+  const sg=(camView===1)?-1:1;
+  let d=CAMD;
+  for(;d>0.7;d-=0.25){const px=me.x+fx*d*sg,py=hy+fy*d*sg,pz=me.z+fz*d*sg;
+   if(get(Math.floor(px),Math.floor(py),Math.floor(pz))===0)break}
+  camera.position.set(me.x+fx*d*sg,hy+fy*d*sg,me.z+fz*d*sg);
+  camera.lookAt(me.x,me.y+1.35,me.z);
+ }
+ if(!meModel)meModel=buildMeModel();
+ meModel.visible=(camView!==0);
+ meModel.position.set(me.x,me.y,me.z);meModel.rotation.y=me.yaw+Math.PI;
+ const u=meModel.userData,sp=Math.hypot(me.vx,me.vz);
+ u.ph+=sp*0.016*2.0;const sw=Math.sin(u.ph)*Math.min(sp/3.5,1)*0.9;
+ u.legL.rotation.x=sw;u.legR.rotation.x=-sw;u.armL.rotation.x=-sw;u.armR.rotation.x=sw;
+ try{hand.visible=(camView===0)}catch(e){}
 }
 // mano en primera persona
 const hand=new THREE.Mesh(new THREE.BoxGeometry(.2,.2,.2),new THREE.MeshBasicMaterial({color:0xffffff}));
@@ -1506,7 +1549,23 @@ function drainTick(dt){
  }
  for(const c of [...SW.values()]){c.life-=step*0.75;if(c.life<=0)swKill(c)}
 }
+const ZONAS_AGUA_SEGURA=[];
+function enZonaAguaSegura(x,z){for(const r of ZONAS_AGUA_SEGURA){if(x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1)return true}return false}
+function aguaProtegida(x,y,z){
+ if(get(x,y-1,z)===21)return true;
+ if(enZonaAguaSegura(x,z))return true;
+ for(const e of builtList){if(x>=e.x0-1&&x<=e.x0+e.w&&z>=e.z0-1&&z<=e.z0+e.d&&y>=e.hb-1)return true}
+ return false}
+function limpiarDerrame(lista){
+ let n=0;const prot=[];
+ for(const c of lista){const x=c[0],y=c[1],z=c[2];
+  if(get(x,y,z)!==WATER)continue;
+  if(aguaProtegida(x,y,z)){prot.push(x+','+y+','+z);continue}
+  setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);n++}
+ if(n||prot.length)console.log('[derrame] quitados '+n+' | protegidos '+prot.length+(prot.length?' ('+prot.join(' ')+')':''));
+ return n}
 function cleanStrayWater(){
+ // Mundo plano: la limpieza automatica queda APAGADA a proposito (el agua que pone un jugador no se toca).
  if(WORLD==='plano')return 0;
  const seen=new Set();let removed=0;const log=[];
  for(let y=SEA+1;y<SY-1;y++)for(let x=2;x<SX-2;x++)for(let z=2;z<SZ-2;z++){
@@ -1816,14 +1875,15 @@ const chatIn=document.createElement('input');chatIn.id='chatIn';chatIn.maxLength
 const chatGo=document.createElement('button');chatGo.textContent='➤';chatGo.style.cssText='width:46px;border-radius:10px;border:2px solid #444;background:rgba(0,0,0,.6);color:#fff;font-size:18px';
 chatBar.appendChild(chatIn);chatBar.appendChild(chatGo);document.body.appendChild(chatBar);
 let chatLast=0;
+let chatPrev='';
 function chatSend(){
  const t=chatIn.value.trim();if(!t)return;
- const now=performance.now();if(now-chatLast<800)return;chatLast=now;
+ const now=performance.now();if(now-chatLast<800)return;chatLast=now;chatPrev=t;
  chatAdd(me.name,t,true);pub(PFX+'/ch',JSON.stringify({i:me.id,n:me.name,t:t.slice(0,140)}),false);
  chatIn.value='';chatIn.blur();chatBar.style.display='none';
 }
 chatGo.addEventListener('click',chatSend);
-chatIn.addEventListener('keydown',e=>{if(e.key==='Enter')chatSend();e.stopPropagation()});
+chatIn.addEventListener('keydown',e=>{if(e.key==='Enter'){chatSend()}else if(e.key==='Escape'){chatIn.value='';chatIn.blur();chatBar.style.display='none'}else if(e.key==='ArrowUp'&&chatPrev){chatIn.value=chatPrev;setTimeout(()=>{try{chatIn.setSelectionRange(chatPrev.length,chatPrev.length)}catch(err){}},0)}e.stopPropagation()});
 chatIn.addEventListener('keyup',e=>e.stopPropagation());
 // columna derecha unica (disposicion v86): paloma, rejilla, micro, minimapa, construcciones, ajustes, chat
 function placeRight(){
@@ -1846,10 +1906,50 @@ bChat.addEventListener('click',()=>{const v=chatBar.style.display==='none';chatB
 const bSet=document.createElement('button');bSet.className='pbtn';bSet.id='bSet';bSet.textContent='⚙';bSet.setAttribute('aria-label','Ajustes');
 bSet.style.cssText='position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 366px);width:48px;height:48px;font-size:22px;z-index:6;display:flex';document.body.appendChild(bSet);
 const smenu=document.createElement('div');smenu.style.cssText='position:fixed;inset:0;z-index:9;background:#000b;display:none;align-items:center;justify-content:center';
-smenu.innerHTML='<div id="smPanel" style="background:#c6c6c6;border:4px solid #373737;padding:14px;border-radius:6px;width:min(92vw,380px);max-height:88vh;max-height:88dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;box-sizing:border-box;color:#222;font:700 15px sans-serif"><div style="font-size:18px;margin-bottom:6px">Modo de juego</div><div id="smMode" style="display:flex;gap:8px"></div><div style="font-size:12px;margin:4px 0 10px;color:#444" id="smModeD"></div><div style="font-size:18px;margin-bottom:6px">Dificultad del mundo</div><div id="smDiff" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div><div style="font-size:12px;margin:4px 0 10px;color:#444">La dificultad vale para todos los jugadores de este mundo.</div><div style="font-size:18px;margin-bottom:6px">Romper y poner bloques</div><div id="smPerm" style="display:grid;gap:6px;margin-bottom:10px"></div><div style="font-size:18px;margin-bottom:6px">Clima (solo para ti)</div><div id="smWx" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"></div><button id="smClose" style="position:sticky;bottom:-14px;width:100%;padding:14px;font:800 17px sans-serif;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation">Cerrar</button></div>';
+smenu.innerHTML='<div id="smPanel" style="background:#c6c6c6;border:4px solid #373737;padding:14px;border-radius:6px;width:min(92vw,380px);max-height:88vh;max-height:88dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;box-sizing:border-box;color:#222;font:700 15px sans-serif"><div style="font-size:18px;margin-bottom:6px">Modo de juego</div><div id="smMode" style="display:flex;gap:8px"></div><div style="font-size:12px;margin:4px 0 10px;color:#444" id="smModeD"></div><div style="font-size:18px;margin-bottom:6px">Dificultad del mundo</div><div id="smDiff" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div><div style="font-size:12px;margin:4px 0 10px;color:#444">La dificultad vale para todos los jugadores de este mundo.</div><div style="font-size:18px;margin-bottom:6px">Romper y poner bloques</div><div id="smPerm" style="display:grid;gap:6px;margin-bottom:10px"></div><div style="font-size:18px;margin-bottom:6px">Clima (solo para ti)</div><div id="smWx" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"></div><div style="font-size:18px;margin-bottom:6px">Cámara</div><div id="smCam" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px"></div><div style="font-size:18px;margin-bottom:6px">Grabar video</div><div id="smRec" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div><div id="smRecD" style="font-size:12px;margin:4px 0 10px;color:#444">Graba lo que ves y tu voz, y lo descarga como video.</div><button id="smClose" style="position:sticky;bottom:-14px;width:100%;padding:14px;font:800 17px sans-serif;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation">Cerrar</button></div>';
 document.body.appendChild(smenu);
+// ===== Grabar video con voz (clip de la partida), desde el panel de Ajustes =====
+let recM=null,recChunks=[],recStream=null,recMic=null,recT0=0,recLastBytes=0;
+async function recStart(){
+ if(recM)return;
+ if(typeof MediaRecorder==='undefined'||!renderer.domElement.captureStream){showTip('Este navegador no puede grabar video');return}
+ try{
+  const cs=renderer.domElement.captureStream(30);let tracks=[...cs.getVideoTracks()];
+  try{const ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});tracks=tracks.concat(ms.getAudioTracks());recMic=ms}catch(e){}
+  recStream=new MediaStream(tracks);recChunks=[];
+  const mime=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}})||'';
+  recM=new MediaRecorder(recStream,mime?{mimeType:mime}:undefined);
+  recM.ondataavailable=e=>{if(e.data&&e.data.size)recChunks.push(e.data)};
+  recM.onstop=()=>{
+   const blob=new Blob(recChunks,{type:recChunks[0]&&recChunks[0].type||'video/webm'});recLastBytes=blob.size;
+   const url=URL.createObjectURL(blob);
+   // En iPhone/iPad la descarga automatica no funciona: se muestra el video en la misma pagina,
+   // para verlo y compartirlo desde el menu Compartir del navegador.
+   let ov=document.getElementById('recOv');
+   if(!ov){ov=document.createElement('div');ov.id='recOv';ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px';document.body.appendChild(ov)}
+   ov.innerHTML='';
+   const v=document.createElement('video');v.src=url;v.controls=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.style.cssText='max-width:92vw;max-height:66vh;border:4px solid #373737;border-radius:6px;background:#000';ov.appendChild(v);
+   const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;flex-wrap:wrap;justify-content:center';
+   const mkB=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='padding:12px 16px;font:800 15px sans-serif;border:0;border-radius:6px;background:#4a6a8a;color:#fff;touch-action:manipulation';b.addEventListener('click',fn);row.appendChild(b);return b};
+   mkB('Guardar',()=>{const a=document.createElement('a');a.href=url;a.download='mundo-cubos-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.webm';document.body.appendChild(a);a.click();a.remove()});
+   mkB('Cerrar',()=>{ov.style.display='none';try{v.pause()}catch(e){}});
+   ov.appendChild(row);
+   const hint=document.createElement('div');hint.textContent='Toca el video para verlo. Para guardarlo o compartirlo, usa el menu Compartir del navegador.';hint.style.cssText='color:#fff;font:700 13px sans-serif;text-align:center;max-width:92vw';ov.appendChild(hint);
+   ov.style.display='flex';
+   showTip('Video listo: '+Math.round(blob.size/1024)+' KB ('+((performance.now()-recT0)/1000).toFixed(1)+' s)');
+   if(recStream)recStream.getTracks().forEach(t=>t.stop());recStream=null;recM=null;recMic=null;
+   try{refreshSet()}catch(e){}
+  };
+  recM.start(1000);recT0=performance.now();showTip('Grabando con voz...');
+  try{refreshSet()}catch(e){}
+ }catch(e){showTip('No se pudo grabar: '+(e&&e.message||e))}
+}
+function recStop(){if(!recM)return;recM.stop();try{refreshSet()}catch(e){}}
 function refreshSet(){const sb=(el,txt,on,fn)=>{const b=document.createElement('button');b.textContent=txt;b.style.cssText='flex:1;padding:12px;font:800 15px sans-serif;border:3px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(on?'#c47a1a':'#4a6a8a');b.addEventListener('click',fn);el.appendChild(b)};
  const m=smenu.querySelector('#smMode'),d=smenu.querySelector('#smDiff'),wx=smenu.querySelector('#smWx');m.innerHTML='';d.innerHTML='';wx.innerHTML='';const pm=smenu.querySelector('#smPerm');pm.innerHTML='';
+ const rc=smenu.querySelector('#smRec');if(rc){rc.innerHTML='';sb(rc,'Empezar',!!recM,()=>recStart());sb(rc,'Parar',!recM,()=>recStop());
+  const rd=smenu.querySelector('#smRecD');if(rd)rd.textContent=recM?('Grabando... '+((performance.now()-recT0)/1000).toFixed(0)+' s'):'Graba lo que ves y tu voz, y lo descarga como video.'}
+ const cm=smenu.querySelector('#smCam');if(cm){cm.innerHTML='';[['1ª','1ª persona',0],['3ª atrás','3ª persona detrás',1],['3ª delante','3ª persona delante',2]].forEach(([t,n,v])=>sb(cm,t,camView===v,()=>setCamView(v)))}
  const pt=document.createElement('button');pt.innerHTML='<div style="font:800 15px sans-serif">Romper y poner bloques a mano</div><div style="font:900 18px sans-serif;margin-top:3px">'+(NOBREAK?'BLOQUEADO para todos':'PERMITIDO para todos')+'</div>';pt.style.cssText='width:100%;padding:10px;border:3px solid #373737;border-radius:6px;color:#fff;touch-action:manipulation;background:'+(NOBREAK?'#a33b3b':'#2f8f4a');pt.addEventListener('click',()=>setNoBreak(!NOBREAK));pm.appendChild(pt);{const h=document.createElement('div');h.textContent=NOBREAK?'Nadie puede romper ni poner bloques a mano. Las construcciones del menú sí se pueden poner.':'Todos pueden romper y poner bloques a mano.';h.style.cssText='font:700 12px sans-serif;color:#333;line-height:1.3';pm.appendChild(h)}
  {const names=[me.name];try{for(const [id,pp] of peers)if(pp&&pp.name&&pp.name!==me.name)names.push(pp.name)}catch(e){}
   for(const n of names){const q=permOf(n);const row=document.createElement('div');row.style.cssText='border:2px solid #8a8a8a;border-radius:6px;padding:6px;background:#dedede';
@@ -1966,8 +2066,11 @@ function look(dx,dy,k){me.yaw-=dx*k;me.pitch-=dy*k;me.pitch=Math.max(-1.55,Math.
 addEventListener('keydown',e=>{resumeAudio();if(e.repeat)return;keys[e.code]=true;
  if(e.code==='Space'){jLatchT=performance.now();const n=performance.now();if(n-(window.__lastSpace||0)<300)toggleFly();window.__lastSpace=n}
  if(e.code==='KeyF')toggleFly();
+ if(e.code==='F5'||e.code==='KeyV'){e.preventDefault();cycleCam();return}
  if(e.code>='Digit1'&&e.code<='Digit9')selSlot(+e.code.slice(5)-1);
- if(e.code==='KeyE'){buildInv();$('inv').style.display=$('inv').style.display==='flex'?'none':'flex'}});
+ if(e.code==='KeyE'){buildInv();$('inv').style.display=$('inv').style.display==='flex'?'none':'flex'}
+ if(e.code==='KeyT'&&chatBar.style.display==='none'){const nmEl=document.getElementById('nm');if(!nmEl||nmEl.style.display==='none'){e.preventDefault();chatBar.style.display='flex';chatIn.focus();return}}});
+
 addEventListener('keyup',e=>{keys[e.code]=false});
 function toggleFly(){me.fly=!me.fly;me.vy=0;$('bFly').classList.toggle('on',me.fly);$('bDown').style.display=(me.fly&&isTouch)?'flex':'none'}
 const cv=$('gl'),zone=$('zone');
@@ -2097,7 +2200,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=116;
+const VER=120;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2141,7 +2244,7 @@ function startGame(){
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
 {const ws=$('wsel');for(const k in WORLDS){const b=document.createElement('button');b.id='w_'+k;b.textContent=(k===WORLD?'✔ ':'')+WORLDS[k];b.style.cssText='padding:12px;font-size:17px;font-weight:800;border:4px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(k===WORLD?'#c47a1a':'#4a6a8a');b.addEventListener('click',()=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()});ws.appendChild(b)}}
 requestAnimationFrame(frame);
-window.__w={get chunksDbg(){return {built:builtN,dropped:dropN,live:chunks.filter(c=>c.mo||c.mw).length,total:chunks.length,queued:dirty.size}},strikeBolt:(t,fx,fz)=>{strikeBolt(fx,fz);if(t)boltT=t},get wxDbg(){return {flash:+flash.toFixed(2),thT:+thT.toFixed(1),thPend:+thPend.toFixed(2),light:+light.toFixed(2),sky:skyCol.getHexString(),rg:rainG?+rainG.gain.value.toFixed(3):-1,type:wxType(),w:+wxW.toFixed(2),st:+wxStorm.toFixed(2)}},setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,removeTestBuilds,settleWater,cleanStrayWater,SW,drainTick,bots,spawnBots,get NOBREAK(){return NOBREAK},setNoBreak,puedeRomper,puedePoner,setPerm,PERM,get testLog(){return TESTLOG},structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
+window.__w={get chunksDbg(){return {built:builtN,dropped:dropN,live:chunks.filter(c=>c.mo||c.mw).length,total:chunks.length,queued:dirty.size}},strikeBolt:(t,fx,fz)=>{strikeBolt(fx,fz);if(t)boltT=t},get wxDbg(){return {flash:+flash.toFixed(2),thT:+thT.toFixed(1),thPend:+thPend.toFixed(2),light:+light.toFixed(2),sky:skyCol.getHexString(),rg:rainG?+rainG.gain.value.toFixed(3):-1,type:wxType(),w:+wxW.toFixed(2),st:+wxStorm.toFixed(2)}},setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,removeTestBuilds,settleWater,cleanStrayWater,cycleCam,setCamView,recStart,recStop,get recState(){return {on:!!recM,bytes:recLastBytes,t:recM?+((performance.now()-recT0)/1000).toFixed(1):0}},get camView(){return camView},limpiarDerrame,aguaProtegida,ZONAS_AGUA_SEGURA,SW,drainTick,bots,spawnBots,get NOBREAK(){return NOBREAK},setNoBreak,puedeRomper,puedePoner,setPerm,PERM,get testLog(){return TESTLOG},structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
 </script>
 </body>
