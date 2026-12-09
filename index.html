@@ -740,7 +740,7 @@ let chestKey=null;
 function chestRender(){const g=$('chgrid');g.innerHTML='';const a=chests.get(chestKey)||new Array(9).fill(0);
  a.forEach((t,i)=>{const b=document.createElement('button');if(t)b.appendChild(icon(t));b.addEventListener('click',()=>{if(!t)return;const arr=chests.get(chestKey)||new Array(9).fill(0);const tt=arr[i];if(!tt)return;arr[i]=0;chests.set(chestKey,arr);chestPub(chestKey,arr);me.hot[me.slot]=tt;me.dur[me.slot]=TYPES[tt].dur||0;refreshBar();chestRender()});g.appendChild(b)})}
 function openChest(x,y,z){chestKey=x+','+y+','+z;if(!chests.has(chestKey))chests.set(chestKey,new Array(9).fill(0));chestRender();$('chest').style.display='flex';brk.holding=false}
-$('chput').addEventListener('click',()=>{const arr=chests.get(chestKey)||new Array(9).fill(0);const t=me.hot[me.slot];if(TYPES[t].tool){showTip('Las herramientas no caben');return}const i=arr.indexOf(0);if(i<0){showTip('Cofre lleno');return}arr[i]=t;chests.set(chestKey,arr);chestPub(chestKey,arr);chestRender()});
+$('chput').addEventListener('click',()=>{if(!chestKey)return;const arr=chests.get(chestKey)||new Array(9).fill(0);const t=me.hot[me.slot];if(TYPES[t].tool){showTip('Las herramientas no caben');return}const i=arr.indexOf(0);if(i<0){showTip('Cofre lleno');return}arr[i]=t;chests.set(chestKey,arr);chestPub(chestKey,arr);chestRender()});
 $('chclose').addEventListener('click',()=>{$('chest').style.display='none'});
 function doPlace(){
  if(me.dead)return;const mt=mobTarget();if(mt){hitMob(mt);return}
