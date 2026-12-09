@@ -1594,12 +1594,12 @@ function mobUnstick(m){
 }
 function updateMobs(dt,k){
  const nightT=k<0.35;
- mobSpawnT-=dt;if(mobSpawnT<=0){mobSpawnT=2;
+ mobSpawnT-=dt;if(mobSpawnT<=0){mobSpawnT=2;if(window.MUNDOS&&MUNDOS.mobs&&MUNDOS.mobs[WORLD]){}else{
   const cnt=q=>{let n=0;for(const m of mobs)if(m.kind===q)n++;return n};const np=livePlayers().length;
   if(cnt('pig')<2+np)spawnMob('pig');if(cnt('cow')<2+np)spawnMob('cow');if(cnt('sheep')<2+np)spawnMob('sheep');
   {const vv=wonders.find(w=>w[0]==='Aldea');if(vv&&cnt('villager')<5&&livePlayers().some(p=>Math.hypot(p.x-vv[1],p.z-vv[2])<55))spawnMob('villager')}
   if(!nightT&&cnt('unicorn')<1&&Math.random()<.25)spawnMob('unicorn');
-  if(nightT&&DIFF>0){const f=[0,.5,1,1.5][DIFF];if(cnt('zombie')<Math.ceil((2+2*np)*f))spawnMob('zombie');if(cnt('spider')<Math.ceil((1+np)*f))spawnMob('spider');if(cnt('dragon')<(DIFF>=3?2:1)&&Math.random()<(DIFF===1?.15:.4))spawnMob('dragon')}}
+  if(nightT&&DIFF>0){const f=[0,.5,1,1.5][DIFF];if(cnt('zombie')<Math.ceil((2+2*np)*f))spawnMob('zombie');if(cnt('spider')<Math.ceil((1+np)*f))spawnMob('spider');if(cnt('dragon')<(DIFF>=3?2:1)&&Math.random()<(DIFF===1?.15:.4))spawnMob('dragon')}}}
  for(let i=mobs.length-1;i>=0;i--){const m=mobs[i];
   let tp=me,bd=1e9;for(const q of livePlayers()){const dd=Math.hypot(q.x-m.x,q.z-m.z);if(dd<bd){bd=dd;tp=q}}
   const dx=tp.x-m.x,dz=tp.z-m.z,dist=bd;
@@ -2435,7 +2435,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=160;
+const VER=161;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
