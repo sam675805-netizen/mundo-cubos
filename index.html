@@ -52,9 +52,9 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 </style>
 </head>
 <body><script src="thumbs.js?v=101"></script>
-<script src="mundos.js?v=16"></script>
+<script src="mundos.js?v=17"></script>
 <script src="pelicula.js?v=1"></script>
-<script src="pueblo-cine.js?v=15"></script>
+<script src="pueblo-cine.js?v=16"></script>
 <canvas id="gl"></canvas>
 <div id="zone"></div>
 <div id="cross"></div>
@@ -1230,15 +1230,17 @@ function updateVoice(dt){
 }
 $('bMic').addEventListener('click',toggleMic);
 function voiceState(){return [...pcs].map(([id,e])=>({id,conn:e.pc.connectionState,ice:e.ice||e.pc.iceConnectionState,gather:e.pc.iceGatheringState,hasAudioEl:!!e.audioEl,blocked:!!e.blocked,sending:!!(e.sender&&e.sender.track),talk:e.talk}))}
-const bVoice=document.createElement('button');bVoice.id='bVoice';bVoice.textContent='🔊 Activar voz';
-bVoice.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 4px);z-index:8;padding:10px 16px;border:3px solid #fff;border-radius:22px;background:#d9822b;color:#fff;font:800 14px sans-serif;touch-action:manipulation;display:none;white-space:nowrap';
+const bVoice=document.createElement('button');bVoice.id='bVoice';bVoice.textContent='🔊';bVoice.title='Activar voz';
+bVoice.style.cssText='position:fixed;right:8px;z-index:6;padding:0;border:3px solid #373737;border-radius:50%;background:#d9822b;color:#fff;font:800 20px sans-serif;touch-action:manipulation;display:none;line-height:1';
 document.body.appendChild(bVoice);
 bVoice.addEventListener('click',async()=>{resumeAudio();voiceEnabled=true;for(const e of pcs.values()){if(e.audioEl)e.audioEl.play().then(()=>{e.blocked=false}).catch(()=>{})}
  if(!micOn)await toggleMic();updateVoiceBtn()});
 function updateVoiceBtn(){const n=[...pcs.values()].filter(e=>e.pc.connectionState==='connected').length;const t=pcs.size;
- if(!voiceEnabled){bVoice.style.display=(isTouch||true)&&peers.size>0?'block':'none';placeVoice();return}
+ if(!voiceEnabled){bVoice.style.display=(isTouch||true)&&peers.size>0?'block':'none';bVoice.textContent='🔊';placeVoice();
+  if(peers.size>0&&!window.__avisoVoz){window.__avisoVoz=1;try{showTip('Toca 🔊 a la derecha para activar la voz')}catch(e){}}return}
  bVoice.style.display='block';bVoice.style.background=micOn?'#2fd16a':'#7a7a7a';
- bVoice.textContent=(micOn?'🎙 Voz activa':'🎙 Micrófono apagado')+' · '+n+'/'+Math.max(t,peers.size)+' conectados';placeVoice()}
+ bVoice.textContent=micOn?'🎙':'🔇';
+ bVoice.title=(micOn?'Voz activa':'Micrófono apagado')+' · '+n+'/'+Math.max(t,peers.size)+' conectados';placeVoice()}
 setInterval(updateVoiceBtn,1000);
 bVoice.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('click',resumeAudio);document.addEventListener('touchend',resumeAudio);
@@ -2477,7 +2479,13 @@ function placeRight(){
   try{rightMenuLayout()}catch(e){}
  }catch(e){}
 }
-function placeVoice(){try{const e=$('bVoice');if(!e)return;const pl=$('plist');const b=pl?Math.round(pl.getBoundingClientRect().bottom+6):12;e.style.top=Math.max(10,b)+'px'}catch(x){}}
+function placeVoice(){try{const e=$('bVoice');if(!e)return;
+  const H=innerHeight,short=H<700,B=short?44:48,g=short?4:8,S=short?84:106;
+  const mmT=34+3*(B+g),lowT=mmT+S+4,t=lowT+3*(B+g);
+  e.style.position='fixed';e.style.right='8px';e.style.left='auto';e.style.transform='none';
+  e.style.top='calc(max(8px,env(safe-area-inset-top)) + '+t+'px)';
+  e.style.width=B+'px';e.style.height=B+'px';e.style.borderRadius='50%';e.style.padding='0';
+  e.style.fontSize=Math.round(B*0.46)+'px';e.style.zIndex='6'}catch(x){}}
 setTimeout(()=>{placeRight();placeVoice()},0);
 addEventListener('resize',()=>setTimeout(()=>{placeRight();placeVoice()},60));addEventListener('orientationchange',()=>setTimeout(()=>{placeRight();placeVoice()},200));
 bChat.addEventListener('click',()=>{const v=chatBar.style.display==='none';chatBar.style.display=v?'flex':'none';if(v)chatIn.focus();else chatIn.blur()});
@@ -2806,7 +2814,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=232;
+const VER=233;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
