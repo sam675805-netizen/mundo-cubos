@@ -35,7 +35,9 @@ var fila=[];
 function hacerFila(){
  var W=w();if(!W||!W.spawnMob)return;
  if(!construido)return;
- if(fila.length)return;
+ var vivos=0;for(var j=0;j<fila.length;j++)if((W.mobs||[]).indexOf(fila[j])>=0)vivos++;
+ if(vivos>=3)return;
+ fila.length=0;
  var puestos=[[TAQ.cx+0.5,14,TAQ.z1+1.5],[TAQ.cx+0.5,14,TAQ.z1+3.5],[TAQ.cx+0.5,14,TAQ.z1+5.5]];
  for(var i=0;i<puestos.length;i++){
   try{W.spawnMob('villager',puestos[i][0],puestos[i][1],puestos[i][2])}catch(e){continue}
@@ -43,13 +45,13 @@ function hacerFila(){
   if(m&&m.kind==='villager'){m.__fila=puestos[i];fila.push(m)}
  }
 }
-var ultimoAviso=0;
+var ultimoAviso=0,ultimoSpawn=0;
 function tick(){
  try{
   var W=w();if(!W||!W.me)return;
   if(W.WORLD!=='pueblo')return;
   if(!construido){construido=construir();if(construido)setTimeout(hacerFila,1200);return}
-  if(!fila.length)hacerFila();
+  if(performance.now()-ultimoSpawn>3000){ultimoSpawn=performance.now();hacerFila()}
   for(var i=0;i<fila.length;i++){var m=fila[i];if(!m.__fila)continue;
    if(Math.abs(m.x-m.__fila[0])>0.4||Math.abs(m.z-m.__fila[2])>0.4){m.x=m.__fila[0];m.z=m.__fila[2];m.vy=0}
   }
