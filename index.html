@@ -1334,6 +1334,7 @@ function botDecide(p){
    if(type==='mine'){
     if(!(tt===1||tt===2||tt===3||tt===7))continue;
     if(typeof inBuilt==='function'&&inBuilt(x,tp.y,z))continue;
+    if(!p.obra||x<p.obra.x0||x>p.obra.x0+2||z<p.obra.z0||z>p.obra.z0+2)continue;
     if(p.lastKey===x+','+tp.y+','+z)continue;
     p.lastKey=x+','+tp.y+','+z;
     return {type:'mine',x:x+.5,z:z+.5,bx:x,by:tp.y,bz:z,until:now+9000,porque:'bloque '+tt+' a '+rr.toFixed(0)+' bloques'};
@@ -1439,7 +1440,7 @@ function updateBots(dt){
     if(!j.done){
      j.done=true;
      try{
-      if(j.type==='mine'&&amHost()){const t=get(j.bx,j.by,j.bz);if(t===1||t===2||t===3||t===7){setBlock(j.bx,j.by,j.bz,0);pub(PFX+'/b/'+j.bx+'/'+j.by+'/'+j.bz,'0',true);p.ph+=2.2;p.fails=0}}
+      if(j.type==='mine'&&amHost()){const t=get(j.bx,j.by,j.bz);if(t===1||t===2||t===3||t===7){setBlock(j.bx,j.by,j.bz,0);pub(PFX+'/b/'+j.bx+'/'+j.by+'/'+j.bz,'0',true);if(!p.huecos)p.huecos=[];p.huecos.push({x:j.bx,y:j.by,z:j.bz,t:t,t0:performance.now()});p.ph+=2.2;p.fails=0}}
       else if(j.type==='place'&&amHost()){const t=get(j.bx,j.by,j.bz);if(t===0){setBlock(j.bx,j.by,j.bz,11);pub(PFX+'/b/'+j.bx+'/'+j.by+'/'+j.bz,'11',true);p.ph+=2.2;p.fails=0}}
       else if(j.type==='talk'){if(amHost()&&performance.now()>botQuiet){botHablar(p)}}
      }catch(e){}
@@ -1447,7 +1448,7 @@ function updateBots(dt){
     p.job=null;p.wait=0.5+Math.random()*0.9;
    }else{
     const sp=2.1*dt,ux=dx/dd,uz=dz/dd;
-    const nx=p.x+ux*sp,nz=p.z+uz*sp;const ty=topAt(Math.floor(nx),Math.floor(nz));const fy=(ty?ty.y:14)+1;
+    const nx=p.x+ux*sp,nz=p.z+uz*sp;const ty=soporteFirme(Math.floor(nx),Math.floor(nz));const fy=(ty?ty.y:14)+1;
     if(!solidBox(nx,p.y+.1,nz,.5)&&!solidBox(nx,p.y+1.1,nz,.5)&&Math.abs(fy-p.y)<1.3){
      p.x=nx;p.z=nz;p.y=fy;p.ph+=sp*2.4;p.yaw=Math.atan2(dx,dz);p.walked=(p.walked||0)+sp;
      if(p.walked>0.6)p.stuck=0;
@@ -1462,7 +1463,7 @@ function updateBots(dt){
   }
   {const nb=botNearest(p);if(nb&&nb.d<7){let dy=Math.atan2(nb.who.x-p.x,nb.who.z-p.z)-p.yaw;while(dy>Math.PI)dy-=6.283;while(dy<-Math.PI)dy+=6.283;p.yaw+=dy*0.18}
    if(nb&&nb.d<5&&!nb.who.bot){p.greet=p.greet||{};const gk=nb.who.name;if(!p.greet[gk]){p.greet[gk]=1;if(amHost()&&performance.now()>botQuiet){try{botSay(p,'Hola, '+gk+'.')}catch(e){}}}}}
-  if(amHost()){try{botAviso(p)}catch(e){}try{botLimpia(p)}catch(e){}}try{botPeleaTick(p)}catch(e){} p.g.position.set(p.x,p.y,p.z);p.g.rotation.y=p.yaw+Math.PI;
+  if(amHost()){try{botAviso(p)}catch(e){}try{botLimpia(p)}catch(e){}try{botTapa(p)}catch(e){}}try{botPeleaTick(p)}catch(e){}try{botPiso(p,dt)}catch(e){} p.g.position.set(p.x,p.y,p.z);p.g.rotation.y=p.yaw+Math.PI;
   const sw=Math.sin(p.ph)*0.65;p.legL.rotation.x=sw;p.legR.rotation.x=-sw;p.armL.rotation.x=-sw;p.armR.rotation.x=sw;
  }
 }
@@ -1684,7 +1685,8 @@ function updateMobs(dt,k){
      if(vd<2.5)m.side=undefined;if(m.detourT>0){m.detourT-=dt;m.yaw=m.detourYaw;sp=KD.villager.sp*0.95}else if(vd>1.3){const base=Math.atan2(vdx,vdz);if(m.rodeoT>0){m.rodeoT-=dt;if(m.side===undefined)m.side=Math.random()<0.5?1:-1;m.yaw=base+m.side*1.35}else m.yaw=base;sp=KD.villager.sp*0.95}
      else{sp=0;if(!nightV){m.timer-=dt;if(m.timer<=0){m.st=(m.st==='home')?'job':'home';m.timer=7+Math.random()*5}}}
     }  else{m.dirT-=dt;if(m.dirT<=0){m.dirT=2+Math.random()*4;m.mv=Math.random()<(m.kind==='villager'?0.8:0.6);m.yaw=Math.random()*6.283;if(m.home&&Math.hypot(m.home[0]-m.x,m.home[1]-m.z)>11)m.yaw=Math.atan2(m.home[0]-m.x,m.home[1]-m.z)}sp=m.mv?KD[m.kind].sp:0}
-  const vx=Math.sin(m.yaw)*sp+m.kx,vz=Math.cos(m.yaw)*sp+m.kz;m.kx*=Math.max(0,1-dt*6);m.kz*=Math.max(0,1-dt*6);
+  let vx=Math.sin(m.yaw)*sp+m.kx,vz=Math.cos(m.yaw)*sp+m.kz;
+  if(m.ground&&(vx||vz)){const sA=soporteFirme(Math.floor(m.x+vx*0.45),Math.floor(m.z+vz*0.45),m.y+0.6);if(!sA||sA.y+1<m.y-0.9){vx=0;vz=0;m.yaw+=1.9*dt;if(m.kind==="villager"){if(m.side===undefined)m.side=Math.random()<0.5?1:-1;m.roodeoT=1.6}}}m.kx*=Math.max(0,1-dt*6);m.kz*=Math.max(0,1-dt*6);
   const inW=get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))===WATER;
   const deepW=inW&&get(Math.floor(m.x),Math.floor(m.y+m.h*0.8),Math.floor(m.z))===WATER;
   m.vy-=(inW?6:26)*dt;if(inW&&m.vy<-2)m.vy=-2;if(deepW&&m.kind!=='zombie')m.vy=Math.max(m.vy,2.6);
@@ -1704,7 +1706,7 @@ function updateMobs(dt,k){
    else{m.avoidT=0;m.stuckT=0;if(m.escDir===undefined)m.escDir=Math.random()<0.5?1:-1;m.yaw+=m.escDir*1.9;if(m.kind==="villager"){if(m.side===undefined)m.side=Math.random()<0.5?1:-1;m.rodeoT=1.8}if(m.ground&&!collides(m.x,m.y+1.2,m.z,m.half,m.h))m.vy=8}
   }
   let ny=m.y+m.vy*dt;if(collides(m.x,ny,m.z,m.half,m.h)){if(m.vy<0){const sy=Math.floor(ny)+1;if(!collides(m.x,sy,m.z,m.half,m.h))m.y=sy;m.ground=true}m.vy=0}else{m.y=ny;m.ground=false}
-  if(m.y<-5){scene.remove(m.g);mobs.splice(i,1);continue}
+  if(m.y<-5){const hx=m.home?m.home[0]:Math.floor(me.x),hz=m.home?m.home[1]:Math.floor(me.z);const s3=soporteFirme(hx,hz);m.x=hx+0.5;m.z=hz+0.5;m.y=(s3?s3.y:14)+1.2;m.vy=0;m.ground=false;continue}
   if(WORLD!=='plano'){m.x=Math.max(1.6,Math.min(SX-1.6,m.x));m.z=Math.max(1.6,Math.min(SZ-1.6,m.z))}
   m.ph+=sp*dt*3.2;const sw=Math.sin(m.ph)*(sp>0?.7:0);
   legsAnim(m,inW?sw*0.3:sw);
@@ -2253,6 +2255,45 @@ function botHablar(p){
  botSay(p,fr);
 }
 const BOTAVISADOS={};let BOTULT="";
+function soporteFirme(x,z,yMax){
+ const y0=(yMax===undefined)?SY-1:Math.min(SY-1,Math.floor(yMax));
+ let top=null;
+ for(let y=y0;y>=0;y--){
+  const t=get(x,y,z);if(!t)continue;
+  if(top===null)top={y:y,t:t};
+  if(t===5||t===11){
+   let ok=false;
+   for(let k=1;k<=3;k++){const t2=get(x,y-k,z);if(t2&&t2!==5&&t2!==11&&t2!==10){ok=true;break}}
+   return ok?top:null;
+  }
+  return top;
+ }
+ return null;
+}
+function botPiso(p,dt){
+ const s=soporteFirme(Math.floor(p.x),Math.floor(p.z),p.y+1.4);
+ if(!s){p.vy=(p.vy||0)-22*dt;p.y+=p.vy*dt;if(p.y<-8){p.vy=0;botPlace(p)}return}
+ const suelo=s.y+1;
+ if(p.y>suelo+0.05){p.vy=(p.vy||0)-22*dt;p.y+=p.vy*dt;if(p.y<=suelo){p.y=suelo;p.vy=0}}
+ else {p.y=suelo;p.vy=0}
+}
+function botTapa(p,now){
+ now=now||performance.now();
+ if(WORLD!=="plano")return false;
+ if(!amHost()||NOBREAK)return false;
+ if(now-(p.tapaT||0)<700)return false;
+ p.tapaT=now;
+ const R=16,px=Math.floor(p.x),pz=Math.floor(p.z);
+ for(let x=px-R;x<=px+R;x++)for(let z=pz-R;z<=pz+R;z++){
+  if(get(x,14,z)!==0)continue;
+  if(!get(x,13,z))continue;
+  if(!get(x+1,14,z)||!get(x-1,14,z)||!get(x,14,z+1)||!get(x,14,z-1))continue;
+  setBlock(x,14,z,1);pub(PFX+"/b/"+x+"/14/"+z,"1",true);
+  p.tapados=(p.tapados||0)+1;
+  return true;
+ }
+ return false;
+}
 const GOLPES=[];
 function hitBot(p,dano){
  if(!p||p.caido)return null;
@@ -2276,6 +2317,15 @@ function botPeleaTick(p){
   p.caido=false;p.hp=p.hpMax||20;botPlace(p);if(p.g)p.g.visible=true;try{showTip(p.name+" volvio")}catch(e){}
  }
  const now2=performance.now();
+ if(p.huecos&&p.huecos.length){
+  for(let k=0;k<p.huecos.length;k++){const h=p.huecos[k];
+   if(now2-h.t0>20000){
+    p.huecos.splice(k,1);
+    if(amHost()&&get(h.x,h.y,h.z)===0){setBlock(h.x,h.y,h.z,h.t);pub(PFX+"/b/"+h.x+"/"+h.y+"/"+h.z,String(h.t),true)}
+    break;
+   }
+  }
+ }
  if(!p.caido&&p.enfadoHasta&&now2<p.enfadoHasta){
   const dd=Math.hypot(me.x-p.x,me.z-p.z);
   if(dd<2.4){
@@ -2678,7 +2728,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=184;
+const VER=185;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
