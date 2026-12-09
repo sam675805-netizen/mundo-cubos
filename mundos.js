@@ -413,12 +413,8 @@ function poblar(mundo){
  for(i=0;i<cfg.pasivos.length;i++)permitidos[cfg.pasivos[i].k]=cfg.pasivos[i];
  for(i=0;i<cfg.hostiles.length;i++)permitidos[cfg.hostiles[i].k]=cfg.hostiles[i];
  permitidos.villager=cfg.aldeano;
- // fuera los mobs que no encajan con este terreno
- for(i=W.mobs.length-1;i>=0;i--){
-  m=W.mobs[i];
-  if(permitidos[m.kind])continue;
-  try{if(m.g&&m.g.parent)m.g.parent.remove(m.g)}catch(e){}
-  W.mobs.splice(i,1)}
+ // sin bucle de limpieza: cada mundo genera lo suyo desde el principio
+
  // cuántos hay de cada uno
  var cuenta={};for(i=0;i<W.mobs.length;i++){cuenta[W.mobs[i].kind]=(cuenta[W.mobs[i].kind]||0)+1}
  var noche=W.light<0.42;
