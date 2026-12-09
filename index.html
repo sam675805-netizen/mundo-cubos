@@ -959,6 +959,9 @@ const DROP={1:2,3:12,5:0,8:0,22:0,10:0,31:30};
 function addInv(t,n){if(!t||TYPES[t].tool)return;me.inv[t]=(me.inv[t]||0)+(n||1);saveInv()}
 function useInv(t){if(me.mode==='creative'||TYPES[t].tool)return;me.inv[t]=Math.max(0,(me.inv[t]||0)-1);saveInv();refreshBar();if(typeof buildInv==='function')buildInv()}
 
+function solidAt(x,y,z){const t=get(Math.floor(x),Math.floor(y),Math.floor(z));return t!==0&&t!==WATER}
+function solidBox(x,y,z,r){for(const [a,b] of [[0,0],[r,0],[-r,0],[0,r],[0,-r]])for(const dy of [0,1])if(solidAt(x+a,y+dy,z+b))return true;return false}
+function losClear(x0,y0,z0,x1,y1,z1){const dx=x1-x0,dy=y1-y0,dz=z1-z0,L=Math.hypot(dx,dy,dz);const n=Math.ceil(L/0.35);for(let i=1;i<n;i++){const f=i/n;if(solidAt(x0+dx*f,y0+dy*f,z0+dz*f))return false}return true}
 function hurtM(n){if(DIFF===0)return;hurt(Math.max(1,Math.round(n*[0,.5,1,1.5][DIFF])))}
 function hurt(n){
  if(me.dead||n<=0||me.mode==='creative')return;me.hp=Math.max(0,me.hp-n);drawHearts();$('dmg').style.opacity=1;dmgT=0.35;
@@ -1066,7 +1069,7 @@ function onMobSnap(buf){if(amHost())return;let a;try{a=JSON.parse(buf.toString()
 function updateGhosts(dt,k){for(const g of ghosts.values()){const px=g.x,pz=g.z;const f=Math.min(1,dt*8);g.x+=(g.tx-g.x)*f;g.y+=(g.ty-g.y)*f;g.z+=(g.tz-g.z)*f;let dy=g.tyaw-g.yaw;while(dy>Math.PI)dy-=6.283;while(dy<-Math.PI)dy+=6.283;g.yaw+=dy*f;
   const sp=Math.hypot(g.x-px,g.z-pz)/Math.max(dt,.001);g.ph+=Math.min(sp,3)*dt*3.2;const sw=Math.sin(g.ph)*(sp>.3?.7:0);
   legsAnim(g,sw);if(g.kind==='dragon'){g.flapT=(g.flapT||0)+dt*6;animWings(g)}if(KD[g.kind].hostile){
-   g.atk-=dt;const dx=me.x-g.x,dz=me.z-g.z,dist=Math.hypot(dx,dz);if(!me.dead&&dist<(g.kind==='dragon'?2.2:1.15)&&Math.abs(me.y-g.y)<(g.kind==='dragon'?3:1.6)&&g.atk<=0){g.atk=1.1;hurtM(3);const l=dist||1;me.x+=dx/l*.6;me.z+=dz/l*.6;if(collides(me.x,me.y,me.z)){me.x-=dx/l*.6;me.z-=dz/l*.6}me.vy=Math.max(me.vy,4)}}
+   g.atk-=dt;const dx=me.x-g.x,dz=me.z-g.z,dist=Math.hypot(dx,dz);if(!me.dead&&dist<(g.kind==='dragon'?2.2:1.15)&&Math.abs(me.y-g.y)<(g.kind==='dragon'?3:1.6)&&g.atk<=0&&losClear(g.x,g.y+1,g.z,me.x,me.y+1,me.z)){g.atk=1.1;hurtM(3);const l=dist||1;me.x+=dx/l*.6;me.z+=dz/l*.6;if(collides(me.x,me.y,me.z)){me.x-=dx/l*.6;me.z-=dz/l*.6}me.vy=Math.max(me.vy,4)}}
   g.g.position.set(g.x,g.y,g.z);g.g.rotation.y=g.yaw;g.flash=Math.max(0,g.flash-dt);
   for(const o of g.mats){o.m.color.copy(o.base).multiplyScalar(light);if(g.flash>0)o.m.color.lerp(new THREE.Color(0xff2020),0.6)}}}
 function mobsTick(dt,k){const h=amHost();
@@ -1095,8 +1098,8 @@ function updateMobs(dt,k){
   const dx=tp.x-m.x,dz=tp.z-m.z,dist=bd;
   if(dist>70||(DIFF===0&&KD[m.kind].hostile)){scene.remove(m.g);mobs.splice(i,1);continue}
   if(m.kind==='dragon'){m.ang=(m.ang||Math.random()*6.28)+dt*.5;let tx,ty,tz;if(m.dive>0){m.dive-=dt;tx=tp.x;ty=tp.y+1;tz=tp.z}else{tx=tp.x+Math.cos(m.ang)*14;tz=tp.z+Math.sin(m.ang)*14;ty=tp.y+10;if(Math.random()<dt*.12)m.dive=3.5}
-   const ddx=tx-m.x,ddy=ty-m.y,ddz=tz-m.z,dl=Math.hypot(ddx,ddy,ddz)||1,spd=m.dive>0?6:4;m.x+=ddx/dl*spd*dt;m.y=Math.max(2,Math.min(SY-3,m.y+ddy/dl*spd*dt));m.z+=ddz/dl*spd*dt;m.yaw=Math.atan2(ddx,ddz);
-   m.atk-=dt;if(tp===me&&!me.dead&&Math.hypot(me.x-m.x,me.z-m.z)<2.2&&Math.abs(me.y-m.y)<3&&m.atk<=0){m.atk=1.5;hurtM(4);me.vy=Math.max(me.vy,5)}
+   const ddx=tx-m.x,ddy=ty-m.y,ddz=tz-m.z,dl=Math.hypot(ddx,ddy,ddz)||1,spd=m.dive>0?6:4;{const nx=m.x+ddx/dl*spd*dt,ny=Math.max(2,Math.min(SY-3,m.y+ddy/dl*spd*dt)),nz=m.z+ddz/dl*spd*dt;if(!solidBox(nx,ny,nz,.8)){m.x=nx;m.y=ny;m.z=nz}else if(!solidBox(m.x,m.y+spd*dt*.8,m.z,.8)){m.y=Math.min(SY-3,m.y+spd*dt*.8);m.dive=0}else{m.dive=0;m.ang=(m.ang||0)+1.5}}m.yaw=Math.atan2(ddx,ddz);
+   m.atk-=dt;if(tp===me&&!me.dead&&Math.hypot(me.x-m.x,me.z-m.z)<2.2&&Math.abs(me.y-m.y)<3&&m.atk<=0&&losClear(m.x,m.y+1,m.z,me.x,me.y+1,me.z)){m.atk=1.5;hurtM(4);me.vy=Math.max(me.vy,5)}
    if(k>0.6){m.hp-=dt*1.5;m.flash=.15;if(m.hp<=0){killMob(m,i);continue}}
    m.flapT=(m.flapT||0)+dt*6;animWings(m);m.g.position.set(m.x,m.y,m.z);m.g.rotation.y=m.yaw;m.flash=Math.max(0,m.flash-dt);
    for(const o of m.mats){o.m.color.copy(o.base).multiplyScalar(light);if(m.flash>0)o.m.color.lerp(new THREE.Color(0xff2020),0.6)}
@@ -1104,7 +1107,7 @@ function updateMobs(dt,k){
   if(m.kind==='zombie'&&k>0.6){m.hp-=dt*2.2;m.flash=.15;if(Math.random()<dt*8)burst(Math.floor(m.x),Math.floor(m.y+1),Math.floor(m.z),3,2);if(m.hp<=0){killMob(m,i);continue}}
   let sp=0;
   if((m.kind==='zombie'||m.kind==='spider')&&dist<20&&(tp!==me||!me.dead)){m.yaw=Math.atan2(dx,dz);sp=KD[m.kind].sp;
-   m.atk-=dt;if(tp===me&&dist<1.15&&Math.abs(me.y-m.y)<1.6&&m.atk<=0){m.atk=1.1;hurtM(3);me.vx+=0;const l=dist||1;me.x+=dx/l*0.6;me.z+=dz/l*0.6;if(collides(me.x,me.y,me.z)){me.x-=dx/l*0.6;me.z-=dz/l*0.6}me.vy=Math.max(me.vy,4)}}
+   m.atk-=dt;if(tp===me&&dist<1.15&&Math.abs(me.y-m.y)<1.6&&m.atk<=0&&losClear(m.x,m.y+1,m.z,me.x,me.y+1,me.z)){m.atk=1.1;hurtM(3);me.vx+=0;const l=dist||1;me.x+=dx/l*0.6;me.z+=dz/l*0.6;if(collides(me.x,me.y,me.z)){me.x-=dx/l*0.6;me.z-=dz/l*0.6}me.vy=Math.max(me.vy,4)}}
   else{m.dirT-=dt;if(m.dirT<=0){m.dirT=2+Math.random()*4;m.mv=Math.random()<(m.kind==='villager'?0.8:0.6);m.yaw=Math.random()*6.283;if(m.home&&Math.hypot(m.home[0]-m.x,m.home[1]-m.z)>11)m.yaw=Math.atan2(m.home[0]-m.x,m.home[1]-m.z)}sp=m.mv?KD[m.kind].sp:0}
   const vx=Math.sin(m.yaw)*sp+m.kx,vz=Math.cos(m.yaw)*sp+m.kz;m.kx*=Math.max(0,1-dt*6);m.kz*=Math.max(0,1-dt*6);
   const inW=get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))===WATER;
@@ -1488,7 +1491,7 @@ function startGame(){const v=cleanName($('nmIn').value);if($('nmIn').value.trim(
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
 {const ws=$('wsel');for(const k in WORLDS){const b=document.createElement('button');b.id='w_'+k;b.textContent=(k===WORLD?'✔ ':'')+WORLDS[k];b.style.cssText='padding:12px;font-size:17px;font-weight:800;border:4px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(k===WORLD?'#c47a1a':'#4a6a8a');b.addEventListener('click',()=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()});ws.appendChild(b)}}
 requestAnimationFrame(frame);
-window.__w={roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
+window.__w={solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
 </script>
 </body>
