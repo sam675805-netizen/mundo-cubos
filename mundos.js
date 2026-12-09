@@ -543,7 +543,7 @@ M.gen.pueblo=function(ctx){
  S(cx-4,by+5,f0+4,B.LUZ);S(cx+4,by+5,f0+4,B.LUZ);S(cx-4,by+5,f1-6,B.LUZ);S(cx+4,by+5,f1-6,B.LUZ);S(cx-4,by+5,f1-2,B.LUZ);S(cx+4,by+5,f1-2,B.LUZ);
  var r0x=cx+10,r1x=cx+18;
  for(y=by;y<=by+3;y++)for(x=r0x;x<=r1x;x++)for(z=cz-4;z<=cz+4;z++)S(x,y,z,B.AIRE);
- piso(r0x,cz-4,r1x,cz+4,B.SBRICK);walls(r0x,cz-4,r1x,cz+4,by,by+2,B.TABLON);box(r0x,cz-4,r1x,cz+4,by+3,by+3,B.SBRICK);
+ piso(r0x,cz-4,r1x,cz+4,B.SBRICK);walls(r0x,cz-4,r1x,cz+4,by,by+2,B.TABLON);box(r0x,by+3,cz-4,r1x,by+3,cz+4,B.SBRICK);
  for(y=by;y<=by+1;y++)for(z=cz-1;z<=cz;z++)S(r0x,y,z,B.AIRE);
  for(z=cz-3;z<=cz+3;z++)S(r1x-2,by,z,B.PIEDRA);
  var mesas=[[cx+12,cz-2],[cx+13,cz+2],[cx+11,cz+3]];
@@ -551,7 +551,7 @@ M.gen.pueblo=function(ctx){
   S(mx,by,mz,B.TABLON);P(mx+1,by,mz,B.HIELO);P(mx-1,by,mz,B.HIELO);P(mx,by,mz+1,B.HIELO);P(mx,by,mz-1,B.HIELO)}
  var t0x=cx-18,t1x=cx-10;
  for(y=by;y<=by+3;y++)for(x=t0x;x<=t1x;x++)for(z=cz-4;z<=cz+4;z++)S(x,y,z,B.AIRE);
- piso(t0x,cz-4,t1x,cz+4,B.SBRICK);walls(t0x,cz-4,t1x,cz+4,by,by+2,B.TABLON);box(t0x,cz-4,t1x,cz+4,by+3,by+3,B.SBRICK);
+ piso(t0x,cz-4,t1x,cz+4,B.SBRICK);walls(t0x,cz-4,t1x,cz+4,by,by+2,B.TABLON);box(t0x,by+3,cz-4,t1x,by+3,cz+4,B.SBRICK);
  for(y=by;y<=by+1;y++)for(z=cz-1;z<=cz;z++)S(t1x,y,z,B.AIRE);
  for(z=cz-3;z<=cz+3;z++)S(t0x+2,by,z,B.PIEDRA);
  for(y=by+1;y<=by+2;y++)for(z=cz-3;z<=cz+3;z++)S(t0x+1,y,z,B.TABLON);
