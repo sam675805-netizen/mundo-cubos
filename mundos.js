@@ -417,7 +417,7 @@ function poblar(mundo){
 
  // cuántos hay de cada uno
  var cuenta={};for(i=0;i<W.mobs.length;i++){cuenta[W.mobs[i].kind]=(cuenta[W.mobs[i].kind]||0)+1}
- var noche=W.light<0.42;
+ var noche=W.light<=0.55;
  var lista=[];
  for(i=0;i<cfg.pasivos.length;i++)lista.push([cfg.pasivos[i],2]);
  lista.push([cfg.aldeano,5]);
