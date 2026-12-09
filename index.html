@@ -2150,8 +2150,12 @@ async function recStart(){
   const cs=renderer.domElement.captureStream(30);let tracks=[...cs.getVideoTracks()];
   try{const ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});tracks=tracks.concat(ms.getAudioTracks());recMic=ms}catch(e){}
   recStream=new MediaStream(tracks);recChunks=[];
-  const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1.42E01E','video/mp4;codecs=avc1','video/mp4;codecs=avc1,mp4a','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}})||'';
-  recM=new MediaRecorder(recStream,mime?{mimeType:mime}:undefined);
+  const conAudio=recStream.getAudioTracks().length>0;
+  const cands=conAudio?['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']:['video/mp4;codecs=avc1.42E01E','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+  let mime='',ultErr=null;
+  for(const cand of cands){try{recM=new MediaRecorder(recStream,{mimeType:cand});mime=cand;break}catch(e){recM=null;ultErr=e}}
+  if(!recM){try{recM=new MediaRecorder(recStream)}catch(e){throw (ultErr||e)}}
+  window.__recMime=mime;
   recM.ondataavailable=e=>{if(e.data&&e.data.size)recChunks.push(e.data)};
   recM.onstop=()=>{
    const blob=new Blob(recChunks,{type:recChunks[0]&&recChunks[0].type||'video/webm'});recLastBytes=blob.size;
@@ -2438,7 +2442,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=166;
+const VER=167;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
