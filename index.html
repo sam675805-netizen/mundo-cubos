@@ -266,8 +266,7 @@ function furnishRoom(x0,z0,x1,z1,hb,ceilY,doorX,doorZ){
   const fz=(doorZ>=z1)?z0+1:z1-1;
   furn(cx,hb+1,fz,11);furn(cx+1,hb+1,fz,11);        // mesa
   furn(cx-1,hb+1,fz,25);furn(cx+2,hb+1,fz,25);      // sillas
-  furn(x0+1,hb+1,cz,9);furn(x0+2,hb+1,cz,9);        // cama
-  furn(x0+1,hb+1,cz-1,14);                          // almohada
+  furn(x0+1,hb+1,fz,25);furn(x0+2,hb+1,fz,9);furn(x0+3,hb+1,fz,9); // cama con cabecera
   furn(x1,hb+1,fz,15);                              // cofre
   furn(x1,hb+1,z1-1,25);furn(x1,hb+2,z1-1,25);      // ropero
   furn(x0,hb+2,cz,26);furn(x1,hb+2,cz,26);          // luces de pared
