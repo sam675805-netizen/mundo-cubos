@@ -2083,8 +2083,32 @@ function buildStruct(name,cx,cz,remote,hbIn,test){
  for(let a=Math.floor((x0-3)/CH);a<=Math.floor((x0+w+3)/CH);a++)for(let b=Math.floor((z0-3)/CH);b<=Math.floor((z0+d+3)/CH);b++)if(a>=0&&a<NCX&&b>=0&&b<NCZ)dirty.add(b*NCX+a);
  if(remote){const bx0=x0-2,bx1=x0+w+1,bz0=z0-2,bz1=z0+d+3;for(const [k,t] of edMap){const q=k.split(',').map(Number);if(q[0]>=bx0&&q[0]<=bx1&&q[2]>=bz0&&q[2]<=bz1&&q[1]>=hb)setBlock(q[0],q[1],q[2],t)}}
  lightDirty=true;mapDirty=true;
- if(!remote){pub(PFX+'/s/'+cx0+'/'+cz0,name+'|'+hb+'|2',true);showTip(name+' construido')}
+ if(!remote){pub(PFX+'/s/'+cx0+'/'+cz0,name+'|'+hb+'|2',true);showTip(name+' construido')}  if(remote&&/^Casa/.test(name)){try{const rr=repararCasaMaciza(x0,z0,w,d,hb);if(rr&&rr.reparada){CASAS_REP.push(name+'@'+cx0+','+cz0);agendarAvisoCasas()}else if(rr&&rr.bloqueada){console.log('[casas] no reparada '+name+'@'+cx0+','+cz0+': '+rr.motivo)}}catch(e){}}
  return true;
+}
+// --- casas viejas: reparacion de casas macizas que quedaron con registro ---
+const CASAS_REP=[];let avisoCasasT=0;
+function agendarAvisoCasas(){clearTimeout(avisoCasasT);avisoCasasT=setTimeout(()=>{if(!CASAS_REP.length)return;showTip("Casas viejas reparadas: "+CASAS_REP.length+" ("+CASAS_REP.join(" | ")+")");try{console.log("[casas] reparadas: "+CASAS_REP.join(" | "))}catch(e){}},7000)}
+function jugadorDentro(x0,z0,w,d,hb){const dentro=o=>!!o&&o.x>=x0-1&&o.x<=x0+w&&o.z>=z0-1&&o.z<=z0+d&&o.y>=hb&&o.y<=hb+4;try{if(dentro(me))return true}catch(e){}try{for(const par of peers){if(dentro(par[1]))return true}}catch(e){}return false}
+function repararCasaMaciza(x0,z0,w,d,hb){
+ let air=0,sol=0,ajeno=0;
+ for(let y=hb+1;y<=hb+3;y++)for(let x=x0+1;x<x0+w-1;x++)for(let z=z0+1;z<z0+d-1;z++){const t=get(x,y,z);if(t===0)air++;else{sol++;if(t!==11&&t!==4)ajeno++}}
+ if(air>0)return {reparada:false,motivo:"ya tiene interior",air:air,sol:sol};
+ if(sol<8)return {reparada:false,motivo:"nada que reparar",air:air,sol:sol};
+ if(ajeno>0)return {reparada:false,bloqueada:true,motivo:"bloques de jugador adentro: "+ajeno};
+ if(jugadorDentro(x0,z0,w,d,hb))return {reparada:false,bloqueada:true,motivo:"jugador adentro"};
+ for(let y=hb+1;y<=hb+3;y++)for(let x=x0+1;x<x0+w-1;x++)for(let z=z0+1;z<z0+d-1;z++)setBlock(x,y,z,0);
+ const mx=x0+(w>>1),mz=z0+(d>>1);
+ const lados=[[mx,z0,mx,z0-1],[mx,z0+d-1,mx,z0+d],[x0,mz,x0-1,mz],[x0+w-1,mz,x0+w,mz]];
+ let L=lados[0];
+ for(const q of lados){if(get(q[2],hb+1,q[3])===0&&get(q[2],hb+2,q[3])===0){L=q;break}}
+ const dx=L[0],dz=L[1],horiz=(dz===z0||dz===z0+d-1),ax=horiz?1:0,az=horiz?0:1;
+ setBlock(dx,hb+1,dz,30);setBlock(dx,hb+2,dz,30);
+ setBlock(dx-ax,hb+1,dz-az,23);setBlock(dx+ax,hb+1,dz+az,23);setBlock(dx-ax,hb+2,dz-az,23);setBlock(dx+ax,hb+2,dz+az,23);setBlock(dx,hb+3,dz,23);
+ setBlock(mx,hb+3,mz,13);setBlock(x0+1,hb+1,z0+1,15);
+ setBlock(x0+w-2,hb+1,z0+1,9);setBlock(x0+w-2,hb+1,z0+2,9);setBlock(x0+1,hb+1,z0+d-2,25);
+ lightDirty=true;mapDirty=true;
+ return {reparada:true,air:air,sol:sol};
 }
 // chat de texto entre jugadores
 const chatLog=document.createElement('div');chatLog.style.cssText='position:fixed;left:8px;bottom:210px;max-width:64%;z-index:6;pointer-events:none;display:flex;flex-direction:column;gap:3px';
@@ -2459,7 +2483,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=170;
+const VER=171;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
