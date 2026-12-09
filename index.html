@@ -1744,7 +1744,7 @@ function chatAdd(n,t,own){
  if(chatRows.length>6){const o=chatRows.shift();o.remove()}
  setTimeout(()=>{d.style.transition='opacity 1s';d.style.opacity='0';setTimeout(()=>d.remove(),1100)},9000);
 }
-const bChat=document.createElement('button');bChat.className='pbtn';bChat.textContent='💬';bChat.setAttribute('aria-label','Chat');
+const bChat=document.createElement('button');bChat.className='pbtn';bChat.textContent='💬';bChat.setAttribute('aria-label','Chat');bChat.id='bChat';
 bChat.style.cssText='position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 420px);width:48px;height:48px;font-size:22px;z-index:6;display:flex;align-items:center;justify-content:center';
 document.body.appendChild(bChat);
 const chatBar=document.createElement('div');chatBar.style.cssText='position:fixed;left:8px;right:66px;bottom:158px;z-index:7;display:none;gap:6px';
@@ -2030,7 +2030,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=98;
+const VER=99;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
