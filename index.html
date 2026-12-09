@@ -259,15 +259,31 @@ const baseOf=r=>Math.floor((r[0]+r[1])/2)+1;
 function furn(x,y,z,t){if(!inb(x,y,z))return;if(world[idx(x,y,z)]!==0)return;Sb(x,y,z,t)}
 // muebles y decoración de una habitación (solo pone en celdas vacías y deja libre el paso de la puerta)
 function furnishRoom(x0,z0,x1,z1,hb,ceilY,doorX,doorZ){
+ // muebles pegados a la pared del fondo y a los lados: el paso desde la puerta queda libre
  const cx=Math.floor((x0+x1)/2),cz=Math.floor((z0+z1)/2);
- const far=(x,z)=>!((x===doorX&&z===doorZ)||(Math.abs(x-doorX)+Math.abs(z-doorZ)<=1));
- if(far(cx,cz)){furn(cx,hb+1,cz,11);furn(cx+1,hb+1,cz,11);furn(cx-1,hb+1,cz,25);furn(cx+2,hb+1,cz,25)}
- if(far(cx,cz+1)){furn(cx,hb+1,cz+1,9);furn(cx+1,hb+1,cz+1,9)}
- furn(x1,hb+1,z0,25);furn(x1,hb+2,z0,25);
- furn(x0,hb+2,cz,24);furn(x1,hb+2,cz,24);
- if(ceilY-1>hb+1)furn(cx,ceilY-1,cz,13);
- furn(cx-1,hb+1,z0,15);
+ const zDoor=(doorZ<=z0||doorZ>=z1);
+ if(zDoor){
+  const fz=(doorZ>=z1)?z0+1:z1-1;
+  furn(cx,hb+1,fz,11);furn(cx+1,hb+1,fz,11);        // mesa
+  furn(cx-1,hb+1,fz,25);furn(cx+2,hb+1,fz,25);      // sillas
+  furn(x0+1,hb+1,cz,9);furn(x0+2,hb+1,cz,9);        // cama
+  furn(x0+1,hb+1,cz-1,14);                          // almohada
+  furn(x1,hb+1,fz,15);                              // cofre
+  furn(x1,hb+1,z1-1,25);furn(x1,hb+2,z1-1,25);      // ropero
+  furn(x0,hb+2,cz,26);furn(x1,hb+2,cz,26);          // luces de pared
+ }else{
+  const fx=(doorX>=x1)?x0+1:x1-1;
+  furn(fx,hb+1,cz,11);furn(fx,hb+1,cz+1,11);
+  furn(fx,hb+1,cz-1,25);furn(fx,hb+1,cz+2,25);
+  furn(cx,hb+1,z0+1,9);furn(cx,hb+1,z0+2,9);
+  furn(cx-1,hb+1,z0+1,14);
+  furn(fx,z1,15);
+  furn(x0,hb+1,z1-1,25);furn(x0,hb+2,z1-1,25);
+  furn(cx,hb+2,z0,26);furn(cx,hb+2,z1,26);
+ }
+ if(ceilY-1>hb+1)furn(cx,ceilY-1,cz,13);           // lámpara del techo
 }
+
 function house(x0,z0,w,d,hb,cx,cz){
  flat(x0,z0,w,d,hb,1);
  fillBox(x0,hb,z0,x0+w-1,hb,z0+d-1,11);
@@ -1336,7 +1352,7 @@ $('chput').addEventListener('click',()=>{if(!chestKey)return;const arr=chests.ge
 $('chclose').addEventListener('click',()=>{$('chest').style.display='none'});
 function doPlace(){
  if(me.dead)return;
- if(pendingBuild){const hh=raycast(80);if(!hh){showTip('Apunta al suelo y toca');return}const nm=pendingBuild;if(nm==='__DEL__'||nm==='__MOVE__'){const e=builtList.find(q=>hh.x>=q.x0-1&&hh.x<=q.x0+q.w&&hh.z>=q.z0-1&&hh.z<=q.z0+q.d+3);if(!e){showTip('Ahí no hay una construcción tuya. Toca una construida desde 🏗');return}pendingBuild=nm==='__MOVE__'?e.name:null;if(!pendingBuild)bBuild.style.background='';removeStruct(e,false);if(pendingBuild)showTip('Toca el suelo del nuevo lugar para '+pendingBuild);return}pendingBuild=null;bBuild.style.background='';buildStruct(nm,hh.x,hh.z,false);return}const mt=mobTarget();if(mt){hitMob(mt);return}
+ if(pendingBuild){const hh=raycast(80);if(!hh){showTip('Apunta al suelo y toca');return}const nm=pendingBuild;if(nm==='__DEL__'||nm==='__MOVE__'){const e=builtList.find(q=>hh.x>=q.x0-1&&hh.x<=q.x0+q.w&&hh.z>=q.z0-1&&hh.z<=q.z0+q.d+3);if(!e){showTip('Ahí no hay una construcción tuya. Toca una construida desde 🏗');return}pendingBuild=nm==='__MOVE__'?e.name:null;if(!pendingBuild)bBuild.style.background='';removeStruct(e,false,true);if(pendingBuild)showTip('Toca el suelo del nuevo lugar para '+pendingBuild);return}pendingBuild=null;bBuild.style.background='';buildStruct(nm,hh.x,hh.z,false);return}const mt=mobTarget();if(mt){hitMob(mt);return}
  const h=raycast(6);swing=1;if(!h)return;
  if(get(h.x,h.y,h.z)===15){openChest(h.x,h.y,h.z);return}
  {const g=get(h.x,h.y,h.z);if(g===30||g===31){const nt=g===30?31:30;const dcols=[[h.x,h.z]];
@@ -1483,7 +1499,18 @@ function purgeGhosts(){
   if(n===0){const i=builtList.indexOf(e);if(i>=0)builtList.splice(i,1);builtKeys.delete(e.key);pub(PFX+'/s/'+e.cx0+'/'+e.cz0,'DEL',true)}
  }
 }
-function removeStruct(e,remote){
+// --- borrado seguro: registro recuperable + solo se borran las pruebas propias ---
+const TESTLOG=[];
+function logRemoval(kind,list){const rec={t:new Date().toISOString(),kind,list:list.slice()};TESTLOG.push(rec);
+ try{const prev=JSON.parse(localStorage.getItem('mc_testlog')||'[]');prev.push(rec);localStorage.setItem('mc_testlog',JSON.stringify(prev.slice(-100)))}catch(e){}
+ try{console.log('[mundo] borrado '+kind+': '+rec.list.join(' | '))}catch(e){}return rec}
+function removeTestBuilds(confirmar){const t=builtList.filter(e=>e.test===true);const names=t.map(e=>e.name+'@'+e.cx0+','+e.cz0);
+ if(!t.length){showTip('No hay construcciones de prueba que quitar');return {ok:true,removed:[]}}
+ if(!confirmar){logRemoval('vista-previa-pruebas',names);showTip('Se quitaran '+t.length+' pruebas: '+names.join(', '));return {ok:true,pending:names}}
+ logRemoval('pruebas-quitadas',names);for(const e of t.slice())removeStruct(e,false,true);return {ok:true,removed:names}}
+function removeStruct(e,remote,byUser){
+ if(!e)return;
+ if(!remote&&!byUser&&e.test!==true){logRemoval("bloqueado",[e.name+"@"+e.cx0+","+e.cz0]);showTip("Bloqueado: "+e.name+" no es una prueba. Se quita desde el menu de construcciones");return}
  // nunca quitar una construcción con un jugador adentro: primero sale, luego se quita
  if(!remote){let inside=false;try{for(const [id,pp] of peers){if(pp&&pp.x>e.x0-1&&pp.x<e.x0+e.w+1&&pp.z>e.z0-1&&pp.z<e.z0+e.d+1){inside=true;break}}}catch(err){}
   if(inside){showTip('Hay un jugador dentro de '+e.name+': no se quita');return}}
@@ -1496,7 +1523,7 @@ function removeStruct(e,remote){
  lightDirty=true;mapDirty=true;
  if(!remote){pub(PFX+'/s/'+e.cx0+'/'+e.cz0,'DEL',true);showTip(e.name+' quitado')}
 }
-function buildStruct(name,cx,cz,remote,hbIn){
+function buildStruct(name,cx,cz,remote,hbIn,test){
  const def=STRUCTS.find(d=>d[0]===name);if(!def)return false;
  const w=def[1],d=def[2];const cx0=cx,cz0=cz;cx=Math.max((w>>1)+3,Math.min(SX-(w>>1)-4,cx));cz=Math.max((d>>1)+3,Math.min(SZ-(d>>1)-4,cz));
  const key=name+'@'+cx0+','+cz0;if(builtKeys.has(key))return false;
@@ -1508,7 +1535,7 @@ function buildStruct(name,cx,cz,remote,hbIn){
  }
  builtKeys.add(key);
  const hb=(hbIn!==undefined&&!isNaN(hbIn))?hbIn:groundY(cx,cz)+1;const n0=structChests.length;
- builtList.push({name,key,cx0,cz0,x0,z0,w,d,hb});
+ builtList.push({name,key,cx0,cz0,x0,z0,w,d,hb,test:!!test});
  try{
   if(name==='Casa')house(x0,z0,7,5,hb,cx,cz+12);else if(name==='Torre')tower(x0,z0,hb);else if(name==='Templo')temple(x0,z0,hb);
   else if(name==='Castillo')castle(x0,z0,hb);else if(name==='Pozo')well(cx,cz,hb);else if(name==='Gran Pirámide')wPyramid(x0,z0,hb);
@@ -1781,7 +1808,7 @@ function startGame(){const v=cleanName($('nmIn').value);if($('nmIn').value.trim(
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
 {const ws=$('wsel');for(const k in WORLDS){const b=document.createElement('button');b.id='w_'+k;b.textContent=(k===WORLD?'✔ ':'')+WORLDS[k];b.style.cssText='padding:12px;font-size:17px;font-weight:800;border:4px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(k===WORLD?'#c47a1a':'#4a6a8a');b.addEventListener('click',()=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()});ws.appendChild(b)}}
 requestAnimationFrame(frame);
-window.__w={setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
+window.__w={setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,removeTestBuilds,get testLog(){return TESTLOG},structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
 </script>
 </body>
