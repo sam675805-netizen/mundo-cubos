@@ -52,8 +52,8 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 </style>
 </head>
 <body><script src="thumbs.js?v=101"></script>
-<script src="mundos.js?v=11"></script>
-<script src="pueblo-cine.js?v=4"></script>
+<script src="mundos.js?v=13"></script>
+<script src="pueblo-cine.js?v=6"></script>
 <canvas id="gl"></canvas>
 <div id="zone"></div>
 <div id="cross"></div>
@@ -943,7 +943,7 @@ const me={id:Math.random().toString(36).slice(2,10),
  x:0,y:0,z:0,vx:0,vy:0,vz:0,yaw:0,pitch:0,ground:false,fly:false,slot:0,hot:[16,17,18,30,27,1,2,3,4],dur:[60,50,50,0,0,0,0,0,0],k:0,swim:false};
 function colTop(x,z){for(let y=SY-2;y>=0;y--){const t=world[idx(x,y,z)];if(t!==0&&t!==WATER&&isSolidT(t)&&!(TYPES[t]&&!TYPES[t].opaque&&t===5&&false))return y}return -1}
 function pickSpawn(){let tries=0,sx,sz,gy=-1;
- do{const R=tries<120?8:(tries<200?20:60);sx=Math.max(3,Math.min(SX-4,Math.floor(spawnC[0]-R+Math.random()*2*R)));sz=Math.max(3,Math.min(SZ-4,Math.floor(spawnC[1]-R+Math.random()*2*R)));tries++;gy=colTop(sx,sz);
+ do{const R=tries<120?4:(tries<200?12:60);sx=Math.max(3,Math.min(SX-4,Math.floor(spawnC[0]-R+Math.random()*2*R)));sz=Math.max(3,Math.min(SZ-4,Math.floor(spawnC[1]-R+Math.random()*2*R)));tries++;gy=colTop(sx,sz);
   var ok=gy>SEA&&gy<SY-4&&world[idx(sx,gy,sz)]!==5&&get(sx,gy+1,sz)===0&&get(sx,gy+2,sz)===0&&get(sx,gy+3,sz)===0&&get(sx+1,gy+1,sz)===0&&get(sx-1,gy+1,sz)===0&&get(sx,gy+1,sz+1)===0&&get(sx,gy+1,sz-1)===0}while(tries<500&&!ok);
  if(!ok){gy=Math.max(colTop(sx,sz),SEA+1)}
  return[sx+.5,gy+1,sz+.5]}
@@ -2805,7 +2805,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=222;
+const VER=224;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
