@@ -1590,7 +1590,7 @@ function mobModel(kind){
 }
 function topAt(x,z){for(let y=SY-1;y>=0;y--){const t=world[idx(x,y,z)];if(t!==0){return{y,t}}}return null}
 function spawnMob(kind,ax,ay,az){
- const kd=KD[kind];if(!kd)return;if(ax===undefined){if(mobs.length>=10)return;if(kind==="dragon"&&mobs.filter(m=>m.kind==="dragon").length>=1)return;}let x,z,y;let home=null;const vv=wonders.find(w=>w[0]==='Aldea');if(kind==='villager'&&vv)home=[vv[1],vv[2]];
+ const kd=KD[kind];if(!kd)return;let x,z,y;let home=null;const vv=wonders.find(w=>w[0]==='Aldea');if(kind==='villager'&&vv)home=[vv[1],vv[2]];
  if(ax!==undefined){x=ax;z=az;y=ay}else{
   const pl=livePlayers(),an=pl[Math.floor(Math.random()*pl.length)];
   if(kind==='villager'){if(!vv)return;const a=Math.random()*6.283,r=2+Math.random()*5;x=Math.floor(vv[1]+Math.cos(a)*r);z=Math.floor(vv[2]+Math.sin(a)*r)}
@@ -2648,7 +2648,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=181;
+const VER=182;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
