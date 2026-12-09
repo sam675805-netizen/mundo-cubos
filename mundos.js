@@ -372,17 +372,17 @@ M.mobs={
   suelo:[B.ARENA,B.TERRACOTA,B.SBRICK],
   pasivos:[{k:'cow',n:'Camello',t:0xd9b273},{k:'sheep',n:'Oveja del desierto',t:0xe6dcc2}],
   hostiles:[{k:'zombie',n:'Momia',t:0xc9a878}],
-  aldeano:{n:'Aldeano del desierto',t:0xe0b070}},
+  aldeano:{k:'villager',n:'Aldeano del desierto',t:0xe0b070}},
  nieve:{
   suelo:[B.NIEVE,B.TIERRA,B.HIELO],
   pasivos:[{k:'sheep',n:'Oso polar',t:0xf4f8ff},{k:'pig',n:'Zorro ártico',t:0xe2ecf6}],
   hostiles:[{k:'zombie',n:'Zombi helado',t:0xa9d9f2}],
-  aldeano:{n:'Aldeano del norte',t:0xc8dcf0}},
+  aldeano:{k:'villager',n:'Aldeano del norte',t:0xc8dcf0}},
  flotantes:{
   suelo:[B.PASTO,B.TIERRA],
   pasivos:[{k:'sheep',n:'Oveja de las nubes',t:0xf2f8ff},{k:'unicorn',n:'Unicornio celeste',t:0xdce8ff}],
   hostiles:[{k:'spider',n:'Araña del cielo',t:0x93a6c8},{k:'dragon',n:'Dragón de las islas',t:0x2e8a3e}],
-  aldeano:{n:'Aldeano del cielo',t:0xd8e4f4}}
+  aldeano:{k:'villager',n:'Aldeano del cielo',t:0xd8e4f4}}
 };
 
 function teñir(m,hex){
