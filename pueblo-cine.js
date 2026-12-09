@@ -53,7 +53,8 @@ function tick(){
   if(!construido){construido=construir();if(construido)setTimeout(hacerFila,1200);return}
   if(performance.now()-ultimoSpawn>3000){ultimoSpawn=performance.now();hacerFila()}
   for(var i=0;i<fila.length;i++){var m=fila[i];if(!m.__fila)continue;
-   if(Math.abs(m.x-m.__fila[0])>0.4||Math.abs(m.z-m.__fila[2])>0.4){m.x=m.__fila[0];m.z=m.__fila[2];m.vy=0}
+   m.x=m.__fila[0];m.z=m.__fila[2];m.y=m.__fila[1];m.vy=0;m.yaw=Math.PI;m.ground=1;
+   if(m.g){m.g.position.set(m.x,m.y,m.z);m.g.rotation.y=Math.PI;m.g.visible=true}
   }
   var me=W.me;
   if(!boleto()&&Math.hypot(me.x-TAQ.cx,me.z-TAQ.cz)<3.2){darBoleto();tip('Taquilla: aqu\u00ed tienes tu boleto del cine. Ya puedes entrar a la sala.');}
