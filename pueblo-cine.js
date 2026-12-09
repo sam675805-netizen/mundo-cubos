@@ -18,7 +18,10 @@ function chip(id,txt,bg,fg){
  c.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:'+(id==='cineBoleto'?'96px':'136px')+';z-index:41;padding:6px 12px;border-radius:8px;background:'+bg+';color:'+fg+';font:800 13px system-ui;border:2px solid #7a4a12';
  document.body.appendChild(c);
 }
-function chips(){chip('cineBoleto','\uD83C\uDF9F Boleto del cine','#f2c14e','#241a00');chip('cinePalomitas','\uD83C\uDF7F Palomitas','#fff3c4','#3a2a00')}
+function enMenu(){try{var nm=document.getElementById('nm');return !!(nm&&nm.style.display!=='none')}catch(e){return false}}
+function chips(){
+ if(enMenu()){var a=document.getElementById('cineBoleto'),b=document.getElementById('cinePalomitas');if(a&&a.parentNode)a.parentNode.removeChild(a);if(b&&b.parentNode)b.parentNode.removeChild(b);return}
+ chip('cineBoleto','\uD83C\uDF9F Boleto del cine','#f2c14e','#241a00');chip('cinePalomitas','\uD83C\uDF7F Palomitas','#fff3c4','#3a2a00')}
 var construido=false;
 function construir(){
  var W=w();if(!W||!W.setBlock)return false;
@@ -71,8 +74,6 @@ function pelicula(){
     g2.fillStyle='#f2c14e';g2.beginPath();g2.arc(400,50,20,0,6.3);g2.fill();}
    else {var c=['#c0392b','#27ae60','#2980b9','#8e44ad'][Math.floor(t)%4];g2.fillStyle=c;g2.fillRect(0,0,512,160);
     g2.fillStyle='#fff';g2.font='bold 40px system-ui';g2.textAlign='center';g2.fillText('Escena '+((Math.floor(t)%4)+1),256,95);}
-   g2.fillStyle='#000000aa';g2.fillRect(0,146,512,14);
-   g2.fillStyle='#fff';g2.font='bold 11px system-ui';g2.textAlign='left';g2.fillText('segundo '+Math.floor(t)+' · escena '+seg,8,157);
    peliTex.needsUpdate=true;
   };
   window.__peliDibujar();
