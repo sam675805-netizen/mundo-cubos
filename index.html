@@ -1375,7 +1375,8 @@ function spawnMob(kind,ax,ay,az){
 function spawnEgg(kind,x,y,z){if(amHost()){spawnMob(kind,x,y,z)}else pub(PFX+'/mk',JSON.stringify({k:kind,x,y,z}),false);sPlace(11,1);showTip('Huevo: '+kind)}
 function killMob(m,i){burst(Math.floor(m.x),Math.floor(m.y),Math.floor(m.z),KD[m.kind].hostile?2:9,14);if(!KD[m.kind].hostile)tone(320,.2,.3,.5);else tone(120,.25,.3,.4);scene.remove(m.g);mobs.splice(i,1)}
 function applyHit(m,d,sx,sz){m.hp-=d;m.flash=.3;const dx=m.x-sx,dz=m.z-sz,l=Math.hypot(dx,dz)||1;m.kx=dx/l*7;m.kz=dz/l*7;m.vy=4;if(m.hp<=0)killMob(m,mobs.indexOf(m))}
-function onPlayerHit(buf){let d;try{d=JSON.parse(buf.toString())}catch(e){return}if(me.dead)return;const dm=Math.min(6,Math.max(1,+d.d||2));hurt(dm);const dx=me.x-d.x,dz=me.z-d.z,l=Math.hypot(dx,dz)||1;me.x+=dx/l*.5;me.z+=dz/l*.5;if(collides(me.x,me.y,me.z)){me.x-=dx/l*.5;me.z-=dz/l*.5}me.vy=Math.max(me.vy,3.5);showTip(cleanName(d.f)+' te golpeó')}
+function onPlayerHit(buf){let d;try{d=JSON.parse(buf.toString())}catch(e){return}if(me.dead)return;
+ if(typeof losClear==='function'&&!losClear(d.x,me.y+1,d.z,me.x,me.y+1,me.z))return;const dm=Math.min(6,Math.max(1,+d.d||2));hurt(dm);const dx=me.x-d.x,dz=me.z-d.z,l=Math.hypot(dx,dz)||1;me.x+=dx/l*.5;me.z+=dz/l*.5;if(collides(me.x,me.y,me.z)){me.x-=dx/l*.5;me.z-=dz/l*.5}me.vy=Math.max(me.vy,3.5);showTip(cleanName(d.f)+' te golpeó')}
 function hitMob(m){let d=3;const ct=curTool();if(ct==='axe'||ct==='pick'){d=5;useTool(1)}
  if(m.peer){const pd=ct?4:2;swing=1;me.k++;tone(220,.1,.25,.6);pub(PFX+'/ph/'+m.id,JSON.stringify({d:pd,x:me.x,z:me.z,f:me.name}),false);return}
  swing=1;me.k++;if(!(KD[m.kind]&&KD[m.kind].hostile))tone(520,.12,.25,.6);else tone(180,.12,.25,.6);
@@ -1400,7 +1401,7 @@ function mobsTick(dt,k){const h=amHost();
  else updateGhosts(dt,k)}
 function mobTarget(){
  const dir=new THREE.Vector3();aimDir(dir);const o=camera.position;let best=null,bt=1e9;
- const tgs=mobs.concat([...ghosts.values()]);{const now=performance.now();for(const [pid,p] of peers)if(now-p.seen<6000)tgs.push({peer:true,id:pid,kind:'player',x:p.x,y:p.y,z:p.z,half:.35,h:1.8})}
+ const tgs=mobs.concat([...ghosts.values()]);{const now=performance.now();for(const [pid,p] of peers)if(now-p.seen<6000)tgs.push({peer:true,id:pid,kind:'player',x:p.x,y:p.y,z:p.z,half:.55,h:1.9})}
  for(const m of tgs){const cx=m.x-o.x,cy=m.y+m.h/2-o.y,cz=m.z-o.z;const t=cx*dir.x+cy*dir.y+cz*dir.z;if(t<0||t>3.8)continue;
   const px=cx-dir.x*t,py=cy-dir.y*t,pz=cz-dir.z*t;if(Math.hypot(px,py,pz)<m.half+(aim?0.55:0.3)&&t<bt){bt=t;best=m}}
  if(best&&raycast(Math.max(0.2,bt-0.3)))return null;return best;
@@ -2233,7 +2234,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=131;
+const VER=137;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2320,7 +2321,7 @@ if(document.readyState!=='loading')liftUI();else document.addEventListener('DOMC
 // ================= Boton de grabar en pantalla (v128) =================
 function recButtonUI(){
  const b=document.createElement('button');b.id='recBtn';b.title='Grabar video';
- b.style.cssText='position:fixed;right:10px;bottom:150px;z-index:45;width:48px;height:48px;border-radius:50%;border:3px solid #373737;background:rgba(18,18,18,.72);display:flex;align-items:center;justify-content:center;padding:0;touch-action:manipulation';
+ b.style.cssText='position:fixed;right:70px;top:48px;z-index:45;width:44px;height:44px;border-radius:50%;border:3px solid #373737;background:rgba(18,18,18,.72);display:flex;align-items:center;justify-content:center;padding:0;touch-action:manipulation';
  const dot=document.createElement('span');dot.id='recDot';
  dot.style.cssText='width:20px;height:20px;border-radius:50%;background:#e33;display:block';
  b.appendChild(dot);
