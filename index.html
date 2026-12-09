@@ -50,6 +50,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 </style>
 </head>
 <body><script src="thumbs.js?v=101"></script>
+<script src="mundos.js?v=1"></script>
 <canvas id="gl"></canvas>
 <div id="zone"></div>
 <div id="cross"></div>
@@ -200,6 +201,7 @@ const EMIT={13:14,26:9,27:13,28:14,29:15};
 // ================= Mundo =================
 const SX=320,SZ=320,SY=48,CH=16,SEA=10;
 const WORLDS={principal:'Mundo principal',plano:'Mundo plano (construir)',islas:'Mundo de islas (aventura)'};
+if(window.MUNDOS)Object.assign(WORLDS,MUNDOS.nombres);
 let WORLD='principal';try{const q=new URLSearchParams(location.search).get('w');WORLD=q||localStorage.getItem('mc_world')||'principal'}catch(e){}
 if(!WORLDS[WORLD])WORLD='principal';
 const world=new Uint8Array(SX*SY*SZ);
@@ -218,6 +220,7 @@ function vnoise(x,z){const xi=Math.floor(x),zi=Math.floor(z),xf=sm(x-xi),zf=sm(z
  const a=hash(xi,zi),b=hash(xi+1,zi),c=hash(xi,zi+1),d=hash(xi+1,zi+1);return a+(b-a)*xf+(c-a)*zf+(a-b-c+d)*xf*zf}
 const heightMap=new Int16Array(SX*SZ);
 function genWorld(){
+ if(window.MUNDOS&&MUNDOS.generar(WORLD,{world:world,heightMap:heightMap,idx:idx,SX:SX,SY:SY,SZ:SZ,SEA:SEA,Sb:Sb}))return;
  for(let z=0;z<SZ;z++)for(let x=0;x<SX;x++){
   const n1=vnoise(x/34+9,z/34+4),n2=vnoise(x/15,z/15),n3=vnoise(x/6,z/6),n4=vnoise(x/3,z/3);
   let h=5+n1*15+n2*9*(0.4+n1)+n3*3+n4;
@@ -371,7 +374,8 @@ function well(cx,cz,hb){
 }
 function pathTo(x,z,cx,cz){let n=0;const step=(a,b)=>{if(a<2||b<2||a>=SX-2||b>=SZ-2)return;const h=heightMap[b*SX+a];const c=world[idx(a,h,b)];if(c===1||c===2||c===6)world[idx(a,h,b)]=12;n++;if(n%6===0&&inb(a,h+1,b)&&world[idx(a,h+1,b)]===0)world[idx(a,h+1,b)]=13};
  while(x!==cx){step(x,z);x+=x<cx?1:-1}while(z!==cz){step(x,z);z+=z<cz?1:-1}}
-const wonders=[];let spawnC=_sp||[48,48];
+const wonders=[];let spawnC=_sp||(window.MUNDOS&&MUNDOS.spawn[WORLD])||[48,48];
+if(window.MUNDOS&&MUNDOS.aplicar)MUNDOS.aplicar(wonders,structChests);
 
 function castle(x0,z0,hb){
  flat(x0,z0,33,33,hb,2);
@@ -465,6 +469,7 @@ function wColossus(x0,z0,hb){
  Sb(x0+1,hb+1,z0+1,13);Sb(x0+13,hb+1,z0+13,13);Sb(x0+1,hb+1,z0+13,13);Sb(x0+13,hb+1,z0+1,13);
 }
 function genStructures(){
+ if(window.MUNDOS&&MUNDOS.yaGeneradoEn(WORLD))return;
  if(WORLD==='plano'){spawnC=[80,80];return}
  const rng=mulberry(31337);const placed=[];
  const free=(x,z,r)=>placed.every(p=>Math.hypot(p[0]-x,p[1]-z)>p[2]+r);
@@ -634,6 +639,7 @@ const stars=new THREE.Points(starGeo,starMat);scene.add(stars);
 const clouds=[];const cloudMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.88,fog:false,depthWrite:false});
 {const r=mulberry(99);for(let i=0;i<16;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(14+r()*22,2.2,9+r()*12),cloudMat);m.position.set(r()*220-60,SY+10+r()*6,r()*220-60);scene.add(m);clouds.push(m)}}
 const night=new THREE.Color(0x0b1233),dayC=new THREE.Color(0x79b8ff),dusk=new THREE.Color(0xf08a4b);
+if(window.MUNDOS&&MUNDOS.cielo[WORLD]){dayC.set(MUNDOS.cielo[WORLD]);if(MUNDOS.noche[WORLD])night.set(MUNDOS.noche[WORLD])}
 let light=1;
 function updateSky(dt){
  const ph=((Date.now()/1000)%DAY)/DAY*Math.PI*2;
@@ -2429,7 +2435,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=157;
+const VER=158;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
