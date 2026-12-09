@@ -712,6 +712,18 @@ function waterSettle(dt){
   setWaterAt(x,y-1,z);
   if(++n>=10)break;
  }
+ let px=Math.floor(me.x),pz=Math.floor(me.z);
+ settleA=(settleA||0)+0.9;
+ for(let i=0;i<20&&n<12;i++){
+  const a=settleA+i*0.9,r=2+((i*5)%11);
+  const x=px+Math.round(Math.cos(a)*r),z=pz+Math.round(Math.sin(a)*r);
+  if(x<1||z<1||x>=SX-1||z>=SZ-1)continue;
+  for(let y=SY-3;y>1;y--){
+   if(get(x,y,z)!==WATER)continue;
+   if(get(x,y-1,z)===0){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);setWaterAt(x,y-1,z);n++}
+   break
+  }
+ }
 }
 // inundación real: el host coloca agua que fluye (compartida por MQTT) y se retira al secar
 let floodF=0,floodOn=false,floodT=0;const floodCells=new Set();
@@ -2298,7 +2310,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=146;
+const VER=148;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2435,7 +2447,96 @@ function pantallaLimpiaInit(){
  }catch(e){}},600);
 }
 if(document.readyState!=='loading')pantallaLimpiaInit();else document.addEventListener('DOMContentLoaded',pantallaLimpiaInit);
-window.__w={get chunksDbg(){return {built:builtN,dropped:dropN,live:chunks.filter(c=>c.mo||c.mw).length,total:chunks.length,queued:dirty.size}},strikeBolt:(t,fx,fz)=>{strikeBolt(fx,fz);if(t)boltT=t},get wxDbg(){return {flash:+flash.toFixed(2),thT:+thT.toFixed(1),thPend:+thPend.toFixed(2),light:+light.toFixed(2),sky:skyCol.getHexString(),rg:rainG?+rainG.gain.value.toFixed(3):-1,type:wxType(),w:+wxW.toFixed(2),st:+wxStorm.toFixed(2)}},setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,removeTestBuilds,settleWater,cleanStrayWater,cycleCam,setCamView,recStart,recStop,get recState(){return {on:!!recM,bytes:recLastBytes,t:recM?+((performance.now()-recT0)/1000).toFixed(1):0}},get camView(){return camView},limpiarDerrame,limpiezaPermitida,LIFTS,liftGo,liftHere,enZonaPruebas,ZONA_PRUEBAS,aguaProtegida,ZONAS_AGUA_SEGURA,SW,drainTick,bots,spawnBots,get NOBREAK(){return NOBREAK},setNoBreak,puedeRomper,puedePoner,setPerm,PERM,get testLog(){return TESTLOG},structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
+// ===== Reparación de casas macizas de mundos viejos (v148) =====
+// Solo agrega: abre puerta, vacía interior, pone piso, techo y muebles.
+// Nunca toca bloques que no encajen en el patrón exacto de casa vieja.
+function casaViejaBB(x,z){
+ const t0=topAt(x,z);if(!t0)return null;
+ const y=t0.y,mat=get(x,y,z);
+ if(!(mat===4||mat===11||mat===21))return null;
+ if(typeof inBuilt==='function'&&inBuilt(x,y,z))return null;
+ const cells=[[x,z]],seen={};seen[x+','+z]=1;
+ for(let i=0;i<cells.length&&cells.length<260;i++){
+  const cx=cells[i][0],cz=cells[i][1];
+  for(const dd of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const nx=cx+dd[0],nz=cz+dd[1],k=nx+','+nz;
+   if(seen[k])continue;if(nx<2||nz<2||nx>=SX-2||nz>=SZ-2)continue;
+   const tt=topAt(nx,nz);if(!tt||tt.y!==y)continue;
+   if(get(nx,y,nz)!==mat)continue;
+   seen[k]=1;cells.push([nx,nz])}}
+ if(cells.length<20||cells.length>240)return null;
+ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+ for(const c of cells){if(c[0]<x0)x0=c[0];if(c[0]>x1)x1=c[0];if(c[1]<z0)z0=c[1];if(c[1]>z1)z1=c[1]}
+ const w=x1-x0+1,d=z1-z0+1;
+ if(w<5||d<5||w>9||d>9)return null;
+ if(cells.length<Math.floor(w*d*0.85))return null;
+ let glass=0,door=0;
+ for(let cx=x0;cx<=x1;cx++)for(let cz=z0;cz<=z1;cz++){
+  const ring=(cx===x0||cx===x1||cz===z0||cz===z1);
+  if(!ring)continue;
+  const g=get(cx,y,cz);if(g===8||g===22)glass++;
+  const g2=get(cx,y+1,cz);if(g2===30||g2===31)door++}
+ if(glass<1||door>0)return null;
+ return {x0:x0,x1:x1,z0:z0,z1:z1,y:y,w:w,d:d,mat:mat};
+}
+function repararCasa(bb,cx,cz){
+ const x0=bb.x0,x1=bb.x1,z0=bb.z0,z1=bb.z1,y=bb.y;
+ for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)setBlock(x,y,z,11);
+ for(let h=1;h<=3;h++)for(let x=x0+1;x<x1;x++)for(let z=z0+1;z<z1;z++)setBlock(x,y+h,z,0);
+ for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)setBlock(x,y+4,z,11);
+ // puerta en la cara que mira al centro de la aldea
+ const dxc=cx-(x0+x1)/2,dzc=cz-(z0+z1)/2;
+ let dx,dz;
+ if(Math.abs(dxc)>Math.abs(dzc)){dx=dxc>0?x1:x0;dz=Math.floor((z0+z1)/2)}
+ else{dx=Math.floor((x0+x1)/2);dz=dzc>0?z1:z0}
+ setBlock(dx,y+1,dz,30);setBlock(dx,y+2,dz,30);
+ // ventanas de cristal en las otras caras
+ for(const c of [[Math.floor((x0+x1)/2),y+2,z0],[Math.floor((x0+x1)/2),y+2,z1],[x0,y+2,Math.floor((z0+z1)/2)],[x1,y+2,Math.floor((z0+z1)/2)]]){
+  if(c[0]===dx&&c[2]===dz)continue;if(get(c[0],c[1],c[2])!==0)setBlock(c[0],c[1],c[2],8)}
+ // muebles: cama, mesa, cofre, mesa de trabajo, horno, antorcha
+ setBlock(x0+1,y+1,z0+1,9);setBlock(x0+2,y+1,z0+1,9);
+ setBlock(x0+1,y+1,z1-1,11);setBlock(x0+1,y+2,z1-1,27);
+ const cxp=x1-1,czp=z0+1;
+ if(get(cxp,y+1,czp)===0){setBlock(cxp,y+1,czp,15);structChests.push([cxp,y+1,czp,[9,11,12,13,8,0,0,0,0]])}
+ if(get(x1-1,y+1,z1-1)===0)setBlock(x1-1,y+1,z1-1,25);
+ if(get(x0+1,y+1,z0+2)===0)setBlock(x0+1,y+1,z0+2,26);
+ return true;
+}
+function repararCasas(maxCasas){
+ if(!amHost())return 0;
+ const vv=wonders.find(w=>w[0]==='Aldea');
+ const cx=vv?vv[1]:Math.floor(me.x),cz=vv?vv[2]:Math.floor(me.z);
+ let n=0;const hechas={};
+ for(let r=4;r<=44&&n<(maxCasas||8);r++){
+  for(let a=0;a<28&&n<(maxCasas||8);a++){
+   const x=Math.round(cx+Math.cos(a/28*6.283)*r),z=Math.round(cz+Math.sin(a/28*6.283)*r);
+   if(x<3||z<3||x>=SX-3||z>=SZ-3)continue;
+   const k=Math.floor(x/4)+','+Math.floor(z/4);if(hechas[k])continue;
+   const bb=casaViejaBB(x,z);
+   if(!bb){hechas[k]=1;continue}
+   const key='rep'+bb.x0+','+bb.z0;
+   if(hechas[key])continue;
+   hechas[key]=1;hechas[k]=1;
+   try{repararCasa(bb,cx,cz);n++}catch(e){}
+  }
+ }
+ return n;
+}
+function repararCasasUnaVez(){
+ try{
+  if(!amHost())return;
+  const key='mcRep_'+WORLD;
+  if(localStorage.getItem(key))return;
+  setTimeout(()=>{
+   try{
+    const n=repararCasas(8);
+    if(n>0){showTip('Se arreglaron '+n+' casas del mundo');chatAdd('Mundo','Se arreglaron '+n+' casas: puerta, interior y muebles.',false)}
+    localStorage.setItem(key,'1');
+   }catch(e){}
+  },4000);
+ }catch(e){}
+}
+window.__w={repararCasas:repararCasas,casaViejaBB:casaViejaBB,get chunksDbg(){return {built:builtN,dropped:dropN,live:chunks.filter(c=>c.mo||c.mw).length,total:chunks.length,queued:dirty.size}},strikeBolt:(t,fx,fz)=>{strikeBolt(fx,fz);if(t)boltT=t},get wxDbg(){return {flash:+flash.toFixed(2),thT:+thT.toFixed(1),thPend:+thPend.toFixed(2),light:+light.toFixed(2),sky:skyCol.getHexString(),rg:rainG?+rainG.gain.value.toFixed(3):-1,type:wxType(),w:+wxW.toFixed(2),st:+wxStorm.toFixed(2)}},setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,removeTestBuilds,settleWater,cleanStrayWater,cycleCam,setCamView,recStart,recStop,get recState(){return {on:!!recM,bytes:recLastBytes,t:recM?+((performance.now()-recT0)/1000).toFixed(1):0}},get camView(){return camView},limpiarDerrame,limpiezaPermitida,LIFTS,liftGo,liftHere,enZonaPruebas,ZONA_PRUEBAS,aguaProtegida,ZONAS_AGUA_SEGURA,SW,drainTick,bots,spawnBots,get NOBREAK(){return NOBREAK},setNoBreak,puedeRomper,puedePoner,setPerm,PERM,get testLog(){return TESTLOG},structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
 </script>
 </body>
