@@ -303,7 +303,10 @@ function house(x0,z0,w,d,hb,cx,cz){
  for(const [sx,sz] of [[mx-1,z0],[mx+1,z0],[mx-1,z0+d-1],[mx+1,z0+d-1],[x0,mz-1],[x0,mz+1],[x0+w-1,mz-1],[x0+w-1,mz+1]]){if(inb(sx,hb+2,sz)&&world[idx(sx,hb+2,sz)]===11)Sb(sx,hb+2,sz,25)}
  for(let y=hb+4;y<=hb+8;y++)Sb(x0+1,y,z0+1,12);Sb(x0+1,hb+9,z0+1,12);
  Sb(x0+1,hb+1,z0+d-2,9);Sb(x0+2,hb+1,z0+d-2,9);Sb(x0+w-3,hb+1,z0+d-2,11);Sb(x0+w-3,hb+2,z0+d-2,27);
- {const ex=doorx+(doorx===x0?-2:doorx===x0+w-1?2:0),ez=doorz+(doorz===z0?-2:doorz===z0+d-1?2:0);if(inb(ex,hb+1,ez)&&world[idx(ex,hb+1,ez)]===0){Sb(ex,hb+1,ez,25);Sb(ex,hb+2,ez,28)}}
+ {const onZ=(doorz===z0||doorz===z0+d-1);let ex,ez;
+  if(onZ){ez=doorz+(doorz===z0?-2:2);ex=doorx+((doorx+2<=x0+w-1)?2:-2)}
+  else{ex=doorx+(doorx===x0?-2:2);ez=doorz+((doorz+2<=z0+d-1)?2:-2)}
+  if(inb(ex,hb+1,ez)&&world[idx(ex,hb+1,ez)]===0){Sb(ex,hb+1,ez,25);Sb(ex,hb+2,ez,28)}}
  furnishRoom(x0+1,z0+1,x0+w-2,z0+d-2,hb,hb+4,doorx,doorz);
  return [px,pz];
 }
