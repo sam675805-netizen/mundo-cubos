@@ -2112,7 +2112,7 @@ function repararCasaMaciza(x0,z0,w,d,hb){
 }
 // --- bots: frases con contexto, aviso de monstruos y preguntas ---
 const BOTPREG=["¿Qué estás construyendo?","¿Vamos por piedra?","¿Ya viste el faro?","¿Qué hacemos ahora?","¿Tienes tablones?"];
-const BOTNOMB={zombie:"un zombi",spider:"una araña",dragon:"un dragón"};const BOTPLUR={zombie:"zombis",spider:"arañas",dragon:"dragones"};const BOTKIND={};
+const BOTNOMB={zombie:"un zombi",spider:"una araña",dragon:"un dragón"};const BOTPLUR={zombie:"zombis",spider:"arañas",dragon:"dragones"};const BOTREP={zombie:"Otro zombi",spider:"Otra araña",dragon:"Otro dragón"};const BOTKIND={};
 function botHablar(p){
  const now=performance.now();
  if(!p.nextTalk)p.nextTalk=now+2000+Math.random()*18000;
@@ -2157,10 +2157,11 @@ function botAviso(p){
  const cerca=[];
  for(const m of mobs){const kd=KD[m.kind];if(!kd||!kd.hostile)continue;const d=Math.hypot(m.x-p.x,m.z-p.z);if(d<8)cerca.push({m:m,d:d});}
  for(const id in avisos){if(!cerca.some(c=>c.m.id===id))delete avisos[id];}
- if(!cerca.length){for(const kk in BOTKIND)delete BOTKIND[kk];} if(cerca.length){const nuevo=cerca.find(c=>!avisos[c.m.id]);
-  if(nuevo){if(now<botQuiet||now<BOTSPEAK_UNTIL)return;avisos[nuevo.m.id]=1;
-   if(now>botQuiet){const nom=BOTNOMB[nuevo.m.kind]||"algo";const d=Math.round(nuevo.d);
-    const pl=BOTPLUR[nuevo.m.kind]||"más";const ig=cerca.filter(c=>c.m.kind===nuevo.m.kind).length;const ya=BOTKIND[nuevo.m.kind];BOTKIND[nuevo.m.kind]=1;botSay(p,ig>1?("Cuidado, "+ig+" "+pl+" cerca."):(ya?("Otra "+nom+" a "+d+" bloques."):("Hay "+nom+" a "+d+" bloques.")));}
+ if(!cerca.length){for(const kk in BOTKIND)delete BOTKIND[kk];} cerca.sort((a,b)=>a.d-b.d); if(cerca.length){const nuevo=cerca.find(c=>!avisos[c.m.id]);
+  if(nuevo){if(!p.mobD)p.mobD={};const prevD=p.mobD[nuevo.m.id];p.mobD[nuevo.m.id]=nuevo.d;
+   const acerca=(prevD===undefined)||(nuevo.d<prevD-0.15); if(!acerca)return;
+   avisos[nuevo.m.id]=1; if(now<botQuiet||now<BOTSPEAK_UNTIL)return; if(now-(p.avisoT||0)<25000)return;
+   {const k=nuevo.m.kind;const nom=BOTNOMB[k]||"algo";const rep=BOTREP[k]||"Otro algo";const pl=BOTPLUR[k]||"más";const d=Math.round(nuevo.d);const bl=(d===1?"1 bloque":d+" bloques");const ig=cerca.filter(c=>c.m.kind===k).length;const ya=BOTKIND[k];BOTKIND[k]=1;p.avisoT=now;botSay(p,ig>1?("Cuidado, "+ig+" "+pl+" cerca."):(ya?(rep+" a "+bl+"."):("Hay "+nom+" a "+bl+".")));}
    return;}}
  if(p.preg){if(now-p.preg.t>25000){p.preg=null;p.pregT=now;p.pregEspera=now+45000;}return;}
  if(now<(p.pregEspera||0))return;
@@ -2545,7 +2546,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=178;
+const VER=179;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
