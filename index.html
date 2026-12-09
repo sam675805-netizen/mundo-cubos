@@ -929,7 +929,7 @@ function connect(){
  if(typeof mqtt==='undefined'){netStatus('sin red (solo local)',false);return}
  client=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mc2_'+me.id,reconnectPeriod:2000,connectTimeout:8000,clean:true,
   will:{topic:PFX+'/p/'+me.id,payload:'',qos:0,retain:false}});
- client.on('connect',()=>{connected=true;connT=performance.now();netStatus('en línea',true);client.subscribe([PFX+'/b/#',PFX+'/c/#',PFX+'/s/#',PFX+'/m',PFX+'/mh',PFX+'/mk',PFX+'/d',PFX+'/p/+',PFX+'/rtc/'+me.id,PFX+'/ph/'+me.id,PFX+'/ch'],{qos:0})});
+ client.on('connect',()=>{connected=true;connT=performance.now();netStatus('en línea',true);setTimeout(()=>{try{purgeGhosts()}catch(e){}},9000);client.subscribe([PFX+'/b/#',PFX+'/c/#',PFX+'/s/#',PFX+'/m',PFX+'/mh',PFX+'/mk',PFX+'/d',PFX+'/p/+',PFX+'/rtc/'+me.id,PFX+'/ph/'+me.id,PFX+'/ch'],{qos:0})});
  client.on('reconnect',()=>{connected=false;netStatus('reconectando…',false)});
  client.on('offline',()=>{connected=false;netStatus('sin conexión',false)});
  client.on('error',()=>{netStatus('error de red',false)});
@@ -1459,7 +1459,14 @@ const builtKeys=new Set();let pendingBuild=null;
 function groundY(x,z){let y=SY-1;while(y>0){const t=world[idx(x,y,z)];if(t!==0&&t!==WATER&&!(TYPES[t]&&!TYPES[t].opaque))break;y--}return y}
 const builtList=[];
 const NATURAL=new Set([0,1,2,3,4,5,6,10,14]);
-function structBlocked(x0,z0,w,d){for(let x=x0-1;x<=x0+w;x++)for(let z=z0-1;z<=z0+d+3;z++)for(let y=1;y<SY;y++){if(!inb(x,y,z))continue;const t=world[idx(x,y,z)];if(!NATURAL.has(t))return true}return false}
+function structBlocked(x0,z0,w,d){for(let x=x0;x<x0+w;x++)for(let z=z0;z<z0+d;z++)for(let y=1;y<SY;y++){const t=get(x,y,z);if(t&&!NATURAL.has(t))return true}return false}
+function purgeGhosts(){
+ for(const e of [...builtList]){
+  let n=0;
+  for(let x=e.x0;x<e.x0+e.w&&n<4;x++)for(let z=e.z0;z<e.z0+e.d&&n<4;z++)for(let y=e.hb;y<Math.min(SY,e.hb+6)&&n<4;y++){const t=get(x,y,z);if(t&&!NATURAL.has(t))n++}
+  if(n===0){const i=builtList.indexOf(e);if(i>=0)builtList.splice(i,1);builtKeys.delete(e.key);pub(PFX+'/s/'+e.cx0+'/'+e.cz0,'DEL',true)}
+ }
+}
 function removeStruct(e,remote){
  const bx0=e.x0-2,bx1=e.x0+e.w+1,bz0=e.z0-2,bz1=e.z0+e.d+3;
  for(let x=bx0;x<=bx1;x++)for(let z=bz0;z<=bz1;z++)for(let y=e.hb;y<SY;y++){if(inb(x,y,z)&&world[idx(x,y,z)]!==0)setBlock(x,y,z,0)}
@@ -1475,7 +1482,11 @@ function buildStruct(name,cx,cz,remote,hbIn){
  const w=def[1],d=def[2];const cx0=cx,cz0=cz;cx=Math.max((w>>1)+3,Math.min(SX-(w>>1)-4,cx));cz=Math.max((d>>1)+3,Math.min(SZ-(d>>1)-4,cz));
  const key=name+'@'+cx0+','+cz0;if(builtKeys.has(key))return false;
  const x0=cx-(w>>1),z0=cz-(d>>1);
- if(!remote&&structBlocked(x0,z0,w,d)){showTip('Ahí ya hay una construcción. Elige otro lugar');return false}
+ if(!remote){
+  const ov=builtList.find(e=>!(x0+w<=e.x0||x0>=e.x0+e.w||z0+d<=e.z0||z0>=e.z0+e.d));
+  if(ov){showTip('Ahí está '+ov.name+'. Elige otro lugar');return false}
+  if(structBlocked(x0,z0,w,d)){showTip('Hay bloques puestos ahí. Quítalos o elige otro lugar');return false}
+ }
  builtKeys.add(key);
  const hb=(hbIn!==undefined&&!isNaN(hbIn))?hbIn:groundY(cx,cz)+1;const n0=structChests.length;
  builtList.push({name,key,cx0,cz0,x0,z0,w,d,hb});
