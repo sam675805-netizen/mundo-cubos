@@ -1392,7 +1392,7 @@ function mBigHouse(x0,z0,hb){const W=21,D=17,X1=x0+W-1,Z1=z0+D-1;flat(x0,z0,W,D+
  // losa entre pisos
  fillBox(x0,hb+5,z0,X1,hb+5,Z1,11);
  // muro divisor planta baja (x0+10) con puerta, y (z0+8) mitad derecha
- for(let y=1;y<=4;y++)for(let z=z0+1;z<=Z1-4;z++){if(z>=z0+7&&z<=z0+9&&y<=3)continue;Sb(x0+10,hb+y,z,11)}
+ for(let y=1;y<=4;y++)for(let z=z0+1;z<=Z1-1;z++){if(z>=z0+7&&z<=z0+9&&y<=3)continue;Sb(x0+8,hb+y,z,11)}
  for(let y=1;y<=4;y++)for(let x=x0+11;x<=X1-1;x++){if(x>=x0+14&&x<=x0+16&&y<=3)continue;Sb(x,hb+y,z0+8,11)}
  // escalera al segundo piso (sala izquierda)
  for(let i=0;i<=4;i++)fillBox(x0+2,hb+1,z0+2+i,x0+2,hb+1+i,z0+2+i,12);
@@ -1406,7 +1406,7 @@ function mBigHouse(x0,z0,hb){const W=21,D=17,X1=x0+W-1,Z1=z0+D-1;flat(x0,z0,W,D+
  fillBox(x0+4,hb+5,Z1+1,X1-4,hb+5,Z1+2,11);
  for(let x=x0+4;x<=X1-4;x++){Sb(x,hb+6,Z1+2,25)}
  Sb(dx,hb+6,Z1-1,30);Sb(dx,hb+7,Z1-1,30);
- for(let y=6;y<=9;y++)for(let z=z0+2;z<=Z1-2;z++){if(z>=z0+8&&z<=z0+9&&y<=8)continue;Sb(x0+10,hb+y,z,11)}
+ for(let y=6;y<=9;y++)for(let z=z0+2;z<=Z1-2;z++){if(z>=z0+8&&z<=z0+9&&y<=8)continue;Sb(x0+8,hb+y,z,11)}
  // techo a dos aguas
  for(let k=0;k<9;k++){const a=x0-1+k,b=X1+1-k,c=z0-1+k,e=Z1+1-k;if(a>b||c>e)break;fillBox(a,hb+10+k,c,b,hb+10+k,e,7)}
  // chimenea
