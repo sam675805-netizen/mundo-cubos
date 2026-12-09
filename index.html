@@ -1331,6 +1331,14 @@ function mobTarget(){
   const px=cx-dir.x*t,py=cy-dir.y*t,pz=cz-dir.z*t;if(Math.hypot(px,py,pz)<m.half+(aim?0.55:0.3)&&t<bt){bt=t;best=m}}
  if(best&&raycast(Math.max(0.2,bt-0.3)))return null;return best;
 }
+function mobUnstick(m){
+ for(let r=1;r<=3;r++)for(let a=0;a<12;a++){const ang=a*Math.PI/6;
+  for(const dy of [0,1,-1,2,-2]){const nx=m.x+Math.cos(ang)*r,nz=m.z+Math.sin(ang)*r,ny=m.y+dy;
+   if(ny<2)continue;
+   if(!collides(nx,ny,nz,m.half,m.h)){m.x=nx;m.y=ny;m.z=nz;m.vy=0;m.kx=0;m.kz=0;m.stuckT=0;m.avoidT=0;m.dirT=0;return true}
+  }}
+ return false
+}
 function updateMobs(dt,k){
  const nightT=k<0.35;
  mobSpawnT-=dt;if(mobSpawnT<=0){mobSpawnT=2;
@@ -1351,6 +1359,7 @@ function updateMobs(dt,k){
    for(const o of m.mats){o.m.color.copy(o.base).multiplyScalar(light);if(m.flash>0)o.m.color.lerp(new THREE.Color(0xff2020),0.6)}
    continue}
   if(m.kind==='zombie'&&k>0.6&&get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))!==WATER){m.hp-=dt*2.2;m.flash=.15;if(Math.random()<dt*8)burst(Math.floor(m.x),Math.floor(m.y+1),Math.floor(m.z),3,2);if(m.hp<=0){killMob(m,i);continue}}
+  if(collides(m.x,m.y,m.z,m.half,m.h))mobUnstick(m);
   let sp=0;
   if((m.kind==='zombie'||m.kind==='spider')&&dist<20&&(tp!==me||!me.dead)){m.yaw=Math.atan2(dx,dz);sp=KD[m.kind].sp;
    m.atk-=dt;if(tp===me&&dist<1.15&&Math.abs(me.y-m.y)<1.6&&m.atk<=0&&losClear(m.x,m.y+1,m.z,me.x,me.y+1,me.z)){m.atk=1.1;hurtM(3);me.vx+=0;const l=dist||1;me.x+=dx/l*0.6;me.z+=dz/l*0.6;if(collides(me.x,me.y,me.z)){me.x-=dx/l*0.6;me.z-=dz/l*0.6}me.vy=Math.max(me.vy,4)}}
@@ -1366,7 +1375,17 @@ function updateMobs(dt,k){
   let blk=0;
   let nx=m.x+vx*dt;if(collides(nx,m.y,m.z,m.half,m.h)){if(sp>0){if(m.kind==='spider')m.vy=Math.max(m.vy,5.5);else if(m.ground&&!(inW&&m.kind==='zombie'))m.vy=inW?4:8}nx=m.x;blk=1}m.x=nx;
   let nz=m.z+vz*dt;if(collides(m.x,m.y,nz,m.half,m.h)){if(sp>0){if(m.kind==='spider')m.vy=Math.max(m.vy,5.5);else if(m.ground&&!(inW&&m.kind==='zombie'))m.vy=inW?4:8}nz=m.z;blk=1}m.z=nz;
-  if(sp>0&&blk){m.stuckT=(m.stuckT||0)+dt;if(m.stuckT>0.7&&!(m.avoidT>0)){m.stuckT=0;m.avoidT=0.9+Math.random()*0.5;m.avoidDir=Math.random()<0.5?1:-1}}else m.stuckT=0;
+  if(sp>0&&blk){m.stuckT=(m.stuckT||0)+dt;if(m.stuckT>0.45&&!(m.avoidT>0)){m.stuckT=0;if(m.avoidDir===undefined)m.avoidDir=Math.random()<0.5?1:-1;m.avoidT=0.7+Math.random()*0.3}else if(!(m.avoidT>0))m.avoidDir=undefined}else{m.stuckT=0;if(!(m.avoidT>0))m.avoidDir=undefined}
+  if(m.px===undefined){m.px=m.x;m.pz=m.z;m.progT=0;m.noProg=0;m.escN=0}
+  m.progT+=dt;
+  if(m.progT>=0.5){const moved=Math.hypot(m.x-m.px,m.z-m.pz);m.progT=0;m.px=m.x;m.pz=m.z;
+   if(sp>0&&moved<0.12){m.noProg++;
+    if(m.noProg>=2){m.noProg=0;m.escN++;
+     if(m.escN<=2){m.avoidT=0;m.stuckT=0;if(m.escN===1||m.escDir===undefined)m.escDir=Math.random()<0.5?1:-1;m.yaw+=m.escDir*(m.escN===1?1.7:-3.4);if(m.ground&&!collides(m.x,m.y+1.2,m.z,m.half,m.h))m.vy=8}
+     else{mobUnstick(m);m.escN=0;m.escDir=undefined;m.px=m.x;m.pz=m.z}
+    }
+   }else if(moved>=0.35){m.noProg=0;m.escN=0;m.escDir=undefined}
+  }
   let ny=m.y+m.vy*dt;if(collides(m.x,ny,m.z,m.half,m.h)){if(m.vy<0){const sy=Math.floor(ny)+1;if(!collides(m.x,sy,m.z,m.half,m.h))m.y=sy;m.ground=true}m.vy=0}else{m.y=ny;m.ground=false}
   if(m.y<-5){scene.remove(m.g);mobs.splice(i,1);continue}
   if(WORLD!=='plano'){m.x=Math.max(1.6,Math.min(SX-1.6,m.x));m.z=Math.max(1.6,Math.min(SZ-1.6,m.z))}
@@ -2055,7 +2074,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=106;
+const VER=107;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
