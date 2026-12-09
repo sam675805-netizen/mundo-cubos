@@ -1607,7 +1607,26 @@ bmenu.innerHTML='<div style="background:#c6c6c6;border:4px solid #373737;padding
 document.body.appendChild(bmenu);
 const bml=bmenu.querySelector('#bmList');
 [['🗑 Quitar una construcción','__DEL__','Toca la construcción que quieres quitar'],['↔ Mover una construcción','__MOVE__','Toca la construcción que quieres mover']].forEach(o=>{const b=document.createElement('button');b.textContent=o[0];b.style.cssText='display:block;width:100%;margin:5px 0;padding:14px;font:800 16px sans-serif;border:3px solid #7a2a2a;border-radius:6px;background:#b05050;color:#fff;touch-action:manipulation';b.addEventListener('click',()=>{pendingBuild=o[1];bmenu.style.display='none';bBuild.style.background='#d14a2f';showTip(o[2])});bml.appendChild(b)});
-STRUCTS.forEach(d=>{const b=document.createElement('button');b.textContent=d[0]+'  ('+d[1]+'x'+d[2]+')';b.style.cssText='display:block;width:100%;margin:5px 0;padding:14px;font:800 16px sans-serif;border:3px solid #6b6b6b;border-radius:6px;background:#8b8b8b;color:#fff;text-align:left;touch-action:manipulation';
+function thumbFor(name){
+ const S={'Casa':[3,'tri','#c9a06a','#7c4a28'],'Torre':[9,'spire','#9a9a9a','#5c5c5c'],'Templo':[5,'flat','#e6e2d0','#b8b2a0'],'Castillo':[6,'crenel','#a8a8a8','#707070'],'Pozo':[2,'well','#9a9a9a','#7c4a28'],'Gran Pirámide':[8,'pyr','#e0d8b0','#c8c090'],'Faro de Alejandría':[10,'light','#f0f0f0','#d0a020'],'Gran Arco':[7,'arch','#d8d0b0','#c0b898'],'Coloso':[8,'statue','#c8b070','#a89050'],'Casa moderna':[4,'modern','#d2d2d2','#a8a8a8'],'Rascacielos':[11,'spire','#8ab0d0','#5a80a0'],'Plaza moderna':[1,'flat','#c8c8c8','#e0e0e0'],'Casa grande':[5,'tri','#c9a06a','#7c4a28']};
+ const p=S[name]||[3,'tri','#aaa','#777'];const h=p[0],kind=p[1],wc=p[2],rc=p[3];
+ const c=document.createElement('canvas');c.width=56;c.height=56;const g=c.getContext('2d');
+ g.fillStyle='#5d6b7a';g.fillRect(0,0,56,56);
+ const H=Math.min(42,10+h*2.9),top=50-H,bot=50,bx0=14,bx1=42;
+ const rect=(x0,y0,x1,y1,col)=>{g.fillStyle=col;g.fillRect(x0,y0,x1-x0,y1-y0)};
+ if(kind==='pyr'){g.fillStyle=wc;g.beginPath();g.moveTo(28,6);g.lineTo(50,bot);g.lineTo(6,bot);g.closePath();g.fill();g.fillStyle=rc;g.beginPath();g.moveTo(28,6);g.lineTo(50,bot);g.lineTo(28,bot);g.closePath();g.fill()}
+ else if(kind==='tri'){rect(bx0,top+10,bx1,bot,wc);g.fillStyle=rc;g.beginPath();g.moveTo(bx0-4,top+10);g.lineTo(28,top-4);g.lineTo(bx1+4,top+10);g.closePath();g.fill();rect(26,top+16,30,top+24,'#6a4326')}
+ else if(kind==='spire'){rect(bx0+6,top+8,bx1-6,bot,wc);g.fillStyle=rc;g.beginPath();g.moveTo(28,top-4);g.lineTo(bx1-6,top+8);g.lineTo(bx0+6,top+8);g.closePath();g.fill();g.fillStyle='#9ad0f0';for(let i=0;i<3;i++)g.fillRect(24,top+16+i*9,8,5)}
+ else if(kind==='crenel'){rect(8,top+6,48,bot,wc);g.fillStyle=rc;for(let i=0;i<4;i++)g.fillRect(8+i*11,top,7,8);g.fillStyle='#6a4326';g.fillRect(25,bot-12,6,12)}
+ else if(kind==='well'){rect(14,bot-12,42,bot,wc);rect(14,bot-22,42,bot-18,rc);g.fillStyle=wc;g.fillRect(16,bot-22,3,5);g.fillRect(37,bot-22,3,5);g.fillStyle='#3a6a9a';g.fillRect(18,bot-11,20,4)}
+ else if(kind==='light'){g.fillStyle=wc;g.beginPath();g.moveTo(18,bot);g.lineTo(22,top+8);g.lineTo(34,top+8);g.lineTo(38,bot);g.closePath();g.fill();g.fillStyle=rc;g.fillRect(22,top+2,12,7);g.fillStyle='#ffe27a';g.fillRect(25,top-4,6,6)}
+ else if(kind==='arch'){rect(10,top+4,20,bot,wc);rect(36,top+4,46,bot,wc);rect(10,top+4,46,top+12,wc);g.fillStyle=rc;rect(10,top+4,20,top+12,rc);rect(36,top+4,46,top+12,rc)}
+ else if(kind==='statue'){g.fillStyle=wc;g.beginPath();g.arc(28,top+7,6,0,7);g.fill();rect(24,top+13,32,bot-10,wc);rect(18,top+18,20,bot-26,wc);rect(36,top+18,38,bot-26,wc);g.fillStyle=rc;rect(20,bot-10,36,bot,rc)}
+ else if(kind==='modern'){rect(8,bot-28,48,bot,wc);rect(8,bot-36,34,bot-28,wc);g.fillStyle='#6ab0e0';for(let i=0;i<4;i++)g.fillRect(12+i*9,bot-24,6,8);for(let i=0;i<2;i++)g.fillRect(12+i*9,bot-34,6,5);g.fillStyle=rc;g.fillRect(8,bot-28,48,3)}
+ else{rect(8,bot-10,48,bot,wc);g.fillStyle=rc;g.fillRect(8,bot-15,48,6)}
+ g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=2;g.strokeRect(1,1,54,54);
+ return c}
+STRUCTS.forEach(d=>{const b=document.createElement('button');const th=thumbFor(d[0]);th.style.cssText='width:44px;height:44px;flex:0 0 44px;border-radius:5px';const lb=document.createElement('span');lb.textContent=d[0]+'  ('+d[1]+'x'+d[2]+')';b.style.cssText='display:flex;align-items:center;gap:10px;width:100%;margin:5px 0;padding:10px;font:800 16px sans-serif;border:3px solid #6b6b6b;border-radius:6px;background:#8b8b8b;color:#fff;text-align:left;touch-action:manipulation';b.appendChild(th);b.appendChild(lb);
  b.addEventListener('click',()=>{pendingBuild=d[0];bmenu.style.display='none';bBuild.style.background='#2fd16a';showTip('Toca el suelo para construir: '+d[0])});bml.appendChild(b)});
 bBuild.addEventListener('click',()=>{if(pendingBuild){pendingBuild=null;bBuild.style.background='';showTip('Construcción cancelada');return}brk.holding=false;bmenu.style.display='flex'});
 bmenu.querySelector('#bmClose').addEventListener('click',()=>{bmenu.style.display='none'});
