@@ -2739,7 +2739,7 @@ function mapTick(dt){
   if(dist<3){showTip('Llegaste a '+wpActive.n);setActive(null)}}
  if($('mapov').style.display==='flex')drawBig();
 }
-function drawBig(){bigC.imageSmoothingEnabled=false;bigC.clearRect(0,0,320,320);bigC.drawImage(mapCv,0,0,320,320);drawMarkers(bigC,2,0,0,true)}
+function drawBig(){bigC.imageSmoothingEnabled=false;bigC.clearRect(0,0,320,320);bigC.drawImage(mapCv,0,0,320,320);drawMarkers(bigC,2,0,0,true);try{localStorage.setItem('mc_cover_'+WORLD,$('mapBig').toDataURL('image/jpeg',0.62))}catch(e){}}
 function placesList(){const L=$('mapList');L.innerHTML='';
  const row=(label,x,z,del)=>{const d=document.createElement('div');d.style.cssText='display:flex;gap:4px;align-items:center;margin:4px 0;background:#d9d9d9;padding:4px 6px;border-radius:5px';
   const t=document.createElement('span');t.style.flex='1';t.textContent=label+' ('+Math.round(Math.hypot(x-me.x,z-me.z))+' m)';d.appendChild(t);
@@ -2758,7 +2758,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=200;
+const VER=201;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2822,6 +2822,7 @@ $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydow
    for(let j=0;j<4;j++){g.beginPath();g.moveTo(0,64+j*20);g.lineTo(320,64+j*20);g.stroke()}}
   else{g.fillStyle='#4f9a44';g.fillRect(0,64,320,86);g.fillStyle='#3d7a35';for(let i=0;i<6;i++){g.beginPath();g.arc(30+i*52,88+(i%3)*18,13,0,6.3);g.fill()}
    g.fillStyle='#8a8a8a';g.fillRect(150,96,26,30)}
+  try{const g2=localStorage.getItem('mc_cover_'+k);if(g2&&g2.length>800)return g2}catch(e){}
   return cv.toDataURL('image/jpeg',0.72)};
  const entrar=(k)=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()};
  const tarjeta=(k,alto,ancho)=>{
