@@ -2803,7 +2803,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=211;
+const VER=212;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2824,6 +2824,14 @@ function pickHue(){const used=[];for(const p of peers.values())used.push(p.hue||
 let nameOK=false,starting=false;
 function nmMsg(t,bad){let e=$('nmErr');if(!e){e=document.createElement('div');e.id='nmErr';e.style.cssText='max-width:min(86vw,340px);text-align:center;font:800 16px sans-serif;padding:10px 12px;border-radius:8px;display:none';$('nmGo').insertAdjacentElement('afterend',e)}
  e.style.display=t?'block':'none';e.textContent=t||'';e.style.background=bad?'#a33b3b':'#2d6a9a';e.style.border='3px solid #fff'}
+let CID='';try{CID=localStorage.getItem('mc_cid')||'';if(!CID){CID='c'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);localStorage.setItem('mc_cid',CID)}}catch(e){CID='c'+Math.random().toString(36).slice(2,10)}
+let __mcMenu=null;
+function bumpPlay(k){
+ let n=1;try{n=(+(localStorage.getItem('mc_plays_'+k)||0))+1;localStorage.setItem('mc_plays_'+k,n)}catch(e){}
+ try{window.__plays=window.__plays||{};window.__plays.local=window.__plays.local||{};window.__plays.local[k]=n}catch(e){}
+ try{if(typeof mqtt!=='undefined'){const c=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mcp_'+CID,clean:true,connectTimeout:6000,reconnectPeriod:0});c.on('connect',()=>{try{c.publish('mc/plays/'+k+'/'+CID,String(n),{qos:0,retain:true},()=>{setTimeout(()=>{try{c.end(true)}catch(e){}},400)})}catch(e){}});c.on('error',()=>{try{c.end(true)}catch(e){}})}}catch(e){}
+ try{if(__mcMenu){__mcMenu.end(true);__mcMenu=null}}catch(e){}
+}
 function startGame(){
  if(starting)return;
  const raw=$('nmIn').value.trim();const v=cleanName($('nmIn').value);
@@ -2837,7 +2845,7 @@ function startGame(){
   if(nameTaken(name)){
    if(raw){nmMsg('El nombre "'+name+'" ya está en uso por otro jugador conectado. Escribe otro nombre.',true);return}
    for(let t=0;t<40&&nameTaken(name);t++)name=ANI[(Math.random()*ANI.length)|0]+' '+ADJ[(Math.random()*ADJ.length)|0]}
-  me.name=name;me.hue=pickHue();nameOK=true;nmMsg('');
+  me.name=name;me.hue=pickHue();nameOK=true;nmMsg('');bumpPlay(WORLD);
   try{localStorage.setItem('mc_name',raw)}catch(e){}
   {let sm=0;const tmr=setInterval(()=>{let n=0;try{n=cleanStrayWater()}catch(e){}if(n>0)sm=0;else if(++sm>=3)clearInterval(tmr)},12000);[1500,5000,9000].forEach(ms=>setTimeout(()=>{try{cleanStrayWater()}catch(e){}},ms));}
   $('me').style.background='hsl('+me.hue+',60%,35%)';
@@ -2845,7 +2853,10 @@ function startGame(){
  wait()}
 {let sv='';try{sv=localStorage.getItem('mc_name')||''}catch(e){}$('nmIn').value=sv;$('nmIn').placeholder=me.name}
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
-{const ws=$('wsel');ws.innerHTML='';
+const LANZAMIENTO=['pueblo','principal','plano','flotantes','nieve','desierto','islas'];
+let __playMap={};
+function __playTot(){const tot={},cli={};LANZAMIENTO.forEach(k=>{tot[k]=0;cli[k]=0});Object.keys(__playMap).forEach(t=>{const p=t.split('/');const k=p[2];if(tot[k]===undefined)return;const v=__playMap[t];if(typeof v!=='number'||isNaN(v))return;tot[k]+=v;cli[k]++});return {tot:tot,cli:cli}}
+function pintarCola(){const ws=$('wsel');ws.innerHTML='';
  const LUGAR={principal:'Bosque, castillo y aldea',plano:'Construir libre',islas:'Aventura entre islas',desierto:'Dunas, oasis y aldea',nieve:'Nieve, hielo y osos',flotantes:'Islas en el cielo',pueblo:'Plaza, cine, restaurante y tienda'};
  const portada=(k)=>{try{
   const cv=document.createElement('canvas');cv.width=320;cv.height=150;const g=cv.getContext('2d');
@@ -2885,8 +2896,12 @@ $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydow
  let __saved=null;try{__saved=localStorage.getItem('mc_world')}catch(e){}
  const __hay=!!__saved||/[?&]w=/.test(location.search);
  if(__hay){const dest=document.createElement('div');dest.style.cssText='width:100%';const bigC=tarjeta(WORLD,140,'100%');dest.appendChild(bigC);const bcap=bigC.querySelector('div');if(bcap&&bcap.firstChild)bcap.firstChild.nodeValue='Continuar en '+WORLDS[WORLD];ws.appendChild(dest)}
- const LANZAMIENTO=['pueblo','principal','plano','flotantes','nieve','desierto','islas'];
- const DESTACADOS=[];
+  const LOC={};LANZAMIENTO.forEach(k=>{LOC[k]=+(localStorage.getItem('mc_plays_'+k)||0)});
+ const SH=__playTot();const haySH=LANZAMIENTO.some(k=>SH.cli[k]>0);
+ const PL=haySH?SH.tot:LOC;
+ window.__plays={local:LOC,compartido:SH.tot,clientes:SH.cli};
+ const maxP=Math.max(0,...LANZAMIENTO.map(k=>PL[k]||0));
+ const DESTACADOS=maxP>0?LANZAMIENTO.filter(k=>WORLDS[k]&&(PL[k]||0)===maxP):[];
  const CAR=[];
  DESTACADOS.forEach(k=>{if(WORLDS[k]&&CAR.indexOf(k)<0)CAR.push(k)});
  LANZAMIENTO.forEach(k=>{if(CAR.length<3&&WORLDS[k]&&CAR.indexOf(k)<0)CAR.push(k)});
@@ -2900,6 +2915,10 @@ $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydow
  const gr2=document.createElement('div');gr2.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
  for(const k of ORDEN){if(!WORLDS[k])continue;try{gr2.appendChild(tarjeta(k,96,'100%'))}catch(e){}}
  window.__menuBuilt=1;ws.appendChild(gr2)}
+pintarCola();
+let __reT=0;
+function __reRender(){try{clearTimeout(__reT)}catch(e){}__reT=setTimeout(()=>{try{pintarCola()}catch(e){}},700)}
+try{if(typeof mqtt!=='undefined'){__mcMenu=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mcm_'+CID,clean:true,connectTimeout:6000,reconnectPeriod:0});__mcMenu.on('connect',()=>{try{__mcMenu.subscribe(LANZAMIENTO.map(k=>'mc/plays/'+k+'/+'),{qos:0})}catch(e){}});__mcMenu.on('message',(t,b)=>{const p=t.split('/');if(p[0]!=='mc'||p[1]!=='plays')return;const vv=parseInt(b.toString(),10);if(isNaN(vv))return;if(__playMap[t]===vv)return;__playMap[t]=vv;__reRender()});__mcMenu.on('error',()=>{})}}catch(e){}
 requestAnimationFrame(frame);
 // ================= Elevador (v126) =================
 const LIFTS=[];
