@@ -466,7 +466,7 @@ M.ponerLetreros=function(){
    mh.position.set(px,py,pz);mh.rotation.y=rot;sc.add(mh);return mh};
   window.__letreros=[];
   if(mk('CINE',80,18.2,190.08,0,7))window.__letreros.push('CINE');
-  if(mk('RESTAURANTE',89.92,15.6,200,-1.5708,6))window.__letreros.push('RESTAURANTE');
+  if(mk('RESTAURANTE',54.08,18.4,208,1.5708,9))window.__letreros.push('RESTAURANTE');
   if(mk('TIENDA',70.08,15.6,200,1.5708,5))window.__letreros.push('TIENDA');
   return true}catch(e){return false}};
 
@@ -541,14 +541,24 @@ M.gen.pueblo=function(ctx){
    S(x,by+fz,zr,B.HIELO);P(x,by+fz+1,zr+1,B.TABLON)}}
  for(x=c0+1;x<=c1-1;x++){S(x,by,f1-1,B.PIEDRA);S(x,by+1,f1-1,B.PIEDRA);S(x,by,f1,B.PIEDRA);S(x,by+1,f1,B.PIEDRA)}
  S(cx-4,by+5,f0+4,B.LUZ);S(cx+4,by+5,f0+4,B.LUZ);S(cx-4,by+5,f1-6,B.LUZ);S(cx+4,by+5,f1-6,B.LUZ);S(cx-4,by+5,f1-2,B.LUZ);S(cx+4,by+5,f1-2,B.LUZ);
- var r0x=cx+10,r1x=cx+18;
- for(y=by;y<=by+3;y++)for(x=r0x;x<=r1x;x++)for(z=cz-4;z<=cz+4;z++)S(x,y,z,B.AIRE);
- piso(r0x,cz-4,r1x,cz+4,B.SBRICK);walls(r0x,cz-4,r1x,cz+4,by,by+2,B.TABLON);box(r0x,by+3,cz-4,r1x,by+3,cz+4,B.SBRICK);
- for(y=by;y<=by+1;y++)for(z=cz-1;z<=cz;z++)S(r0x,y,z,B.AIRE);
- for(z=cz-3;z<=cz+3;z++)S(r1x-2,by,z,B.PIEDRA);
- var mesas=[[cx+12,cz-2],[cx+13,cz+2],[cx+11,cz+3]];
+ // RESTAURANTE a escala del cine: 15x24, techo interior de 7 (techo en y=21), puerta 2x3, ventanas, banqueta y calle
+ var r0x=cx-40,r1x=cx-26,r0z=cz-4,r1z=cz+20;
+ for(y=by;y<=by+8;y++)for(x=r0x;x<=r1x;x++)for(z=r0z;z<=r1z;z++)S(x,y,z,B.AIRE);
+ piso(r0x,r0z,r1x,r1z,B.SBRICK);
+ walls(r0x,r0z,r1x,r1z,by,by+6,B.TABLON);
+ box(r0x,by+7,r0z,r1x,by+7,r1z,B.SBRICK);
+ for(z=cz+5;z<=cz+6;z++)for(y=by;y<=by+2;y++)S(r1x,y,z,B.AIRE);
+ for(z=cz+1;z<=cz+3;z++)for(y=by+3;y<=by+4;y++)S(r1x,y,z,B.HIELO);
+ for(z=cz+10;z<=cz+12;z++)for(y=by+3;y<=by+4;y++)S(r1x,y,z,B.HIELO);
+ for(x=r0x+2;x<=r0x+3;x++)for(z=cz+2;z<=cz+11;z++)S(x,by,z,B.PIEDRA);
+ S(r0x+2,by+1,cz+4,B.LADRILLO);S(r0x+3,by+1,cz+4,B.LADRILLO);S(r0x+2,by+1,cz+9,B.LADRILLO);S(r0x+3,by+1,cz+9,B.LADRILLO);
+ var mesas=[[cx-36,cz+3],[cx-33,cz+3],[cx-30,cz+3],[cx-36,cz+7],[cx-33,cz+7],[cx-30,cz+7],[cx-36,cz+11],[cx-33,cz+11],[cx-30,cz+11]];
  for(i2=0;i2<mesas.length;i2++){var mx=mesas[i2][0],mz=mesas[i2][1];
   S(mx,by,mz,B.TABLON);P(mx+1,by,mz,B.HIELO);P(mx-1,by,mz,B.HIELO);P(mx,by,mz+1,B.HIELO);P(mx,by,mz-1,B.HIELO)}
+ S(cx-36,by+6,cz+2,B.LUZ);S(cx-30,by+6,cz+2,B.LUZ);S(cx-36,by+6,cz+12,B.LUZ);S(cx-30,by+6,cz+12,B.LUZ);
+ piso(r1x+1,r0z,r1x+2,r1z,B.SBRICK);
+ piso(r1x+3,r0z,r1x+7,r1z,B.HORMIGON);
+ piso(r1x+8,r0z,r1x+8,r1z,B.ADOQUIN);
  var t0x=cx-18,t1x=cx-10;
  for(y=by;y<=by+3;y++)for(x=t0x;x<=t1x;x++)for(z=cz-4;z<=cz+4;z++)S(x,y,z,B.AIRE);
  piso(t0x,cz-4,t1x,cz+4,B.SBRICK);walls(t0x,cz-4,t1x,cz+4,by,by+2,B.TABLON);box(t0x,by+3,cz-4,t1x,by+3,cz+4,B.SBRICK);
