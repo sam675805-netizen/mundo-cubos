@@ -942,7 +942,7 @@ function onMsg(topic,buf){
  }else if(p[1]==='c'){
   const k=p[2]+','+p[3]+','+p[4];const str=buf.toString();if(!str){chests.delete(k);return}
   try{const a=JSON.parse(str);if(Array.isArray(a)){chests.set(k,a);if(chestKey===k&&$('chest').style.display==='flex')chestRender()}}catch(e){}
- }else if(p[1]==='s'){const nm=buf.toString();const cx0=parseInt(p[2]),cz0=parseInt(p[3]);if(nm==='DEL'){const e=builtList.find(q=>q.cx0===cx0&&q.cz0===cz0);if(e)removeStruct(e,true)}else if(nm){const pr=nm.split('|');buildStruct(pr[0],cx0,cz0,true,pr[1]!==undefined?parseInt(pr[1]):undefined)}
+ }else if(p[1]==='s'){const nm=buf.toString();const cx0=parseInt(p[2]),cz0=parseInt(p[3]);if(nm==='DEL'){const e=builtList.find(q=>q.cx0===cx0&&q.cz0===cz0);if(e)removeStruct(e,true)}else if(nm){const pr=nm.split('|');const hbR=pr[1]===undefined?undefined:(pr[2]==='2'?parseInt(pr[1]):parseInt(pr[1])-1);buildStruct(pr[0],cx0,cz0,true,hbR)}
  }else if(p[1]==='d'){const v=parseInt(buf.toString(),10);if(v>=0&&v<=3){DIFF=v;try{refreshSet()}catch(e){}}
  }else if(p[1]==='mk'){if(amHost()){let d;try{d=JSON.parse(buf.toString())}catch(e){return}if(d&&KD[d.k]&&isFinite(d.x))spawnMob(d.k,d.x,d.y,d.z)}
  }else if(p[1]==='ph'){onPlayerHit(buf)
@@ -1540,7 +1540,7 @@ function buildStruct(name,cx,cz,remote,hbIn,test){
   if(structBlocked(x0,z0,w,d)){showTip('Hay bloques puestos ahí. Quítalos o elige otro lugar');return false}
  }
  builtKeys.add(key);
- const hb=(hbIn!==undefined&&!isNaN(hbIn))?hbIn:groundY(cx,cz)+1;const n0=structChests.length;
+ const hb=(hbIn!==undefined&&!isNaN(hbIn))?hbIn:groundY(cx,cz);const n0=structChests.length;
  builtList.push({name,key,cx0,cz0,x0,z0,w,d,hb,test:!!test});
  try{
   if(name==='Casa')house(x0,z0,7,5,hb,cx,cz+12);else if(name==='Torre')tower(x0,z0,hb);else if(name==='Templo')temple(x0,z0,hb);
@@ -1553,7 +1553,7 @@ function buildStruct(name,cx,cz,remote,hbIn,test){
  for(let a=Math.floor((x0-3)/CH);a<=Math.floor((x0+w+3)/CH);a++)for(let b=Math.floor((z0-3)/CH);b<=Math.floor((z0+d+3)/CH);b++)if(a>=0&&a<NCX&&b>=0&&b<NCZ)dirty.add(b*NCX+a);
  if(remote){const bx0=x0-2,bx1=x0+w+1,bz0=z0-2,bz1=z0+d+3;for(const [k,t] of edMap){const q=k.split(',').map(Number);if(q[0]>=bx0&&q[0]<=bx1&&q[2]>=bz0&&q[2]<=bz1&&q[1]>=hb)setBlock(q[0],q[1],q[2],t)}}
  lightDirty=true;mapDirty=true;
- if(!remote){pub(PFX+'/s/'+cx0+'/'+cz0,name+'|'+hb,true);showTip(name+' construido')}
+ if(!remote){pub(PFX+'/s/'+cx0+'/'+cz0,name+'|'+hb+'|2',true);showTip(name+' construido')}
  return true;
 }
 // chat de texto entre jugadores
