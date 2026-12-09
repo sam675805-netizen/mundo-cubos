@@ -2195,7 +2195,7 @@ function botHablar(p){
  p.nextTalk=now+12000+Math.random()*14000;
  botSay(p,fr);
 }
-function botPick(p,arr){if(!p.hist)p.hist=[];const pool=arr.filter(x=>p.hist.indexOf(x)<0&&x!==BOTULT);if(!pool.length)return null;const t=pool[Math.floor(Math.random()*pool.length)];p.hist.push(t);if(p.hist.length>5)p.hist.shift();p.ultima=t;BOTULT=t;return t;}
+function botPick(p,arr){if(!p.hist)p.hist=[];const pool=arr.filter(x=>p.hist.indexOf(x)<0&&x!==BOTULT);if(!pool.length)return null;const t=pool[Math.floor(Math.random()*pool.length)];p.hist.push(t);if(p.hist.length>12)p.hist.shift();p.ultima=t;BOTULT=t;return t;}
 function botFraseCtx(p){
  const ctx=botContext(p);const c=[];
  const cl=ctx.mundo.clima,dia=ctx.mundo.dia,hp=ctx.mundo.hp,hac=ctx.jugador.haciendo;
@@ -2206,6 +2206,51 @@ function botFraseCtx(p){
  else if(hac==="rompiendo")c.push("Le estás dando duro a eso.");
  else if(ctx.jugador.dist>12)c.push("Espérame, voy para allá.");
  return botPick(p,c.length?c:BOTLINES);
+}
+function botHablar(p){
+ const now=performance.now();
+ if(!p.nextTalk)p.nextTalk=now+2000+Math.random()*12000;
+ if(now<p.nextTalk)return;
+ if(now<BOTSPEAK_UNTIL)return;
+ if(now<botQuiet)return;
+ const c=[];
+ const dp=Math.hypot(me.x-p.x,me.z-p.z);
+ const pers=botPersOf(p);
+ const cl=(typeof wxType==="function")?wxType():"clear";
+ const noche=(typeof dayK!=="undefined")&&dayK<=0.35;
+ const manana=(typeof dayK!=="undefined")&&dayK>0.72;
+ if(!p.saludoT||now-(p.saludoT||0)>150000){p.saludoT=now;c.push(manana?"Buenos dias.":(noche?"Buenas noches.":"Buenas tardes."));}
+ if(cl==="storm"||cl==="blizzard")c.push("Con esta tormenta no se puede trabajar.","Va a caer un rayo, cuidado.","Se esta poniendo feo el cielo.");
+ else if(cl==="rain"||cl==="snow")c.push("Me estoy mojando.","No para de llover.","Con esta lluvia no se ve nada.");
+ else c.push("Se esta quedando un dia bueno.","Hace buen tiempo para construir.","Ni una nube, se ve todo el horizonte.");
+ if(noche)c.push("Se hizo de noche.","Ya es tarde, ¿seguimos?","De noche salen los zombis.","Mejor buscamos donde dormir.");
+ else c.push("Hay luz de sobra para seguir.","El sol pega fuerte hoy.","Todavia queda dia.");
+ const jt=p.job?p.job.type:null;
+ if(jt==="place")c.push("Estoy levantando una torre aqui al lado.","Ya casi acabo esta pared.","Un bloque mas y sigo.");
+ else if(jt==="mine")c.push("Estoy picando por aqui.","Esta piedra esta dura.","Necesito mas piedra para la base.");
+ else if(jt==="follow")c.push("Voy para alla.","Esperame, ya llego.");
+ let mob=null,md=99,ani=null,ad=99;
+ for(const m of mobs){const kd=KD[m.kind];const d=Math.hypot(m.x-p.x,m.z-p.z);if(kd&&kd.hostile){if(d<md){md=d;mob=m}}else if(d<ad){ad=d;ani=m}}
+ if(mob&&md<10)c.push("Tengo "+(BOTNOMB[mob.kind]||"algo")+" a "+Math.round(md)+" bloques de mi.");
+ if(ani&&ad<8)c.push("Hay "+ani.kind+" por aqui cerca.","Se me cruzo "+ani.kind+" mientras caminaba.");
+ for(const q of bots){if(q===p)continue;const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<10){c.push("¿Que haces, "+q.name+"?","Estamos los dos por aqui, "+q.name+".");break}}
+ try{for(const w of wonders){const d=Math.hypot(w[1]-p.x,w[2]-p.z);if(d<45){c.push("Desde aqui se ve "+w[0]+".","Estamos cerca de "+w[0]+".");break}}}catch(e){}
+ if(dp<6)c.push("Estas aqui al lado.","Te veo cerca.","¿Que toca ahora?");
+ else if(dp>20)c.push("¿Donde andas? No te veo.","Voy hacia ti.","No te alejes tanto.");
+ try{if(me.hp<=8)c.push("Estas mal herido, come algo.","No te metas en pelea con esa vida.");}catch(e){}
+ let hac="quieto";try{if(brk.holding)hac="rompiendo";else if(Math.hypot(me.vx||0,me.vz||0)>0.4)hac="caminando"}catch(e){}
+ if(hac==="rompiendo")c.push("Le estas dando duro a eso.","¿Lo rompo yo tambien?","Cuidado con lo que hay debajo.");
+ else if(hac==="caminando")c.push("¿A donde vamos?","Te sigo.","Esperame, camino mas lento.");
+ c.push("¿Vamos por piedra?","¿Ya viste el faro?","¿Que hacemos ahora?","¿Tienes tablones?","¿Construimos algo grande?");
+ if(pers==="charlatan")c.push("Cuentame algo.","¿Y despues que hacemos?","A mi me gusta hablar mientras trabajo.");
+ if(pers==="trabajador")c.push("Vamos a terminar esto.","Manos a la obra.","Sin descanso hasta acabar.");
+ if(pers==="curioso")c.push("¿Que hay alla lejos?","Quiero ver que hay detras de esa loma.","¿Eso de alla es nuevo?");
+ if(pers==="prudente")c.push("Mejor no ir tan lejos.","Ojo con los monstruos.","Yo me quedo cerca de la casa.");
+ c.push(...BOTLINES);
+ const fr=botPick(p,c);
+ if(!fr){p.nextTalk=now+1500;p.job=null;return}
+ p.nextTalk=now+10000+Math.random()*13000;
+ botSay(p,fr);
 }
 const BOTAVISADOS={};let BOTULT="";
 function botAviso(p){
@@ -2603,7 +2648,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=180;
+const VER=181;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
