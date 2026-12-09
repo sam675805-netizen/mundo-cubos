@@ -2759,7 +2759,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=202;
+const VER=203;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2839,14 +2839,15 @@ $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydow
   return b};
  ws.style.cssText='display:flex;flex-direction:column;gap:10px;width:100%;max-width:520px;margin:0 auto';
  const dest=document.createElement('div');dest.style.cssText='width:100%';dest.appendChild(tarjeta(WORLD,140,'100%'));ws.appendChild(dest);
- const gr2=document.createElement('div');gr2.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
- for(const k in WORLDS){if(k===WORLD)continue;gr2.appendChild(tarjeta(k,96,'100%'))}
- ws.appendChild(gr2);
+ const REC=['pueblo','principal','plano'];
  const tt=document.createElement('div');tt.textContent='Lanzado recientemente';tt.style.cssText='font:800 14px system-ui;color:#fff;margin-top:6px';
  ws.appendChild(tt);
  const rr=document.createElement('div');rr.style.cssText='display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;width:100%';
- ['pueblo','principal','plano'].forEach(k=>{if(!WORLDS[k])return;const c=tarjeta(k,80,'150px');c.style.flex='0 0 150px';rr.appendChild(c)});
- ws.appendChild(rr)}
+ REC.forEach(k=>{if(!WORLDS[k])return;const c=tarjeta(k,80,'150px');c.style.flex='0 0 150px';rr.appendChild(c)});
+ ws.appendChild(rr);
+ const gr2=document.createElement('div');gr2.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
+ for(const k in WORLDS){if(k===WORLD||REC.indexOf(k)>=0)continue;gr2.appendChild(tarjeta(k,96,'100%'))}
+ ws.appendChild(gr2)}
 requestAnimationFrame(frame);
 // ================= Elevador (v126) =================
 const LIFTS=[];
