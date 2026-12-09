@@ -1110,8 +1110,8 @@ function addPeer(id,d){
  const p={id,name:cleanName(d.n),hue,g,headG,armL,armR,legL,legR,mats,x:d.x,y:d.y,z:d.z,yaw:d.r||0,pitch:0,tx:d.x,ty:d.y,tz:d.z,tyaw:d.r||0,tpitch:0,seen:performance.now(),ph:0,act:0,k:undefined};
  g.position.set(p.x,p.y,p.z);peers.set(id,p);return p;
 }
-// --- jugadores virtuales autonomos (sin etiqueta) ---
-const bots=[];const BOTNAMES=['Ana','Beto','Carla','Diego','Elena','Fabi'];
+// --- jugadores virtuales autonomos (con nombre y etiqueta como cualquier jugador) ---
+const bots=[];const BOTNAMES=['Mateo','Valeria','Santiago','Camila','Emilio','Renata','Leo','Sofía'];
 function botPlace(p){const a=Math.random()*6.283,r=6+Math.random()*10;
  const x=Math.max(4,Math.min(SX-5,Math.floor(me.x+Math.cos(a)*r))),z=Math.max(4,Math.min(SZ-5,Math.floor(me.z+Math.sin(a)*r)));
  const tp=topAt(x,z);p.x=x+.5;p.z=z+.5;p.y=(tp?tp.y:14)+1;p.tx=0;p.tz=0;p.wait=.5+Math.random()*1.5;
@@ -1131,6 +1131,7 @@ function addBot(i){
  const armL=mkArm(-1),armR=mkArm(1);
  const mkLeg=(sx)=>{const a=new THREE.Group();a.position.set(sx*.13,.68,0);const b=box(.24,.68,.26,mk(pants));b.position.y=-.34;a.add(b);g.add(a);return a};
  const legL=mkLeg(-1),legR=mkLeg(1);
+ {const sp=nameSprite(BOTNAMES[i%BOTNAMES.length]);sp.position.set(0,2.35,0);g.add(sp)}
  scene.add(g);
  const p={id:'bot'+i,name:BOTNAMES[i%BOTNAMES.length],hue,g,headG,armL,armR,legL,legR,mats,x:0,y:0,z:0,yaw:0,pitch:0,ph:0,bot:true,tx:0,tz:0,wait:0};
  bots.push(p);botPlace(p);return p}
@@ -1169,9 +1170,9 @@ function updatePeers(dt){
  }
 }
 function renderList(){
- const el=$('plist');let h='<div>'+(dayK>0.4?'☀️':'🌙')+' 👥 '+(peers.size+1)+' jugando · 🌍 '+WORLDS[WORLD]+'</div>';
+ const el=$('plist');let h='<div>'+(dayK>0.4?'☀️':'🌙')+' 👥 '+(peers.size+bots.length+1)+' jugando · 🌍 '+WORLDS[WORLD]+'</div>';
  h+='<div style="color:hsl('+me.hue+',90%,75%)">● '+me.name+' (tú)'+(micOn?(micLevel>0.02?' 🎙️':' 🎤'):'')+'</div>';
- let n=0;for(const p of peers.values()){if(n++>=5){h+='<div>…</div>';break}const e=pcs.get(p.id);h+='<div style="color:hsl('+p.hue+',90%,75%)">● '+p.name+(e&&e.talk?' 🔊':'')+'</div>'}
+ let n=0;for(const p of [...peers.values(),...bots]){if(n++>=5){h+='<div>…</div>';break}const e=pcs.get(p.id);h+='<div style="color:hsl('+p.hue+',90%,75%)">● '+p.name+(e&&e.talk?' 🔊':'')+'</div>'}
  el.innerHTML=h;
 }
 
