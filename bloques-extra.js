@@ -21,7 +21,20 @@ const err = (e) => { W.MCX_ERR = String((e && e.stack) || e); try { console.erro
 function boot() {
   const E = W.__w;
   if (!E || !E.TYPES) return false;
-  if (W.MCX && W.MCX.listo) return true;
+  if (W.MCX && W.MCX.listo) {
+    // ya hay un módulo montado: con MCX_REEMPLAZAR_UI se rehace solo la interfaz
+    // (sirve para probar cambios de panel sin recargar la página)
+    if (!W.MCX_REEMPLAZAR_UI || W.MCX_UI_NUEVA) return true;
+    W.MCX_UI_NUEVA = 1;
+    try {
+      armarRecetas(E);
+      const vp = document.getElementById('mcxP'); if (vp) vp.remove();
+      const vb = document.getElementById('mcxBtn'); if (vb) vb.remove();
+      construirUI(E);
+      W.MCX_PANEL.abrir('r');
+    } catch (e) { err(e); }
+    return true;
+  }
   try { montar(E); } catch (e) { err(e); }
   return true;
 }
@@ -389,7 +402,35 @@ function construirUI(E) {
     '#mcxP .rc .nm{flex:1;font:800 12px system-ui;line-height:1.2}#mcxP .rc .go{padding:8px 10px;font:800 12px system-ui;border:0;border-radius:5px;background:#2d7a2d;color:#fff;touch-action:manipulation}' +
     '#mcxP .rc .go:disabled{background:#888}#mcxP .gi{display:flex;gap:4px}#mcxP .gi button{width:26px;height:26px;padding:0;font:800 11px system-ui;border:2px solid #373737;border-radius:4px;background:#b9b9b9;color:#222}' +
     '#mcxP .gi button.on{background:#c47a1a;color:#fff}' +
-    '#mcxP .cl{margin-top:10px;width:100%;padding:13px;font:800 16px system-ui;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation}';
+    '#mcxP .cl{margin-top:10px;width:100%;padding:13px;font:800 16px system-ui;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation}' +
+    /* pantalla de recetas estilo Minecraft */
+    '#mcxP .crt{font:800 13px system-ui;color:#222;margin:0 0 6px}' +
+    '#mcxP .crMid{display:flex;gap:6px;align-items:flex-start}' +
+    '#mcxP .cats{display:flex;flex-direction:column;gap:4px;width:40px;flex:0 0 40px}' +
+    '#mcxP .cats button{width:40px;height:40px;padding:1px;border:3px solid #6b6b6b;background:#8b8b8b;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;touch-action:manipulation}' +
+    '#mcxP .cats button.on{border-color:#c47a1a;background:#c9c9c9}' +
+    '#mcxP .cats canvas{width:20px;height:20px;image-rendering:pixelated;display:block}' +
+    '#mcxP .cats span{font:800 7px/8px system-ui;color:#222}' +
+    '#mcxP .rgrid{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;max-height:300px;overflow:auto;padding:5px;background:#9a9a9a;border:3px solid #6b6b6b;border-radius:4px;align-content:start}' +
+    '#mcxP .rgrid button{aspect-ratio:1;position:relative;padding:2px;border:2px solid #6b6b6b;background:#8b8b8b;border-radius:3px;touch-action:manipulation}' +
+    '#mcxP .rgrid button.on{border-color:#fff;background:#cfcfcf;box-shadow:inset 0 0 0 2px #c47a1a}' +
+    '#mcxP .rgrid canvas{width:100%;height:100%;image-rendering:pixelated;display:block}' +
+    '#mcxP .cn{position:absolute;right:1px;bottom:0;font:800 9px/10px system-ui;color:#fff;text-shadow:1px 1px 0 #000}' +
+    '#mcxP .craft{width:100px;flex:0 0 100px;display:flex;flex-direction:column;align-items:center;gap:4px}' +
+    '#mcxP .craft .fab{width:100px;padding:9px 4px;font:800 13px system-ui;border:3px solid #373737;border-radius:5px;background:#8a8a8a;color:#333;touch-action:manipulation}' +
+    '#mcxP .craft .fab.ok{background:#5a9a3a;color:#fff}' +
+    '#mcxP .cg{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:100px}' +
+    '#mcxP .cg div{aspect-ratio:1;border:2px solid #6b6b6b;background:#8b8b8b;position:relative}' +
+    '#mcxP .cg canvas{width:100%;height:100%;image-rendering:pixelated;display:block}' +
+    '#mcxP .fl{font:800 15px system-ui;color:#555;line-height:1}' +
+    '#mcxP .res{width:34px;height:34px;border:2px solid #6b6b6b;background:#8b8b8b;position:relative}' +
+    '#mcxP .rname{font:800 10px/11px system-ui;color:#222;text-align:center}' +
+    '#mcxP .rcat{font:800 9px/10px system-ui;color:#555;text-align:center}' + '#mcxP .ring{font:700 9px/10px system-ui;color:#333;text-align:center;margin-top:2px}' +
+    '#mcxP .bar{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-top:18px;padding:6px 4px 4px;background:#8b8b8b;border:3px solid #373737;border-radius:4px}' +
+    '#mcxP .bar button{aspect-ratio:1;position:relative;padding:1px;border:2px solid #5a5a5a;background:#a0a0a0;border-radius:3px;touch-action:manipulation}' +
+    '#mcxP .bar button.on{border-color:#fff;background:#cfcfcf}' +
+    '#mcxP .bar canvas{width:100%;height:100%;image-rendering:pixelated;display:block}' +
+    '#mcxP .bar .qn{position:absolute;left:-3px;right:-3px;top:-14px;font:800 11px/11px system-ui;color:#fff;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,0 1px 0 #000;text-align:center;pointer-events:none}';
   document.head.appendChild(st);
 
   const b = document.createElement('button');
@@ -426,45 +467,9 @@ function construirUI(E) {
       nota.style.cssText = 'margin-top:8px;font:700 11px system-ui;color:#444;line-height:1.3';
       nota.textContent = 'Toca un bloque para ponerlo en la mano y luego toca el mundo. En supervivencia necesitas tenerlo: fabrícalo en Recetas.';
       body.appendChild(nota);
+      body.appendChild(barraCaliente(E));
     } else {
-      RECETAS.forEach(r => {
-        const fila = document.createElement('div'); fila.className = 'rc';
-        const inx = document.createElement('div'); inx.className = 'in';
-        r.ing.forEach((q, i) => {
-          inx.appendChild(iconoDe(E, q.t, 26));
-          if (i < r.ing.length - 1) { const s = document.createElement('span'); s.textContent = '+'; s.style.font = '800 11px system-ui'; inx.appendChild(s); }
-        });
-        const nm = document.createElement('div'); nm.className = 'nm';
-        nm.textContent = r.nombre;
-        const sub = document.createElement('div');
-        sub.style.cssText = 'font:700 10px system-ui;color:#444';
-        sub.textContent = r.ing.map(q => q.n + '×' + q.c).join(' + ') + ' → ' + r.out.n + '×' + r.out.c;
-        nm.appendChild(sub);
-        if (r.variantes) {
-          const gi = document.createElement('div'); gi.className = 'gi';
-          r.variantes.forEach((v, i) => {
-            const vb = document.createElement('button'); vb.textContent = 'NESO'[i];
-            if (i === r.varSel) vb.className = 'on';
-            vb.addEventListener('click', () => { r.varSel = i; pintarTab(); });
-            gi.appendChild(vb);
-          });
-          nm.appendChild(gi);
-        }
-        const go = document.createElement('button'); go.className = 'go'; go.textContent = 'Fabricar';
-        const puede = alcanza(E, r);
-        go.disabled = !puede && E.me.mode !== 'creative';
-        go.addEventListener('click', () => {
-          const res = fabricar(E, r);
-          aviso(E, res);
-          pintarTab();
-        });
-        fila.appendChild(inx); fila.appendChild(nm); fila.appendChild(go);
-        body.appendChild(fila);
-      });
-      const nota = document.createElement('div');
-      nota.style.cssText = 'margin-top:6px;font:700 11px system-ui;color:#444;line-height:1.3';
-      nota.textContent = 'Las menas se funden (mena → material) y los materiales se juntan en bloques trabajados. Las escaleras salen en la orientación elegida (Norte, Este, Sur, Oeste).';
-      body.appendChild(nota);
+      pintarRecetas(E, body, pintarTab);
     }
   };
   p.querySelectorAll('.tb button').forEach(bt => bt.addEventListener('click', () => {
@@ -490,6 +495,134 @@ function construirUI(E) {
   };
   setInterval(ponerEntrada, 900); ponerEntrada();
   W.MCX_PANEL = { abrir: (t) => { if (t) { tab = t; p.querySelectorAll('.tb button').forEach(o => o.classList.toggle('on', o.dataset.t === t)); } pintarTab(); p.style.display = 'flex'; }, cerrar: () => { p.style.display = 'none'; } };
+}
+
+/* ------------------------------------------- pantalla de recetas (estilo MC) */
+let CAT = 'todas', SEL = 0;
+function CATS() {
+  return [
+    { id: 'todas', n: 'Todas', ic: T_AREN.id },
+    { id: 'constr', n: 'Constr.', ic: T_EP[0].id },
+    { id: 'piedras', n: 'Piedras', ic: T_AREN.id },
+    { id: 'bloques', n: 'Bloques', ic: T_BDIA.id },
+    { id: 'fundir', n: 'Fundir', ic: T_OROB.id }
+  ];
+}
+function catDe(r) {
+  if (/^Fundir/.test(r.nombre)) return 'fundir';
+  if (/^Bloque/.test(r.nombre)) return 'bloques';
+  if (/^(Arenisca|M.rmol)/.test(r.nombre)) return 'piedras';
+  return 'constr';
+}
+function barraCaliente(E) {
+  const bar = document.createElement('div'); bar.className = 'bar';
+  for (let i = 0; i < 9; i++) {
+    const t = E.me.hot[i];
+    const bt = document.createElement('button');
+    if (i === E.me.slot) bt.className = 'on';
+    if (t) {
+      bt.appendChild(iconoDe(E, t, 16));
+      const q = E.me.inv[t] || 0;
+      if (q > 0) { const n = document.createElement('span'); n.className = 'qn'; n.textContent = q; bt.appendChild(n); }
+      bt.title = (E.TYPES[t] && E.TYPES[t].n) || '';
+    }
+    bt.addEventListener('click', () => {
+      E.me.slot = i; try { E.refreshBar(); } catch (_) {}
+      bar.querySelectorAll('button').forEach((o, j) => o.classList.toggle('on', j === i));
+    });
+    bar.appendChild(bt);
+  }
+  return bar;
+}
+function pintarRecetas(E, body, repintar) {
+  const lista = RECETAS.map((r, i) => ({ r: r, i: i })).filter(o => CAT === 'todas' || catDe(o.r) === CAT);
+  if (!lista.some(o => o.i === SEL)) SEL = lista.length ? lista[0].i : 0;
+  const r = RECETAS[SEL];
+
+  const wrap = document.createElement('div');
+  const cc0 = CATS().find(c => c.id === CAT);
+  const tit = document.createElement('div'); tit.className = 'crt';
+  tit.textContent = CAT === 'todas' ? 'Todas las recetas' : ('Recetas: ' + (cc0 ? cc0.n : ''));
+  wrap.appendChild(tit);
+
+  const mid = document.createElement('div'); mid.className = 'crMid';
+
+  const cats = document.createElement('div'); cats.className = 'cats';
+  CATS().forEach(c => {
+    const bt = document.createElement('button');
+    if (c.id === CAT) bt.className = 'on';
+    bt.appendChild(iconoDe(E, c.ic, 16));
+    const sp = document.createElement('span'); sp.textContent = c.n; bt.appendChild(sp);
+    bt.addEventListener('click', () => { CAT = c.id; repintar(); });
+    cats.appendChild(bt);
+  });
+
+  let pintarDesc = null;
+  const grid = document.createElement('div'); grid.className = 'rgrid';
+  lista.forEach(o => {
+    const bt = document.createElement('button');
+    if (o.i === SEL) bt.className = 'on';
+    bt.title = o.r.nombre;
+    bt.appendChild(iconoDe(E, o.r.out.t, 16));
+    if (o.r.out.c > 1) { const cn = document.createElement('span'); cn.className = 'cn'; cn.textContent = o.r.out.c; bt.appendChild(cn); }
+    bt.addEventListener('click', () => { SEL = o.i; repintar(); });
+    bt.addEventListener('mouseenter', () => { if (pintarDesc) pintarDesc(o.r); });
+    grid.appendChild(bt);
+  });
+  grid.addEventListener('mouseleave', () => { if (pintarDesc) pintarDesc(r); });
+
+  const craft = document.createElement('div'); craft.className = 'craft';
+  const puede = E.me.mode === 'creative' || alcanza(E, r);
+  const fab = document.createElement('button');
+  fab.className = 'fab' + (puede ? ' ok' : ''); fab.textContent = 'Fabricar';
+  fab.addEventListener('click', () => { const res = fabricar(E, r); aviso(E, res); repintar(); });
+  craft.appendChild(fab);
+
+  const cg = document.createElement('div'); cg.className = 'cg';
+  for (let i = 0; i < 9; i++) {
+    const cel = document.createElement('div');
+    const q = r.ing[i];
+    if (q) {
+      cel.appendChild(iconoDe(E, q.t, 16));
+      const cn = document.createElement('span'); cn.className = 'cn'; cn.textContent = q.c; cel.appendChild(cn);
+      cel.title = q.n;
+    }
+    cg.appendChild(cel);
+  }
+  craft.appendChild(cg);
+  const fl = document.createElement('div'); fl.className = 'fl'; fl.textContent = '\u2193'; craft.appendChild(fl);
+  const res = document.createElement('div'); res.className = 'res';
+  res.appendChild(iconoDe(E, r.out.t, 16));
+  if (r.out.c > 1) { const cn = document.createElement('span'); cn.className = 'cn'; cn.textContent = r.out.c; res.appendChild(cn); }
+  craft.appendChild(res);
+  const nm = document.createElement('div'); nm.className = 'rname';
+  nm.textContent = r.nombre + (r.variantes ? ' (' + 'NESO'[r.varSel || 0] + ')' : '');
+  craft.appendChild(nm);
+  if (r.variantes) {
+    const gi = document.createElement('div'); gi.className = 'gi';
+    r.variantes.forEach((v, i) => {
+      const vb = document.createElement('button'); vb.textContent = 'NESO'[i];
+      if (i === r.varSel) vb.className = 'on';
+      vb.addEventListener('click', () => { r.varSel = i; repintar(); });
+      gi.appendChild(vb);
+    });
+    craft.appendChild(gi);
+  }
+  const ing = document.createElement('div'); ing.className = 'ring';
+  ing.textContent = r.ing.map(q => q.n + ' x' + q.c).join(' + ') + ' \u2192 ' + r.out.n + ' x' + r.out.c;
+  craft.appendChild(ing);
+  pintarDesc = (rr) => {
+    nm.textContent = rr.nombre + (rr.variantes ? ' (' + 'NESO'[rr.varSel || 0] + ')' : '');
+    ing.textContent = rr.ing.map(q => q.n + ' x' + q.c).join(' + ') + ' \u2192 ' + rr.out.n + ' x' + rr.out.c;
+  };
+  const cat = document.createElement('div'); cat.className = 'rcat';
+  const cc = CATS().find(c => c.id === catDe(r)); cat.textContent = 'Categoría: ' + (cc ? cc.n : '');
+  craft.appendChild(cat);
+
+  mid.appendChild(cats); mid.appendChild(grid); mid.appendChild(craft);
+  wrap.appendChild(mid);
+  wrap.appendChild(barraCaliente(E));
+  body.appendChild(wrap);
 }
 
 function iconoDe(E, t, px) {
