@@ -50,11 +50,29 @@ function hacerFila(){
   if(m&&m.kind==='villager'){m.__fila=puestos[i];fila.push(m)}
  }
 }
-var peliMalla=null,peliTex=null;
-function pelicula(){
- var W=w();if(!W||W.WORLD!=='pueblo'||window.__peliLista)return;
- var sc=null;try{sc=(W.mobs&&W.mobs[0]&&W.mobs[0].g&&W.mobs[0].g.parent)||(W.camera&&W.camera.parent)||null}catch(e){}
- if(!sc)return;
+var peliMalla=null,peliTex=null,peliVideo=null;
+var camPeli=null,renPeli=null,texCam=null,lienzoCam=null,camIdx=0,ultimoCambioCam=0,modoPeli='ninguno';
+var CAMARAS=[
+ {n:'plaza',p:[94,22,230],m:[78,15,198]},
+ {n:'plaza oeste',p:[66,20,194],m:[86,15,208]},
+ {n:'cine desde arriba',p:[80,30,208],m:[80,15,183]},
+ {n:'camino de entrada',p:[80,17,240],m:[80,15,210]}
+];
+function escenaPeli(){var W=w();try{return (W.camera&&W.camera.parent)||(W.mobs&&W.mobs[0]&&W.mobs[0].g&&W.mobs[0].g.parent)||null}catch(e){return null}}
+function planoPeli(){
+ var sc=escenaPeli();if(!sc)return null;
+ if(peliMalla)return peliMalla;
+ try{
+  var mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+  peliMalla=new THREE.Mesh(new THREE.PlaneGeometry(11,3.44),mat);
+  peliMalla.position.set(CX,16.6,177.25);peliMalla.rotation.y=0;
+  sc.add(peliMalla);
+ }catch(e){return null}
+ return peliMalla;
+}
+function videoRespaldo(){
+ var W=w();if(!W||W.WORLD!=='pueblo')return;
+ var m=planoPeli();if(!m||peliVideo)return;
  try{
   var v=document.createElement('video');
   v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');
@@ -63,27 +81,40 @@ function pelicula(){
    var b64=window.__PELI_B64||'';var bin=atob(b64);var u8=new Uint8Array(bin.length);
    for(var bi=0;bi<bin.length;bi++)u8[bi]=bin.charCodeAt(bi);
    v.src=URL.createObjectURL(new Blob([u8],{type:'video/mp4'}));
-  }catch(e){v.src='pelicula.mp4';}
+  }catch(e){v.src='pelicula.mp4'}
   document.body.appendChild(v);
-  peliTex=new THREE.VideoTexture(v);peliTex.minFilter=THREE.LinearFilter;peliTex.magFilter=THREE.LinearFilter;
-  peliMalla=new THREE.Mesh(new THREE.PlaneGeometry(11,3.44),new THREE.MeshBasicMaterial({map:peliTex,side:THREE.DoubleSide}));
-  peliMalla.position.set(CX,16.6,177.25);peliMalla.rotation.y=0;
-  sc.add(peliMalla);
-  window.__peliVideo=v;
+  peliVideo=v;peliTex=new THREE.VideoTexture(v);peliTex.minFilter=THREE.LinearFilter;peliTex.magFilter=THREE.LinearFilter;
+  m.material.map=peliTex;m.material.needsUpdate=true;
   v.play().catch(function(){});
-  clearInterval(window.__peliT);
-  window.__peliT=setInterval(function(){
-   try{
-    var dur=v.duration;
-    if(!isFinite(dur)||dur<=0)return;
-    var t=(Date.now()/1000)%dur;
-    if(Math.abs(v.currentTime-t)>0.35)v.currentTime=t;
-    if(v.paused)v.play().catch(function(){});
-   }catch(e){}
-  },1500);
-  window.__peliLista=true;
+  modoPeli='video';
  }catch(e){}
 }
+function camaras(){
+ var W=w();if(!W||W.WORLD!=='pueblo')return;
+ var sc=escenaPeli();if(!sc)return;
+ var m=planoPeli();if(!m)return;
+ if(!renPeli){
+  try{
+   lienzoCam=document.createElement('canvas');lienzoCam.width=320;lienzoCam.height=100;
+   renPeli=new THREE.WebGLRenderer({canvas:lienzoCam,antialias:false});
+   renPeli.setSize(320,100,false);
+   camPeli=new THREE.PerspectiveCamera(70,3.2,0.1,320);
+   texCam=new THREE.CanvasTexture(lienzoCam);
+   m.material.map=texCam;m.material.needsUpdate=true;
+   modoPeli='camara';
+  }catch(e){videoRespaldo();return}
+ }
+ var ahora=performance.now();
+ if(!ultimoCambioCam||ahora-ultimoCambioCam>7000){ultimoCambioCam=ahora;camIdx=(camIdx+1)%CAMARAS.length}
+ var c=CAMARAS[camIdx];
+ try{
+  camPeli.position.set(c.p[0],c.p[1],c.p[2]);
+  camPeli.lookAt(c.m[0],c.m[1],c.m[2]);
+  renPeli.render(sc,camPeli);
+  texCam.needsUpdate=true;
+ }catch(e){modoPeli='error:'+e.message}
+}
+var ultimoCamRender=0;
 var ultimoAviso=0,ultimoSpawn=0,ultimoBots=0;
 var pitchListo=false;
 function apartarBots(){
@@ -102,7 +133,7 @@ function tick(){
   var W=w();if(!W||!W.me)return;
   if(W.WORLD!=='pueblo')return;
   if(!construido){construido=construir();if(construido)setTimeout(hacerFila,1200);return}
-  pelicula();
+  if(performance.now()-ultimoCamRender>250){ultimoCamRender=performance.now();camaras();if(modoPeli==='ninguno')videoRespaldo()}
   if(!pitchListo){pitchListo=true;try{var sp0=[80,220];if(window.MUNDOS&&MUNDOS.spawn&&MUNDOS.spawn.pueblo)sp0=MUNDOS.spawn.pueblo;if(Math.hypot(me.x-sp0[0],me.z-sp0[1])<12&&Math.abs(me.pitch)<0.05)me.pitch=0.10}catch(e){}}
   if(performance.now()-ultimoBots>2000){ultimoBots=performance.now();apartarBots()}
   if(performance.now()-ultimoSpawn>3000){ultimoSpawn=performance.now();hacerFila()}
@@ -122,5 +153,5 @@ function tick(){
 chips();
 setTimeout(function(){try{tick()}catch(e){}},1500);
 setInterval(tick,250);
-window.__cine={get listo(){return !!window.__cineListo},get fila(){return fila.length},get boleto(){return bandera('mc_boleto')},get palomitas(){return bandera('mc_palomitas')},get peli(){return !!window.__peliLista},dar:function(){marcar('mc_boleto');chips()},quitar:function(){try{localStorage.removeItem('mc_boleto');localStorage.removeItem('mc_palomitas')}catch(e){}chips()}};
+window.__cine={get listo(){return !!window.__cineListo},get fila(){return fila.length},get boleto(){return bandera('mc_boleto')},get palomitas(){return bandera('mc_palomitas')},get peli(){return modoPeli},get camara(){return {modo:modoPeli,indice:camIdx,nombre:(CAMARAS[camIdx]||{}).n}},dar:function(){marcar('mc_boleto');chips()},quitar:function(){try{localStorage.removeItem('mc_boleto');localStorage.removeItem('mc_palomitas')}catch(e){}chips()}};
 })();
