@@ -1169,10 +1169,11 @@ function updatePeers(dt){
   for(const o of p.mats)o.m.color.copy(o.base).multiplyScalar(light);
  }
 }
+function uniqPeers(){const seen=new Set([me.name+'|'+me.hue]),out=[];for(const p of [...peers.values(),...bots]){const k=p.name+'|'+p.hue;if(seen.has(k))continue;seen.add(k);out.push(p)}return out}
 function renderList(){
- const el=$('plist');let h='<div>'+(dayK>0.4?'☀️':'🌙')+' 👥 '+(peers.size+bots.length+1)+' jugando · 🌍 '+WORLDS[WORLD]+'</div>';
+ const el=$('plist');let h='<div>'+(dayK>0.4?'☀️':'🌙')+' 👥 '+(uniqPeers().length+1)+' jugando · 🌍 '+WORLDS[WORLD]+'</div>';
  h+='<div style="color:hsl('+me.hue+',90%,75%)">● '+me.name+' (tú)'+(micOn?(micLevel>0.02?' 🎙️':' 🎤'):'')+'</div>';
- let n=0;for(const p of [...peers.values(),...bots]){if(n++>=5){h+='<div>…</div>';break}const e=pcs.get(p.id);h+='<div style="color:hsl('+p.hue+',90%,75%)">● '+p.name+(e&&e.talk?' 🔊':'')+'</div>'}
+ let n=0;for(const p of uniqPeers()){if(n++>=5){h+='<div>…</div>';break}const e=pcs.get(p.id);h+='<div style="color:hsl('+p.hue+',90%,75%)">● '+p.name+(e&&e.talk?' 🔊':'')+'</div>'}
  el.innerHTML=h;
 }
 
@@ -1917,7 +1918,8 @@ $('mm').addEventListener('click',openMap);$('mapClose').addEventListener('click'
 $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEventListener('click',()=>setActive(null));
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
-function startGame(){const v=cleanName($('nmIn').value);if($('nmIn').value.trim())me.name=v;try{localStorage.setItem('mc_name',$('nmIn').value.trim())}catch(e){}
+function nameHue(n){let h=7;const t=String(n).toLowerCase();for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0;return h%360}
+function startGame(){const v=cleanName($('nmIn').value);if($('nmIn').value.trim()){me.name=v;me.hue=nameHue(v);try{$('me').textContent='Eres: '+me.name;$('me').style.background='hsl('+me.hue+',60%,35%)'}catch(e){}}try{localStorage.setItem('mc_name',$('nmIn').value.trim())}catch(e){}
  $('me').textContent='Eres: '+me.name+' · '+WORLDS[WORLD];$('nm').style.display='none';resumeAudio();connect();renderList()}
 {let sv='';try{sv=localStorage.getItem('mc_name')||''}catch(e){}$('nmIn').value=sv;$('nmIn').placeholder=me.name}
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
