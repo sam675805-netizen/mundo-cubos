@@ -220,6 +220,7 @@ function house(x0,z0,w,d,hb,cx,cz){
  const dx=cx-(x0+w/2),dz=cz-(z0+d/2);let doorx,doorz,px,pz;
  if(Math.abs(dx)>Math.abs(dz)){doorx=dx>0?x0+w-1:x0;doorz=mz;px=doorx+(dx>0?1:-1);pz=doorz}else{doorz=dz>0?z0+d-1:z0;doorx=mx;px=doorx;pz=doorz+(dz>0?1:-1)}
  Sb(doorx,hb+1,doorz,0);Sb(doorx,hb+2,doorz,0);
+ {const xw=(doorx===x0||doorx===x0+w-1);for(const o of[-1,1]){const jx=xw?doorx:doorx+o,jz=xw?doorz+o:doorz;Sb(jx,hb+1,jz,23);Sb(jx,hb+2,jz,23)}Sb(doorx,hb+3,doorz,23);const ox=xw?(doorx===x0?-1:1):0,oz=xw?0:(doorz===z0?-1:1);Sb(doorx+ox+(xw?0:1),hb+1,doorz+oz+(xw?1:0),13);Sb(doorx+ox+(xw?0:-1),hb+1,doorz+oz+(xw?-1:0),13)}
  for(let k=0;k<6;k++){const a=x0-1+k,b=x0+w-k,c=z0-1+k,e=z0+d-k;if(a>b||c>e)break;fillBox(a,hb+4+k,c,b,hb+4+k,e,7)}
  Sb(mx,hb+3,mz,13);
  Sb(x0+1,hb+1,z0+1,15);structChests.push([x0+1,hb+1,z0+1,[9,11,12,13,8,0,0,0,0]]);
@@ -357,7 +358,7 @@ function genStructures(){
  const free=(x,z,r)=>placed.every(p=>Math.hypot(p[0]-x,p[1]-z)>p[2]+r);
 
  const siteT=(x0,z0,w,d,tol)=>{let mx=0,mn=99;for(let x=x0-1;x<x0+w+1;x++)for(let z=z0-1;z<z0+d+1;z++){if(x<3||z<3||x>=SX-3||z>=SZ-3)return null;const h=heightMap[z*SX+x];if(h<=SEA+2||h>27)return null;mx=Math.max(mx,h);mn=Math.min(mn,h)}return mx-mn<=tol?[mx,mn]:null};
- const best=(w,d,tol,gap)=>{let b=null;for(let t=0;t<900;t++){const x0=6+Math.floor(rng()*(SX-w-12)),z0=6+Math.floor(rng()*(SZ-d-12));if(!free(x0+w/2,z0+d/2,gap))continue;const r=siteT(x0,z0,w,d,tol);if(r){const sc=r[0]-r[1];if(!b||sc<b.sc)b={x0,z0,r,sc}}}return b};
+ const best=(w,d,tol,gap)=>{let b=null;for(let t=0;t<2500;t++){const x0=6+Math.floor(rng()*(SX-w-12)),z0=6+Math.floor(rng()*(SZ-d-12));if(!free(x0+w/2,z0+d/2,gap))continue;const r=siteT(x0,z0,w,d,tol);if(r){const sc=r[0]-r[1];if(!b||sc<b.sc)b={x0,z0,r,sc}}}return b};
  let vc=null,plan=null;
  for(let t=0;t<400&&!vc;t++){const wide=t>150?14:0;const cx=40-wide+Math.floor(rng()*(17+2*wide)),cz=40-wide+Math.floor(rng()*(17+2*wide));
   if(!siteOk(cx-2,cz-2,5,5,1)||!free(cx,cz,26))continue;
@@ -368,9 +369,9 @@ function genStructures(){
   const doors=[];for(const h of plan){doors.push(house(h[0],h[1],h[2],h[3],h[4],vc[0],vc[1]))}
   for(const dr of doors)pathTo(dr[0],dr[1],vc[0],vc[1]);
   const ta=2.2,TR=22,tx=Math.round(vc[0]+Math.cos(ta)*TR-2),tz=Math.round(vc[1]+Math.sin(ta)*TR-2);const tr=siteOk(tx,tz,5,5,1);if(tr){tower(tx,tz,baseOf(tr));placed.push([tx+2,tz+2,6])}}
- {const b=best(33,33,8,26);if(b){castle(b.x0,b.z0,baseOf(b.r));placed.push([b.x0+16,b.z0+16,30]);wonders.push(['Castillo',b.x0+16,b.z0+16])}}
+ {const b=best(33,33,11,14);if(b){castle(b.x0,b.z0,baseOf(b.r));placed.push([b.x0+16,b.z0+16,22]);wonders.push(['Castillo',b.x0+16,b.z0+16])}}
  const WON=[['Gran Pirámide',35,wPyramid],['Faro de Alejandría',11,wLighthouse],['Gran Arco',21,wArch],['Coloso',15,wColossus]];
- for(const [nm,sz,fn] of WON){const b=best(sz,sz,sz>30?12:8,sz*0.5+4);if(b){fn(b.x0,b.z0,baseOf(b.r));placed.push([b.x0+sz/2,b.z0+sz/2,sz*0.8]);wonders.push([nm,Math.floor(b.x0+sz/2),Math.floor(b.z0+sz/2)])}}
+ for(const [nm,sz,fn] of WON){const b=best(sz,sz,sz>30?14:9,sz*0.35+2);if(b){fn(b.x0,b.z0,baseOf(b.r));placed.push([b.x0+sz/2,b.z0+sz/2,sz*0.6]);wonders.push([nm,Math.floor(b.x0+sz/2),Math.floor(b.z0+sz/2)])}}
  for(let n=0;n<3;n++)for(let t=0;t<300;t++){const x0=6+Math.floor(rng()*(SX-20)),z0=6+Math.floor(rng()*(SZ-20));if(!free(x0+6,z0+6,12))continue;const r=siteOk(x0,z0,13,13,1);if(r){temple(x0,z0,baseOf(r));placed.push([x0+6,z0+6,12]);break}}
  for(let n=0;n<2;n++)for(let t=0;t<300;t++){const x0=6+Math.floor(rng()*(SX-14)),z0=6+Math.floor(rng()*(SZ-14));if(!free(x0+2,z0+2,8))continue;const r=siteOk(x0,z0,5,5,1);if(r){tower(x0,z0,baseOf(r));placed.push([x0+2,z0+2,8]);break}}
  for(let n=0;n<3;n++)for(let t=0;t<300;t++){const x0=6+Math.floor(rng()*(SX-16)),z0=6+Math.floor(rng()*(SZ-16));if(!free(x0+3,z0+3,8))continue;const w=5+2*(n%2),d=5;const r=siteOk(x0,z0,w,d,1);if(r){house(x0,z0,w,d,baseOf(r),x0+w/2,z0+d+4);placed.push([x0+3,z0+3,8]);break}}
