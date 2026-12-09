@@ -1761,16 +1761,22 @@ function chatSend(){
 chatGo.addEventListener('click',chatSend);
 chatIn.addEventListener('keydown',e=>{if(e.key==='Enter')chatSend();e.stopPropagation()});
 chatIn.addEventListener('keyup',e=>e.stopPropagation());
-const rcolA=document.createElement('div'),rcolB=document.createElement('div');
-rcolA.id='rcolA';rcolB.id='rcolB';
-for(const c of [rcolA,rcolB]){c.style.cssText='position:fixed;z-index:6;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none;top:0px';document.body.appendChild(c)}
-rcolA.style.right='8px';rcolB.style.right='66px';
-function stackBtn(id,col){const b=$(id);if(!b)return;col.appendChild(b);b.style.position='static';b.style.left='';b.style.right='';b.style.top='';b.style.bottom='';b.style.margin='0';b.style.pointerEvents='auto'}
-setTimeout(()=>{['bBuild','bSet','bChat','bDown'].forEach(id=>stackBtn(id,rcolA));['bVoice','bMic','bInv','bFly'].forEach(id=>stackBtn(id,rcolB));layoutRight()},0);
-function layoutRight(){try{const mm=$('mm').getBoundingClientRect();const hA=rcolA.getBoundingClientRect().height,hB=rcolB.getBoundingClientRect().height;const hh=Math.max(hA,hB);
- let t=Math.round(mm.bottom)+8;const maxT=Math.round(innerHeight)-hh-10;if(t>maxT)t=Math.max(8,maxT);
- rcolA.style.top=t+'px';rcolB.style.top=t+'px'}catch(e){}}
-layoutRight();addEventListener('resize',()=>setTimeout(layoutRight,80));addEventListener('orientationchange',()=>setTimeout(layoutRight,250));setInterval(layoutRight,1500);
+// columna derecha unica (disposicion v86): paloma, rejilla, micro, minimapa, construcciones, ajustes, chat
+function placeRight(){
+ try{
+  const H=innerHeight,short=H<700;
+  const B=short?44:48,g=short?4:8,S=short?84:106;
+  const top=v=>'calc(max(8px,env(safe-area-inset-top)) + '+v+'px)';
+  const put=(id,t,w)=>{const e=$(id);if(!e)return;e.style.position='fixed';e.style.right='8px';e.style.top=top(t);e.style.width=w+'px';e.style.height=w+'px';e.style.fontSize=Math.round(w*0.46)+'px';e.style.zIndex='6'};
+  put('bFly',34,B);put('bInv',34+B+g,B);put('bMic',34+2*(B+g),B);
+  const mmT=34+3*(B+g);
+  const mm=$('mm');if(mm){mm.style.top=top(mmT);mm.style.width=(S-6)+'px';mm.style.height=(S-6)+'px'}
+  const lowT=mmT+S+4;
+  put('bBuild',lowT,B);put('bSet',lowT+B+g,B);put('bChat',lowT+2*(B+g),B);
+ }catch(e){}
+}
+setTimeout(placeRight,0);
+addEventListener('resize',()=>setTimeout(placeRight,60));addEventListener('orientationchange',()=>setTimeout(placeRight,200));
 bChat.addEventListener('click',()=>{const v=chatBar.style.display==='none';chatBar.style.display=v?'flex':'none';if(v)chatIn.focus();else chatIn.blur()});
 const bSet=document.createElement('button');bSet.className='pbtn';bSet.id='bSet';bSet.textContent='⚙';bSet.setAttribute('aria-label','Ajustes');
 bSet.style.cssText='position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 366px);width:48px;height:48px;font-size:22px;z-index:6;display:flex';document.body.appendChild(bSet);
@@ -2023,7 +2029,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=96;
+const VER=97;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
