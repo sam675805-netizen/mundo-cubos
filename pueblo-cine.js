@@ -60,10 +60,10 @@ function hacerFila(){
 var peliMalla=null,peliTex=null,peliVideo=null;
 var camPeli=null,renPeli=null,texCam=null,lienzoCam=null,camIdx=0,ultimoCambioCam=0,modoPeli='ninguno';
 var CAMARAS=[
- {n:'plaza',p:[94,16.5,222],m:[80,15,198]},
- {n:'plaza oeste',p:[66,16.5,220],m:[86,15,200]},
- {n:'cine',p:[69,16.5,190],m:[80,17,196]},
- {n:'camino de entrada',p:[80,16.5,240],m:[80,15,210]}
+ {n:'plaza',p:[94,16.5,222],m:[79,13.2,203]},
+ {n:'plaza oeste',p:[66,16.5,220],m:[82,13.2,205]},
+ {n:'cine',p:[69,16.5,190],m:[80,13.6,199]},
+ {n:'camino de entrada',p:[80,16.5,240],m:[80,13.2,214]}
 ];
 function escenaPeli(){var W=w();try{return (W.camera&&W.camera.parent)||(W.mobs&&W.mobs[0]&&W.mobs[0].g&&W.mobs[0].g.parent)||null}catch(e){return null}}
 function planoPeli(){
@@ -126,10 +126,10 @@ function camaras(){
  var m=planoPeli();if(!m)return;
  if(!renPeli){
   try{
-   lienzoCam=document.createElement('canvas');lienzoCam.width=320;lienzoCam.height=100;
+   lienzoCam=document.createElement('canvas');lienzoCam.width=640;lienzoCam.height=200;
    renPeli=new THREE.WebGLRenderer({canvas:lienzoCam,antialias:false});
-   renPeli.setSize(320,100,false);
-   camPeli=new THREE.PerspectiveCamera(70,3.2,0.1,320);
+   renPeli.setSize(640,200,false);
+   camPeli=new THREE.PerspectiveCamera(40,3.2,0.1,320);
    texCam=new THREE.CanvasTexture(lienzoCam);
    m.material.map=texCam;m.material.needsUpdate=true;
    modoPeli='camara';
