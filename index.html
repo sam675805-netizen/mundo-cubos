@@ -2161,30 +2161,47 @@ async function recStart(){
    const blob=new Blob(recChunks,{type:recChunks[0]&&recChunks[0].type||'video/webm'});recLastBytes=blob.size;
    window.__vidBlob=blob;window.__recType=blob.type;
    const url=URL.createObjectURL(blob);
-   // En iPhone/iPad la descarga automatica no funciona: se muestra el video en la misma pagina,
-   // para verlo y compartirlo desde el menu Compartir del navegador.
-   let ov=document.getElementById('recOv');
-   if(!ov){ov=document.createElement('div');ov.id='recOv';ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px';document.body.appendChild(ov)}
-   ov.innerHTML='';
-   const v=document.createElement('video');v.src=url;v.controls=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.style.cssText='max-width:92vw;max-height:66vh;border:4px solid #373737;border-radius:6px;background:#000';ov.appendChild(v);
-   const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;flex-wrap:wrap;justify-content:center';
-   const mkB=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='padding:12px 16px;font:800 15px sans-serif;border:0;border-radius:6px;background:#4a6a8a;color:#fff;touch-action:manipulation';b.addEventListener('click',fn);row.appendChild(b);return b};
    const ext=(/mp4/i.test(blob.type)?'mp4':'webm');
    const fname='mundo-cubos-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.'+ext;
-   mkB('Ver',()=>{try{v.currentTime=0;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});if(v.requestFullscreen){const r2=v.requestFullscreen();if(r2&&r2.catch)r2.catch(()=>{})}else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen()}catch(e){showTip('No se pudo abrir el video')}});
-   mkB('Guardar',()=>{const a=document.createElement('a');a.href=url;a.download=fname;document.body.appendChild(a);a.click();a.remove()});
-   mkB('Compartir',async()=>{try{const f=new File([blob],fname,{type:blob.type||'video/mp4'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Mundo Cubos'});}else{showTip('Este navegador no comparte archivos: usa Guardar y compártelo desde tus archivos')}}catch(e){if(!/abort/i.test(String((e&&e.name)||e)))showTip('No se pudo compartir')}});
-   mkB('Cerrar',()=>{ov.style.display='none';try{v.pause()}catch(e){}});
-   ov.appendChild(row);
-   const hint=document.createElement('div');hint.textContent='Ver lo abre a pantalla completa. Compartir lo manda a WhatsApp u otra app; si tu navegador no deja, usa Guardar y compártelo desde tus archivos.';hint.style.cssText='color:#fff;font:700 13px sans-serif;text-align:center;max-width:92vw';ov.appendChild(hint);
-   ov.style.display='flex';
-   showTip('Video listo: '+Math.round(blob.size/1024)+' KB ('+((performance.now()-recT0)/1000).toFixed(1)+' s)');
+   const segs=Math.max(0.1,(performance.now()-recT0)/1000).toFixed(1);
+   let box=document.getElementById('recBox');
+   if(!box){box=document.createElement('div');box.id='recBox';box.style.cssText='position:fixed;right:10px;bottom:112px;z-index:41;width:min(80vw,250px);background:rgba(18,18,18,.93);border:3px solid #373737;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;color:#fff;font:700 13px sans-serif;box-shadow:0 4px 14px #0007';document.body.appendChild(box)}
+   box.innerHTML='';
+   const ttl=document.createElement('div');ttl.textContent='Video listo Â· '+Math.round(blob.size/1024)+' KB Â· '+segs+' s';ttl.style.cssText='font:800 13px sans-serif;line-height:1.25';box.appendChild(ttl);
+   const nom=document.createElement('div');nom.textContent=fname;nom.style.cssText='font:600 11px sans-serif;color:#bbb;word-break:break-all';box.appendChild(nom);
+   const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;flex-wrap:wrap';box.appendChild(row);
+   const mkB=(t,fn)=>{const b2=document.createElement('button');b2.textContent=t;b2.style.cssText='flex:1;min-width:62px;padding:10px 6px;font:800 13px sans-serif;border:0;border-radius:6px;background:#4a6a8a;color:#fff;touch-action:manipulation';b2.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();fn()});row.appendChild(b2);return b2};
+   const cerrar=()=>{box.style.display='none';try{const fv=document.getElementById('recFull');if(fv){const vv=fv.querySelector('video');if(vv)vv.pause();fv.style.display='none'}}catch(e){}};
+   let auto=setTimeout(cerrar,9000);
+   const toca=()=>{clearTimeout(auto);auto=setTimeout(cerrar,9000)};
+   box.addEventListener('pointerdown',toca);
+   mkB('Ver',()=>{toca();abrirVisor(url)});
+   mkB('Guardar',()=>{toca();const a=document.createElement('a');a.href=url;a.download=fname;document.body.appendChild(a);a.click();a.remove()});
+   mkB('Compartir',async()=>{toca();try{const f=new File([blob],fname,{type:blob.type||'video/mp4'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Mundo Cubos'})}else{showTip('Este navegador no comparte archivos: usa Guardar y compÃ¡rtelo desde tus archivos')}}catch(e){if(!/abort/i.test(String((e&&e.name)||e)))showTip('No se pudo compartir')}});
+   mkB('Cerrar',()=>{clearTimeout(auto);cerrar()});
+   box.style.display='flex';
+   showTip('Video listo: '+Math.round(blob.size/1024)+' KB ('+segs+' s)');
    if(recStream)recStream.getTracks().forEach(t=>t.stop());recStream=null;recM=null;recMic=null;
    try{refreshSet()}catch(e){}
   };
   recM.start(1000);recT0=performance.now();showTip(recStream&&recStream.getAudioTracks().length?'Grabando con voz...':'Grabando video (sin micrófono)...');
   try{refreshSet()}catch(e){}
  }catch(e){showTip('No se pudo grabar: '+(e&&e.message||e))}
+}
+function abrirVisor(url){
+ let ov=document.getElementById('recFull');
+ if(!ov){ov=document.createElement('div');ov.id='recFull';ov.style.cssText='position:fixed;inset:0;z-index:46;background:rgba(0,0,0,.9);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px';document.body.appendChild(ov)}
+ ov.innerHTML='';
+ const v=document.createElement('video');v.src=url;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.controls=false;v.style.cssText='max-width:94vw;max-height:74vh;border:4px solid #373737;border-radius:6px;background:#000';
+ ov.appendChild(v);
+ const bar=document.createElement('div');bar.style.cssText='display:flex;gap:10px';ov.appendChild(bar);
+ const mk=(t,fn)=>{const b3=document.createElement('button');b3.textContent=t;b3.style.cssText='padding:12px 18px;font:800 15px sans-serif;border:0;border-radius:6px;background:#4a6a8a;color:#fff;touch-action:manipulation';b3.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();fn()});bar.appendChild(b3);return b3};
+ const alt=()=>{if(v.paused){const p=v.play();if(p&&p.catch)p.catch(()=>{});play.textContent='Pausa'}else{v.pause();play.textContent='Reproducir'}};
+ const play=mk('Reproducir',alt);
+ v.addEventListener('click',alt);
+ v.addEventListener('ended',()=>{play.textContent='Reproducir'});
+ mk('Cerrar',()=>{try{v.pause()}catch(e){}ov.style.display='none'});
+ ov.style.display='flex';
 }
 function recStop(){if(!recM)return;recM.stop();try{refreshSet()}catch(e){}}
 function refreshSet(){const sb=(el,txt,on,fn)=>{const b=document.createElement('button');b.textContent=txt;b.style.cssText='flex:1;padding:12px;font:800 15px sans-serif;border:3px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(on?'#c47a1a':'#4a6a8a');b.addEventListener('click',fn);el.appendChild(b)};
@@ -2442,7 +2459,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=168;
+const VER=169;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2533,12 +2550,15 @@ function recButtonUI(){
  const dot=document.createElement('span');dot.id='recDot';
  dot.style.cssText='width:20px;height:20px;border-radius:50%;background:#e33;display:block';
  b.appendChild(dot);
+ const tim=document.createElement('span');tim.id='recTime';tim.style.cssText='display:none;color:#fff;font:800 11px sans-serif;margin-left:4px';b.appendChild(tim);
  b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();try{if(recM)recStop();else recStart()}catch(err){showTip('No se pudo grabar')}});
  b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();try{if(recM)recStop();else recStart()}catch(err){}},{passive:false});
  document.body.appendChild(b);
  setInterval(()=>{const d=document.getElementById('recDot');if(!d)return;
   const nm=document.getElementById('nm');const enMenu=!!(nm&&getComputedStyle(nm).display!=='none');
   b.style.display=enMenu?'none':'flex';
+  const tm=document.getElementById('recTime');if(tm){if(recM){tm.style.display='inline';tm.textContent=((performance.now()-recT0)/1000).toFixed(0)+'s';b.style.width='78px'}else{tm.style.display='none';b.style.width='44px'}}
+
   if(recM){d.style.background='#f00';d.style.borderRadius='4px';d.style.width='18px';d.style.height='18px';d.style.boxShadow='0 0 0 4px rgba(255,0,0,.35)'}
   else{d.style.background='#e33';d.style.borderRadius='50%';d.style.width='20px';d.style.height='20px';d.style.boxShadow='none'}},400);
 }
