@@ -189,7 +189,13 @@ if(!WORLDS[WORLD])WORLD='principal';
 const world=new Uint8Array(SX*SY*SZ);
 const idx=(x,y,z)=>(y*SZ+z)*SX+x;
 const inb=(x,y,z)=>x>=0&&x<SX&&z>=0&&z<SZ&&y>=0&&y<SY;
-const get=(x,y,z)=>inb(x,y,z)?world[idx(x,y,z)]:0;
+// etapa 1: en plano el mundo se expande solo al explorar — terreno virtual determinista fuera del núcleo + ediciones en ext
+const ext=new Map();
+const vg=(x,y,z)=>{if(y<0||y>SEA+4)return 0;if(y===SEA+4)return 1;if(y>=SEA+1)return 2;return 3};
+const get=(x,y,z)=>{
+ if(inb(x,y,z))return world[idx(x,y,z)];
+ if(WORLD==='plano'&&y>=0&&y<SY&&x>-20000&&x<20160&&z>-20000&&z<20160){const e=ext.get(x+','+y+','+z);return e!==undefined?e:vg(x,y,z)}
+ return 0};
 function hash(x,z){let h=(x*374761393+z*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967295}
 const sm=t=>t*t*(3-2*t);
 function vnoise(x,z){const xi=Math.floor(x),zi=Math.floor(z),xf=sm(x-xi),zf=sm(z-zi);
@@ -466,12 +472,16 @@ function mkMesh(b,mat){
  g.setIndex(b.ind);g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);scene.add(m);return m;
 }
 function dropMesh(m){if(m){scene.remove(m);m.geometry.dispose()}}
+const vchunks=new Map();
 function buildChunk(ci){
  if(lightDirty)computeLight();
- const ch=chunks[ci];const bo=newBuf(),bw=newBuf();
+ let ch;
+ if(typeof ci==='string'){ch=vchunks.get(ci);if(!ch){const p=ci.split(',');ch={cx:+p[0],cz:+p[1],mo:null,mw:null};vchunks.set(ci,ch)}}
+ else ch=chunks[ci];
+ const bo=newBuf(),bw=newBuf();
  const x0=ch.cx*CH,z0=ch.cz*CH;const e=0.002;
  for(let y=0;y<SY;y++)for(let z=z0;z<z0+CH;z++)for(let x=x0;x<x0+CH;x++){
-  const t=world[idx(x,y,z)];if(!t)continue;const TY=TYPES[t];
+  const t=get(x,y,z);if(!t)continue;const TY=TYPES[t];
   for(let f=0;f<6;f++){
    const F=FACES[f];const nb=get(x+F.d[0],y+F.d[1],z+F.d[2]);
    let draw;
@@ -494,11 +504,15 @@ function buildChunk(ci){
 }
 function markDirty(x,z){
  const cx=Math.floor(x/CH),cz=Math.floor(z/CH);
- const add=(a,b)=>{if(a>=0&&a<NCX&&b>=0&&b<NCZ)dirty.add(b*NCX+a)};
+ const add=(a,b)=>{if(a>=0&&a<NCX&&b>=0&&b<NCZ)dirty.add(b*NCX+a);else if(WORLD==='plano')dirty.add(a+','+b)};
  add(cx,cz);if(x%CH===0)add(cx-1,cz);if(x%CH===CH-1)add(cx+1,cz);if(z%CH===0)add(cx,cz-1);if(z%CH===CH-1)add(cx,cz+1);
 }
 var mapDirty=true;
-function setBlock(x,y,z,t){if(!inb(x,y,z))return false;const old=world[idx(x,y,z)];world[idx(x,y,z)]=t;markDirty(x,z);mapDirty=true;
+function setBlock(x,y,z,t){
+ if(!inb(x,y,z)){
+  if(WORLD==='plano'&&y>=0&&y<SY&&x>-20000&&x<20160&&z>-20000&&z<20160){ext.set(x+','+y+','+z,t);markDirty(x,z);return true}
+  return false}
+ const old=world[idx(x,y,z)];world[idx(x,y,z)]=t;markDirty(x,z);mapDirty=true;
  const oo=old?!!TYPES[old].opaque:false,no=t?!!TYPES[t].opaque:false;
  if(EMIT[old]||EMIT[t]||oo!==no){lightDirty=true;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const cx=Math.floor((x+a*15)/CH),cz=Math.floor((z+b*15)/CH);if(cx>=0&&cx<NCX&&cz>=0&&cz<NCZ)dirty.add(cz*NCX+cx)}}
  return true}
@@ -753,7 +767,7 @@ function pickSpawn(){let tries=0,sx,sz,gy=-1;
 $('me').textContent='Eres: '+me.name;$('me').style.background='hsl('+me.hue+',60%,35%)';
 const keys={};let joy={x:0,y:0};
 const HALF=0.3,HGT=1.8,EYE=1.62;
-function solidAt(bx,by,bz){if(bx<0||bx>=SX||bz<0||bz>=SZ)return true;if(by<0)return true;if(by>=SY)return false;return isSolidT(world[idx(bx,by,bz)])}
+function solidAt(bx,by,bz){if(bx<0||bx>=SX||bz<0||bz>=SZ){if(WORLD==='plano'&&by>=0&&by<SY)return isSolidT(get(Math.floor(bx),Math.floor(by),Math.floor(bz)));return true}if(by<0)return true;if(by>=SY)return false;return isSolidT(world[idx(bx,by,bz)])}
 function collides(px,py,pz,half,hgt){
  half=half||HALF;hgt=hgt||HGT;
  for(let y=Math.floor(py+0.001);y<=Math.floor(py+hgt-0.001);y++)
@@ -797,7 +811,16 @@ function physics(dt){
  else if(me.y>me.peak)me.peak=me.y;
  if(me.fly&&me.ground&&!jump)me.fly=me.fly;
  if(me.y<-10){const p=pickSpawn();me.x=p[0];me.y=p[1];me.z=p[2];me.vx=me.vy=me.vz=0;me.peak=me.y;showTip('Caíste del mundo: de vuelta al inicio')}
- me.x=Math.max(1.6,Math.min(SX-1.6,me.x));me.z=Math.max(1.6,Math.min(SZ-1.6,me.z));
+ if(WORLD!=='plano'){me.x=Math.max(1.6,Math.min(SX-1.6,me.x));me.z=Math.max(1.6,Math.min(SZ-1.6,me.z))}
+ // anillo de chunks virtuales (solo plano): genera terreno nuevo alrededor del jugador y retira el lejano
+ if(WORLD==='plano'){
+  const pcx=Math.floor(me.x/CH),pcz=Math.floor(me.z/CH);
+  for(let b=pcz-5;b<=pcz+5;b++)for(let a=pcx-5;a<=pcx+5;a++){
+   if(a>=0&&a<NCX&&b>=0&&b<NCZ)continue;
+   const k=a+','+b;if(!vchunks.has(k)){vchunks.set(k,{cx:a,cz:b,mo:null,mw:null});dirty.add(k)}
+  }
+  for(const [k,ch] of vchunks)if(Math.abs(ch.cx-pcx)>7||Math.abs(ch.cz-pcz)>7){dropMesh(ch.mo);dropMesh(ch.mw);vchunks.delete(k);dirty.delete(k)}
+ }
  // anti-atrapamiento: si el jugador queda dentro de bloques sólidos (p.ej. al colocar una construcción), empujarlo al espacio libre más cercano
  if(collides(me.x,me.y,me.z)){
   let freed=false;
@@ -833,7 +856,7 @@ function raycast(maxd){
  let tx=sx?((sx>0?x+1-o.x:o.x-x)*tdx):1e9,ty=sy?((sy>0?y+1-o.y:o.y-y)*tdy):1e9,tz=sz?((sz>0?z+1-o.z:o.z-z)*tdz):1e9;
  let px=x,py=y,pz=z,t=0;
  while(t<=maxd){
-  if(inb(x,y,z)&&isTarg(world[idx(x,y,z)]))return{x,y,z,px,py,pz};
+  if(isTarg(get(x,y,z)))return{x,y,z,px,py,pz};
   px=x;py=y;pz=z;
   if(tx<ty&&tx<tz){x+=sx;t=tx;tx+=tdx}else if(ty<tz){y+=sy;t=ty;ty+=tdy}else{z+=sz;t=tz;tz+=tdz}
  }
@@ -850,7 +873,8 @@ function onMsg(topic,buf){
  const p=topic.split('/');
  if(p[1]==='b'){
   const x=+p[2],y=+p[3],z=+p[4];const t=parseInt(buf.toString(),10);
-  if(!inb(x,y,z)||isNaN(t))return;
+  if(isNaN(t))return;
+  if(!inb(x,y,z)){if(WORLD==='plano'&&y>=0&&y<SY){edMap.set(x+','+y+','+z,t);setBlock(x,y,z,t)}return}
   edMap.set(x+','+y+','+z,t);
   const old=get(x,y,z);
   if(old===t)return;
@@ -1232,7 +1256,7 @@ function updateMobs(dt,k){
   if(sp>0&&blk){m.stuckT=(m.stuckT||0)+dt;if(m.stuckT>0.7&&!(m.avoidT>0)){m.stuckT=0;m.avoidT=0.9+Math.random()*0.5;m.avoidDir=Math.random()<0.5?1:-1}}else m.stuckT=0;
   let ny=m.y+m.vy*dt;if(collides(m.x,ny,m.z,m.half,m.h)){if(m.vy<0){const sy=Math.floor(ny)+1;if(!collides(m.x,sy,m.z,m.half,m.h))m.y=sy;m.ground=true}m.vy=0}else{m.y=ny;m.ground=false}
   if(m.y<-5){scene.remove(m.g);mobs.splice(i,1);continue}
-  m.x=Math.max(1.6,Math.min(SX-1.6,m.x));m.z=Math.max(1.6,Math.min(SZ-1.6,m.z));
+  if(WORLD!=='plano'){m.x=Math.max(1.6,Math.min(SX-1.6,m.x));m.z=Math.max(1.6,Math.min(SZ-1.6,m.z))}
   m.ph+=sp*dt*3.2;const sw=Math.sin(m.ph)*(sp>0?.7:0);
   legsAnim(m,inW?sw*0.3:sw);
   m.g.position.set(m.x,m.y,m.z);m.g.rotation.y=m.yaw;
@@ -1285,12 +1309,12 @@ function doPlace(){
   for(const dd of [[1,0],[-1,0],[0,1],[0,-1]]){if(get(h.x+dd[0],h.y,h.z+dd[1])===g){dcols.push([h.x+dd[0],h.z+dd[1]]);break}}
   for(const dc of dcols)for(const dy of[-1,0,1]){const yy=h.y+dy;const gg=get(dc[0],yy,dc[1]);if(dy===0||gg===g){setBlock(dc[0],yy,dc[1],nt);pub(PFX+'/b/'+dc[0]+'/'+yy+'/'+dc[1],String(nt),true)}}
   sPlace(11,1);return}}
- const {px:x,py:y,pz:z}=h;if(!inb(x,y,z))return;
- const cur=world[idx(x,y,z)];if(cur!==0&&cur!==WATER)return;
+ const {px:x,py:y,pz:z}=h;if(!inb(x,y,z)&&!(WORLD==='plano'&&y>=0&&y<SY))return;
+ const cur=get(x,y,z);if(cur!==0&&cur!==WATER)return;
  const t=me.hot[me.slot];if(TYPES[t].tool)return;
  if(me.mode!=='creative'&&!(me.inv[t]>0)){showTip('No tienes '+TYPES[t].n+'. Rompe bloques para conseguirlos');return}
  if(TYPES[t].egg){spawnEgg(TYPES[t].egg,x+.5,y,z+.5);me.k++;useInv(t);return}
- world[idx(x,y,z)]=t;const hit=collides(me.x,me.y,me.z);world[idx(x,y,z)]=cur;if(hit)return;
+ if(inb(x,y,z))world[idx(x,y,z)]=t;else ext.set(x+','+y+','+z,t);const hit=collides(me.x,me.y,me.z);if(inb(x,y,z))world[idx(x,y,z)]=cur;else ext.set(x+','+y+','+z,cur);if(hit)return;
  if(t===29){const up=get(x,y+1,z);if(up!==0)return;setBlock(x,y+1,z,29);pub(PFX+'/b/'+x+'/'+(y+1)+'/'+z,'29',true)}
  setBlock(x,y,z,t);sPlace(t,1);me.k++;useInv(t);
  pub(PFX+'/b/'+x+'/'+y+'/'+z,String(t),true);
