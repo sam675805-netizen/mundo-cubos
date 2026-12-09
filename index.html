@@ -2803,7 +2803,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=213;
+const VER=214;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2868,7 +2868,9 @@ function pintarCola(){const ws=$('wsel');ws.innerHTML='';
   if(k==='desierto'){g.fillStyle='#e2c88e';g.fillRect(0,64,320,86);g.fillStyle='#d3b273';for(let i=0;i<4;i++){g.beginPath();g.ellipse(50+i*80,104,60,22,0,0,6.3);g.fill()}}
   else if(k==='nieve'){g.fillStyle='#eef6ff';g.fillRect(0,64,320,86);g.fillStyle='#cfe2f0';for(let i=0;i<4;i++){g.beginPath();g.ellipse(60+i*80,102,54,20,0,0,6.3);g.fill()}}
   else if(k==='islas'||k==='flotantes'){g.fillStyle='#2f6fa8';g.fillRect(0,64,320,86);g.fillStyle='#5aa04a';for(let i=0;i<5;i++){g.beginPath();g.ellipse(30+i*68,92+(i%2)*20,34,16,0,0,6.3);g.fill()}}
-  else if(k==='pueblo'){g.fillStyle='#6cb84f';g.fillRect(0,64,320,86);
+  else if(k==='montanas'){g.fillStyle='#6b7280';for(let i=0;i<3;i++){g.beginPath();g.moveTo(20+i*110,150);g.lineTo(90+i*110,40);g.lineTo(160+i*110,150);g.closePath();g.fill()}g.fillStyle='#e5e7eb';for(let i=0;i<3;i++){g.beginPath();g.moveTo(74+i*110,72);g.lineTo(90+i*110,40);g.lineTo(106+i*110,72);g.closePath();g.fill()}}
+ else if(k==='inframundo'){g.fillStyle='#2a1210';g.fillRect(0,64,320,86);g.fillStyle='#a83a1a';for(let i=0;i<6;i++){g.beginPath();g.ellipse(30+i*54,120+(i%2)*14,26,10,0,0,6.3);g.fill()}g.fillStyle='#ff7a2a';g.fillRect(0,120,320,6)}
+ else if(k==='pueblo'){g.fillStyle='#6cb84f';g.fillRect(0,64,320,86);
    g.fillStyle='#9a9a9a';g.fillRect(96,74,128,64);
    g.fillStyle='#2f7fd0';g.fillRect(148,94,24,18);
    g.fillStyle='#b5793a';g.fillRect(100,78,34,22);g.fillRect(186,78,34,22);g.fillRect(140,70,40,16);
@@ -2914,6 +2916,15 @@ function pintarCola(){const ws=$('wsel');ws.innerHTML='';
  LANZAMIENTO.forEach(k=>{if(WORLDS[k]&&CAR.indexOf(k)<0&&ORDEN.indexOf(k)<0)ORDEN.push(k)});
  const gr2=document.createElement('div');gr2.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
  for(const k of ORDEN){if(!WORLDS[k])continue;try{gr2.appendChild(tarjeta(k,96,'100%'))}catch(e){}}
+ const PROX=[{k:'montanas',n:'Montañas'},{k:'inframundo',n:'Inframundo'}];
+ for(const P of PROX){const b=document.createElement('button');b.id='w_'+P.k;
+  b.style.cssText='position:relative;padding:0;border:4px dashed #5a5a5a;border-radius:10px;overflow:hidden;touch-action:manipulation;background:#222;height:96px;width:100%;text-align:left;opacity:.95';
+  const im=document.createElement('img');im.src=portada(P.k);im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(.3) brightness(.85)';b.appendChild(im);
+  const tg=document.createElement('div');tg.textContent='En construcción';tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:#7a4a12;color:#fff;font:800 10px system-ui';b.appendChild(tg);
+  const cap=document.createElement('div');cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';cap.textContent=P.n;
+  const sub=document.createElement('div');sub.style.cssText='font:600 11px system-ui;opacity:.92;margin-top:2px';sub.textContent='Todavía no se puede jugar';cap.appendChild(sub);b.appendChild(cap);
+  b.addEventListener('click',()=>{try{showTip(P.n+': en construcción, todavía no se puede jugar')}catch(e){}});
+  gr2.appendChild(b)}
  window.__menuBuilt=1;ws.appendChild(gr2)}
 pintarCola();
 let __reT=0;
