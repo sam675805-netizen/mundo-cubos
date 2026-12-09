@@ -471,7 +471,7 @@ M.ponerLetreros=function(){
    mh.position.set(px,py,pz);mh.rotation.y=rot;sc.add(mh);return mh};
   window.__letreros=[];
   if(mk('CINE',80,20.7,190.62,0,15,3.6))window.__letreros.push('CINE');
-  if(mk('RESTAURANTE',54.62,21.6,208,1.5708,16,3.8))window.__letreros.push('RESTAURANTE');
+  if(mk('RESTAURANTE',55.05,23.4,208,1.5708,16,3.8))window.__letreros.push('RESTAURANTE');
   if(mk('TIENDA',70.62,18.4,200,1.5708,8,3.4))window.__letreros.push('TIENDA');
   return true}catch(e){return false}};
 
