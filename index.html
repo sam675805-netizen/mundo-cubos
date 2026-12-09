@@ -179,7 +179,7 @@ const TYPES=[null,
 const TOOLOF={30:'axe',31:'axe',19:'pick',20:'pick',21:'pick',23:'pick',24:'pick',26:'pick',25:'axe',3:'pick',12:'pick',7:'pick',13:'pick',4:'axe',11:'axe',15:'axe',1:'shovel',2:'shovel',6:'shovel',14:'shovel'};
 const WATER=10;
 for(let i=1;i<TYPES.length;i++){const t=TYPES[i];if(t.opaque===undefined)t.opaque=true;t.avg=tileAvg(t.tiles[4])}
-const isSolidT=t=>t!==0&&t!==WATER&&t!==27&&t!==28&&t!==30&&t!==31;const isTarg=t=>t!==0&&t!==WATER;
+const isSolidT=t=>t!==0&&t!==WATER&&t!==26&&t!==27&&t!==28&&t!==30&&t!==31;const isTarg=t=>t!==0&&t!==WATER;
 const EMIT={13:14,26:9,27:13,28:14,29:15};
 
 // ================= Mundo =================
@@ -770,7 +770,7 @@ function pickSpawn(){let tries=0,sx,sz,gy=-1;
 $('me').textContent='Eres: '+me.name;$('me').style.background='hsl('+me.hue+',60%,35%)';
 const keys={};let joy={x:0,y:0};
 const HALF=0.3,HGT=1.8,EYE=1.62;
-function solidAt(bx,by,bz){if(bx<0||bx>=SX||bz<0||bz>=SZ){if(WORLD==='plano'&&by>=0&&by<SY)return isSolidT(get(Math.floor(bx),Math.floor(by),Math.floor(bz)));return true}if(by<0)return true;if(by>=SY)return false;return isSolidT(world[idx(bx,by,bz)])}
+function solidAt(bx,by,bz){bx=Math.floor(bx);by=Math.floor(by);bz=Math.floor(bz);if(bx<0||bx>=SX||bz<0||bz>=SZ){if(WORLD==='plano'&&by>=0&&by<SY)return isSolidT(get(bx,by,bz));return true}if(by<0)return true;if(by>=SY)return false;return isSolidT(get(bx,by,bz))}
 function collides(px,py,pz,half,hgt){
  half=half||HALF;hgt=hgt||HGT;
  for(let y=Math.floor(py+0.001);y<=Math.floor(py+hgt-0.001);y++)
@@ -1095,7 +1095,6 @@ const DROP={1:2,3:12,5:0,8:0,22:0,10:0,31:30};
 function addInv(t,n){if(!t||TYPES[t].tool)return;me.inv[t]=(me.inv[t]||0)+(n||1);saveInv()}
 function useInv(t){if(me.mode==='creative'||TYPES[t].tool)return;me.inv[t]=Math.max(0,(me.inv[t]||0)-1);saveInv();refreshBar();if(typeof buildInv==='function')buildInv()}
 
-function solidAt(x,y,z){const t=get(Math.floor(x),Math.floor(y),Math.floor(z));return t!==0&&t!==WATER}
 function solidBox(x,y,z,r){for(const [a,b] of [[0,0],[r,0],[-r,0],[0,r],[0,-r]])for(const dy of [0,1])if(solidAt(x+a,y+dy,z+b))return true;return false}
 function losClear(x0,y0,z0,x1,y1,z1){const dx=x1-x0,dy=y1-y0,dz=z1-z0,L=Math.hypot(dx,dy,dz);const n=Math.ceil(L/0.35);for(let i=1;i<n;i++){const f=i/n;if(solidAt(x0+dx*f,y0+dy*f,z0+dz*f))return false}return true}
 function hurtM(n){if(DIFF===0)return;hurt(Math.max(1,Math.round(n*[0,.5,1,1.5][DIFF])))}
