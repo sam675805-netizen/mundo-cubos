@@ -394,8 +394,11 @@ let swing=0;
 function setHand(){const t=me.hot[me.slot];const c=TYPES[t].avg;hand.material.color.setRGB(c[0]*light,c[1]*light,c[2]*light)}
 
 // raycast DDA (ignora agua)
+let aim=null;
+function aimDir(dir){if(aim){dir.set(aim.x/innerWidth*2-1,-(aim.y/innerHeight*2-1),0.5).unproject(camera).sub(camera.position).normalize()}else camera.getWorldDirection(dir)}
+function setAim(x,y){aim=x===null?null:{x,y};const c=document.getElementById('cross');if(c){c.style.left=aim?x+'px':'50%';c.style.top=aim?y+'px':'50%'}}
 function raycast(maxd){
- const o=camera.position,dir=new THREE.Vector3();camera.getWorldDirection(dir);
+ const o=camera.position,dir=new THREE.Vector3();aimDir(dir);
  let x=Math.floor(o.x),y=Math.floor(o.y),z=Math.floor(o.z);
  const sx=Math.sign(dir.x),sy=Math.sign(dir.y),sz=Math.sign(dir.z);
  const tdx=sx?Math.abs(1/dir.x):1e9,tdy=sy?Math.abs(1/dir.y):1e9,tdz=sz?Math.abs(1/dir.z):1e9;
@@ -676,7 +679,7 @@ function mobsTick(dt,k){const h=amHost();
  if(h){updateMobs(dt,k);snapT-=dt;if(snapT<=0&&peers.size>0){snapT=.25;pub(PFX+'/m',JSON.stringify(mobs.map(m=>[m.id,m.kind==='pig'?0:1,+m.x.toFixed(2),+m.y.toFixed(2),+m.z.toFixed(2),+m.yaw.toFixed(2),m.hp,m.flash>0?1:0])),false)}}
  else updateGhosts(dt,k)}
 function mobTarget(){
- const dir=new THREE.Vector3();camera.getWorldDirection(dir);const o=camera.position;let best=null,bt=1e9;
+ const dir=new THREE.Vector3();aimDir(dir);const o=camera.position;let best=null,bt=1e9;
  for(const m of mobs.concat([...ghosts.values()])){const cx=m.x-o.x,cy=m.y+m.h/2-o.y,cz=m.z-o.z;const t=cx*dir.x+cy*dir.y+cz*dir.z;if(t<0||t>3.8)continue;
   const px=cx-dir.x*t,py=cy-dir.y*t,pz=cz-dir.z*t;if(Math.hypot(px,py,pz)<m.half+0.3&&t<bt){bt=t;best=m}}
  if(best&&raycast(Math.max(0.2,bt-0.3)))return null;return best;
@@ -827,18 +830,18 @@ const jEnd=e=>{lastTouch=performance.now();for(const t of e.changedTouches)if(t.
 stick.addEventListener('touchend',jEnd);stick.addEventListener('touchcancel',jEnd);
 const HOLD_MS=240,MOVE_PX=12;
 zone.addEventListener('touchstart',e=>{lastTouch=performance.now();resumeAudio();if(lookT)return;const t=e.changedTouches[0];
- lookT={id:t.identifier,x:t.clientX,y:t.clientY,sx:t.clientX,sy:t.clientY,t0:performance.now(),mode:'wait',timer:null};
+ lookT={id:t.identifier,x:t.clientX,y:t.clientY,sx:t.clientX,sy:t.clientY,t0:performance.now(),mode:'wait',timer:null};setAim(t.clientX,t.clientY);
  lookT.timer=setTimeout(()=>{if(lookT&&lookT.mode==='wait'){lookT.mode='break';brk.holding=true}},HOLD_MS)});
 zone.addEventListener('touchmove',e=>{lastTouch=performance.now();if(!lookT)return;for(const t of e.changedTouches)if(t.identifier===lookT.id){
  const mv=Math.hypot(t.clientX-lookT.sx,t.clientY-lookT.sy);
- if(lookT.mode==='wait'&&mv>MOVE_PX){lookT.mode='look';clearTimeout(lookT.timer)}
- if(lookT.mode!=='wait')look(t.clientX-lookT.x,t.clientY-lookT.y,LOOK_T);
+ if(lookT.mode==='wait'&&mv>MOVE_PX){lookT.mode='look';clearTimeout(lookT.timer);setAim(null)}
+ if(lookT.mode==='look')look(t.clientX-lookT.x,t.clientY-lookT.y,LOOK_T);else setAim(t.clientX,t.clientY);
  lookT.x=t.clientX;lookT.y=t.clientY}});
 const lEnd=e=>{lastTouch=performance.now();if(!lookT)return;for(const t of e.changedTouches)if(t.identifier===lookT.id){
  clearTimeout(lookT.timer);
  if(lookT.mode==='wait'&&performance.now()-lookT.t0<HOLD_MS+60)doPlace();
  if(lookT.mode==='break')brk.holding=false;
- lookT=null}};
+ setAim(null);lookT=null}};
 zone.addEventListener('touchend',lEnd);zone.addEventListener('touchcancel',lEnd);
 // boton saltar (toque doble = volar). Botones reales.
 function press(el,down,up){let ts=0;
