@@ -298,7 +298,7 @@ function temple(x0,z0,hb){
  Sb(x0+6,hb+1,z0+6,15);structChests.push([x0+6,hb+1,z0+6,[16,17,18,13,13,8,15,9,0]]);
  Sb(x0+6,hb+8,z0+6,13);
  fillBox(x0+4,hb,z0+4,x0+8,hb,z0+8,20);fillBox(x0+5,hb,z0+9,x0+7,hb,z0+12,20);Sb(x0+6,hb,z0+6,24);
- Sb(x0+6,hb+9,z0+6,24);Sb(x0+5,hb+1,z0+11,27);Sb(x0+7,hb+1,z0+11,27);Sb(x0+4,hb+3,z0+6,29);Sb(x0+8,hb+3,z0+6,29);
+ Sb(x0+6,hb+9,z0+6,24);Sb(x0+5,hb+1,z0+11,27);Sb(x0+7,hb+1,z0+11,27);Sb(x0+4,hb+3,z0+6,28);Sb(x0+8,hb+3,z0+6,28);
 }
 function well(cx,cz,hb){
  flat(cx-2,cz-2,5,5,hb,0);
@@ -1330,9 +1330,9 @@ function mEntrance(xc,zw,hb){
  for(let y=1;y<=3;y++){Sb(xc-1,hb+y,zw,20);Sb(xc+1,hb+y,zw,20)}
  for(let x=xc-2;x<=xc+2;x++){Sb(x,hb+3,zw,20)}
  Sb(xc-2,hb+1,zw,20);Sb(xc-2,hb+2,zw,20);Sb(xc+2,hb+1,zw,20);Sb(xc+2,hb+2,zw,20);
- Sb(xc,hb+1,zw,30);Sb(xc,hb+2,zw,30);
+ Sb(xc,hb+1,zw,29);Sb(xc,hb+2,zw,29);
  for(let x=xc-2;x<=xc+2;x++){for(let z=zw+1;z<=zw+2;z++)Sb(x,hb+4,z,21);Sb(x,hb+4,zw+3,26)}
- Sb(xc-2,hb+3,zw+1,29);Sb(xc+2,hb+3,zw+1,29);Sb(xc,hb+3,zw+1,29);
+ Sb(xc-2,hb+3,zw+1,28);Sb(xc+2,hb+3,zw+1,28);Sb(xc,hb+3,zw+1,28);
  for(let z=zw+1;z<=zw+3;z++)for(let x=xc-1;x<=xc+1;x++)Sb(x,hb,z,20);
  Sb(xc-2,hb+1,zw+2,21);Sb(xc+2,hb+1,zw+2,21);Sb(xc-2,hb+2,zw+2,28);Sb(xc+2,hb+2,zw+2,0);
 }
@@ -1345,9 +1345,9 @@ function mHouse(x0,z0,hb){const w=13,d=11;flat(x0,z0,w,d,hb,1);
  for(let y=6;y<=8;y++)for(let x=x0+3;x<=x0+12;x++)for(let z=z0+1;z<=z0+7;z++){if(!(x===x0+3||x===x0+12||z===z0+1||z===z0+7))continue;Sb(x,hb+y,z,(y===8||x===x0+3||z===z0+1)?21:22)}
  fillBox(x0+3,hb+9,z0+1,x0+12,hb+9,z0+7,21);
  // puerta frontal (z=z0+8)
- for(let y=1;y<=2;y++)Sb(x0+5,hb+y,z0+8,30);
- for(let x=x0+2;x<=x0+8;x+=3){Sb(x,hb+4,z0+7,29)}
- Sb(x0+8,hb+1,z0+4,29);Sb(x0+2,hb+1,z0+3,29);Sb(x0+8,hb+6,z0+4,29);
+ for(let y=1;y<=2;y++)Sb(x0+5,hb+y,z0+8,29);
+ for(let x=x0+2;x<=x0+8;x+=3){Sb(x,hb+4,z0+7,28)}
+ Sb(x0+8,hb+1,z0+4,28);Sb(x0+2,hb+1,z0+3,28);Sb(x0+8,hb+6,z0+4,28);
  for(let x=x0+1;x<=x0+9;x++)Sb(x,hb+5,z0+9,26); // luz neon en el borde
  mEntrance(x0+5,z0+8,hb);
  // alberca
@@ -1363,7 +1363,7 @@ function mBigHouse(x0,z0,hb){const W=21,D=17,X1=x0+W-1,Z1=z0+D-1;flat(x0,z0,W,D+
  // marcos de madera oscura en ventanas frontales
  for(const x of [x0+2,x0+5,x0+15,x0+18])for(const y of [2,3])Sb(x,hb+y,Z1,25);
  // puerta principal
- const dx=x0+10;Sb(dx,hb+1,Z1,30);Sb(dx,hb+2,Z1,30);Sb(dx,hb+3,Z1,8);Sb(dx-1,hb+1,Z1,25);Sb(dx+1,hb+1,Z1,25);Sb(dx-1,hb+2,Z1,25);Sb(dx+1,hb+2,Z1,25);Sb(dx-1,hb+3,Z1,25);Sb(dx+1,hb+3,Z1,25);
+ const dx=x0+10;Sb(dx,hb+1,Z1,29);Sb(dx,hb+2,Z1,29);Sb(dx,hb+3,Z1,8);Sb(dx-1,hb+1,Z1,25);Sb(dx+1,hb+1,Z1,25);Sb(dx-1,hb+2,Z1,25);Sb(dx+1,hb+2,Z1,25);Sb(dx-1,hb+3,Z1,25);Sb(dx+1,hb+3,Z1,25);
  Sb(dx-2,hb+2,Z1+1,28);Sb(dx+2,hb+2,Z1+1,28);
  // porche
  fillBox(dx-3,hb+4,Z1+1,dx+3,hb+4,Z1+2,11);
@@ -1386,7 +1386,7 @@ function mBigHouse(x0,z0,hb){const W=21,D=17,X1=x0+W-1,Z1=z0+D-1;flat(x0,z0,W,D+
  // balcon frontal
  fillBox(x0+4,hb+5,Z1+1,X1-4,hb+5,Z1+2,11);
  for(let x=x0+4;x<=X1-4;x++){Sb(x,hb+6,Z1+2,25)}
- Sb(dx,hb+6,Z1-1,30);Sb(dx,hb+7,Z1-1,30);
+ Sb(dx,hb+6,Z1-1,29);Sb(dx,hb+7,Z1-1,29);
  for(let y=6;y<=9;y++)for(let z=z0+2;z<=Z1-2;z++){if(z>=z0+8&&z<=z0+9&&y<=8)continue;Sb(x0+10,hb+y,z,11)}
  // techo a dos aguas
  for(let k=0;k<9;k++){const a=x0-1+k,b=X1+1-k,c=z0-1+k,e=Z1+1-k;if(a>b||c>e)break;fillBox(a,hb+10+k,c,b,hb+10+k,e,7)}
@@ -1416,9 +1416,9 @@ function mTower(x0,z0,hb){const w=11;flat(x0,z0,w,w,hb,2);
  const H=Math.max(8,Math.min(32,Math.floor((SY-3-hb-8)/4)*4));
  for(let y=1;y<=H;y++)for(let x=x0+1;x<=x0+9;x++)for(let z=z0+1;z<=z0+9;z++){const e=(x===x0+1||x===x0+9||z===z0+1||z===z0+9);if(!e)continue;const cor=(x===x0+1||x===x0+9)&&(z===z0+1||z===z0+9);Sb(x,hb+y,z,(cor||y%4===0)?21:22)}
  for(let y=4;y<=H;y+=4)fillBox(x0+2,hb+y,z0+2,x0+8,hb+y,z0+8,21);
- for(let y=1;y<=H;y+=4)Sb(x0+5,hb+y,z0+5,29);
- for(let y=1;y<=H;y+=4){Sb(x0+3,hb+y,z0+3,29);Sb(x0+7,hb+y,z0+7,29)}
- for(let y=1;y<=2;y++){Sb(x0+5,hb+y,z0+9,30)}
+ for(let y=1;y<=H;y+=4)Sb(x0+5,hb+y,z0+5,28);
+ for(let y=1;y<=H;y+=4){Sb(x0+3,hb+y,z0+3,28);Sb(x0+7,hb+y,z0+7,28)}
+ for(let y=1;y<=2;y++){Sb(x0+5,hb+y,z0+9,29)}
  for(let y=1;y<=4;y++){Sb(x0+4,hb+y,z0+9,22);Sb(x0+6,hb+y,z0+9,22)}
  mEntrance(x0+5,z0+9,hb);
  fillBox(x0+1,hb+H+1,z0+1,x0+9,hb+H+1,z0+9,21);
@@ -1432,7 +1432,7 @@ function mPlaza(x0,z0,hb){const w=15;flat(x0,z0,w,w,hb,1);
  for(let x=x0+5;x<=x0+9;x++)for(let z=z0+5;z<=z0+9;z++){const e=(x===x0+5||x===x0+9||z===z0+5||z===z0+9);Sb(x,hb+1,z,e?21:10);if(!e)Sb(x,hb,z,21)}
  for(let y=1;y<=3;y++)Sb(x0+7,hb+y,z0+7,y===3?26:21);
  // farolas
- for(const [a,b] of [[1,1],[13,1],[1,13],[13,13]]){for(let y=1;y<=4;y++)Sb(x0+a,hb+y,z0+b,21);Sb(x0+a,hb+5,z0+b,29)}
+ for(const [a,b] of [[1,1],[13,1],[1,13],[13,13]]){for(let y=1;y<=4;y++)Sb(x0+a,hb+y,z0+b,21);Sb(x0+a,hb+5,z0+b,28)}
  // bancas
  for(const [a,b] of [[3,7],[11,7],[7,3],[7,11]]){Sb(x0+a,hb+1,z0+b,25)}}
 const STRUCTS=[['Casa',7,5],['Torre',5,5],['Templo',13,13],['Castillo',33,33],['Pozo',5,5],['Gran Pirámide',35,35],['Faro de Alejandría',11,11],['Gran Arco',21,21],['Coloso',15,15],['Casa moderna',13,11],['Rascacielos',11,11],['Plaza moderna',15,15],['Casa grande',21,19]];
