@@ -458,11 +458,11 @@ M.ponerLetreros=function(){
   if(!sc)return false;
   if(window.__letreros&&window.__letreros.length)return true;
   var mk=function(txt,px,py,pz,rot,ancho){
-   var cv=document.createElement('canvas');cv.width=512;cv.height=128;
-   var g=cv.getContext('2d');g.fillStyle='#141414';g.fillRect(0,0,512,128);
-   g.strokeStyle='#f2c14e';g.lineWidth=10;g.strokeRect(8,8,496,112);
-   g.fillStyle='#f2c14e';g.font='bold 72px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,256,70);
-   var mh=new THREE.Mesh(new THREE.PlaneGeometry(ancho,ancho*0.25),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));
+   var cv=document.createElement('canvas');cv.width=1024;cv.height=192;
+   var g=cv.getContext('2d');g.fillStyle='#141414';g.fillRect(0,0,1024,192);
+   g.strokeStyle='#f2c14e';g.lineWidth=12;g.strokeRect(10,10,1004,172);
+   g.fillStyle='#f2c14e';g.font='bold 96px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,512,104);
+   var mh=new THREE.Mesh(new THREE.PlaneGeometry(ancho,ancho*0.1875),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));
    mh.position.set(px,py,pz);mh.rotation.y=rot;sc.add(mh);return mh};
   window.__letreros=[];
   if(mk('CINE',80,16.95,190.08,0,7))window.__letreros.push('CINE');
@@ -512,7 +512,7 @@ M.gen.pueblo=function(ctx){
  function box(x0,y0,z0,x1,y1,z1,t){for(y=y0;y<=y1;y++)for(x=x0;x<=x1;x++)for(z=z0;z<=z1;z++)P(x,y,z,t)}
  function walls(x0,z0,x1,z1,y0,y1,t){for(y=y0;y<=y1;y++){for(x=x0;x<=x1;x++){P(x,y,z0,t);P(x,y,z1,t)}for(z=z0;z<=z1;z++){P(x0,y,z,t);P(x1,y,z,t)}}}
  function piso(x0,z0,x1,z1,t){for(x=x0;x<=x1;x++)for(z=z0;z<=z1;z++)F(x,z,t)}
- piso(cx-18,cz-18,cx+18,cz+18,B.ADOQUIN);
+ piso(cx-18,cz-18,cx+18,cz+22,B.ADOQUIN);
  walls(cx-3,cz-3,cx+3,cz+3,by,by+1,B.PIEDRA);
  box(cx-2,by,cz-2,cx+2,by,cz+2,B.AGUA);
  box(cx,by+1,cz,cx,by+2,cz,B.PIEDRA);S(cx,by+3,cz,B.AGUA);
@@ -527,12 +527,14 @@ M.gen.pueblo=function(ctx){
  for(i2=0;i2<arbs.length;i2++){var ax=cx+arbs[i2][0],az=cz+arbs[i2][1];
   for(y=by;y<by+4;y++)P(ax,y,az,B.TRONCO);
   box(ax-2,by+4,az-2,ax+2,by+4,az+2,B.HOJAS);box(ax-1,by+5,az-1,ax+1,by+5,az+1,B.HOJAS);P(ax,by+6,az,B.HOJAS)}
- var c0=cx-6,c1=cx+6,f0=cz-18,f1=cz-10;
- for(y=by;y<=by+3;y++)for(x=c0;x<=c1;x++)for(z=f0;z<=f1;z++)S(x,y,z,B.AIRE);
- piso(c0,f0,c1,f1,B.SBRICK);walls(c0,f0,c1,f1,by,by+3,B.TABLON);box(c0,by+4,f0,c1,by+4,f1,B.SBRICK);
+ var c0=cx-7,c1=cx+7,f0=cz-24,f1=cz-10;
+ for(y=by;y<=by+5;y++)for(x=c0;x<=c1;x++)for(z=f0;z<=f1;z++)S(x,y,z,B.AIRE);
+ piso(c0,f0,c1,f1,B.SBRICK);walls(c0,f0,c1,f1,by,by+4,B.TABLON);box(c0,by+5,f0,c1,by+5,f1,B.SBRICK);
  for(x=cx-1;x<=cx+1;x++)for(y=by;y<=by+2;y++)S(x,y,f1,B.AIRE);
- for(x=c0+1;x<=c1-1;x++)for(y=by+1;y<=by+3;y++)S(x,y,f0,B.HIELO);
- for(z=f0+2;z<=f1-2;z+=2)for(x=c0+2;x<=c1-2;x++)P(x,by,z,B.HIELO);
+ for(x=c0+1;x<=c1-1;x++)for(y=by+1;y<=by+4;y++)S(x,y,f0,B.HIELO);
+ for(var fz=0;fz<3;fz++){var zr=f1-2-fz*2;
+  for(x=c0+1;x<=c1-1;x++){if(x>=cx-1&&x<=cx+1)continue;S(x,by,zr,B.HIELO);P(x,by+1,zr+1,B.TABLON)}}
+ S(cx-4,by+5,f0+4,B.LUZ);S(cx+4,by+5,f0+4,B.LUZ);S(cx-4,by+5,f1-3,B.LUZ);S(cx+4,by+5,f1-3,B.LUZ);
  var r0x=cx+10,r1x=cx+18;
  for(y=by;y<=by+3;y++)for(x=r0x;x<=r1x;x++)for(z=cz-4;z<=cz+4;z++)S(x,y,z,B.AIRE);
  piso(r0x,cz-4,r1x,cz+4,B.SBRICK);walls(r0x,cz-4,r1x,cz+4,by,by+2,B.TABLON);box(r0x,cz-4,r1x,cz+4,by+3,by+3,B.SBRICK);
@@ -547,7 +549,7 @@ M.gen.pueblo=function(ctx){
  for(y=by;y<=by+1;y++)for(z=cz-1;z<=cz;z++)S(t1x,y,z,B.AIRE);
  for(z=cz-3;z<=cz+3;z++)S(t0x+2,by,z,B.PIEDRA);
  for(y=by+1;y<=by+2;y++)for(z=cz-3;z<=cz+3;z++)S(t0x+1,y,z,B.TABLON);
-M.spawn.pueblo=[80,209];
+M.spawn.pueblo=[80,212];
  M.lugares.pueblo={plaza:[cx,cz]};
  if(ctx.wonders)ctx.wonders.push(['Plaza de Cubos',cx,cz]);
  try{window.__plazaListo={cx:cx,cz:cz,by:by,bloques:n,desde:'mundos.js'}}catch(e){}
