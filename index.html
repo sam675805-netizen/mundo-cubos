@@ -629,9 +629,7 @@ function floodTick(dt){
      const ry=roofY(x,z);if(ry<=1)continue;
      let yw=ry;while(yw<SY-2&&get(x,yw,z)===WATER)yw++;
      if(yw>ry){
-      if(Math.random()<0.5&&get(x,yw,z)===0){setWaterR(x,yw,z);floodFlow(x,yw,z);placed++}
-      else{const dirs=[[1,0],[-1,0],[0,1],[0,-1]];const d=dirs[(Math.random()*4)|0];const nx=x+d[0],nz=z+d[1],yy=yw-1;
-       if(inb(nx,yy,nz)&&get(nx,yy,nz)===0&&roofY(nx,nz)<=yy&&NATB.has(get(nx,roofY(nx,nz)-1,nz))){setWaterR(nx,yy,nz);floodFlow(nx,yy,nz);placed++}}
+      // lluvia no sube el nivel de lagos/mar (Minecraft): nunca colocar sobre columna de agua
      }else{
       let low=0,mxh=0;
       for(const dd of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const g2=roofY(x+dd[0],z+dd[1]);if(g2>ry)low++;if(g2>mxh)mxh=g2}
@@ -1245,7 +1243,7 @@ function updateFlow(dt){flowT-=dt;if(flowT>0||!flowQ.length)return;flowT=.18;
   if(get(c.x,c.y,c.z)!==WATER)continue;
   const below=get(c.x,c.y-1,c.z);
   if(c.y>1&&below===0){setWaterAt(c.x,c.y-1,c.z);c.b.n--;flowQ.push({x:c.x,y:c.y-1,z:c.z,d:c.d,b:c.b})}
-  else if(below!==0&&below!==WATER&&c.d<4){for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=c.x+dx,nz=c.z+dz;if(inb(nx,c.y,nz)&&get(nx,c.y,nz)===0){setWaterAt(nx,c.y,nz);c.b.n--;flowQ.push({x:nx,y:c.y,z:nz,d:c.d+1,b:c.b})}}}
+  else if(below!==0&&below!==WATER&&c.d<4){for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=c.x+dx,nz=c.z+dz;if(inb(nx,c.y,nz)&&get(nx,c.y,nz)===0&&get(nx,c.y-1,nz)!==WATER){setWaterAt(nx,c.y,nz);c.b.n--;flowQ.push({x:nx,y:c.y,z:nz,d:c.d+1,b:c.b})}}}
  }}
 // cofres
 const chests=new Map();
