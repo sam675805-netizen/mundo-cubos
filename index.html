@@ -1495,7 +1495,7 @@ function settleWater(cx,cz,r,budget){
  const x0=Math.max(1,cx-r),x1=Math.min(SX-2,cx+r),z0=Math.max(1,cz-r),z1=Math.min(SZ-2,cz+r);
  for(let pass=0;pass<4;pass++){
   let ch=0;
-  for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)for(let y=SY-2;y>=2;y--){
+  for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)for(let y=2;y<=SY-2;y++){
    if(get(x,y,z)!==WATER)continue;
    if(get(x,y-1,z)===0){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);setWaterAt(x,y-1,z);ch++;cambios++;if(cambios>=budget)return cambios}
   }
@@ -1959,7 +1959,6 @@ let last=performance.now();
 function frame(t){
  const dt=Math.min(0.05,(t-last)/1000);last=t;
  physics(dt);setCam(t);updatePeers(dt);updateBots(dt);updateParts(dt);
- if(t-lastSettle>2000){lastSettle=t;try{settleWater(Math.floor(me.x),Math.floor(me.z),20,180)}catch(e){}}
  let n=0;for(const ci of dirty){buildChunk(ci);dirty.delete(ci);if(++n>=4)break}
  const k=updateSky(dt);weatherTick(dt,k);dayK=k;
  updateHealth(dt);mobsTick(dt,k);updateFlow(dt);mapTick(dt);updateVoice(dt);
@@ -2025,7 +2024,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=92;
+const VER=93;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
