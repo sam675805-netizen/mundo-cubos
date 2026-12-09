@@ -550,13 +550,14 @@ let WX_OVR=null,wxW=null,wxStorm=0,flash=0,thT=8,thPend=-1,rainSnd=0;
 const WXN=['auto','clear','rain','storm'];
 function wxSlot(){const sl=Math.floor(Date.now()/240000);let h=(sl*2654435761)>>>0;h=((h^(h>>>13))*1274126177)>>>0;const r=(h%1000)/1000;return r<0.5?'clear':r<0.82?'rain':'storm'}
 function wxType(){return WX_OVR||wxSlot()}
-const RN=900,rainGeo=new THREE.BufferGeometry(),rainPos=new Float32Array(RN*6),rainOff=new Float32Array(RN*3);
+const RN=1500,rainGeo=new THREE.BufferGeometry(),rainPos=new Float32Array(RN*6),rainOff=new Float32Array(RN*3);
 {const r=mulberry(5);for(let i=0;i<RN;i++){rainOff[i*3]=r()*28-14;rainOff[i*3+1]=r()*18;rainOff[i*3+2]=r()*28-14}}
 rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));
 const rainMat=new THREE.LineBasicMaterial({color:0xb4c8ff,transparent:true,opacity:0.55,fog:false,depthWrite:false});
 const rainL=new THREE.LineSegments(rainGeo,rainMat);rainL.frustumCulled=false;rainL.visible=false;scene.add(rainL);
 const grayC=new THREE.Color(0x6b7380),darkC=new THREE.Color(0x2b3039);
-let rainT=0;
+let rainT=0;const roofC=new Map();let roofT=0;
+function roofY(x,z){const k=x*1000+z;let v=roofC.get(k);if(v!==undefined)return v;v=0;if(x>=0&&z>=0&&x<SX&&z<SZ){for(let y=SY-1;y>=0;y--){const t=get(x,y,z);if(t&&t!==WATER){v=y+1;break}}}roofC.set(k,v);return v}
 function weatherTick(dt,k){
  const t=wxType();const tg=t==='clear'?0:1;const ts=t==='storm'?1:0;
  if(wxW===null){wxW=tg;wxStorm=ts}
@@ -575,14 +576,15 @@ function weatherTick(dt,k){
  uLight.value=light;
  rainL.visible=w>0.15;
  if(rainL.visible){
-  rainT+=dt;const cp=camera.position;const sp=st>0.5?30:22;const dens=Math.floor(RN*Math.min(1,w*(0.6+0.4*st)));
+  rainT+=dt;roofT-=dt;if(roofT<=0){roofT=1;roofC.clear()}const cp=camera.position;const sp=st>0.5?30:22;const dens=Math.floor(RN*Math.min(1,w*(0.6+0.4*st)));
   for(let i=0;i<RN;i++){const o=i*3,p=i*6;
    if(i>=dens){for(let j=0;j<6;j++)rainPos[p+j]=0;continue}
    const y=((rainOff[o+1]-rainT*sp)%18+18)%18;
    const x=cp.x+rainOff[o]+(st>0.5?y*0.08:0),z=cp.z+rainOff[o+2],yy=cp.y-6+y;
+   if(yy-0.9<roofY(Math.floor(x),Math.floor(z))){for(let j=0;j<6;j++)rainPos[p+j]=0;continue}
    rainPos[p]=x;rainPos[p+1]=yy;rainPos[p+2]=z;rainPos[p+3]=x+(st>0.5?0.1:0.03);rainPos[p+4]=yy-0.9;rainPos[p+5]=z}
   rainGeo.attributes.position.needsUpdate=true;
-  rainSnd-=dt;if(rainSnd<=0){rainSnd=0.18;noise(5000,.4,.22,0.035*w,'highpass')}
+  rainSnd-=dt;if(rainSnd<=0){rainSnd=0.18;const under=roofY(Math.floor(cp.x),Math.floor(cp.z))>cp.y+1;noise(under?2500:5000,.4,.22,(under?0.012:0.035)*w,under?'lowpass':'highpass')}
  }
 }
 function setWeather(v){WX_OVR=(v==='auto'||!v)?null:v;refreshSet();showTip('Clima: '+({auto:'automático',clear:'despejado',rain:'lluvia',storm:'tormenta'}[v||'auto']))}
@@ -1464,7 +1466,7 @@ function startGame(){const v=cleanName($('nmIn').value);if($('nmIn').value.trim(
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
 {const ws=$('wsel');for(const k in WORLDS){const b=document.createElement('button');b.id='w_'+k;b.textContent=(k===WORLD?'✔ ':'')+WORLDS[k];b.style.cssText='padding:12px;font-size:17px;font-weight:800;border:4px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(k===WORLD?'#c47a1a':'#4a6a8a');b.addEventListener('click',()=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()});ws.appendChild(b)}}
 requestAnimationFrame(frame);
-window.__w={addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
+window.__w={roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
 </script>
 </body>
