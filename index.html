@@ -1378,10 +1378,10 @@ function soyAdmin(){try{return (me.name||'').trim().toLowerCase()==='sam'}catch(
 function permOf(n){const k=(n||'').trim();if(!PERM.has(k))PERM.set(k,{r:true,p:true});return PERM.get(k)}
 function puedeRomper(){if(NOBREAK)return false;return permOf(me.name).r!==false}
 function puedePoner(){if(NOBREAK)return false;return permOf(me.name).p!==false}
-function setNoBreak(v){NOBREAK=!!v;pub(PFX+'/g/nb',NOBREAK?'1':'0',true);try{refreshSet()}catch(e){}showTip('Modo sin destruccion: '+(NOBREAK?'ACTIVADO':'desactivado'))}
+function setNoBreak(v){NOBREAK=!!v;pub(PFX+'/g/nb',NOBREAK?'1':'0',true);try{refreshSet()}catch(e){}showTip(NOBREAK?'Romper y poner bloques: BLOQUEADO para todos':'Romper y poner bloques: PERMITIDO para todos')}
 function setPerm(n,key,v){const q=permOf(n);q[key]=!!v;pub(PFX+'/g/p/'+encodeURIComponent(n),JSON.stringify(q),true);try{refreshSet()}catch(e){}showTip('Permiso de '+n+': '+key+'='+(v?'si':'no'))}
 function doBreakAt(x,y,z){
- if(!puedeRomper()){brk.holding=false;showTip("Sin destruccion: no puedes romper bloques");return}
+ if(!puedeRomper()){brk.holding=false;showTip("Romper está bloqueado en este mundo (Ajustes)");return}
  const t=get(x,y,z);if(!t||t===WATER||y<=0)return;
  setBlock(x,y,z,0);burst(x,y,z,t,16);sBreak(t,1);me.k++;swing=1;
  if(me.mode!=='creative'){const dr=(t in DROP)?DROP[t]:t;if(dr){addInv(dr,1);showTip('+1 '+TYPES[dr].n);refreshBar();buildInv()}}
@@ -1447,7 +1447,7 @@ function doPlace(){
   sPlace(11,1);return}}
  const {px:x,py:y,pz:z}=h;if(!inb(x,y,z)&&!(WORLD==='plano'&&y>=0&&y<SY))return;
  const cur=get(x,y,z);if(cur!==0&&cur!==WATER)return;
- if(!puedePoner()){showTip('Sin destruccion: no puedes poner bloques');return}
+ if(!puedePoner()){showTip('Poner bloques está bloqueado en este mundo (Ajustes)');return}
  const t=me.hot[me.slot];if(TYPES[t].tool)return;
  if(me.mode!=='creative'&&!(me.inv[t]>0)){showTip('No tienes '+TYPES[t].n+'. Rompe bloques para conseguirlos');return}
  if(TYPES[t].egg){spawnEgg(TYPES[t].egg,x+.5,y,z+.5);me.k++;useInv(t);return}
@@ -1668,17 +1668,18 @@ bChat.addEventListener('click',()=>{const v=chatBar.style.display==='none';chatB
 const bSet=document.createElement('button');bSet.className='pbtn';bSet.id='bSet';bSet.textContent='⚙';bSet.setAttribute('aria-label','Ajustes');
 bSet.style.cssText='position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 366px);width:48px;height:48px;font-size:22px;z-index:6;display:flex';document.body.appendChild(bSet);
 const smenu=document.createElement('div');smenu.style.cssText='position:fixed;inset:0;z-index:9;background:#000b;display:none;align-items:center;justify-content:center';
-smenu.innerHTML='<div style="background:#c6c6c6;border:4px solid #373737;padding:14px;border-radius:6px;width:min(92vw,380px);color:#222;font:700 15px sans-serif"><div style="font-size:18px;margin-bottom:6px">Modo de juego</div><div id="smMode" style="display:flex;gap:8px"></div><div style="font-size:12px;margin:4px 0 10px;color:#444" id="smModeD"></div><div style="font-size:18px;margin-bottom:6px">Dificultad del mundo</div><div id="smDiff" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div><div style="font-size:12px;margin:4px 0 10px;color:#444">La dificultad vale para todos los jugadores de este mundo.</div><div style="font-size:18px;margin-bottom:6px">Sin destrucción y permisos</div><div id="smPerm" style="display:grid;gap:6px;margin-bottom:10px"></div><div style="font-size:18px;margin-bottom:6px">Clima (solo para ti)</div><div id="smWx" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"></div><button id="smClose" style="width:100%;padding:14px;font:800 17px sans-serif;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation">Cerrar</button></div>';
+smenu.innerHTML='<div style="background:#c6c6c6;border:4px solid #373737;padding:14px;border-radius:6px;width:min(92vw,380px);color:#222;font:700 15px sans-serif"><div style="font-size:18px;margin-bottom:6px">Modo de juego</div><div id="smMode" style="display:flex;gap:8px"></div><div style="font-size:12px;margin:4px 0 10px;color:#444" id="smModeD"></div><div style="font-size:18px;margin-bottom:6px">Dificultad del mundo</div><div id="smDiff" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div><div style="font-size:12px;margin:4px 0 10px;color:#444">La dificultad vale para todos los jugadores de este mundo.</div><div style="font-size:18px;margin-bottom:6px">Romper y poner bloques</div><div id="smPerm" style="display:grid;gap:6px;margin-bottom:10px"></div><div style="font-size:18px;margin-bottom:6px">Clima (solo para ti)</div><div id="smWx" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"></div><button id="smClose" style="width:100%;padding:14px;font:800 17px sans-serif;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation">Cerrar</button></div>';
 document.body.appendChild(smenu);
 function refreshSet(){const sb=(el,txt,on,fn)=>{const b=document.createElement('button');b.textContent=txt;b.style.cssText='flex:1;padding:12px;font:800 15px sans-serif;border:3px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(on?'#c47a1a':'#4a6a8a');b.addEventListener('click',fn);el.appendChild(b)};
  const m=smenu.querySelector('#smMode'),d=smenu.querySelector('#smDiff'),wx=smenu.querySelector('#smWx');m.innerHTML='';d.innerHTML='';wx.innerHTML='';const pm=smenu.querySelector('#smPerm');pm.innerHTML='';
- const pt=document.createElement('button');pt.textContent='Sin destrucción: '+(NOBREAK?'SÍ':'NO');pt.style.cssText='width:100%;padding:12px;font:800 15px sans-serif;border:3px solid #373737;border-radius:6px;color:#fff;touch-action:manipulation;background:'+(NOBREAK?'#2f8f4a':'#4a6a8a');pt.addEventListener('click',()=>setNoBreak(!NOBREAK));pm.appendChild(pt);
+ const pt=document.createElement('button');pt.innerHTML='<div style="font:800 15px sans-serif">Romper y poner bloques a mano</div><div style="font:900 18px sans-serif;margin-top:3px">'+(NOBREAK?'BLOQUEADO para todos':'PERMITIDO para todos')+'</div>';pt.style.cssText='width:100%;padding:10px;border:3px solid #373737;border-radius:6px;color:#fff;touch-action:manipulation;background:'+(NOBREAK?'#a33b3b':'#2f8f4a');pt.addEventListener('click',()=>setNoBreak(!NOBREAK));pm.appendChild(pt);{const h=document.createElement('div');h.textContent=NOBREAK?'Nadie puede romper ni poner bloques a mano. Las construcciones del menú sí se pueden poner.':'Todos pueden romper y poner bloques a mano.';h.style.cssText='font:700 12px sans-serif;color:#333;line-height:1.3';pm.appendChild(h)}
  {const names=[me.name];try{for(const [id,pp] of peers)if(pp&&pp.name&&pp.name!==me.name)names.push(pp.name)}catch(e){}
-  for(const n of names){const q=permOf(n);const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;align-items:center';
-   const lb=document.createElement('div');lb.textContent=n+(n===me.name?' (tú)':'');lb.style.cssText='flex:1;font:700 13px sans-serif;color:#222;overflow:hidden;text-overflow:ellipsis';row.appendChild(lb);
-   const mk=(txt,on,fn)=>{const bt=document.createElement('button');bt.textContent=txt;bt.style.cssText='padding:8px;font:800 12px sans-serif;border:2px solid #373737;border-radius:5px;color:#fff;background:'+(on?'#2f8f4a':'#8a4a4a');bt.addEventListener('click',fn);row.appendChild(bt)};
-   mk('Romper',q.r!==false,()=>setPerm(n,'r',q.r===false));mk('Poner',q.p!==false,()=>setPerm(n,'p',q.p===false));
-   pm.appendChild(row)}}
+  for(const n of names){const q=permOf(n);const row=document.createElement('div');row.style.cssText='border:2px solid #8a8a8a;border-radius:6px;padding:6px;background:#dedede';
+   const lb=document.createElement('div');lb.textContent=n+(n===me.name?' (tú)':'');lb.style.cssText='font:800 13px sans-serif;color:#222;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis';row.appendChild(lb);
+   const bb=document.createElement('div');bb.style.cssText='display:flex;gap:6px';
+   const mk=(txt,on,fn)=>{const bt=document.createElement('button');bt.textContent=txt;bt.style.cssText='flex:1;padding:8px;font:800 12px sans-serif;border:2px solid #373737;border-radius:5px;color:#fff;background:'+(on?'#2f8f4a':'#a33b3b');bt.addEventListener('click',fn);bb.appendChild(bt)};
+   mk('Romper: '+(q.r===false?'bloqueado':'permitido'),q.r!==false,()=>setPerm(n,'r',q.r===false));mk('Poner: '+(q.p===false?'bloqueado':'permitido'),q.p!==false,()=>setPerm(n,'p',q.p===false));
+   row.appendChild(bb);pm.appendChild(row)}}
 [['auto','Automático'],['clear','Despejado'],['rain','Lluvia'],['storm','Tormenta'],['snow','Nieve'],['blizzard','Ventisca']].forEach(([v,n])=>sb(wx,n,(WX_OVR||'auto')===v,()=>setWeather(v)));
  sb(m,'Supervivencia',me.mode!=='creative',()=>setMode('survival'));sb(m,'Creativo',me.mode==='creative',()=>setMode('creative'));
  smenu.querySelector('#smModeD').textContent=me.mode==='creative'?'Creativo: no recibes daño, rompes bloques al instante y puedes volar (🕊).':'Supervivencia: recibes daño y puedes morir.';
