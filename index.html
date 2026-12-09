@@ -2166,10 +2166,13 @@ async function recStart(){
    const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;flex-wrap:wrap;justify-content:center';
    const mkB=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='padding:12px 16px;font:800 15px sans-serif;border:0;border-radius:6px;background:#4a6a8a;color:#fff;touch-action:manipulation';b.addEventListener('click',fn);row.appendChild(b);return b};
    const ext=(/mp4/i.test(blob.type)?'mp4':'webm');
-   mkB('Guardar',()=>{const a=document.createElement('a');a.href=url;a.download='mundo-cubos-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.'+ext;document.body.appendChild(a);a.click();a.remove()});
+   const fname='mundo-cubos-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.'+ext;
+   mkB('Ver',()=>{try{v.currentTime=0;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});if(v.requestFullscreen){const r=v.requestFullscreen();if(r&&r.catch)r.catch(()=>{})}else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen()}catch(e){showTip('No se pudo abrir el video')}});
+   mkB('Guardar',()=>{const a=document.createElement('a');a.href=url;a.download=fname;document.body.appendChild(a);a.click();a.remove()});
+   mkB('Compartir',async()=>{try{const f=new File([blob],fname,{type:blob.type||'video/mp4'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Mundo Cubos'});}else{showTip('Este navegador no comparte archivos: usa Guardar y compártelo desde tus archivos')}}catch(e){if(!/abort/i.test(String((e&&e.name)||e)))showTip('No se pudo compartir')}});
    mkB('Cerrar',()=>{ov.style.display='none';try{v.pause()}catch(e){}});
    ov.appendChild(row);
-   const hint=document.createElement('div');hint.textContent='Toca el video para verlo. Para guardarlo o compartirlo, usa el menu Compartir del navegador.';hint.style.cssText='color:#fff;font:700 13px sans-serif;text-align:center;max-width:92vw';ov.appendChild(hint);
+   const hint=document.createElement('div');hint.textContent='Ver lo abre a pantalla completa. Compartir lo manda a WhatsApp u otra app; si tu navegador no deja, usa Guardar y compártelo desde tus archivos.';hint.style.cssText='color:#fff;font:700 13px sans-serif;text-align:center;max-width:92vw';ov.appendChild(hint);
    ov.style.display='flex';
    showTip('Video listo: '+Math.round(blob.size/1024)+' KB ('+((performance.now()-recT0)/1000).toFixed(1)+' s)');
    if(recStream)recStream.getTracks().forEach(t=>t.stop());recStream=null;recM=null;recMic=null;
@@ -2435,7 +2438,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=163;
+const VER=164;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
