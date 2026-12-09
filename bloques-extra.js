@@ -376,7 +376,7 @@ function icono(id, px) {
 
 function construirUI(E) {
   const st = document.createElement('style');
-  st.textContent = '#mcxBtn{position:fixed;left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 96px);width:48px;height:48px;border-radius:50%;border:3px solid #fff8;background:#0007;color:#fff;font-size:22px;z-index:7;display:flex;align-items:center;justify-content:center;padding:0;touch-action:manipulation}' +
+  st.textContent = '#mcxBtn{position:fixed;left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 96px);width:48px;height:48px;border-radius:50%;border:3px solid #fff8;background:#0007;color:#fff;font-size:22px;z-index:7;display:none;align-items:center;justify-content:center;padding:0;touch-action:manipulation}' +
     '#mcxP{position:fixed;inset:0;z-index:11;background:#000b;display:none;align-items:center;justify-content:center;touch-action:manipulation}' +
     '#mcxP .bx{background:#c6c6c6;border:4px solid #373737;border-radius:6px;width:min(94vw,400px);max-height:88vh;overflow:auto;padding:12px;color:#222;font:700 14px system-ui,sans-serif}' +
     '#mcxP h3{margin:0 0 8px;font-size:16px}#mcxP .tb{display:flex;gap:6px;margin-bottom:10px}#mcxP .tb button{flex:1;padding:9px;font:800 13px system-ui;border:3px solid #373737;border-radius:6px;background:#4a6a8a;color:#fff;touch-action:manipulation}' +
@@ -478,6 +478,17 @@ function construirUI(E) {
     try { E.brk.holding = false; } catch (_) {}
     pintarTab(); p.style.display = 'flex';
   });
+  const ponerEntrada = () => {
+    const inv = document.getElementById('inv'); if (!inv) return;
+    if (document.getElementById('mcxOpen')) return;
+    const cl = document.getElementById('invclose'); if (!cl) return;
+    const bt = document.createElement('button');
+    bt.id = 'mcxOpen'; bt.textContent = 'Bloques nuevos y recetas';
+    bt.style.cssText = 'margin-top:8px;width:100%;padding:11px;font:800 15px system-ui;border:0;border-radius:6px;background:#4a6a8a;color:#fff;touch-action:manipulation';
+    bt.addEventListener('click', () => { inv.style.display = 'none'; try { W.MCX_PANEL.abrir(); } catch (_) {} });
+    cl.parentNode.insertBefore(bt, cl);
+  };
+  setInterval(ponerEntrada, 900); ponerEntrada();
   W.MCX_PANEL = { abrir: (t) => { if (t) { tab = t; p.querySelectorAll('.tb button').forEach(o => o.classList.toggle('on', o.dataset.t === t)); } pintarTab(); p.style.display = 'flex'; }, cerrar: () => { p.style.display = 'none'; } };
 }
 
