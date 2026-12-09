@@ -937,6 +937,7 @@ function onMsg(topic,buf){
   const old=get(x,y,z);
   if(old===t)return;
   setBlock(x,y,z,t);
+  if(t===0){try{settleWater(x,z,6,180)}catch(e){}}
   if(performance.now()-connT>3000){const v=distVol(x,y,z);
    if(t===0){burst(x,y,z,old,10);sBreak(old,v)}else sPlace(t,v)}
  }else if(p[1]==='c'){
@@ -1385,10 +1386,32 @@ function doBreakAt(x,y,z){
  setBlock(x,y,z,0);burst(x,y,z,t,16);sBreak(t,1);me.k++;swing=1;
  if(me.mode!=='creative'){const dr=(t in DROP)?DROP[t]:t;if(dr){addInv(dr,1);showTip('+1 '+TYPES[dr].n);refreshBar();buildInv()}}
  pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);
+ try{settleWater(x,z,6,220)}catch(e){}
  if(curTool()&&curTool()===TOOLOF[t])useTool(1);
  if(t===15){chests.delete(x+','+y+','+z);pub(PFX+'/c/'+x+'/'+y+'/'+z,'',true)}
  for(const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,0,1],[0,0,-1]])if(get(x+dx,y+dy,z+dz)===WATER){startFlow(x+dx,y+dy,z+dz)}
 }
+// --- asentar el agua: la que tiene aire debajo cae, y la que queda colgando se quita ---
+function settleWater(cx,cz,r,budget){
+ budget=budget||250;let cambios=0;
+ const x0=Math.max(1,cx-r),x1=Math.min(SX-2,cx+r),z0=Math.max(1,cz-r),z1=Math.min(SZ-2,cz+r);
+ for(let pass=0;pass<4;pass++){
+  let ch=0;
+  for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)for(let y=SY-2;y>=2;y--){
+   if(get(x,y,z)!==WATER)continue;
+   if(get(x,y-1,z)===0){setWaterAt(x,y-1,z);ch++;cambios++;if(cambios>=budget)return cambios}
+  }
+  for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)for(let y=1;y<SY-1;y++){
+   if(get(x,y,z)!==WATER)continue;
+   const up=get(x,y+1,z),dn=get(x,y-1,z);
+   if(dn===0&&up!==WATER&&get(x+1,y,z)!==WATER&&get(x-1,y,z)!==WATER&&get(x,y,z+1)!==WATER&&get(x,y,z-1)!==WATER){
+    setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);ch++;cambios++;if(cambios>=budget)return cambios
+   }
+  }
+  if(!ch)break;
+ }
+ return cambios}
+let lastSettle=0;
 // agua que fluye
 const flowQ=[];let flowT=0;
 function startFlow(x,y,z){flowQ.push({x,y,z,d:0,b:{n:140}})}
@@ -1827,6 +1850,7 @@ let last=performance.now();
 function frame(t){
  const dt=Math.min(0.05,(t-last)/1000);last=t;
  physics(dt);setCam(t);updatePeers(dt);updateBots(dt);updateParts(dt);
+ if(t-lastSettle>2000){lastSettle=t;try{settleWater(Math.floor(me.x),Math.floor(me.z),20,180)}catch(e){}}
  let n=0;for(const ci of dirty){buildChunk(ci);dirty.delete(ci);if(++n>=4)break}
  const k=updateSky(dt);weatherTick(dt,k);dayK=k;
  updateHealth(dt);mobsTick(dt,k);updateFlow(dt);mapTick(dt);updateVoice(dt);
@@ -1897,7 +1921,7 @@ function startGame(){const v=cleanName($('nmIn').value);if($('nmIn').value.trim(
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
 {const ws=$('wsel');for(const k in WORLDS){const b=document.createElement('button');b.id='w_'+k;b.textContent=(k===WORLD?'✔ ':'')+WORLDS[k];b.style.cssText='padding:12px;font-size:17px;font-weight:800;border:4px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(k===WORLD?'#c47a1a':'#4a6a8a');b.addEventListener('click',()=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()});ws.appendChild(b)}}
 requestAnimationFrame(frame);
-window.__w={setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,removeTestBuilds,bots,spawnBots,get NOBREAK(){return NOBREAK},setNoBreak,puedeRomper,puedePoner,setPerm,PERM,get testLog(){return TESTLOG},structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
+window.__w={setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,removeTestBuilds,settleWater,bots,spawnBots,get NOBREAK(){return NOBREAK},setNoBreak,puedeRomper,puedePoner,setPerm,PERM,get testLog(){return TESTLOG},structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
 </script>
 </body>
