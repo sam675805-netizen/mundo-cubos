@@ -474,4 +474,26 @@ M.init=function(){
 
 if(document.readyState==='complete'||document.readyState==='interactive')setTimeout(M.init,0);
 else window.addEventListener('DOMContentLoaded',function(){setTimeout(M.init,0)});
+
+/* ============================ PUEBLO DE CUBOS ============================= */
+M.nombres.pueblo='Pueblo de Cubos';
+M.cielo.pueblo=0x9ec9e8;
+M.noche.pueblo=0x101a2e;
+M.clima.pueblo='clear';
+M.semillas.pueblo=777;
+M.gen.pueblo=function(ctx){
+ var x,z,y;
+ ctx.world.fill(0);
+ for(z=0;z<SZ;z++)for(x=0;x<SX;x++){
+  ctx.heightMap[z*SX+x]=13;
+  for(y=0;y<=13;y++)ctx.world[ctx.idx(x,y,z)]=(y>=12)?B.PASTO:B.TIERRA;
+ }
+ M.spawn.pueblo=[80,214];
+ M.lugares.pueblo={plaza:[80,200]};
+ if(ctx.wonders)ctx.wonders.push(['Plaza de Cubos',80,200]);
+};
+M.mobs.pueblo={suelo:[B.PASTO,B.ADOQUIN],
+ pasivos:[{k:'cow',n:'Vaca',t:0x8a5a2b},{k:'sheep',n:'Oveja',t:0xf2f2f2}],
+ hostiles:[],
+ aldeano:{k:'villager',n:'Aldeano del pueblo',t:0xdfc08a}};
 })();
