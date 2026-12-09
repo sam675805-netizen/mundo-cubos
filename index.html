@@ -666,12 +666,14 @@ function raycast(maxd){
 const PFX='mundocubos-sam675805-v3'+(WORLD==='principal'?'':'-'+WORLD);
 let client=null,connected=false,connT=0;const peers=new Map();
 function netStatus(t,ok){const s=$('status');s.textContent=t;s.style.background=ok?'#1a7f3caa':'#7f1a1aaa'}
-function pub(topic,payload,retain){if(client&&connected)client.publish(topic,payload,{qos:0,retain:!!retain})}
+const edMap=new Map();
+function pub(topic,payload,retain){if(topic.indexOf('/b/')>0){const q=topic.split('/'),tv=parseInt(payload,10);if(!isNaN(tv))edMap.set(q[2]+','+q[3]+','+q[4],tv)}if(client&&connected)client.publish(topic,payload,{qos:0,retain:!!retain})}
 function onMsg(topic,buf){
  const p=topic.split('/');
  if(p[1]==='b'){
   const x=+p[2],y=+p[3],z=+p[4];const t=parseInt(buf.toString(),10);
   if(!inb(x,y,z)||isNaN(t))return;
+  edMap.set(x+','+y+','+z,t);
   const old=get(x,y,z);
   if(old===t)return;
   setBlock(x,y,z,t);
@@ -680,7 +682,7 @@ function onMsg(topic,buf){
  }else if(p[1]==='c'){
   const k=p[2]+','+p[3]+','+p[4];const str=buf.toString();if(!str){chests.delete(k);return}
   try{const a=JSON.parse(str);if(Array.isArray(a)){chests.set(k,a);if(chestKey===k&&$('chest').style.display==='flex')chestRender()}}catch(e){}
- }else if(p[1]==='s'){const nm=buf.toString();if(nm)buildStruct(nm,parseInt(p[2]),parseInt(p[3]),true)
+ }else if(p[1]==='s'){const nm=buf.toString();const cx0=parseInt(p[2]),cz0=parseInt(p[3]);if(nm==='DEL'){const e=builtList.find(q=>q.cx0===cx0&&q.cz0===cz0);if(e)removeStruct(e,true)}else if(nm){const pr=nm.split('|');buildStruct(pr[0],cx0,cz0,true,pr[1]!==undefined?parseInt(pr[1]):undefined)}
  }else if(p[1]==='ph'){onPlayerHit(buf)
  }else if(p[1]==='m'){onMobSnap(buf)
  }else if(p[1]==='mh'){onMobHit(buf)
@@ -1018,7 +1020,7 @@ $('chput').addEventListener('click',()=>{if(!chestKey)return;const arr=chests.ge
 $('chclose').addEventListener('click',()=>{$('chest').style.display='none'});
 function doPlace(){
  if(me.dead)return;
- if(pendingBuild){const hh=raycast(80);if(!hh){showTip('Apunta al suelo y toca');return}const nm=pendingBuild;pendingBuild=null;bBuild.style.background='';buildStruct(nm,hh.x,hh.z,false);return}const mt=mobTarget();if(mt){hitMob(mt);return}
+ if(pendingBuild){const hh=raycast(80);if(!hh){showTip('Apunta al suelo y toca');return}const nm=pendingBuild;if(nm==='__DEL__'||nm==='__MOVE__'){const e=builtList.find(q=>hh.x>=q.x0-1&&hh.x<=q.x0+q.w&&hh.z>=q.z0-1&&hh.z<=q.z0+q.d+3);if(!e){showTip('Ahí no hay una construcción tuya. Toca una construida desde 🏗');return}pendingBuild=nm==='__MOVE__'?e.name:null;if(!pendingBuild)bBuild.style.background='';removeStruct(e,false);if(pendingBuild)showTip('Toca el suelo del nuevo lugar para '+pendingBuild);return}pendingBuild=null;bBuild.style.background='';buildStruct(nm,hh.x,hh.z,false);return}const mt=mobTarget();if(mt){hitMob(mt);return}
  const h=raycast(6);swing=1;if(!h)return;
  if(get(h.x,h.y,h.z)===15){openChest(h.x,h.y,h.z);return}
  {const g=get(h.x,h.y,h.z);if(g===30||g===31){const nt=g===30?31:30;for(const dy of[-1,0,1]){const yy=h.y+dy;const gg=get(h.x,yy,h.z);if(dy===0||gg===g){setBlock(h.x,yy,h.z,nt);pub(PFX+'/b/'+h.x+'/'+yy+'/'+h.z,String(nt),true)}}sPlace(11,1);return}}
@@ -1085,10 +1087,28 @@ function mPlaza(x0,z0,hb){const w=15;flat(x0,z0,w,w,hb,1);
 const STRUCTS=[['Casa',7,5],['Torre',5,5],['Templo',13,13],['Castillo',33,33],['Pozo',5,5],['Gran Pirámide',35,35],['Faro de Alejandría',11,11],['Gran Arco',21,21],['Coloso',15,15],['Casa moderna',13,11],['Rascacielos',11,11],['Plaza moderna',15,15]];
 const builtKeys=new Set();let pendingBuild=null;
 function groundY(x,z){let y=SY-1;while(y>0){const t=world[idx(x,y,z)];if(t!==0&&t!==WATER&&!(TYPES[t]&&!TYPES[t].opaque))break;y--}return y}
-function buildStruct(name,cx,cz,remote){
- const def=STRUCTS.find(d=>d[0]===name);if(!def)return false;const key=name+'@'+cx+','+cz;if(builtKeys.has(key))return false;builtKeys.add(key);
- const w=def[1],d=def[2];cx=Math.max((w>>1)+3,Math.min(SX-(w>>1)-4,cx));cz=Math.max((d>>1)+3,Math.min(SZ-(d>>1)-4,cz));
- const x0=cx-(w>>1),z0=cz-(d>>1);const hb=groundY(cx,cz)+1;const n0=structChests.length;
+const builtList=[];
+const NATURAL=new Set([0,1,2,3,4,5,6,10,14]);
+function structBlocked(x0,z0,w,d){for(let x=x0-1;x<=x0+w;x++)for(let z=z0-1;z<=z0+d+3;z++)for(let y=1;y<SY;y++){if(!inb(x,y,z))continue;const t=world[idx(x,y,z)];if(!NATURAL.has(t))return true}return false}
+function removeStruct(e,remote){
+ const bx0=e.x0-2,bx1=e.x0+e.w+1,bz0=e.z0-2,bz1=e.z0+e.d+3;
+ for(let x=bx0;x<=bx1;x++)for(let z=bz0;z<=bz1;z++)for(let y=e.hb;y<SY;y++){if(inb(x,y,z)&&world[idx(x,y,z)]!==0)setBlock(x,y,z,0)}
+ for(const [k] of [...edMap]){const q=k.split(',').map(Number);if(q[0]>=bx0&&q[0]<=bx1&&q[2]>=bz0&&q[2]<=bz1&&q[1]>=e.hb){edMap.delete(k);if(!remote)pub(PFX+'/b/'+q[0]+'/'+q[1]+'/'+q[2],'',true)}}
+ for(const [k] of [...chests]){const q=k.split(',').map(Number);if(q[0]>=bx0&&q[0]<=bx1&&q[2]>=bz0&&q[2]<=bz1&&q[1]>=e.hb){chests.delete(k);if(!remote)pub(PFX+'/c/'+q[0]+'/'+q[1]+'/'+q[2],'',true)}}
+ const i=builtList.indexOf(e);if(i>=0)builtList.splice(i,1);builtKeys.delete(e.key);
+ for(let a=Math.floor(bx0/CH);a<=Math.floor(bx1/CH);a++)for(let b=Math.floor(bz0/CH);b<=Math.floor(bz1/CH);b++)if(a>=0&&a<NCX&&b>=0&&b<NCZ)dirty.add(b*NCX+a);
+ lightDirty=true;mapDirty=true;
+ if(!remote){pub(PFX+'/s/'+e.cx0+'/'+e.cz0,'DEL',true);showTip(e.name+' quitado')}
+}
+function buildStruct(name,cx,cz,remote,hbIn){
+ const def=STRUCTS.find(d=>d[0]===name);if(!def)return false;
+ const w=def[1],d=def[2];const cx0=cx,cz0=cz;cx=Math.max((w>>1)+3,Math.min(SX-(w>>1)-4,cx));cz=Math.max((d>>1)+3,Math.min(SZ-(d>>1)-4,cz));
+ const key=name+'@'+cx0+','+cz0;if(builtKeys.has(key))return false;
+ const x0=cx-(w>>1),z0=cz-(d>>1);
+ if(!remote&&structBlocked(x0,z0,w,d)){showTip('Ahí ya hay una construcción. Elige otro lugar');return false}
+ builtKeys.add(key);
+ const hb=(hbIn!==undefined&&!isNaN(hbIn))?hbIn:groundY(cx,cz)+1;const n0=structChests.length;
+ builtList.push({name,key,cx0,cz0,x0,z0,w,d,hb});
  try{
   if(name==='Casa')house(x0,z0,7,5,hb,cx,cz+12);else if(name==='Torre')tower(x0,z0,hb);else if(name==='Templo')temple(x0,z0,hb);
   else if(name==='Castillo')castle(x0,z0,hb);else if(name==='Pozo')well(cx,cz,hb);else if(name==='Gran Pirámide')wPyramid(x0,z0,hb);
@@ -1097,8 +1117,9 @@ function buildStruct(name,cx,cz,remote){
  }catch(err){}
  for(let i=n0;i<structChests.length;i++){const c=structChests[i];const a=c[3].slice();while(a.length<9)a.push(0);chests.set(c[0]+','+c[1]+','+c[2],a)}
  for(let a=Math.floor((x0-3)/CH);a<=Math.floor((x0+w+3)/CH);a++)for(let b=Math.floor((z0-3)/CH);b<=Math.floor((z0+d+3)/CH);b++)if(a>=0&&a<NCX&&b>=0&&b<NCZ)dirty.add(b*NCX+a);
+ if(remote){const bx0=x0-2,bx1=x0+w+1,bz0=z0-2,bz1=z0+d+3;for(const [k,t] of edMap){const q=k.split(',').map(Number);if(q[0]>=bx0&&q[0]<=bx1&&q[2]>=bz0&&q[2]<=bz1&&q[1]>=hb)setBlock(q[0],q[1],q[2],t)}}
  lightDirty=true;mapDirty=true;
- if(!remote){pub(PFX+'/s/'+cx+'/'+cz,name,true);showTip(name+' construido')}
+ if(!remote){pub(PFX+'/s/'+cx0+'/'+cz0,name+'|'+hb,true);showTip(name+' construido')}
  return true;
 }
 const bBuild=document.createElement('button');bBuild.className='pbtn';bBuild.id='bBuild';bBuild.textContent='🏗';bBuild.setAttribute('aria-label','Construcciones');
@@ -1108,6 +1129,7 @@ const bmenu=document.createElement('div');bmenu.style.cssText='position:fixed;in
 bmenu.innerHTML='<div style="background:#c6c6c6;border:4px solid #373737;padding:14px;border-radius:6px;width:min(92vw,380px);max-height:90vh;overflow:auto;color:#222;font:700 15px sans-serif"><div style="margin-bottom:6px">Elige una construcción. Luego toca el suelo donde quieres que aparezca.</div><div id="bmList"></div><button id="bmClose" style="margin-top:10px;width:100%;padding:14px;font:800 17px sans-serif;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation">Cerrar</button></div>';
 document.body.appendChild(bmenu);
 const bml=bmenu.querySelector('#bmList');
+[['🗑 Quitar una construcción','__DEL__','Toca la construcción que quieres quitar'],['↔ Mover una construcción','__MOVE__','Toca la construcción que quieres mover']].forEach(o=>{const b=document.createElement('button');b.textContent=o[0];b.style.cssText='display:block;width:100%;margin:5px 0;padding:14px;font:800 16px sans-serif;border:3px solid #7a2a2a;border-radius:6px;background:#b05050;color:#fff;touch-action:manipulation';b.addEventListener('click',()=>{pendingBuild=o[1];bmenu.style.display='none';bBuild.style.background='#d14a2f';showTip(o[2])});bml.appendChild(b)});
 STRUCTS.forEach(d=>{const b=document.createElement('button');b.textContent=d[0]+'  ('+d[1]+'x'+d[2]+')';b.style.cssText='display:block;width:100%;margin:5px 0;padding:14px;font:800 16px sans-serif;border:3px solid #6b6b6b;border-radius:6px;background:#8b8b8b;color:#fff;text-align:left;touch-action:manipulation';
  b.addEventListener('click',()=>{pendingBuild=d[0];bmenu.style.display='none';bBuild.style.background='#2fd16a';showTip('Toca el suelo para construir: '+d[0])});bml.appendChild(b)});
 bBuild.addEventListener('click',()=>{if(pendingBuild){pendingBuild=null;bBuild.style.background='';showTip('Construcción cancelada');return}brk.holding=false;bmenu.style.display='flex'});
@@ -1292,7 +1314,7 @@ function startGame(){const v=cleanName($('nmIn').value);if($('nmIn').value.trim(
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
 {const ws=$('wsel');for(const k in WORLDS){const b=document.createElement('button');b.id='w_'+k;b.textContent=(k===WORLD?'✔ ':'')+WORLDS[k];b.style.cssText='padding:12px;font-size:17px;font-weight:800;border:4px solid #373737;border-radius:6px;touch-action:manipulation;color:#fff;background:'+(k===WORLD?'#c47a1a':'#4a6a8a');b.addEventListener('click',()=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()});ws.appendChild(b)}}
 requestAnimationFrame(frame);
-window.__w={WORLD,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
+window.__w={WORLD,builtList,removeStruct,structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get};
 })();
 </script>
 </body>
