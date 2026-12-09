@@ -1032,6 +1032,16 @@ function doPlace(){
  if(t===WATER)startFlow(x,y,z);
 }
 // ================= Elegir construcciones =================
+function mEntrance(xc,zw,hb){
+ for(let y=1;y<=3;y++){Sb(xc-1,hb+y,zw,20);Sb(xc+1,hb+y,zw,20)}
+ for(let x=xc-2;x<=xc+2;x++){Sb(x,hb+3,zw,20)}
+ Sb(xc-2,hb+1,zw,20);Sb(xc-2,hb+2,zw,20);Sb(xc+2,hb+1,zw,20);Sb(xc+2,hb+2,zw,20);
+ Sb(xc,hb+1,zw,30);Sb(xc,hb+2,zw,30);
+ for(let x=xc-2;x<=xc+2;x++){for(let z=zw+1;z<=zw+2;z++)Sb(x,hb+4,z,21);Sb(x,hb+4,zw+3,26)}
+ Sb(xc-2,hb+3,zw+1,29);Sb(xc+2,hb+3,zw+1,29);Sb(xc,hb+3,zw+1,29);
+ for(let z=zw+1;z<=zw+3;z++)for(let x=xc-1;x<=xc+1;x++)Sb(x,hb,z,20);
+ Sb(xc-2,hb+1,zw+2,21);Sb(xc+2,hb+1,zw+2,21);Sb(xc-2,hb+2,zw+2,28);Sb(xc+2,hb+2,zw+2,0);
+}
 function mHouse(x0,z0,hb){const w=13,d=11;flat(x0,z0,w,d,hb,1);
  fillBox(x0,hb,z0,x0+w-1,hb,z0+d-1,21);
  // planta baja 11x9
@@ -1045,6 +1055,7 @@ function mHouse(x0,z0,hb){const w=13,d=11;flat(x0,z0,w,d,hb,1);
  for(let x=x0+2;x<=x0+8;x+=3){Sb(x,hb+4,z0+7,29)}
  Sb(x0+8,hb+1,z0+4,29);Sb(x0+2,hb+1,z0+3,29);Sb(x0+8,hb+6,z0+4,29);
  for(let x=x0+1;x<=x0+9;x++)Sb(x,hb+5,z0+9,26); // luz neon en el borde
+ mEntrance(x0+5,z0+8,hb);
  // alberca
  fillBox(x0+11,hb-1,z0+9,x0+12,hb-1,z0+10,10);}
 function mTower(x0,z0,hb){const w=11;flat(x0,z0,w,w,hb,2);
@@ -1056,6 +1067,7 @@ function mTower(x0,z0,hb){const w=11;flat(x0,z0,w,w,hb,2);
  for(let y=1;y<=H;y+=4){Sb(x0+3,hb+y,z0+3,29);Sb(x0+7,hb+y,z0+7,29)}
  for(let y=1;y<=2;y++){Sb(x0+5,hb+y,z0+9,30)}
  for(let y=1;y<=4;y++){Sb(x0+4,hb+y,z0+9,22);Sb(x0+6,hb+y,z0+9,22)}
+ mEntrance(x0+5,z0+9,hb);
  fillBox(x0+1,hb+H+1,z0+1,x0+9,hb+H+1,z0+9,21);
  fillBox(x0+4,hb+H+2,z0+4,x0+6,hb+H+2,z0+6,21);
  for(let y=H+3;y<=H+8;y++)Sb(x0+5,hb+y,z0+5,y===H+8?26:21);
