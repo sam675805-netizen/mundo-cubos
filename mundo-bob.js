@@ -267,7 +267,7 @@ function pina(ctx,put,get,cx,cz,R){
  for(i=0;i<3;i++)put(cx-3+i,14,cz-4,B.LANA);
  put(cx-3,15,cz-4,B.LANA);
  put(cx+2,14,cz-4,B.TABLON);put(cx+3,14,cz-4,B.TABLON);
- put(cx+2,14,cz+3,B.COFRE);cofre(ctx,cx+2,14,cz+3,[6,24,23,26,11,0,0,0,0]);
+ put(cx+2,14,cz+3,B.COFRE);cofre(ctx,cx+2,14,cz+3,[90,91,92,0,0,0,0,0,0]); /* red, cangreburger, mermelada */
  put(cx-4,14,cz+3,B.LINTERNA);
 }
 
@@ -301,7 +301,7 @@ function calamardo(ctx,put,get,cx,cz){
  }
  put(cx-6,17,cz-2,B.ADOQUIN);put(cx-6,17,cz+2,B.ADOQUIN);put(cx-6,17,cz,B.ADOQUIN);
  put(cx,30,cz,B.LINTERNA);
- put(cx+2,14,cz-2,B.COFRE);cofre(ctx,cx+2,14,cz-2,[20,8,26,11,0,0,0,0,0]);
+ put(cx+2,14,cz-2,B.COFRE);cofre(ctx,cx+2,14,cz-2,[92,93,90,0,0,0,0,0,0]); /* mermelada, medusa atrapada, red */
  put(cx+3,14,cz+2,B.TABLON);put(cx+2,14,cz+2,B.TABLON);
  put(cx-2,14,cz+3,B.LANA);put(cx-1,14,cz+3,B.LANA);
 }
@@ -332,7 +332,7 @@ function patricio(ctx,put,get,cx,cz){
  put(cx-3,14,cz-3,B.HORMIGON);put(cx-3,15,cz-3,B.TINT);
  put(cx-3,14,cz-2,B.HORMIGON);put(cx-3,15,cz-2,B.TINT);
  put(cx-1,14,cz+3,B.LANA);put(cx,14,cz+3,B.LANA);put(cx+1,14,cz+3,B.LANA);
- put(cx+3,14,cz-2,B.COFRE);cofre(ctx,cx+3,14,cz-2,[15,9,24,0,0,0,0,0,0]);
+ put(cx+3,14,cz-2,B.COFRE);cofre(ctx,cx+3,14,cz-2,[91,92,93,0,0,0,0,0,0]); /* cangreburger, mermelada, medusa */
 }
 
 /* --- el Crustáceo Cascarudo: barco de madera con techo abovedado y cartel --- */
@@ -370,7 +370,7 @@ function crustaceo(ctx,put,get,cx,cz){
  put(cx-10,37,cz,B.LADRILLO);put(cx-9,37,cz,B.LADRILLO);put(cx-10,36,cz,B.LADRILLO);
  for(x=cx-8;x<=cx+8;x++){put(x,14,z0+2,B.TABLON);put(x,15,z0+2,B.TABLON)}
  for(x=cx-8;x<=cx+8;x+=3)put(x,14,z0+3,B.MADERAOSC);
- put(cx+6,14,z0+1,B.COFRE);cofre(ctx,cx+6,14,z0+1,[24,23,7,26,13,0,0,0,0]);
+ put(cx+6,14,z0+1,B.COFRE);cofre(ctx,cx+6,14,z0+1,[90,92,0,0,0,0,0,0,0]); /* red, mermelada */
  var mesas=[[cx-6,cz+3],[cx+6,cz+3],[cx-6,cz-4],[cx+6,cz-4]];
  for(i=0;i<mesas.length;i++){
   var mx=mesas[i][0],mz=mesas[i][1];
@@ -405,7 +405,7 @@ function cubo(ctx,put,get,cx,cz){
  for(x=cx-5;x<=cx+5;x++)for(y=18;y<=23;y++)put(x,y,cz+7,B.MADERAOSC);
  put(cx,27,cz,B.LINTERNA);
  for(x=cx-4;x<=cx+4;x++)put(x,14,cz-4,B.TABLON);
- put(cx+3,14,cz-2,B.COFRE);cofre(ctx,cx+3,14,cz-2,[21,22,26,11,0,0,0,0,0]);
+ put(cx+3,14,cz-2,B.COFRE);cofre(ctx,cx+3,14,cz-2,[91,93,0,0,0,0,0,0,0]); /* cangreburger, medusa atrapada */
  put(cx-3,14,cz+2,B.LANA);put(cx-2,14,cz+2,B.LANA);
 }
 
@@ -414,7 +414,19 @@ function cubo(ctx,put,get,cx,cz){
    agua vista desde abajo, los carteles con letras, las medusas que se mueven,
    peces, burbujas; y el HUD con la red para atrapar medusas.
    ========================================================================= */
-var RT={listo:false,grupo:null,medusas:[],peces:[],atrapadas:0,total:0,actx:null,avisoT:0,burb:null};
+var RT={listo:false,grupo:null,medusas:[],peces:[],atrapadas:0,total:0,actx:null,avisoT:0,burb:null,
+ chispazos:0,danio:0,bloqHasta:0,enfados:0,mermelada:0,cebos:0,atraidas:0};
+/* Medusas: tres tamaños. El aro de la red mide 0.10 de radio; una chica (0.34)
+   cabe de sobra, la grande (0.78) no entra y cuesta. El color cambia con el
+   tamaño para distinguirlas de lejos. */
+var TAMS=[{t:0.28,c:0xffb3e0,n:'chica'},{t:0.45,c:0xff5fc8,n:'mediana'},{t:0.68,c:0xb44bff,n:'grande'}];
+var DANIO_MEDUSA=2;      // puntos de vida por descarga (me.hp arranca en 20 = 10 corazones)
+var ENFADO_SEG=8;        // segundos que persigue una medusa enojada
+var ALCANCE_RED=30;      // alcance del lanzamiento de la red
+var CHISPA_ESPERA=2.5;   // segundos entre descargas de la misma medusa
+var CALMA_SEG=12;        // segundos que una medusa queda tranquila con la cangreburger
+var MERMELADA=[1,2,3];
+var ARO_R=0.115;          // radio del aro de la red (mundo), para la proporción con la medusa   // mermelada que da cada tamaño: chica, mediana, grande
 
 function mundoActual(){try{return (window.__w&&window.__w.WORLD)||''}catch(e){return ''}}
 
@@ -438,9 +450,10 @@ function cartel(L){
  RT.grupo.add(malla);
 }
 
-function medusa(x,y,z){
+function medusa(x,y,z,tam,col){
+ var T=tam||TAMS[0], esc=T.t||0.34, colr=col||T.c;
  var g=new THREE.Group();
- var mat=new THREE.MeshBasicMaterial({color:0xff5fc8,transparent:true,opacity:0.9,fog:true});
+ var mat=new THREE.MeshBasicMaterial({color:colr,transparent:true,opacity:0.9,fog:true});
  var mat2=new THREE.MeshBasicMaterial({color:0xffd3f2,transparent:true,opacity:0.95,fog:true});
  var campana=new THREE.Mesh(new THREE.SphereGeometry(1,10,8,0,Math.PI*2,0,Math.PI*0.62),mat);
  campana.scale.set(1,0.92,1);g.add(campana);
@@ -453,10 +466,12 @@ function medusa(x,y,z){
   tb.position.set(Math.cos(a)*0.62,-1.05,Math.sin(a)*0.62);
   g.add(tb);tent.push(tb);
  }
+ g.scale.setScalar(esc);
  g.position.set(x,y,z);
  RT.grupo.add(g);
  return {g:g,campana:campana,tent:tent,base:y,fase:Math.random()*6.28,va:Math.random()*6.28,
-  cx:x,cz:z,radio:2+Math.random()*4,viva:true};
+  cx:x,cz:z,radio:2+Math.random()*4,viva:true,tam:esc,color:colr,tamNom:T.n,
+  vel:2.8-esc*1.4,modo:'ronda',enfado:0,vuelta:0,proxChispa:0,calma:0};
 }
 
 function pez(x,y,z,col){
@@ -539,23 +554,135 @@ function pitido(freq,dur){
 function pintarHud(){
  var el=document.getElementById('bobHud');
  if(!el)return;
- el.textContent='🕸 Medusas '+RT.atrapadas+'/'+RT.total;
+ el.innerHTML=imgIcono(ICONO_MEDUSA,15)+'Medusas '+RT.atrapadas+'/'+RT.total;
 }
-function atrapar(){
- var W=window.__w;if(!W||!W.me)return false;
- var me=W.me,mejor=null,md=1e9,i;
- for(i=0;i<RT.medusas.length;i++){
-  var m=RT.medusas[i];if(!m.viva)continue;
-  var d=Math.hypot(m.g.position.x-me.x,m.g.position.y-(me.y+1.2),m.g.position.z-me.z);
-  if(d<md){md=d;mejor=m}
- }
- if(!mejor||md>9){aviso('Acércate a una medusa: brillan de rosa y flotan');pitido(180,0.1);return false}
- mejor.viva=false;RT.grupo.remove(mejor.g);RT.atrapadas++;
+/* ------------------------- atrapar y descargar ----------------------------- */
+function distJugador(m){
+ var W=window.__w,me=W&&W.me;if(!me||!m)return 1e9;
+ var p=m.g.position;
+ return Math.hypot(p.x-me.x,p.y-(me.y+1.1),p.z-me.z);
+}
+function atraparMedusa(m){
+ if(!m||!m.viva)return false;
+ m.viva=false;m.modo='atrapada';m.catchT=0.8;
+ RT.atrapadas++;RT.sweepT=0.8;
+ var mer=(m.tam<=0.36?MERMELADA[0]:(m.tam<=0.6?MERMELADA[1]:MERMELADA[2]));
+ RT.mermelada+=mer;
  pintarHud();pitido(880,0.16);setTimeout(function(){pitido(1320,0.12)},90);
  if(RT.atrapadas>=RT.total){
   completarMision('medusas','¡Misión cumplida! Atrapaste las '+RT.total+' medusas');
- }else aviso('¡Medusa atrapada! '+RT.atrapadas+' de '+RT.total);
+ }else aviso('¡Medusa atrapada! '+RT.atrapadas+' de '+RT.total+' · +'+mer+' de mermelada');
  return true;
+}
+/* la cangreburger como señoelo: las medusas se acercan tranquilas */
+function ofrecerBurger(){
+ if(!RT.burgers){aviso('No tienes cangreburgers: pídelas en el mostrador del Crustáceo');pitido(200,0.12);return false}
+ RT.burgers--;pintarHud();
+ var n=0,i;
+ for(i=0;i<RT.medusas.length;i++){
+  var m=RT.medusas[i];if(!m.viva)continue;
+  if(distJugador(m)<=30){m.modo='calma';m.calmaFin=(performance.now()/1000)+CALMA_SEG;m.proxChispa=0;n++}
+ }
+ RT.cebos=(RT.cebos||0)+1;RT.atraidas=(RT.atraidas||0)+n;
+ aviso('Ofreces la cangreburger: '+n+' medusas se acercan tranquilas · quedan '+RT.burgers,2800);
+ pitido(660,0.1);setTimeout(function(){pitido(880,0.1)},110);
+ return true;
+}
+/* compatibilidad: la red lanza al más cercano dentro del alcance */
+function atrapar(){
+ var mejor=null,md=1e9,i;
+ for(i=0;i<RT.medusas.length;i++){
+  var m=RT.medusas[i];if(!m.viva)continue;
+  var d=distJugador(m);
+  if(d<md){md=d;mejor=m}
+ }
+ if(!mejor||md>ALCANCE_RED){aviso('Acércate a una medusa: brillan de rosa y flotan');pitido(180,0.1);return false}
+ return atraparMedusa(mejor);
+}
+/* enojar: persigue al jugador un rato y luego vuelve a su ronda */
+function enfadar(m,seg){
+ if(!m||!m.viva)return false;
+ if(m.modo!=='enfado')RT.enfados=(RT.enfados||0)+1;
+ m.modo='enfado';m.enfadoFin=(performance.now()/1000)+(seg||ENFADO_SEG);m.proxChispa=0;
+ aviso('¡La medusa se enojó! Usa la red o aléjate',1800);
+ pitido(320,0.1);setTimeout(function(){pitido(240,0.1)},110);
+ return true;
+}
+/* descarga eléctrica: rayo visible, chispas y vida */
+function chispazo(m){
+ var W=window.__w,me=W&&W.me;if(!me||!m||!m.viva)return false;
+ var ahora=performance.now()/1000;
+ if(ahora<m.proxChispa)return false;
+ m.proxChispa=ahora+CHISPA_ESPERA;
+ var p=m.g.position;
+ try{
+  var pts=[],n=7,i,f;
+  for(i=0;i<=n;i++){
+   f=i/n;
+   var x=p.x+(me.x-p.x)*f,y=p.y+(me.y+1.1-p.y)*f,z=p.z+(me.z-p.z)*f;
+   if(i>0&&i<n){x+=(Math.random()-0.5)*0.4;y+=(Math.random()-0.5)*0.4;z+=(Math.random()-0.5)*0.4}
+   pts.push(new THREE.Vector3(x,y,z));
+  }
+  var geo=new THREE.BufferGeometry().setFromPoints(pts);
+  var ln=new THREE.Line(geo,new THREE.LineBasicMaterial({color:0xaef0ff,transparent:true,opacity:0.95,fog:false}));
+  RT.grupo.add(ln);
+  setTimeout(function(){try{RT.grupo.remove(ln);geo.dispose();ln.material.dispose()}catch(e){}},340);
+ }catch(e){}
+ try{var c0=m.color;m.campana.material.color.setHex(0xffffff);
+  setTimeout(function(){try{m.campana.material.color.setHex(c0)}catch(e){}},180)}catch(e){}
+ chispas(p);
+ RT.chispazos++;RT.danio+=DANIO_MEDUSA;
+ pitido(140,0.12);setTimeout(function(){pitido(90,0.16)},80);
+ /* el daño va por el motor: window.__w.hurt (la función global 'hurt' no existe) */
+ var H=window.__w&&window.__w.hurt;
+ if(typeof H==='function'){try{H(DANIO_MEDUSA)}catch(e){}}
+ else{me.hp=Math.max(0,me.hp-DANIO_MEDUSA)}
+ if(m.modo!=='enfado')enfadar(m);
+ return true;
+}
+/* chispas: trocitos que salen de la medusa y se apagan */
+function chispas(p){
+ RT.chispas=RT.chispas||[];
+ for(var i=0;i<7;i++){
+  var mm=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.09,0.09),
+   new THREE.MeshBasicMaterial({color:0xd8f6ff,fog:false,transparent:true,opacity:1}));
+  mm.position.set(p.x,p.y,p.z);
+  RT.grupo.add(mm);
+  RT.chispas.push({m:mm,t:0.45,
+   vx:(Math.random()-0.5)*3.4,vy:(Math.random()-0.2)*3.4,vz:(Math.random()-0.5)*3.4});
+ }
+}
+/* proyección de una medusa a la pantalla: centro y radio de toque en px */
+function puntoMedusa(m){
+ var W=window.__w;if(!W||!W.camera||!m)return null;
+ var cam=W.camera,p=m.g.position;
+ var v=new THREE.Vector3(p.x,p.y,p.z);
+ var d=cam.position.distanceTo(v);
+ v.project(cam);
+ if(v.z>1)return null;
+ var w=window.innerWidth,h=window.innerHeight;
+ var fov=cam.fov*Math.PI/180;
+ var rpx=(m.tam/d)*(h/2)/Math.tan(fov/2);
+ return {x:(v.x*0.5+0.5)*w,y:(-v.y*0.5+0.5)*h,r:Math.max(26,rpx*1.1),d:d};
+}
+function medusaEnPunto(cx,cy){
+ var mejor=null,md=1e9,i;
+ for(i=0;i<RT.medusas.length;i++){
+  var m=RT.medusas[i];if(!m.viva)continue;
+  var s=puntoMedusa(m);if(!s)continue;
+  var dd=Math.hypot(s.x-cx,s.y-cy);
+  if(dd<=s.r&&dd<md){md=dd;mejor=m}
+ }
+ return mejor;
+}
+function vivaMasCerca(radio){
+ var mejor=null,md=radio,i;
+ for(i=0;i<RT.medusas.length;i++){
+  var m=RT.medusas[i];if(!m.viva)continue;
+  var d=distJugador(m);
+  if(d<md){md=d;mejor=m}
+ }
+ return mejor;
 }
 
 function crearHud(){
@@ -605,17 +732,19 @@ function arrancar(){
  var Ls=(window.__bobLetreros||[]);for(i=0;i<Ls.length;i++){try{cartel(Ls[i])}catch(e){}}
 
  // 3) medusas: 8 en el campo + 4 cerca del camino
+ /* tamaños: 8 chicas fáciles, 3 medianas y 1 grande que cuesta */
+ var TAM_CAMPO=[0,0,1,0,0,1,0,2];
  var campo=[];
  for(i=0;i<8;i++){
   var mx=LUG.medusas[0]-28+((i%4)*19)+Math.floor(Math.random()*10);
   var mz=LUG.medusas[1]-44+Math.floor(i/4)*52+Math.floor(Math.random()*16);
-  campo.push([mx,16+Math.random()*9,mz]);
+  campo.push([mx,16+Math.random()*9,mz,TAMS[TAM_CAMPO[i]]]);
  }
- campo.push([LUG.spawn[0]-12,17,LUG.spawn[1]-14]);
- campo.push([LUG.pina[0]+11,18,LUG.pina[1]-6]);
- campo.push([LUG.crust[0]+18,17,LUG.crust[1]+4]);
- campo.push([LUG.pato[0]-12,19,LUG.pato[1]+6]);
- for(i=0;i<campo.length;i++)RT.medusas.push(medusa(campo[i][0],campo[i][1],campo[i][2]));
+ campo.push([LUG.spawn[0]-12,17,LUG.spawn[1]-14,TAMS[0]]);
+ campo.push([LUG.pina[0]+11,18,LUG.pina[1]-6,TAMS[1]]);
+ campo.push([LUG.crust[0]+18,17,LUG.crust[1]+4,TAMS[0]]);
+ campo.push([LUG.pato[0]-12,19,LUG.pato[1]+6,TAMS[0]]);
+ for(i=0;i<campo.length;i++)RT.medusas.push(medusa(campo[i][0],campo[i][1],campo[i][2],campo[i][3]));
  RT.total=RT.medusas.length;
 
  // 4) peces
@@ -646,7 +775,27 @@ function arrancar(){
 /* la mano del nucleo es un cubo de color: con la red o la cangreburger en la
    mano se esconde ese cubo y se dibuja el icono del objeto, para que se vea lo
    que se lleva. */
-var MANO={cubos:[],sprites:{}};
+var MANO={cubos:[],sprites:{},red:null};
+/* la red de verdad, en 3D en la mano: mango, aro y copa de malla */
+function red3D(){
+ var g=new THREE.Group();
+ var madera=new THREE.MeshBasicMaterial({color:0x8a5a2b,fog:false});
+ var mango=new THREE.Mesh(new THREE.BoxGeometry(0.024,0.024,0.32),madera);
+ mango.position.set(0,0,0.06);g.add(mango);
+ var aro=new THREE.Mesh(new THREE.TorusGeometry(0.115,0.012,6,18),
+  new THREE.MeshBasicMaterial({color:0xdff3ff,fog:false}));
+ aro.rotation.x=Math.PI/2;aro.position.set(0,0,-0.13);g.add(aro);
+ var copa=new THREE.Mesh(new THREE.CylinderGeometry(0.112,0.02,0.20,12,1,true),
+  new THREE.MeshBasicMaterial({color:0x9fd6f5,transparent:true,opacity:0.42,side:THREE.DoubleSide,fog:false}));
+ copa.rotation.x=-Math.PI/2;copa.position.set(0,0,-0.225);g.add(copa);
+ for(var i=1;i<=3;i++){
+  var rr=0.112*(1-i/4.2);
+  var an=new THREE.Mesh(new THREE.TorusGeometry(rr,0.0045,4,12),
+   new THREE.MeshBasicMaterial({color:0xcdeeff,fog:false}));
+  an.rotation.x=Math.PI/2;an.position.set(0,0,-0.13-0.047*i);g.add(an);
+ }
+ return g;
+}
 function ajustarMano(W){
  try{
   var cam=W&&W.camera;if(!cam||!cam.children)return;
@@ -670,13 +819,33 @@ function ajustarMano(W){
    }else{cu.visible=!nuestro}
   }
   for(var k in MANO.sprites)MANO.sprites[k].visible=false;
-  if(!nuestro)return;
+  if(!nuestro){if(MANO.red)MANO.red.visible=false;return}
+  if(t===ID_RED){
+   if(!MANO.red)MANO.red=red3D();
+   if(MANO.red.parent!==cam)cam.add(MANO.red);
+   /* en vertical el campo de visión es estrecho: a x=0.30 la red queda FUERA de
+      pantalla (por eso Sam no veía nada en la mano). Aquí sí entra. */
+   /* barrido: al atrapar, la red pasa por delante del punto de mira para que la
+      medusa se vea DENTRO del aro; luego vuelve a su sitio */
+   var sw=RT.sweepT||0,f=0;
+   if(sw>0){
+    if(sw>0.58)f=(0.8-sw)/0.22;
+    else if(sw>0.34)f=1;
+    else f=sw/0.34;
+    if(f<0)f=0;if(f>1)f=1;
+   }
+   MANO.red.position.set(0.115+(0.0-0.115)*f,-0.235+(-0.02+0.235)*f,-0.55+(-0.50+0.55)*f);
+   MANO.red.rotation.set(0.12+(0.02-0.12)*f,-0.30+0.30*f,0.16-0.16*f);
+   MANO.red.scale.setScalar(0.95+0.05*f);
+   MANO.red.visible=true;
+  }else if(MANO.red)MANO.red.visible=false;
+  if(t!==ID_BURGER)return;
   var sp=MANO.sprites[t];
   if(!sp){
    var tex=new THREE.TextureLoader().load(t===ID_RED?ICONO_RED:ICONO_BURGER);
    tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;
    sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}));
-   sp.scale.set(.36,.36,1);sp.position.set(.34,-.3,-.5);
+   sp.scale.set(.3,.3,1);sp.position.set(.12,-.26,-.5);
    MANO.sprites[t]=sp;cam.add(sp);
   }
   sp.visible=true;
@@ -685,6 +854,8 @@ function ajustarMano(W){
 
 function tick(dt,t){
  var W=window.__w;if(!W||mundoActual()!=='bob')return;
+ if(RT.sweepT>0)RT.sweepT=Math.max(0,RT.sweepT-dt);
+ RT.t=t;   // reloj del juego (segundos), para medir sin depender de los FPS
  var me=W.me,i;
  RT.tMano=(RT.tMano||0)+dt;
  if(RT.tMano>0.05){RT.tMano=0;ajustarMano(W)}
@@ -699,12 +870,69 @@ function tick(dt,t){
  for(i=0;i<RT.medusas.length;i++){
   var m=RT.medusas[i];if(!m.viva)continue;
   var p=m.g.position;
-  p.y=m.base+Math.sin(t*1.2+m.fase)*0.7;
-  p.x=m.cx+Math.cos(t*0.35+m.va)*m.radio;
-  p.z=m.cz+Math.sin(t*0.35+m.va)*m.radio;
+  if(m.modo==='atrapada'){
+   /* la red barre y se la lleva: se ve dentro del aro y luego desaparece */
+   m.catchT-=dt;
+   var camA=W.camera,fw=new THREE.Vector3();
+   camA.getWorldDirection(fw);
+   var tx=camA.position.x+fw.x*1.55,ty=camA.position.y+fw.y*1.55-0.075,tz=camA.position.z+fw.z*1.55;
+   var kk=Math.min(1,dt*7);
+   p.x+=(tx-p.x)*kk;p.y+=(ty-p.y)*kk;p.z+=(tz-p.z)*kk;
+   m.g.scale.setScalar(m.tam*Math.max(0.35,m.catchT/0.6));
+   m.g.rotation.y+=dt*6;
+   if(m.catchT<=0){try{RT.grupo.remove(m.g)}catch(e){}m.modo='muerta'}
+   continue;
+  }
+  if(m.modo==='calma'){
+   /* tranquila con la cangreburger: se acerca al jugador y flota cerca */
+   var kx=me.x-p.x,kz=me.z-p.z,ky=(me.y+1.1)-p.y;
+   var kL=Math.hypot(kx,kz)||1;
+   if(kL>1.6){p.x+=kx/kL*Math.min(2.4,kL*1.2)*dt;p.z+=kz/kL*Math.min(2.4,kL*1.2)*dt}
+   p.y+=Math.max(-1.0,Math.min(1.0,ky))*dt*0.8;
+   if(performance.now()/1000>m.calmaFin){m.modo='vuelta';m.vuelta=0}
+  }else if(m.modo==='enfado'){
+   /* enojada: persigue al jugador */
+   var ex=me.x-p.x,ez=me.z-p.z,ey=(me.y+1.1)-p.y;
+   var eL=Math.hypot(ex,ez)||1;
+   if(eL>0.85){p.x+=ex/eL*m.vel*dt;p.z+=ez/eL*m.vel*dt}
+   p.y+=Math.max(-1.4,Math.min(1.4,ey))*dt*1.1;
+   if(performance.now()/1000>m.enfadoFin){m.modo='vuelta';m.vuelta=0}
+  }else if(m.modo==='vuelta'){
+   /* se calma: regresa a su ronda */
+   var ox=m.cx+Math.cos(t*0.35+m.va)*m.radio;
+   var oy=m.base+Math.sin(t*1.2+m.fase)*0.7;
+   var oz=m.cz+Math.sin(t*0.35+m.va)*m.radio;
+   var ff=Math.min(1,dt*1.3);
+   p.x+=(ox-p.x)*ff;p.y+=(oy-p.y)*ff;p.z+=(oz-p.z)*ff;
+   m.vuelta+=dt;
+   if(Math.hypot(ox-p.x,oy-p.y,oz-p.z)<0.4||m.vuelta>4)m.modo='ronda';
+  }else{
+   p.y=m.base+Math.sin(t*1.2+m.fase)*0.7;
+   p.x=m.cx+Math.cos(t*0.35+m.va)*m.radio;
+   p.z=m.cz+Math.sin(t*0.35+m.va)*m.radio;
+  }
   m.g.rotation.y=t*0.4+m.fase;
   m.campana.scale.set(1,0.9+0.1*Math.sin(t*2.4+m.fase),1);
   for(var k=0;k<m.tent.length;k++)m.tent[k].rotation.x=Math.sin(t*1.6+m.fase+k)*0.35;
+  /* contacto: con red se atrapa, sin red descarga */
+  if(me){
+   var dd=distJugador(m);
+   if(dd<m.tam+1.05){
+    if(conRed()){atraparMedusa(m);continue}
+    if(m.modo!=='calma')chispazo(m);
+   }
+  }
+ }
+ /* chispas de las descargas */
+ if(RT.chispas&&RT.chispas.length){
+  for(i=RT.chispas.length-1;i>=0;i--){
+   var c=RT.chispas[i];
+   c.t-=dt;
+   if(c.t<=0){try{RT.grupo.remove(c.m)}catch(e){}RT.chispas.splice(i,1);continue}
+   c.m.position.x+=c.vx*dt;c.m.position.y+=c.vy*dt;c.m.position.z+=c.vz*dt;
+   c.vy-=6*dt;
+   c.m.material.opacity=Math.max(0,c.t/0.45);
+  }
  }
  for(i=0;i<RT.peces.length;i++){
   var f=RT.peces[i],q=f.g.position;
@@ -1107,7 +1335,7 @@ function pedirBurger(){
  var W=window.__w,me=W.me;
  var d=Math.hypot(me.x-160.5,me.z-166);
  if(d>7){aviso('Acércate al mostrador del Crustáceo para pedir');pitido(180,0.1);return false}
- if(RT.monedas<2){aviso('Te faltan monedas: necesitas 2 🪙 (llevas '+RT.monedas+')');pitido(200,0.14);return false}
+ if(RT.monedas<2){aviso('Te faltan monedas: necesitas 2 (llevas '+RT.monedas+')');pitido(200,0.14);return false}
  RT.monedas-=2;RT.burgers++;
  pintarHud();pitido(700,0.1);setTimeout(function(){pitido(1000,0.12)},110);
  aviso('Don Cangrejo: ¡Aquí tienes tu cangreburguer! ('+RT.burgers+')',3200);
@@ -1180,7 +1408,7 @@ function completarMision(id,txt){
  RT.mis[id]=true;
  aviso(txt,6000);
  var b=document.getElementById('bobMision');
- if(b){b.textContent='✅ '+txt;b.style.display='block';clearTimeout(RT.misT);
+ if(b){b.innerHTML=imgIcono(ICONO_CHECK,16)+' '+txt;b.style.display='block';clearTimeout(RT.misT);
   RT.misT=setTimeout(function(){b.style.display='none'},6500)}
  pitido(880,0.18);setTimeout(function(){pitido(1180,0.18)},150);setTimeout(function(){pitido(1560,0.3)},300);
  pintarHud();pintarMisiones();
@@ -1188,8 +1416,8 @@ function completarMision(id,txt){
 function pintarMisiones(){
  var el=document.getElementById('bobMisiones');if(!el)return;
  var tot=(RT.total||0),hecho=(RT.mis||{});
- var l1=(hecho.medusas?'✅':'⬜')+' Atrapa las '+(tot?tot+' ':'')+'medusas';
- var l2=(hecho.burger?'✅':'⬜')+' Lleva la cangreburger a la mesa del Crustáceo';
+ var l1=imgIcono(hecho.medusas?ICONO_CHECK:ICONO_NO,13)+' Atrapa las '+(tot?tot+' ':'')+'medusas';
+ var l2=imgIcono(hecho.burger?ICONO_CHECK:ICONO_NO,13)+' Lleva la cangreburger a la mesa del Crustáceo';
  el.innerHTML=l1+'<br>'+l2;
 }
 function crearUiMisiones(){
@@ -1203,7 +1431,7 @@ function crearUiMisiones(){
   'background:rgba(255,214,10,.96);color:#123;font:800 16px/1.35 system-ui,sans-serif;padding:14px 18px;'+
   'border-radius:14px;text-align:center;max-width:300px;box-shadow:0 6px 20px rgba(0,0,0,.4)';
  document.body.appendChild(b);
- var e=document.createElement('div');e.id='bobEntregar';e.textContent='Entregar 🍔';
+ var e=document.createElement('div');e.id='bobEntregar';e.textContent='Entregar la cangreburger';
  e.style.cssText='position:fixed;right:14px;bottom:230px;z-index:60;display:none;background:#ffd60a;color:#123;'+
   'font:800 15px/1 system-ui,sans-serif;padding:14px 16px;border-radius:26px;box-shadow:0 3px 10px rgba(0,0,0,.35);'+
   'touch-action:manipulation;user-select:none;-webkit-user-select:none';
@@ -1301,7 +1529,11 @@ tick=function(dt,t){_tickV1(dt,t);v2Tick(dt,t)};
 pintarHud=function(){
  var h=document.getElementById('bobHud');if(!h)return;
  var atr=(RT.atrapadas||0),tot=(RT.total||0),mon=(RT.monedas||0),bur=(RT.burgers||0);
- h.textContent='🕸 Medusas '+atr+'/'+tot+'   🪙 '+mon+'   🍔 '+bur+'   ✅ '+misionesHechas()+'/2';
+ h.innerHTML=imgIcono(ICONO_MEDUSA,15)+'Medusas '+atr+'/'+tot+
+  ' &nbsp;'+imgIcono(ICONO_MERMELADA,15)+'Mermelada '+(RT.mermelada||0)+
+  ' &nbsp;'+imgIcono(ICONO_MONEDA,14)+mon+
+  ' &nbsp;'+imgIcono(ICONO_BURGER,15)+bur+
+  ' &nbsp;'+imgIcono(ICONO_CHECK,14)+misionesHechas()+'/2';
 };
 
 /* ------------------------- barra de la mano (Bob) -------------------------- */
@@ -1314,8 +1546,9 @@ pintarHud=function(){
      MUNDOS.barraIconos[mundo]= {id: dataURL PNG 32x32}
    El nucleo pinta el icono con TYPES[id].icono (data URL) cuando existe, y no
    dibuja barra de durabilidad si el tipo trae sinBarra:true. */
-var ID_RED=90, ID_BURGER=91;
-var ICONO_RED='', ICONO_BURGER='';
+var ID_RED=90, ID_BURGER=91, ID_MERMELADA=92, ID_MEDUSA=93;
+var ICONO_RED='', ICONO_BURGER='', ICONO_MERMELADA='', ICONO_MEDUSA='', ICONO_MONEDA='', ICONO_CHECK='', ICONO_NO='';
+function imgIcono(src,px){return src?'<img src="'+src+'" width="'+px+'" height="'+px+'" style="width:'+px+'px;height:'+px+'px;vertical-align:-2px;margin-right:3px">':''}
 function pintarIcono(fn){
  try{
   var c=document.createElement('canvas');c.width=c.height=32;
@@ -1341,6 +1574,41 @@ ICONO_RED=pintarIcono(function(g){
  g.beginPath();g.arc(21,11,3.4,Math.PI,0);g.fill();
  g.strokeStyle='#ff9ad5';g.lineWidth=1.2;
  for(var k=-2;k<=2;k++){g.beginPath();g.moveTo(21+k*1.4,11);g.lineTo(21+k*1.4,15);g.stroke()}
+});
+ICONO_MONEDA=pintarIcono(function(g){
+ g.clearRect(0,0,32,32);
+ g.fillStyle='#f2c14e';g.beginPath();g.arc(16,16,11,0,6.3);g.fill();
+ g.strokeStyle='#b8860b';g.lineWidth=2.5;g.beginPath();g.arc(16,16,11,0,6.3);g.stroke();
+ g.fillStyle='#fff3c4';g.beginPath();g.arc(12,12,3.2,0,6.3);g.fill();
+});
+ICONO_CHECK=pintarIcono(function(g){
+ g.clearRect(0,0,32,32);
+ g.strokeStyle='#3ddc6b';g.lineWidth=5;g.lineCap='round';g.lineJoin='round';
+ g.beginPath();g.moveTo(7,17);g.lineTo(13,24);g.lineTo(25,8);g.stroke();
+});
+ICONO_NO=pintarIcono(function(g){
+ g.clearRect(0,0,32,32);
+ g.strokeStyle='#8fb6cc';g.lineWidth=3.5;g.strokeRect(6,6,20,20);
+});
+ICONO_MERMELADA=pintarIcono(function(g){
+ g.clearRect(0,0,32,32);
+ /* frasco */
+ g.fillStyle='#e8f4ff';g.fillRect(9,8,14,20);
+ g.fillStyle='#ff8fd0';g.fillRect(10,15,12,12);
+ g.fillStyle='#ff5fc8';g.beginPath();g.ellipse(16,15,6,2.6,0,0,6.3);g.fill();
+ g.strokeStyle='#8fb6cc';g.lineWidth=2;g.strokeRect(9,8,14,20);
+ g.fillStyle='#c94a2b';g.fillRect(8,5,16,4);
+ g.fillStyle='#fff';g.fillRect(12,3,8,3);
+ /* gota */
+ g.fillStyle='#ffd3f2';g.beginPath();g.arc(23,25,2.2,0,6.3);g.fill();
+});
+ICONO_MEDUSA=pintarIcono(function(g){
+ g.clearRect(0,0,32,32);
+ g.fillStyle='#ff9ad5';g.beginPath();g.arc(16,13,8,Math.PI,0);g.fill();
+ g.fillStyle='#ffd3f2';g.fillRect(8,13,16,2);
+ g.strokeStyle='#ff9ad5';g.lineWidth=1.6;
+ for(var i=-3;i<=3;i++){g.beginPath();g.moveTo(16+i*2.1,15);g.lineTo(16+i*2.4,23);g.stroke()}
+ g.strokeStyle='#dff3ff';g.lineWidth=1.6;g.beginPath();g.arc(16,16,13,0,6.3);g.stroke();
 });
 ICONO_BURGER=pintarIcono(function(g){
  g.clearRect(0,0,32,32);
@@ -1368,12 +1636,16 @@ function registrarTiposBob(){
  try{ if(typeof TYPES!=='undefined'&&TYPES)T=TYPES }catch(e){}
  if(!T){try{T=window.__w&&window.__w.TYPES}catch(e){}}
  if(!T)return false;
- if(T[ID_RED]&&T[ID_BURGER])return true;
- T[ID_RED]={n:'Red de medusas',hard:0,snd:'dirt',tiles:[0,0,0,0,0,0],icon:0,
+ if(T[ID_RED]&&T[ID_BURGER]&&T[ID_MERMELADA])return true;
+ T[ID_RED]={n:'Red de medusas',hard:0,snd:'dirt',tiles:[0,0,0,0,0,0],icon:0,tool:true,
   icono:ICONO_RED,avg:[.62,.85,1],sinBarra:true,noBloque:true,barra:true};
- T[ID_BURGER]={n:'Cangreburger',hard:0,snd:'dirt',tiles:[0,0,0,0,0,0],icon:0,
-  icono:ICONO_BURGER,avg:[.85,.6,.35],noBloque:true,barra:true};
- try{T.length=Math.max(T.length,ID_BURGER+1)}catch(e){}
+ T[ID_BURGER]={n:'Cangreburger',hard:0,snd:'dirt',tiles:[0,0,0,0,0,0],icon:0,tool:true,
+  icono:ICONO_BURGER,avg:[.85,.6,.35],sinBarra:true,noBloque:true,barra:true};
+ T[ID_MERMELADA]={n:'Mermelada',hard:0,snd:'dirt',tiles:[0,0,0,0,0,0],icon:0,tool:true,
+  icono:ICONO_MERMELADA,avg:[.95,.55,.8],sinBarra:true,noBloque:true,barra:true};
+ T[ID_MEDUSA]={n:'Medusa atrapada',hard:0,snd:'dirt',tiles:[0,0,0,0,0,0],icon:0,tool:true,
+  icono:ICONO_MEDUSA,avg:[1,.62,.84],sinBarra:true,noBloque:true,barra:true};
+ try{T.length=Math.max(T.length,ID_MEDUSA+1)}catch(e){}
  return true;
 }
 M.barra=M.barra||{};
@@ -1397,27 +1669,74 @@ function conBurger(){
 }
 /* la red en la mano es la que atrapa: el toque en el mundo con la red elegida
    lanza la red en vez de romper bloque */
-function engancharBarra(){
- var cv=document.querySelector('canvas');if(!cv||cv.__bobBarra)return;
- cv.__bobBarra=true;
- cv.addEventListener('pointerdown',function(e){
-  try{
+/* El toque tiene que llegar a #zone, que es el div que está ENCIMA del canvas
+   (#gl). Escuchar solo el canvas no servía: ningún toque de Sam llegaba ahí. */
+function toqueMundo(e){
+ try{
+  if(!window.__w||mundoActual()!=='bob')return;
+  var nm=document.getElementById('nm');
+  if(nm&&getComputedStyle(nm).display!=='none')return;
+  if(typeof e.clientX!=='number')return;
+  var cx=e.clientX,cy=e.clientY;
+  var hit=medusaEnPunto(cx,cy);
+  /* con la cangreburger en la mano: junto al aro se entrega, si no se ofrece de señoelo */
+  if(conBurger()){
+   RT.bloqHasta=performance.now()+600;
+   e.preventDefault();e.stopPropagation();
+   var W2=window.__w,me2=W2&&W2.me;
+   var juntoAro=me2&&Math.hypot(me2.x-PUNTO_ENTREGA[0],me2.z-PUNTO_ENTREGA[1])<=3.2;
+   if(juntoAro&&RT.mis&&!RT.mis.burger)entregarBurger();
+   else ofrecerBurger();
+   return;
+  }
+  if(hit){
+   RT.bloqHasta=performance.now()+600;
+   e.preventDefault();e.stopPropagation();
    if(conRed()){
-    if(atrapar()){e.preventDefault();e.stopPropagation();return}
-    e.preventDefault();e.stopPropagation();return;
+    if(distJugador(hit)<=ALCANCE_RED)atraparMedusa(hit);
+    else{enfadar(hit);aviso('Acércate a una medusa: brillan de rosa y flotan')}
+   }else if(hit.modo==='calma'){
+    aviso('Está tranquila: usa la red para atraparla');
+   }else{
+    if(distJugador(hit)<=4.5)chispazo(hit);
+    else enfadar(hit);
    }
-   if(conBurger()){
-    if(entregarBurger()){e.preventDefault();e.stopPropagation()}
-   }
-  }catch(_){}
- },true);
+   return;
+  }
+  if(conRed()){
+   /* con la red en la mano el toque no rompe ni pone bloques */
+   RT.bloqHasta=performance.now()+600;
+   e.preventDefault();e.stopPropagation();
+   var cerca=vivaMasCerca(6);
+   if(cerca)enfadar(cerca);
+   else{aviso('Lanza la red tocando una medusa');pitido(200,0.08)}
+   return;
+  }
+ }catch(_){}
 }
-setTimeout(engancharBarra,1200);setTimeout(engancharBarra,4000);
+function engancharBarra(){
+ var z=document.getElementById('zone'),cv=document.querySelector('canvas');
+ [z,cv].forEach(function(el){
+  if(!el||el.__bobTap)return;
+  el.__bobTap=true;
+  el.addEventListener('pointerdown',toqueMundo,true);
+ });
+ if(!window.__bobBloqueo){
+  window.__bobBloqueo=true;
+  ['touchstart','touchend','touchmove','mousedown','mouseup'].forEach(function(ev){
+   document.addEventListener(ev,function(e){
+    if(RT.bloqHasta&&performance.now()<RT.bloqHasta){e.stopPropagation();if(e.cancelable)e.preventDefault()}
+   },true);
+  });
+ }
+}
+setTimeout(engancharBarra,300);setTimeout(engancharBarra,1200);setTimeout(engancharBarra,4000);
 
 /* ---------------------------- registro y arranque ------------------------- */
 window.__bob={
  juntar:function(i,j){var a=RT.personajes[i],b=RT.personajes[j];if(!a||!b)return false;a.x=b.x+2;a.z=b.z+0.5;a.g.position.x=a.x;a.g.position.z=a.z;return true},
  darMonedas:function(n){RT.monedas+=(n||1);pintarHud();return RT.monedas},
+ darBurger:function(){RT.burgers=(RT.burgers||0)+1;pintarHud();return RT.burgers},
  medusasPos:function(){return RT.medusas.filter(function(m){return m.viva}).map(function(m){return [+m.g.position.x.toFixed(1),+m.g.position.y.toFixed(1),+m.g.position.z.toFixed(1)]})},
  misiones:function(){return {medusas:!!(RT.mis&&RT.mis.medusas),burger:!!(RT.mis&&RT.mis.burger),hechas:misionesHechas()}},
  entregar:function(){return entregarBurger()},
@@ -1425,6 +1744,20 @@ window.__bob={
  rutas:function(){return RT.personajes.map(function(p){return {n:p.cfg.nombre,ruta:p.ruta,puntos:(p.ruta||[]).length}})},
  version:'2.0',mundo:'bob',huella:function(){return HU},
  atrapadas:function(){return RT.atrapadas},
+ reloj:function(){return RT.t||0},
+ mermelada:function(){return RT.mermelada||0},
+ cebos:function(){return RT.cebos||0},
+ atraidas:function(){return RT.atraidas||0},
+ calmadas:function(){return RT.medusas.filter(function(m){return m.viva&&m.modo==='calma'}).length},
+ ofrecer:function(){return ofrecerBurger()},
+ burger:function(){return RT.burgers||0},
+ probar:function(x,y){var m=medusaEnPunto(x,y);return m?{tam:m.tam,d:+distJugador(m).toFixed(2)}:null},
+ chispazos:function(){return RT.chispazos||0},
+ danio:function(){return RT.danio||0},
+ vida:function(){try{return window.__w.me.hp}catch(e){return null}},
+ enfados:function(){return RT.enfados||0},
+ enfadadas:function(){return RT.medusas.filter(function(m){return m.viva&&m.modo==='enfado'}).length},
+ medusasTam:function(){return RT.medusas.map(function(m){return {tam:m.tam,nom:m.tamNom,viva:m.viva,modo:m.modo}})},
  total:function(){return RT.total},
  medusas:function(){return RT.medusas.filter(function(m){return m.viva}).map(function(m){
   return [+m.g.position.x.toFixed(2),+m.g.position.y.toFixed(2),+m.g.position.z.toFixed(2)]})},
