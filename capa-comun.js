@@ -288,8 +288,8 @@
   /* boton visible en el telefono: cambia entre control propio y libreria y muestra cual esta activo */
   function pintarCtrl(b) {
     if (!b) return;
-    b.innerHTML = '<span style="font-size:8px;opacity:.75;line-height:1">Ctrl</span>' +
-      '<span style="font-size:10px;line-height:1.1">' + (CTRL === 'lib' ? 'librería' : 'propio') + '</span>';
+    b.innerHTML = '<span style="font-size:7px;opacity:.75;line-height:1">CONTROL</span>' +
+      '<span style="font-size:10px;line-height:1.15">' + (CTRL === 'lib' ? 'librería' : 'propio') + '</span>';
     b.setAttribute('aria-label', 'Capa de control: ' + (CTRL === 'lib' ? 'librería' : 'propio'));
     b.style.background = CTRL === 'lib' ? '#6a3f8f' : '#2b4d7a';
   }
@@ -298,7 +298,7 @@
     if ($('mcCtrl')) return;
     var b = document.createElement('button');
     b.id = 'mcCtrl';
-    b.style.cssText = 'position:fixed;right:8px;top:410px;width:48px;height:48px;border-radius:12px;border:3px solid #373737;background:#2b4d7a;color:#fff;font:800 10px system-ui,sans-serif;z-index:9;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;line-height:1;box-sizing:border-box';
+    b.style.cssText = 'position:fixed;right:8px;top:84px;width:78px;height:38px;border-radius:12px;border:3px solid #373737;background:#2b4d7a;color:#fff;font:800 9px system-ui,sans-serif;z-index:45;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 3px;line-height:1.05;box-sizing:border-box';
     pintarCtrl(b);
     b.addEventListener('click', function (e) {
       e.preventDefault();
