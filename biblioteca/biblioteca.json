@@ -1,0 +1,779 @@
+{
+ "version": 1,
+ "generado": "2026-12-10",
+ "licencias": {
+  "kenney": "CC0 1.0",
+  "polyhaven": "CC0",
+  "vtubeme-cc0": "CC0 1.0",
+  "vtubeme-realistas": "CC BY 4.0"
+ },
+ "categorias": [
+  "piezas",
+  "avatares",
+  "texturas",
+  "packs"
+ ],
+ "items": [
+  {
+   "id": "arbol-roble",
+   "nombre": "Roble",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 14644,
+   "archivo": "models/tree_oak.glb",
+   "miniatura": "miniaturas/arbol-roble.jpg"
+  },
+  {
+   "id": "arbol-pino-alto",
+   "nombre": "Pino alto",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 7200,
+   "archivo": "models/tree_pineTallA.glb",
+   "miniatura": "miniaturas/arbol-pino-alto.jpg"
+  },
+  {
+   "id": "arbol-pino-redondo",
+   "nombre": "Pino redondo",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 14488,
+   "archivo": "models/tree_pineRoundA.glb",
+   "miniatura": "miniaturas/arbol-pino-redondo.jpg"
+  },
+  {
+   "id": "arbol-detallado",
+   "nombre": "Arbol detallado",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 31412,
+   "archivo": "models/tree_detailed.glb",
+   "miniatura": "miniaturas/arbol-detallado.jpg"
+  },
+  {
+   "id": "arbol-comun",
+   "nombre": "Arbol comun",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 9428,
+   "archivo": "models/tree_default.glb",
+   "miniatura": "miniaturas/arbol-comun.jpg"
+  },
+  {
+   "id": "arbol-grueso",
+   "nombre": "Arbol grueso",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 5576,
+   "archivo": "models/tree_fat.glb",
+   "miniatura": "miniaturas/arbol-grueso.jpg"
+  },
+  {
+   "id": "arbol-fino",
+   "nombre": "Arbol fino",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 17200,
+   "archivo": "models/tree_thin.glb",
+   "miniatura": "miniaturas/arbol-fino.jpg"
+  },
+  {
+   "id": "roca-grande",
+   "nombre": "Roca grande",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 7552,
+   "archivo": "models/rock_largeA.glb",
+   "miniatura": "miniaturas/roca-grande.jpg"
+  },
+  {
+   "id": "roca-pequena",
+   "nombre": "Roca pequena",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 3044,
+   "archivo": "models/rock_smallA.glb",
+   "miniatura": "miniaturas/roca-pequena.jpg"
+  },
+  {
+   "id": "matorral",
+   "nombre": "Matorral",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 6436,
+   "archivo": "models/plant_bushLarge.glb",
+   "miniatura": "miniaturas/matorral.jpg"
+  },
+  {
+   "id": "matorral-bajo",
+   "nombre": "Matorral bajo",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 4396,
+   "archivo": "models/plant_bush.glb",
+   "miniatura": "miniaturas/matorral-bajo.jpg"
+  },
+  {
+   "id": "hierba",
+   "nombre": "Mata de hierba",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 18504,
+   "archivo": "models/grass_large.glb",
+   "miniatura": "miniaturas/hierba.jpg"
+  },
+  {
+   "id": "setas",
+   "nombre": "Setas",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 14960,
+   "archivo": "models/mushroom_redGroup.glb",
+   "miniatura": "miniaturas/setas.jpg"
+  },
+  {
+   "id": "tronco-caido",
+   "nombre": "Tronco caido",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 14288,
+   "archivo": "models/log.glb",
+   "miniatura": "miniaturas/tronco-caido.jpg"
+  },
+  {
+   "id": "coche-sedan",
+   "nombre": "Sedan",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 172216,
+   "archivo": "models/sedan.glb",
+   "miniatura": "miniaturas/coche-sedan.jpg"
+  },
+  {
+   "id": "coche-suv",
+   "nombre": "Todo terreno",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 207572,
+   "archivo": "models/suv.glb",
+   "miniatura": "miniaturas/coche-suv.jpg"
+  },
+  {
+   "id": "coche-furgoneta",
+   "nombre": "Furgoneta",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 175664,
+   "archivo": "models/van.glb",
+   "miniatura": "miniaturas/coche-furgoneta.jpg"
+  },
+  {
+   "id": "coche-reparto",
+   "nombre": "Furgon de reparto",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 240264,
+   "archivo": "models/delivery.glb",
+   "miniatura": "miniaturas/coche-reparto.jpg"
+  },
+  {
+   "id": "coche-taxi",
+   "nombre": "Taxi",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 175608,
+   "archivo": "models/taxi.glb",
+   "miniatura": "miniaturas/coche-taxi.jpg"
+  },
+  {
+   "id": "coche-policia",
+   "nombre": "Coche de policia",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 195336,
+   "archivo": "models/police.glb",
+   "miniatura": "miniaturas/coche-policia.jpg"
+  },
+  {
+   "id": "dron",
+   "nombre": "Dron con camara",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 25692,
+   "archivo": "models/dron.glb",
+   "miniatura": "miniaturas/dron.jpg"
+  },
+  {
+   "id": "campamento-tienda",
+   "nombre": "Tienda de campana",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 16864,
+   "archivo": "models/survival/tent-canvas.glb",
+   "miniatura": "miniaturas/campamento-tienda.jpg"
+  },
+  {
+   "id": "campamento-fogata",
+   "nombre": "Fogata",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 26468,
+   "archivo": "models/survival/campfire-pit.glb",
+   "miniatura": "miniaturas/campamento-fogata.jpg"
+  },
+  {
+   "id": "campamento-tronco",
+   "nombre": "Tronco",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 9180,
+   "archivo": "models/survival/tree-log.glb",
+   "miniatura": "miniaturas/campamento-tronco.jpg"
+  },
+  {
+   "id": "campamento-caja",
+   "nombre": "Caja grande",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 14072,
+   "archivo": "models/survival/box-large.glb",
+   "miniatura": "miniaturas/campamento-caja.jpg"
+  },
+  {
+   "id": "campamento-barril",
+   "nombre": "Barril",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 34256,
+   "archivo": "models/survival/barrel.glb",
+   "miniatura": "miniaturas/campamento-barril.jpg"
+  },
+  {
+   "id": "campamento-petate",
+   "nombre": "Petate",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 14036,
+   "archivo": "models/survival/bedroll.glb",
+   "miniatura": "miniaturas/campamento-petate.jpg"
+  },
+  {
+   "id": "bosque-alto",
+   "nombre": "Arbol alto",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 31176,
+   "archivo": "models/forest/tree-high.glb",
+   "miniatura": "miniaturas/bosque-alto.jpg"
+  },
+  {
+   "id": "bosque-arbol",
+   "nombre": "Arbol de bosque",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 23476,
+   "archivo": "models/forest/tree.glb",
+   "miniatura": "miniaturas/bosque-arbol.jpg"
+  },
+  {
+   "id": "bosque-planta",
+   "nombre": "Planta de bosque",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 22424,
+   "archivo": "models/forest/plant.glb",
+   "miniatura": "miniaturas/bosque-planta.jpg"
+  },
+  {
+   "id": "bosque-rocas",
+   "nombre": "Rocas altas",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 31952,
+   "archivo": "models/forest/rocks-high.glb",
+   "miniatura": "miniaturas/bosque-rocas.jpg"
+  },
+  {
+   "id": "bosque-piedras",
+   "nombre": "Piedras",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 23124,
+   "archivo": "models/forest/stones.glb",
+   "miniatura": "miniaturas/bosque-piedras.jpg"
+  },
+  {
+   "id": "bosque-valla",
+   "nombre": "Valla",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 29904,
+   "archivo": "models/forest/fence.glb",
+   "miniatura": "miniaturas/bosque-valla.jpg"
+  },
+  {
+   "id": "urban-banco",
+   "nombre": "Banco de plaza",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 10260,
+   "archivo": "models/urban/detail-bench.glb",
+   "miniatura": "miniaturas/urban-banco.jpg"
+  },
+  {
+   "id": "urban-farol",
+   "nombre": "Farol de calle",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 7040,
+   "archivo": "models/urban/detail-light-single.glb",
+   "miniatura": "miniaturas/urban-farol.jpg"
+  },
+  {
+   "id": "urban-pino",
+   "nombre": "Pino de plaza",
+   "categoria": "piezas",
+   "formato": "glb",
+   "peso": 3008,
+   "archivo": "models/urban/tree-pine-large.glb",
+   "miniatura": "miniaturas/urban-pino.jpg"
+  },
+  {
+   "id": "astronaut",
+   "nombre": "Astronaut",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 286332,
+   "archivo": "models/av-astronaut.glb",
+   "miniatura": "miniaturas/astronaut.jpg"
+  },
+  {
+   "id": "bao-samurai",
+   "nombre": "Bao Samurai",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 800296,
+   "archivo": "models/av-bao-samurai.glb",
+   "miniatura": "miniaturas/bao-samurai.jpg"
+  },
+  {
+   "id": "cactus-boy",
+   "nombre": "Cactus Boy",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 297444,
+   "archivo": "models/av-cactus-boy.glb",
+   "miniatura": "miniaturas/cactus-boy.jpg"
+  },
+  {
+   "id": "cool-alien",
+   "nombre": "Cool Alien",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 248492,
+   "archivo": "models/av-cool-alien.glb",
+   "miniatura": "miniaturas/cool-alien.jpg"
+  },
+  {
+   "id": "cool-bee",
+   "nombre": "Cool Bee",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 184808,
+   "archivo": "models/av-cool-bee.glb",
+   "miniatura": "miniaturas/cool-bee.jpg"
+  },
+  {
+   "id": "cool-pineapple",
+   "nombre": "Cool Pineapple",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 489744,
+   "archivo": "models/av-cool-pineapple.glb",
+   "miniatura": "miniaturas/cool-pineapple.jpg"
+  },
+  {
+   "id": "cool-taco",
+   "nombre": "Cool Taco",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 279900,
+   "archivo": "models/av-cool-taco.glb",
+   "miniatura": "miniaturas/cool-taco.jpg"
+  },
+  {
+   "id": "crimsom",
+   "nombre": "Crimsom",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 246012,
+   "archivo": "models/av-crimsom.glb",
+   "miniatura": "miniaturas/crimsom.jpg"
+  },
+  {
+   "id": "cyberpal",
+   "nombre": "Cyberpal",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 789276,
+   "archivo": "models/av-cyberpal.glb",
+   "miniatura": "miniaturas/cyberpal.jpg"
+  },
+  {
+   "id": "eugenia",
+   "nombre": "Eugenia",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 633292,
+   "archivo": "models/av-eugenia.glb",
+   "miniatura": "miniaturas/eugenia.jpg"
+  },
+  {
+   "id": "froggy",
+   "nombre": "Froggy",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 236352,
+   "archivo": "models/av-froggy.glb",
+   "miniatura": "miniaturas/froggy.jpg"
+  },
+  {
+   "id": "juanita",
+   "nombre": "Juanita",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 779992,
+   "archivo": "models/av-juanita.glb",
+   "miniatura": "miniaturas/juanita.jpg"
+  },
+  {
+   "id": "kiba",
+   "nombre": "Kiba",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 394912,
+   "archivo": "models/av-kiba.glb",
+   "miniatura": "miniaturas/kiba.jpg"
+  },
+  {
+   "id": "megan-the-fox",
+   "nombre": "Megan The Fox",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 911392,
+   "archivo": "models/av-megan-the-fox.glb",
+   "miniatura": "miniaturas/megan-the-fox.jpg"
+  },
+  {
+   "id": "mushroom-fairy",
+   "nombre": "Mushroom Fairy",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 627764,
+   "archivo": "models/av-mushroom-fairy.glb",
+   "miniatura": "miniaturas/mushroom-fairy.jpg"
+  },
+  {
+   "id": "old-moustache",
+   "nombre": "Old Moustache",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 224676,
+   "archivo": "models/av-old-moustache.glb",
+   "miniatura": "miniaturas/old-moustache.jpg"
+  },
+  {
+   "id": "robothead",
+   "nombre": "Robothead",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 229580,
+   "archivo": "models/av-robothead.glb",
+   "miniatura": "miniaturas/robothead.jpg"
+  },
+  {
+   "id": "shark-person",
+   "nombre": "Shark Person",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 256372,
+   "archivo": "models/av-shark-person.glb",
+   "miniatura": "miniaturas/shark-person.jpg"
+  },
+  {
+   "id": "skull",
+   "nombre": "Skull",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 227836,
+   "archivo": "models/av-skull.glb",
+   "miniatura": "miniaturas/skull.jpg"
+  },
+  {
+   "id": "teddy",
+   "nombre": "Teddy",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 207952,
+   "archivo": "models/av-teddy.glb",
+   "miniatura": "miniaturas/teddy.jpg"
+  },
+  {
+   "id": "two-tails",
+   "nombre": "Two Tails",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 545364,
+   "archivo": "models/av-two-tails.glb",
+   "miniatura": "miniaturas/two-tails.jpg"
+  },
+  {
+   "id": "ember",
+   "nombre": "Ember",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 5095580,
+   "archivo": "models/avatar-ember.glb",
+   "miniatura": "miniaturas/ember.jpg",
+   "nota": "fotorrealista, CC BY 4.0"
+  },
+  {
+   "id": "kai",
+   "nombre": "Kai",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 8561432,
+   "archivo": "models/avatar-kai.glb",
+   "miniatura": "miniaturas/kai.jpg",
+   "nota": "fotorrealista, CC BY 4.0"
+  },
+  {
+   "id": "nova",
+   "nombre": "Nova",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 5467216,
+   "archivo": "models/avatar-nova.glb",
+   "miniatura": "miniaturas/nova.jpg",
+   "nota": "fotorrealista, CC BY 4.0"
+  },
+  {
+   "id": "sky",
+   "nombre": "Sky",
+   "categoria": "avatares",
+   "formato": "glb",
+   "peso": 5472488,
+   "archivo": "models/avatar-sky.glb",
+   "miniatura": "miniaturas/sky.jpg",
+   "nota": "fotorrealista, CC BY 4.0"
+  },
+  {
+   "id": "bark-c",
+   "nombre": "bark c",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 23482,
+   "archivo": "tex/bark_c.webp",
+   "miniatura": null
+  },
+  {
+   "id": "bark-n",
+   "nombre": "bark n",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 14516,
+   "archivo": "tex/bark_n.webp",
+   "miniatura": null
+  },
+  {
+   "id": "concrete-c",
+   "nombre": "concrete c",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 19804,
+   "archivo": "tex/concrete_c.webp",
+   "miniatura": null
+  },
+  {
+   "id": "concrete-n",
+   "nombre": "concrete n",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 312,
+   "archivo": "tex/concrete_n.webp",
+   "miniatura": null
+  },
+  {
+   "id": "dirt-c",
+   "nombre": "dirt c",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 71682,
+   "archivo": "tex/dirt_c.webp",
+   "miniatura": null
+  },
+  {
+   "id": "dirt-n",
+   "nombre": "dirt n",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 7384,
+   "archivo": "tex/dirt_n.webp",
+   "miniatura": null
+  },
+  {
+   "id": "floor-c",
+   "nombre": "floor c",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 19440,
+   "archivo": "tex/floor_c.webp",
+   "miniatura": null
+  },
+  {
+   "id": "floor-n",
+   "nombre": "floor n",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 288,
+   "archivo": "tex/floor_n.webp",
+   "miniatura": null
+  },
+  {
+   "id": "grass-c",
+   "nombre": "grass c",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 67486,
+   "archivo": "tex/grass_c.webp",
+   "miniatura": null
+  },
+  {
+   "id": "grass-n",
+   "nombre": "grass n",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 11600,
+   "archivo": "tex/grass_n.webp",
+   "miniatura": null
+  },
+  {
+   "id": "metal-c",
+   "nombre": "metal c",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 4752,
+   "archivo": "tex/metal_c.webp",
+   "miniatura": null
+  },
+  {
+   "id": "metal-n",
+   "nombre": "metal n",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 274,
+   "archivo": "tex/metal_n.webp",
+   "miniatura": null
+  },
+  {
+   "id": "plaster-c",
+   "nombre": "plaster c",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 25850,
+   "archivo": "tex/plaster_c.webp",
+   "miniatura": null
+  },
+  {
+   "id": "plaster-n",
+   "nombre": "plaster n",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 1522,
+   "archivo": "tex/plaster_n.webp",
+   "miniatura": null
+  },
+  {
+   "id": "rock-c",
+   "nombre": "rock c",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 63206,
+   "archivo": "tex/rock_c.webp",
+   "miniatura": null
+  },
+  {
+   "id": "rock-n",
+   "nombre": "rock n",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 21564,
+   "archivo": "tex/rock_n.webp",
+   "miniatura": null
+  },
+  {
+   "id": "wood-c",
+   "nombre": "wood c",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 17092,
+   "archivo": "tex/wood_c.webp",
+   "miniatura": null
+  },
+  {
+   "id": "wood-n",
+   "nombre": "wood n",
+   "categoria": "texturas",
+   "formato": "webp",
+   "peso": 2046,
+   "archivo": "tex/wood_n.webp",
+   "miniatura": null
+  },
+  {
+   "id": "pack-kenney-nature",
+   "nombre": "Kenney Nature Kit",
+   "categoria": "packs",
+   "formato": "zip",
+   "peso": null,
+   "archivo": null,
+   "miniatura": null,
+   "nota": "ya usado en la escena; piezas sueltas en categoria piezas"
+  },
+  {
+   "id": "pack-kenney-mini-forest",
+   "nombre": "Kenney Mini Forest",
+   "categoria": "packs",
+   "formato": "zip",
+   "peso": null,
+   "archivo": null,
+   "miniatura": null
+  },
+  {
+   "id": "pack-kenney-survival",
+   "nombre": "Kenney Survival Kit",
+   "categoria": "packs",
+   "formato": "zip",
+   "peso": null,
+   "archivo": null,
+   "miniatura": null
+  },
+  {
+   "id": "pack-kenney-retro-urban",
+   "nombre": "Kenney Retro Urban Kit",
+   "categoria": "packs",
+   "formato": "zip",
+   "peso": null,
+   "archivo": null,
+   "miniatura": null
+  },
+  {
+   "id": "pack-kenney-city-roads",
+   "nombre": "Kenney City Kit Roads",
+   "categoria": "packs",
+   "formato": "zip",
+   "peso": null,
+   "archivo": null,
+   "miniatura": null
+  }
+ ]
+}
