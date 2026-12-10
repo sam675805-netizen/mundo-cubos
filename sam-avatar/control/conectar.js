@@ -23,7 +23,7 @@
   var estado = leer();
   var izq = null, der = null, boton = null, gear = null;
 
-  var KEEP = { gl: 1, zone: 1, cross: 1, hearts: 1, bar: 1, mm: 1, dmg: 1, tip: 1, bPadHud: 1, bPadEdit: 1, padIzq: 1, padDer: 1 };
+  var KEEP = { gl: 1, zone: 1, cross: 1, hearts: 1, bar: 1, mm: 1, dmg: 1, tip: 1, bPadHud: 1, bPadEdit: 1, padIzq: 1, padDer: 1, padHud: 1 };
   function limpiarHud() {
     if (!document.body.classList.contains('pad-limpio')) return;
     var nodos = document.querySelectorAll('body *');
@@ -161,7 +161,7 @@
       b.type = 'button';
       b.dataset.accion = k;
       b.setAttribute('aria-label', k);
-      b.style.cssText = 'position:fixed;left:0;top:0;transform:translate(-50%,-50%);width:0;height:0;border-radius:50%;border:0;background-color:transparent;background-image:url(/mundo-cubos/pad-controles-v3.png?v=1);background-repeat:no-repeat;color:#fff;padding:0;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box';
+      b.style.cssText = 'position:fixed;left:0;top:0;transform:translate(-50%,-50%);width:0;height:0;border-radius:50%;border:0;background:transparent;color:#fff;padding:0;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box';
       b.dataset.fx = fx; b.dataset.fy = fy; b.dataset.sz = sz;
       b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.style.filter = 'brightness(1.6)'; mandar(k, 1); });
       b.addEventListener('pointerup', function (e) { e.preventDefault(); b.style.filter = ''; mandar(k, 0); });
@@ -183,21 +183,27 @@
   }
   function colocar() {
     var W = window.innerWidth, H = window.innerHeight;
-    var w = W, h = W * 720 / 1600;          // lamina 1600x720, ancho completo
-    var bx = 0, by = H - h;                 // anclada abajo
+    var d = 0.0570 * W;                     // diametro de la zona de toque
     var bs = document.querySelectorAll('#padDer button');
     for (var i = 0; i < bs.length; i++) {
       var b = bs[i];
       var fx = parseFloat(b.dataset.fx), fy = parseFloat(b.dataset.fy);
       if (isNaN(fx) || isNaN(fy)) continue;
-      var d = 91 * w / 1600;                // cuadro de 91 px de la lamina
       b.style.width = d + 'px';
       b.style.height = d + 'px';
-      b.style.left = (bx + fx * w) + 'px';
-      b.style.top = (by + fy * h) + 'px';
-      b.style.backgroundSize = w + 'px ' + h + 'px';
-      b.style.backgroundPosition = (-(fx * 1600 - 45.5) * w / 1600) + 'px ' + (-(fy * 720 - 45.5) * h / 720) + 'px';
+      b.style.left = (fx * W) + 'px';
+      b.style.top = (fy * H) + 'px';
     }
+  }
+  // Una sola capa con la maqueta aprobada, estirada al contenedor.
+  function capaHud() {
+    var c = document.getElementById('padHud');
+    if (!c) {
+      c = document.createElement('div');
+      c.id = 'padHud';
+      document.body.appendChild(c);
+    }
+    c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;background-image:url(/mundo-cubos/hud-final-1600x720.png?v=1);background-size:100% 100%;background-repeat:no-repeat;background-position:0 0;pointer-events:none;z-index:7';
   }
   window.__colocarPad = colocar;
   function reenganchar() {
@@ -425,6 +431,7 @@
   function montar() {
     var base = 'sam-avatar/control/';
     if (!izq) izq = marco('padIzq', 'position:fixed;left:0;bottom:0;width:34vw;height:50vh;border:0;background:transparent;z-index:7;display:none;opacity:0', base + 'pad.html?v=6');
+    capaHud();
     rejilla();
     var viejo = document.getElementById('stick');
     if (viejo) viejo.style.display = 'none';
