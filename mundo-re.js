@@ -1,0 +1,903 @@
+/* ============================================================================
+   mundo-re.js — Mundo "Resident Evil" (mansión Spencer y calles de Raccoon City)
+   para Mundo Cubos.
+
+   Módulo aparte: NO toca mundos.js ni index.html. Se registra solo al cargar
+   (window.MUNDOS.gen.re) y añade su mundo, su tarjeta, su canal y su ambiente.
+
+   Cómo lo usa el motor (index.html, línea aprox.):
+     genWorld()      -> MUNDOS.generar(WORLD, ctx) -> M.gen.re(ctx)
+     spawnC          -> MUNDOS.spawn.re
+     wonders         -> MUNDOS.aplicar()
+     genStructures   -> MUNDOS.yaGeneradoEn(WORLD)
+     cielo/noche     -> MUNDOS.cielo.re / MUNDOS.noche.re
+     PFX             -> '...-re' (canal propio del mundo, lo pone el motor)
+
+   Determinista: misma semilla (M.semillas.re / ?seed=) = mismo mundo byte a byte.
+   Sin Math.random en la generación.
+   ============================================================================ */
+(function(){
+'use strict';
+var win=(typeof window!=='undefined')?window:{};
+var M=win.MUNDOS=win.MUNDOS||{};
+if(M.gen&&M.gen.re)return;                    // ya registrado (recarga del módulo)
+M.gen=M.gen||{};M.nombres=M.nombres||{};M.cielo=M.cielo||{};M.noche=M.noche||{};
+M.clima=M.clima||{};M.semillas=M.semillas||{};M.spawn=M.spawn||{};
+M.lugares=M.lugares||{};M.yaGenerado=M.yaGenerado||{};
+
+var SX=320,SZ=320,SY=48;
+// ids de bloque del motor (TYPES de index.html)
+var B={AIRE:0,PASTO:1,TIERRA:2,PIEDRA:3,TRONCO:4,HOJAS:5,ARENA:6,LADRILLO:7,CRISTAL:8,
+ LANA:9,AGUA:10,TABLON:11,ADOQUIN:12,LAMPARA:13,NIEVE:14,COFRE:15,SBRICK:19,MARMOL:20,
+ HORMIGON:21,CRISTALAZUL:22,TERRACOTA:23,ORO:24,MADERAOSC:25,NEON:26,ANTORCHA:27,
+ LINTERNA:28,LUZ:29,PUERTA:30,PUERTAAB:31};
+
+M.nombres.re='Resident Evil';
+M.cielo.re=0x1a2233;      // cielo de día: plomizo, nunca luminoso
+M.noche.re=0x05070c;      // noche casi negra
+M.clima.re='rain';
+M.semillas.re=1996;
+
+var PAD=13;               // y del bloque de superficie (se anda a 14)
+var LUG={
+ spawn:[160,290],
+ calle:[160,250],
+ cruce:[160,234],
+ bar:[124,170],
+ comisaria:[122,208],
+ gasolinera:[196,255],
+ capilla:[193,166],
+ cementerio:[195,134],
+ reja:[160,110],
+ fuente:[160,100],
+ mansion:[160,89],
+ salon:[160,80],
+ escalera:[167,79],
+ piso2:[160,52],
+ torre:[123,85]
+};
+M.spawn.re=[LUG.spawn[0],LUG.spawn[1]];
+M.lugares.re={
+ mansion:LUG.mansion, salon:LUG.salon, fuente:LUG.fuente, reja:LUG.reja,
+ calle:LUG.calle, comisaria:LUG.comisaria, bar:LUG.bar, gasolinera:LUG.gasolinera,
+ capilla:LUG.capilla, cementerio:LUG.cementerio
+};
+
+/* ------------------------------ azar determinista -------------------------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);
+ t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
+function sh(x,z,s){var h=(x*374761393+z*668265263+s*1442695041)|0;h=(h^(h>>>13))*1274126177|0;
+ return ((h^(h>>>16))>>>0)/4294967295}
+function sm(t){return t*t*(3-2*t)}
+function vn(x,z,s){var xi=Math.floor(x),zi=Math.floor(z),xf=sm(x-xi),zf=sm(z-zi);
+ var a=sh(xi,zi,s),b=sh(xi+1,zi,s),c=sh(xi,zi+1,s),d=sh(xi+1,zi+1,s);
+ return a+(b-a)*xf+(c-a)*zf+(a-b-c+d)*xf*zf}
+function huella(w){var h=2166136261;for(var i=0;i<w.length;i++){h^=w[i];h=Math.imul(h,16777619)}
+ return (h>>>0).toString(16)}
+
+var LETREROS=[];   // {t,sub,x,y,z,w,h,rot}
+var LUCES=[];      // puntos con llama: {x,y,z,tipo}
+var HU='';
+
+/* ================================ EL MUNDO ================================= */
+M.gen.re=function(ctx){
+ var W=ctx.world,HM=ctx.heightMap,IDX=ctx.idx;
+ var sd=M.semilla('re')|0,R=mulberry32((sd^0x5bd1e995)>>>0);
+ var x,y,z,i;
+ LETREROS.length=0;LUCES.length=0;
+
+ function put(x,y,z,t){if(x<0||x>=SX||z<0||z>=SZ||y<0||y>=SY)return;W[IDX(x,y,z)]=t}
+ function get(x,y,z){if(x<0||x>=SX||z<0||z>=SZ||y<0||y>=SY)return -1;return W[IDX(x,y,z)]}
+ function lvl(x,z){x=Math.max(0,Math.min(SX-1,x|0));z=Math.max(0,Math.min(SZ-1,z|0));return HM[z*SX+x]}
+ function box(x0,y0,z0,x1,y1,z1,t){for(y=y0;y<=y1;y++)for(x=x0;x<=x1;x++)for(z=z0;z<=z1;z++)put(x,y,z,t)}
+
+ /* ---- 1. terreno: explanada oscura y laderas en el borde ---- */
+ W.fill(0);
+ for(z=0;z<SZ;z++)for(x=0;x<SX;x++){
+  var n1=vn(x/46,z/46,sd+1),n2=vn(x/19,z/19,sd+2);
+  var edge=Math.min(x,z,SX-1-x,SZ-1-z);
+  var h=PAD;
+  if(edge<16)h=PAD+Math.round((16-edge)*(0.6+0.55*n1));
+  if(h>SY-10)h=SY-10;
+  HM[z*SX+x]=h;
+  for(y=0;y<=h;y++)put(x,y,z,y===h?(h>PAD+1?B.PIEDRA:(n2>0.62?B.TIERRA:B.PASTO)):B.TIERRA);
+ }
+
+ /* ---- 2. carretera, aceras y cruce ---- */
+ function asfalto(x0,x1,z0,z1){
+  for(x=x0;x<=x1;x++)for(z=z0;z<=z1;z++)put(x,PAD,z,B.HORMIGON);
+ }
+ asfalto(152,168,112,300);          // calle principal (norte-sur)
+ asfalto(40,280,230,238);           // cruce (este-oeste)
+ for(z=112;z<=300;z++){             // aceras
+  for(x=148;x<=151;x++)put(x,PAD,z,B.ADOQUIN);
+  for(x=169;x<=172;x++)put(x,PAD,z,B.ADOQUIN);
+ }
+ for(x=40;x<=280;x++){
+  for(z=227;z<=229;z++)put(x,PAD,z,B.ADOQUIN);
+  for(z=239;z<=241;z++)put(x,PAD,z,B.ADOQUIN);
+ }
+ for(z=116;z<=298;z+=6){            // línea discontinua
+  put(159,PAD,z,B.NIEVE);put(160,PAD,z,B.NIEVE);
+ }
+ for(x=44;x<=276;x+=6){             // línea del cruce
+  put(x,PAD,233,B.NIEVE);put(x,PAD,234,B.NIEVE);
+ }
+ // paso de cebra en el cruce
+ for(x=153;x<=167;x+=2){put(x,PAD,228,B.NIEVE);put(x,PAD,229,B.NIEVE);put(x,PAD,239,B.NIEVE);put(x,PAD,240,B.NIEVE)}
+
+ /* ---- 3. camino a la mansión, patio y fuente ---- */
+ for(x=154;x<=166;x++)for(z=90;z<=112;z++)put(x,PAD,z,B.ADOQUIN);
+ for(x=130;x<=190;x++)for(z=90;z<=112;z++)put(x,PAD,z,B.ADOQUIN);
+ for(x=130;x<=190;x++){put(x,PAD,90,B.MARMOL);put(x,PAD,112,B.MARMOL)}
+ for(z=90;z<=112;z++){put(130,PAD,z,B.MARMOL);put(190,PAD,z,B.MARMOL)}
+ (function fuente(){
+  var cx=LUG.fuente[0],cz=LUG.fuente[1],r=4,dx,dz;
+  for(dx=-r;dx<=r;dx++)for(dz=-r;dz<=r;dz++){
+   var d=Math.hypot(dx,dz);
+   if(d<=r+0.4&&d>=r-0.9)put(cx+dx,PAD,cz+dz,B.MARMOL);
+   else if(d<r-0.9){put(cx+dx,PAD,cz+dz,B.AGUA);put(cx+dx,PAD-1,cz+dz,B.AGUA)}
+  }
+  for(dx=-1;dx<=1;dx++)for(dz=-1;dz<=1;dz++)put(cx+dx,PAD,cz+dz,B.AGUA);
+  put(cx,PAD+1,cz,B.MARMOL);put(cx,PAD+2,cz,B.MARMOL);
+  put(cx,PAD+3,cz,B.CRISTALAZUL);put(cx,PAD+4,cz,B.CRISTALAZUL);
+  LUCES.push({x:cx+0.5,y:PAD+4.6,z:cz+0.5,tipo:'agua'});
+ })();
+
+ /* ---- 4. reja de la finca ---- */
+ function rejaH(x0,x1,z){
+  for(x=x0;x<=x1;x++){
+   if(x%5===0){for(y=PAD+1;y<=PAD+4;y++)put(x,y,z,B.MADERAOSC)}
+   else{put(x,PAD+1,z,B.MADERAOSC);put(x,PAD+2,z,B.MADERAOSC)}
+  }
+ }
+ function rejaV(z0,z1,x){
+  for(z=z0;z<=z1;z++){
+   if(z%5===0){for(y=PAD+1;y<=PAD+4;y++)put(x,y,z,B.MADERAOSC)}
+   else{put(x,PAD+1,z,B.MADERAOSC);put(x,PAD+2,z,B.MADERAOSC)}
+  }
+ }
+ rejaH(100,153,110);rejaH(167,220,110);       // portón abierto en 154..166
+ rejaV(42,109,100);rejaV(42,109,220);
+ for(x=100;x<=220;x++)put(x,PAD,110,B.MARMOL);
+ for(z=42;z<=110;z++){put(100,PAD,z,B.MARMOL);put(220,PAD,z,B.MARMOL)}
+ // pilares del portón
+ for(y=PAD+1;y<=PAD+6;y++){
+  put(153,y,110,B.SBRICK);put(167,y,110,B.SBRICK);
+ }
+ put(153,PAD+7,110,B.LUZ);put(167,PAD+7,110,B.LUZ);
+ LUCES.push({x:153.5,y:PAD+7.5,z:110.5,tipo:'farol'});
+ LUCES.push({x:167.5,y:PAD+7.5,z:110.5,tipo:'farol'});
+
+ /* ---- 5. LA MANSIÓN ---- */
+ (function mansion(){
+  var x0=118,x1=202,z0=42,z1=90;
+  var yb=PAD+1,yTop=PAD+8;          // muros de planta baja: 14..21
+  var losa=PAD+9;                   // losa del piso 2: 22
+  var y2=yb+9,y2Top=y2+6;           // paredes piso 2: 23..29 (ajustado abajo)
+  var techo=losa+7;                 // techo: 29
+  var dx,dz,xx,zz;
+  y2=yb+9;                          // 23
+  y2Top=y2+5;                       // 28
+  techo=y2Top+1;                    // 29
+
+  // suelo de mármol en todo el solar
+  for(xx=x0;xx<=x1;xx++)for(zz=z0;zz<=z1;zz++)put(xx,PAD,zz,B.MARMOL);
+
+  // muros exteriores planta baja
+  for(y=yb;y<=yTop;y++){
+   for(xx=x0;xx<=x1;xx++){put(xx,y,z0,B.SBRICK);put(xx,y,z1,B.SBRICK)}
+   for(zz=z0;zz<=z1;zz++){put(x0,y,zz,B.SBRICK);put(x1,y,zz,B.SBRICK)}
+  }
+  // zócalo y cornisa
+  for(xx=x0;xx<=x1;xx++){for(zz=z0;zz<=z1;zz++){
+   if(xx===x0||xx===x1||zz===z0||zz===z1){put(xx,yTop,z0===zz||z1===zz||xx===x0||xx===x1?B.MARMOL:0)}}}
+  for(xx=x0;xx<=x1;xx++){put(xx,yTop,z0,B.MARMOL);put(xx,yTop,z1,B.MARMOL)}
+  for(zz=z0;zz<=z1;zz++){put(x0,yTop,zz,B.MARMOL);put(x1,yTop,zz,B.MARMOL)}
+
+  // portón de entrada (abierto) en el muro sur
+  for(xx=157;xx<=163;xx++)for(y=yb;y<=yb+3;y++)put(xx,y,z1,B.PUERTAAB);
+  for(y=yb;y<=yb+3;y++){put(156,y,z1,B.MARMOL);put(164,y,z1,B.MARMOL)}
+  put(160,yb+4,z1,B.MARMOL);
+  LETREROS.push({t:'SPENCER',sub:'MANSION',x:160.5,y:yb+5.2,z:z1+1.02,w:4.2,h:1.25,rot:0});
+
+  // ventanas exteriores con tablones
+  function ventanaSur(px){
+   for(y=yb+2;y<=yb+4;y++)put(px,y,z1,B.CRISTALAZUL);
+   put(px,yb+2,z1,B.MADERAOSC);put(px,yb+4,z1,B.MADERAOSC);
+  }
+  function ventanaLado(pz,lado){
+   for(y=yb+2;y<=yb+4;y++)put(lado,y,pz,B.CRISTALAZUL);
+   put(lado,yb+2,pz,B.MADERAOSC);put(lado,yb+4,pz,B.MADERAOSC);
+  }
+  [128,136,144,176,184,192].forEach(ventanaSur);
+  [50,58,66,74,82].forEach(function(pz){ventanaLado(pz,x0);ventanaLado(pz,x1)});
+
+  // pórtico con columnas
+  for(xx=138;xx<=182;xx+=8){
+   for(y=yb;y<=yTop;y++)put(xx,y,z1+1,B.MARMOL);
+   put(xx,yTop+1,z1+1,B.MARMOL);
+  }
+  for(xx=136;xx<=184;xx++)for(zz=z1+1;zz<=z1+3;zz++)put(xx,yTop+1,zz,B.MARMOL);
+  for(xx=136;xx<=184;xx++)put(xx,yTop+1,z1+3,B.TERRACOTA);
+
+  // ------- interior planta baja -------
+  // muro norte del salón (z=58) con puerta al corredor
+  for(y=yb;y<=yTop;y++){
+   for(xx=119;xx<=201;xx++)if(xx<157||xx>163)put(xx,y,58,B.SBRICK);
+  }
+  // paredes laterales del salón (x=147 y x=173)
+  for(y=yb;y<=yTop;y++){
+   for(zz=59;zz<=89;zz++){
+    if(!(zz>=67&&zz<=69)){put(147,y,zz,B.SBRICK);put(173,y,zz,B.MADERAOSC)}
+   }
+  }
+  // puertas del salón a las alas
+  for(y=yb;y<=yb+2;y++){for(zz=67;zz<=69;zz++){put(147,y,zz,B.PUERTAAB);put(173,y,zz,B.PUERTAAB)}}
+  // corredor norte (z 52..57) separado de las alas por muros con puerta
+  for(y=yb;y<=yTop;y++){
+   for(zz=52;zz<=57;zz++){
+    if(!(zz>=53&&zz<=54)){put(147,y,zz,B.SBRICK);put(173,y,zz,B.MADERAOSC)}
+   }
+  }
+  for(y=yb;y<=yb+2;y++){for(zz=53;zz<=54;zz++){put(147,y,zz,B.PUERTAAB);put(173,y,zz,B.PUERTAAB)}}
+  // divisiones de las alas (z=74) con paso
+  for(y=yb;y<=yTop;y++){
+   for(xx=119;xx<=146;xx++)if(xx<131||xx>133)put(xx,y,74,B.SBRICK);
+   for(xx=174;xx<=201;xx++)if(xx<187||xx>189)put(xx,y,74,B.SBRICK);
+  }
+  for(y=yb;y<=yb+2;y++){for(xx=131;xx<=133;xx++)put(xx,y,74,B.PUERTAAB);for(xx=187;xx<=189;xx++)put(xx,y,74,B.PUERTAAB)}
+  // muro norte del corredor: separa el corredor del pasillo del fondo (z=42..51)
+  for(y=yb;y<=yTop;y++)for(xx=119;xx<=201;xx++)if(xx<150||xx>154)put(xx,y,51,B.SBRICK);
+  for(y=yb;y<=yb+2;y++)for(xx=150;xx<=154;xx++)put(xx,y,51,B.PUERTAAB);
+
+  // escalera del salón: de z=86 (abajo) a z=72 (arriba), x 164..170
+  for(zz=86;zz>=72;zz--){
+   var hh=yb+Math.max(0,Math.min(7,Math.floor((87-zz)/2)));
+   for(xx=164;xx<=170;xx++)for(y=yb;y<=hh;y++)put(xx,y,zz,B.MARMOL);
+  }
+  // pasamanos de la escalera
+  for(zz=86;zz>=72;zz--){
+   var hh2=yb+Math.max(0,Math.min(7,Math.floor((87-zz)/2)));
+   put(163,hh2+1,zz,B.MADERAOSC);put(163,hh2+2,zz,B.MADERAOSC);
+  }
+
+  // losa del piso 2 (todo menos el hueco del salón sobre la escalera)
+  for(xx=119;xx<=201;xx++)for(zz=42;zz<=89;zz++){
+   var hueco=(xx>=148&&xx<=172&&zz>=72&&zz<=89);
+   if(!hueco)put(xx,losa,zz,B.MADERAOSC);
+  }
+  // barandilla del borde del hueco
+  for(xx=148;xx<=163;xx++){put(xx,losa+1,72,B.MADERAOSC);put(xx,losa+2,72,B.MADERAOSC)}
+  for(zz=72;zz<=89;zz++){put(147,losa+1,zz,B.MADERAOSC);put(147,losa+2,zz,B.MADERAOSC);put(173,losa+1,zz,B.MADERAOSC);put(173,losa+2,zz,B.MADERAOSC)}
+
+  // paredes del piso 2
+  for(y=y2;y<=y2Top;y++){
+   for(xx=x0;xx<=x1;xx++){put(xx,y,z0,B.SBRICK);put(xx,y,z1,B.SBRICK)}
+   for(zz=z0;zz<=z1;zz++){put(x0,y,zz,B.SBRICK);put(x1,y,zz,B.SBRICK)}
+  }
+  // pasillo central del piso 2 y cuartos
+  for(y=y2;y<=y2Top;y++){
+   for(xx=119;xx<=201;xx++)if(xx<157||xx>163)put(xx,y,66,B.SBRICK);
+   for(zz=43;zz<=65;zz++)if(zz<52||zz>54){put(147,y,zz,B.SBRICK);put(173,y,zz,B.MADERAOSC)}
+   for(zz=67;zz<=89;zz++)if(zz<77||zz>79){put(147,y,zz,B.SBRICK);put(173,y,zz,B.MADERAOSC)}
+  }
+  for(y=y2;y<=y2+2;y++){
+   for(xx=157;xx<=163;xx++)put(xx,y,66,B.PUERTAAB);
+   for(zz=52;zz<=54;zz++){put(147,y,zz,B.PUERTAAB);put(173,y,zz,B.PUERTAAB)}
+   for(zz=77;zz<=79;zz++){put(147,y,zz,B.PUERTAAB);put(173,y,zz,B.PUERTAAB)}
+  }
+  // techo y pretil
+  for(xx=x0;xx<=x1;xx++)for(zz=z0;zz<=z1;zz++)put(xx,techo,zz,B.TERRACOTA);
+  for(xx=x0;xx<=x1;xx++){put(xx,techo+1,z0,B.SBRICK);put(xx,techo+1,z1,B.SBRICK)}
+  for(zz=z0;zz<=z1;zz++){put(x0,techo+1,zz,B.SBRICK);put(x1,techo+1,zz,B.SBRICK)}
+
+  // torres delanteras
+  function torre(tx0,tz0){
+   var tx1=tx0+9,tz1=tz0+9,ty;
+   for(y=yb;y<=techo+4;y++){
+    for(xx=tx0;xx<=tx1;xx++){put(xx,y,tz0,B.SBRICK);put(xx,y,tz1,B.SBRICK)}
+    for(zz=tz0;zz<=tz1;zz++){put(tx0,y,zz,B.SBRICK);put(tx1,y,zz,B.SBRICK)}
+   }
+   for(xx=tx0;xx<=tx1;xx++)for(zz=tz0;zz<=tz1;zz++)put(xx,techo+5,zz,B.TERRACOTA);
+   // tejadillo escalonado
+   for(var k=1;k<=3;k++){
+    for(xx=tx0+k;xx<=tx1-k;xx++)for(zz=tz0+k;zz<=tz1-k;zz++)put(xx,techo+5+k,zz,B.TERRACOTA);
+   }
+   // ventana iluminada
+   for(ty=yb+4;ty<=yb+6;ty++){put(tx0+4,ty,tz1,B.LUZ);put(tx0+5,ty,tz1,B.LUZ)}
+   LUCES.push({x:tx0+5,y:yb+5.5,z:tz1+0.4,tipo:'ventana'});
+  }
+  torre(118,80);torre(192,80);
+
+  // luces interiores: velas y arañas
+  function vela(px,py,pz){put(px,py,pz,B.ANTORCHA);LUCES.push({x:px+0.5,y:py+0.6,z:pz+0.5,tipo:'vela'})}
+  vela(148,yb+2,62);vela(172,yb+2,62);vela(148,yb+2,84);vela(172,yb+2,84);
+  vela(120,yb+2,60);vela(120,yb+2,80);vela(200,yb+2,60);vela(200,yb+2,80);
+  vela(160,yb+2,44);vela(140,yb+2,54);vela(180,yb+2,54);
+  for(zz=62;zz<=88;zz+=7){vela(148,yb+3,zz);vela(172,yb+3,zz)}
+  for(xx=123;xx<=143;xx+=7){vela(xx,yb+3,61);vela(xx,yb+3,86)}
+  for(xx=177;xx<=197;xx+=7){vela(xx,yb+3,61);vela(xx,yb+3,86)}
+  // faroles a los lados de la puerta, para que la fachada se lea de noche
+  put(155,yb+3,z1+1,B.LINTERNA);put(165,yb+3,z1+1,B.LINTERNA);
+  put(155,yb+4,z1+1,B.LUZ);put(165,yb+4,z1+1,B.LUZ);
+  LUCES.push({x:155.5,y:yb+3.6,z:z1+1.4,tipo:'farol'});
+  LUCES.push({x:165.5,y:yb+3.6,z:z1+1.4,tipo:'farol'});
+  // araña del salón
+  for(xx=158;xx<=162;xx++)for(zz=76;zz<=80;zz++)if((xx+zz)%2===0)put(xx,PAD+7,zz,B.LUZ);
+  // luces del techo: el salón es muy grande y sin esto se anda a ciegas
+  for(xx=151;xx<=169;xx+=6)for(zz=62;zz<=86;zz+=8){put(xx,PAD+8,zz,B.LINTERNA)}
+  for(xx=123;xx<=143;xx+=6)for(zz=62;zz<=86;zz+=8){put(xx,PAD+8,zz,B.LINTERNA);put(xx+40,PAD+8,zz,B.LINTERNA)}
+  for(xx=123;xx<=197;xx+=6)put(xx,PAD+8,54,B.LINTERNA);
+  LUCES.push({x:160.5,y:PAD+6.6,z:78.5,tipo:'arania'});
+  // lámparas del piso 2
+  for(xx=150;xx<=170;xx+=10)for(zz=46;zz<=86;zz+=20){put(xx,y2+5,zz,B.LINTERNA);LUCES.push({x:xx+0.5,y:y2+5.4,z:zz+0.5,tipo:'lampara'})}
+
+  // cofres dentro de la mansión
+  function cofre(px,py,pz,cont){put(px,py,pz,B.COFRE);if(ctx.structChests)ctx.structChests.push([px,py,pz,cont])}
+  cofre(126,yb,66,[11,11,13,24,26,0,0,0,0]);
+  cofre(194,yb,66,[9,11,12,13,8,0,0,0,0]);
+  cofre(126,yb,82,[20,21,22,23,25,0,0,0,0]);
+  cofre(194,yb,82,[24,24,26,11,15,0,0,0,0]);
+  cofre(160,losa+1,46,[24,20,20,19,19,22,23,26,0]);
+
+  // marcador del mapa
+  if(ctx.wonders){
+   ctx.wonders.push(['Mansión Spencer',160,89]);
+   ctx.wonders.push(['Salón principal',160,80]);
+   ctx.wonders.push(['Fuente del patio',160,100]);
+  }
+ })();
+
+/* ================================ EL PUEBLO ================================ */
+ /* ---- 6. edificios de la calle ---- */
+ function ventanaT(pz,px,lado,py0){   // ventana lateral tapada
+  for(y=py0;y<=py0+2;y++)put(lado,y,pz,B.CRISTALAZUL);
+  put(lado,py0,pz,B.MADERAOSC);put(lado,py0+2,pz,B.MADERAOSC);
+ }
+ function casa(x0,z0,w,d,alto,matMuro,matTecho,opts){
+  opts=opts||{};
+  var x1=x0+w-1,z1=z0+d-1,yb=PAD+1,y1=yb+alto-1;
+  for(x=x0;x<=x1;x++)for(z=z0;z<=z1;z++)put(x,PAD,z,opts.piso||B.ADOQUIN);
+  for(y=yb;y<=y1;y++){
+   for(x=x0;x<=x1;x++){put(x,y,z0,matMuro);put(x,y,z1,matMuro)}
+   for(z=z0;z<=z1;z++){put(x0,y,z,matMuro);put(x1,y,z,matMuro)}
+  }
+  for(x=x0;x<=x1;x++)for(z=z0;z<=z1;z++)put(x,y1+1,z,matTecho);
+  var dx=x0+Math.floor(w/2);
+  for(y=yb;y<=yb+2;y++){put(dx,y,z1,B.PUERTAAB);if(opts.doble)put(dx+1,y,z1,B.PUERTAAB)}
+  // ventanas tapadas
+  var pz=z0+Math.floor(d/2);
+  ventanaT(pz,x0,x0,yb+2);ventanaT(pz,x1,x1,yb+2);
+  if(w>14){for(x=x0+3;x<=x1-3;x+=6){for(y=yb+2;y<=yb+4;y++)put(x,y,z1,B.CRISTALAZUL);
+   put(x,yb+2,z1,B.MADERAOSC);put(x,yb+4,z1,B.MADERAOSC)}}
+  // luz interior
+  put(x0+2,y1-1,z0+2,B.LINTERNA);
+  LUCES.push({x:x0+2.5,y:y1-0.6,z:z0+2.5,tipo:'lampara'});
+  if(opts.cartel)LETREROS.push({t:opts.cartel[0],sub:opts.cartel[1]||'',x:x0+w/2,y:y1+1.6,z:z1+1.02,w:Math.min(w*0.62,9),h:2.0,rot:0});
+  if(opts.cofre){put(opts.cofre[0],yb,opts.cofre[1],B.COFRE);
+   if(ctx.structChests)ctx.structChests.push([opts.cofre[0],yb,opts.cofre[1],opts.cofre[2]])}
+ }
+
+ casa(112,160,26,20,6,B.SBRICK,B.MADERAOSC,{cartel:['BAR','EL CIERVO HERIDO'],cofre:[118,168,[11,12,13,26,0,0,0,0,0]]});
+ casa(108,196,30,26,7,B.HORMIGON,B.SBRICK,{cartel:['POLICIA','RACCOON CITY'],doble:true,cofre:[112,214,[8,12,15,24,0,0,0,0,0]]});
+ casa(114,252,22,18,5,B.MADERAOSC,B.TERRACOTA,{cofre:[120,262,[11,11,13,0,0,0,0,0,0]]});
+ casa(182,156,24,22,8,B.SBRICK,B.TERRACOTA,{cartel:['CAPILLA','SAN MIGUEL'],cofre:[188,166,[20,8,26,0,0,0,0,0,0]]});
+ casa(182,196,22,20,5,B.MADERAOSC,B.MADERAOSC,{cofre:[190,206,[11,12,13,0,0,0,0,0,0]]});
+
+ /* ---- 7. gasolinera (marquesina abierta) ---- */
+ (function gasolinera(){
+  var x0=180,z0=244,x1=211,z1=267;
+  for(x=x0;x<=x1;x++)for(z=z0;z<=z1;z++)put(x,PAD,z,B.HORMIGON);
+  // pilares
+  [[x0+2,z0+3],[x1-2,z0+3],[x0+2,z1-3],[x1-2,z1-3]].forEach(function(p){
+   for(y=PAD+1;y<=PAD+5;y++)put(p[0],y,p[1],B.HORMIGON);
+  });
+  // marquesina
+  for(x=x0;x<=x1;x++)for(z=z0;z<=z1;z++)put(x,PAD+6,z,B.HORMIGON);
+  for(x=x0;x<=x1;x++)put(x,PAD+6,z1,B.NEON);
+  for(x=x0+4;x<=x1-4;x++)put(x,PAD+5,z0+4,B.LUZ);
+  LUCES.push({x:(x0+x1)/2,y:PAD+5.2,z:z0+4.5,tipo:'neon'});
+  LUCES.push({x:(x0+x1)/2,y:PAD+5.2,z:z1-3.5,tipo:'neon'});
+  // surtidores
+  for(z=z0+6;z<=z1-6;z+=6){
+   for(y=PAD+1;y<=PAD+2;y++)put(x0+8,y,z,B.HORMIGON);
+   put(x0+8,PAD+3,z,B.NEON);
+  }
+  // caseta de cobro
+  for(y=PAD+1;y<=PAD+4;y++){
+   for(x=x1-6;x<=x1;x++){put(x,y,z0,B.SBRICK);put(x,y,z0+5,B.SBRICK)}
+   for(z=z0;z<=z0+5;z++){put(x1-6,y,z,B.SBRICK);put(x1,y,z,B.SBRICK)}
+  }
+  for(x=x1-6;x<=x1;x++)for(z=z0;z<=z0+5;z++)put(x,PAD+5,z,B.TERRACOTA);
+  for(y=PAD+1;y<=PAD+2;y++)put(x1-3,y,z0+5,B.PUERTAAB);
+  put(x1-2,PAD+4,z0+1,B.LINTERNA);
+  if(ctx.structChests)ctx.structChests.push([x1-2,PAD+1,z0+2,[8,12,15,24,26,0,0,0,0]]);
+  put(x1-2,PAD+1,z0+2,B.COFRE);
+  LETREROS.push({t:'GAS',sub:'ABIERTO 24 H',x:(x0+x1)/2,y:PAD+8.2,z:z0+0.5,w:7,h:1.9,rot:0});
+ })();
+
+ /* ---- 8. cementerio ---- */
+ (function cementerio(){
+  var x0=176,z0=118,x1=214,z1=150,dx,dz;
+  for(x=x0;x<=x1;x++)for(z=z0;z<=z1;z++)put(x,PAD,z,B.PIEDRA);
+  for(x=x0;x<=x1;x++){put(x,PAD+1,z0,B.MADERAOSC);put(x,PAD+2,z0,B.MADERAOSC);
+   if(x!==194&&x!==195)put(x,PAD+1,z1,B.MADERAOSC);
+   if(x%5===0){put(x,PAD+3,z0,B.MADERAOSC)}}
+  for(z=z0;z<=z1;z++){put(x0,PAD+1,z,B.MADERAOSC);put(x1,PAD+1,z,B.MADERAOSC)}
+  // tumbas
+  for(dz=z0+4;dz<=z1-4;dz+=6)for(dx=x0+4;dx<=x1-4;dx+=6){
+   var rr=R();
+   if(rr<0.62){for(y=PAD+1;y<=PAD+2;y++)put(dx,y,dz,B.SBRICK);
+    put(dx,PAD+3,dz,B.SBRICK);put(dx-1,PAD+2,dz,B.SBRICK);put(dx+1,PAD+2,dz,B.SBRICK)}
+   else if(rr<0.82){put(dx,PAD+1,dz,B.MADERAOSC);put(dx,PAD+2,dz,B.MADERAOSC);
+    put(dx-1,PAD+2,dz,B.MADERAOSC);put(dx+1,PAD+2,dz,B.MADERAOSC)}
+   else{put(dx,PAD+1,dz,B.PIEDRA)}       // tumba caída
+  }
+  // cripta
+  for(y=PAD+1;y<=PAD+4;y++){
+   for(x=196;x<=204;x++){put(x,y,z0+3,B.MARMOL);put(x,y,z0+9,B.MARMOL)}
+   for(z=z0+3;z<=z0+9;z++){put(196,y,z,B.MARMOL);put(204,y,z,B.MARMOL)}
+  }
+  for(x=196;x<=204;x++)for(z=z0+3;z<=z0+9;z++)put(x,PAD+5,z,B.TERRACOTA);
+  for(y=PAD+1;y<=PAD+3;y++){put(200,y,z0+9,B.PUERTAAB)}
+  put(200,PAD+4,z0+9,B.ANTORCHA);
+  LUCES.push({x:200.5,y:PAD+4.6,z:z0+9.5,tipo:'vela'});
+  LETREROS.push({t:'CEMENTERIO',sub:'',x:195,y:PAD+4.2,z:z1+1.02,w:9,h:1.9,rot:0});
+ })();
+
+ /* ---- 9. árboles muertos, farolas, coches y trastos ---- */
+ function arbol(x,z){
+  var base=lvl(x,z),alto=5+Math.floor(R()*5),k;
+  for(y=1;y<=alto;y++)put(x,base+y,z,B.MADERAOSC);
+  for(k=0;k<3;k++){
+   var aa=R()*6.283,r1=1+Math.floor(R()*2),hy=base+2+Math.floor(R()*(alto-2));
+   for(var s=1;s<=r1;s++)put(x+Math.round(Math.cos(aa)*s),hy+s-1,z+Math.round(Math.sin(aa)*s),B.MADERAOSC);
+  }
+  put(x,base+alto+1,z,B.TRONCO);
+ }
+ function farol(x,z){
+  var base=lvl(x,z);
+  for(y=1;y<=4;y++)put(x,base+y,z,B.MADERAOSC);
+  put(x,base+5,z,B.LINTERNA);
+  put(x,base+6,z,B.LUZ);
+  LUCES.push({x:x+0.5,y:base+5.6,z:z+0.5,tipo:'farol'});
+ }
+ function coche(x,z,rot){
+  var a,b,px,pz;
+  for(a=-2;a<=2;a++)for(b=-1;b<=1;b++){
+   px=rot?x+b:x+a;pz=rot?z+a:z+b;
+   put(px,PAD+1,pz,(a===0||Math.abs(a)===2)?B.TERRACOTA:B.MADERAOSC);
+  }
+  for(a=-1;a<=1;a++){
+   px=rot?x:x+a;pz=rot?z+a:z;
+   put(px,PAD+2,pz,B.CRISTALAZUL);
+  }
+  put(x,PAD+3,z,B.MADERAOSC);
+  // ruedas
+  for(a=-1;a<=1;a+=2)for(b=-1;b<=1;b+=2){
+   px=rot?x+b:x+a;pz=rot?z+a:z+b;
+   put(px,PAD+1,pz,B.PIEDRA);
+  }
+ }
+ for(z=126;z<=286;z+=20){arbol(143+Math.floor(R()*3),z);arbol(176+Math.floor(R()*3),z+7)}
+ for(z=124;z<=296;z+=24){farol(147,z);farol(173,z+11)}
+ for(z=140;z<=280;z+=36)arbol(60+Math.floor(R()*20),z);
+ for(z=132;z<=284;z+=34)arbol(250+Math.floor(R()*22),z);
+ coche(158,214,0);coche(163,186,0);coche(156,262,0);coche(60,234,1);coche(240,233,1);
+ coche(200,236,1);
+ // barriles y cajas junto a las aceras
+ for(i=0;i<40;i++){
+  var bx=6+Math.floor(R()*(SX-12)),bz=6+Math.floor(R()*(SZ-12));
+  if(bx>146&&bx<175)continue;
+  if(bz>89&&bz<113)continue;
+  var bb=lvl(bx,bz);
+  if(get(bx,bb+1,bz)!==0)continue;
+  if(R()<0.5){put(bx,bb+1,bz,B.MADERAOSC);put(bx,bb+2,bz,B.TRONCO)}
+  else{put(bx,bb+1,bz,B.TABLON)}
+ }
+ // vallas de obra y señales
+ for(z=150;z<=270;z+=40){
+  for(x=144;x<=145;x++){put(x,PAD+1,z,B.TABLON);put(x,PAD+2,z,B.MADERAOSC)}
+ }
+ if(ctx.wonders){
+  ctx.wonders.push(['Bar El Ciervo',124,170]);
+  ctx.wonders.push(['Comisaría',122,208]);
+  ctx.wonders.push(['Gasolinera',196,255]);
+  ctx.wonders.push(['Capilla',193,166]);
+  ctx.wonders.push(['Cementerio',195,134]);
+ }
+
+ /* ---- 10. carteles de la calle y nacimiento ---- */
+ LETREROS.push({t:'RACCOON CITY',sub:'',x:160.5,y:PAD+7.1,z:286.06,w:14,h:2.6,rot:0});
+ (function porticoCiudad(){
+  for(y=PAD+1;y<=PAD+6;y++){put(150,y,286,B.MADERAOSC);put(170,y,286,B.MADERAOSC)}
+  for(x=150;x<=170;x++)put(x,PAD+6,286,B.MADERAOSC);
+  put(150,PAD+7,286,B.LUZ);put(170,PAD+7,286,B.LUZ);
+  LUCES.push({x:150.5,y:PAD+6.6,z:286.5,tipo:'farol'});
+  LUCES.push({x:170.5,y:PAD+6.6,z:286.5,tipo:'farol'});
+ })();
+ LETREROS.push({t:'NO PASAR',sub:'ZONA EN CUARENTENA',x:160.5,y:PAD+4.2,z:250.06,w:9,h:2.2,rot:0});
+
+ M.spawn.re=[LUG.spawn[0],LUG.spawn[1]];
+ M.yaGenerado.re=true;
+ HU=huella(W);
+ window.__reHuella=HU;
+ window.__reLetreros=LETREROS;
+ window.__reLuces=LUCES;
+ return true;
+};
+
+/* =============================== AMBIENTE ==================================
+   Se monta solo cuando se entra al mundo: niebla densa, luna, bruma baja,
+   polvo en suspensión, halos de vela y sonido de ambiente.
+   ========================================================================= */
+var RT={listo:false,grupo:null,brumas:[],halos:[],polvo:null,luna:null,relampago:null,
+ audio:null,audioOn:false,ac:null,tCreak:0,tThunder:0,thunderT:18,relT:0};
+
+function mundoActual(){try{return (window.__w&&window.__w.WORLD)||''}catch(e){return ''}}
+
+function texturaBruma(){
+ var cv=document.createElement('canvas');cv.width=128;cv.height=128;
+ var g=cv.getContext('2d');
+ var gr=g.createRadialGradient(64,64,4,64,64,62);
+ gr.addColorStop(0,'rgba(190,205,225,0.55)');
+ gr.addColorStop(0.55,'rgba(160,180,205,0.22)');
+ gr.addColorStop(1,'rgba(140,160,190,0)');
+ g.fillStyle=gr;g.beginPath();g.arc(64,64,62,0,6.3);g.fill();
+ var t=new THREE.CanvasTexture(cv);t.magFilter=THREE.LinearFilter;return t;
+}
+function texturaHalo(){
+ var cv=document.createElement('canvas');cv.width=128;cv.height=128;
+ var g=cv.getContext('2d');
+ var gr=g.createRadialGradient(64,64,2,64,64,60);
+ gr.addColorStop(0,'rgba(255,214,140,0.95)');
+ gr.addColorStop(0.25,'rgba(255,170,80,0.45)');
+ gr.addColorStop(1,'rgba(255,120,40,0)');
+ g.fillStyle=gr;g.beginPath();g.arc(64,64,60,0,6.3);g.fill();
+ var t=new THREE.CanvasTexture(cv);t.magFilter=THREE.LinearFilter;return t;
+}
+function cartel(L){
+ var cv=document.createElement('canvas');cv.width=1024;cv.height=256;
+ var g=cv.getContext('2d');
+ g.fillStyle='#100e0c';g.fillRect(0,0,1024,256);
+ g.strokeStyle='#3b352c';g.lineWidth=12;g.strokeRect(8,8,1008,240);
+ g.textAlign='center';g.textBaseline='middle';
+ var fuente=function(s){return '900 '+s+'px "Arial Narrow",Arial,system-ui,sans-serif'};
+ var fs=L.sub?112:142;
+ g.font=fuente(fs);
+ var wpx=g.measureText(L.t).width;
+ if(wpx>920){fs=Math.floor(fs*920/wpx);g.font=fuente(fs)}
+ g.fillStyle='#ddd4bd';g.fillText(L.t,512,L.sub?94:128);
+ if(L.sub){g.font=fuente(84);g.fillStyle='#9c8f74';g.fillText(L.sub,512,196)}
+ var tex=new THREE.CanvasTexture(cv);tex.magFilter=THREE.LinearFilter;
+ var malla=new THREE.Mesh(new THREE.PlaneGeometry(L.w,L.h),
+  new THREE.MeshBasicMaterial({map:tex,fog:true,transparent:true,opacity:0.97}));
+ malla.position.set(L.x,L.y,L.z);malla.rotation.y=L.rot||0;
+ RT.grupo.add(malla);
+}
+// La bruma va solo por la calle y el patio (nunca dentro de la mansión) y
+// pegada al suelo: a la altura de los ojos tapaba el suelo y se veían los bordes.
+var BRUMA_C={x0:50,x1:270,z0:92,z1:300};
+function crearBruma(n){
+ var tex=texturaBruma();
+ for(var i=0;i<n;i++){
+  var w=16+Math.random()*14;
+  var m=new THREE.Mesh(new THREE.PlaneGeometry(w,w*0.8),
+   new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0.10,depthWrite:false,fog:true,color:0x9fb0c8}));
+  m.rotation.x=-Math.PI/2;
+  m.position.set(BRUMA_C.x0+Math.random()*(BRUMA_C.x1-BRUMA_C.x0),PAD+0.9,
+   BRUMA_C.z0+Math.random()*(BRUMA_C.z1-BRUMA_C.z0));
+  m.userData={vx:(Math.random()-0.5)*0.3,vz:(Math.random()-0.5)*0.3,fase:Math.random()*6.28};
+  RT.grupo.add(m);RT.brumas.push(m);
+ }
+}
+function crearPolvo(n){
+ var geo=new THREE.BufferGeometry(),pos=new Float32Array(n*3),i;
+ for(i=0;i<n;i++){pos[i*3]=120+Math.random()*80;pos[i*3+1]=15+Math.random()*12;pos[i*3+2]=60+Math.random()*220}
+ geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ var mat=new THREE.PointsMaterial({color:0xcfd8e6,size:1.6,sizeAttenuation:false,transparent:true,opacity:0.5,fog:true,depthWrite:false});
+ var p=new THREE.Points(geo,mat);p.frustumCulled=false;
+ RT.grupo.add(p);RT.polvo={pts:p,pos:pos,n:n};
+}
+function crearHalos(){
+ var tex=texturaHalo(),i;
+ for(i=0;i<LUCES.length;i++){
+  var L=LUCES[i];
+  var col=L.tipo==='neon'?0x7fd4ff:(L.tipo==='ventana'?0xffd9a0:0xffb066);
+  var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,color:col,transparent:true,opacity:0.75,
+   depthWrite:false,blending:THREE.AdditiveBlending,fog:true}));
+  var tam=L.tipo==='arania'?5.5:(L.tipo==='farol'?4.2:3);
+  sp.scale.set(tam,tam,1);
+  sp.position.set(L.x,L.y,L.z);
+  RT.grupo.add(sp);
+  RT.halos.push({sp:sp,fase:Math.random()*6.28,base:tam,vel:0.7+Math.random()*1.3});
+ }
+}
+function crearLuna(){
+ var cv=document.createElement('canvas');cv.width=128;cv.height=128;
+ var g=cv.getContext('2d');
+ var gr=g.createRadialGradient(64,64,10,64,64,62);
+ gr.addColorStop(0,'rgba(228,236,255,0.95)');
+ gr.addColorStop(0.35,'rgba(190,208,240,0.35)');
+ gr.addColorStop(1,'rgba(160,180,220,0)');
+ g.fillStyle=gr;g.beginPath();g.arc(64,64,62,0,6.3);g.fill();
+ g.fillStyle='rgba(245,248,255,0.98)';g.beginPath();g.arc(64,64,26,0,6.3);g.fill();
+ g.fillStyle='rgba(205,215,235,0.55)';g.beginPath();g.arc(55,58,6,0,6.3);g.fill();
+ g.beginPath();g.arc(72,70,4,0,6.3);g.fill();
+ var tex=new THREE.CanvasTexture(cv);
+ var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,opacity:0.9,
+  depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+ sp.scale.set(34,34,1);
+ RT.grupo.add(sp);RT.luna=sp;
+}
+function crearRelampago(){
+ var sp=new THREE.Sprite(new THREE.SpriteMaterial({color:0xdce6ff,transparent:true,opacity:0,
+  depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+ sp.scale.set(320,320,1);
+ RT.grupo.add(sp);RT.relampago=sp;
+}
+
+function audioAmbiente(){
+ if(RT.audioOn)return;
+ var a=RT.ac;
+ if(!a){
+  try{var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+   a=new AC();RT.ac=a}catch(e){RT.ac=null;return}
+ }
+ // el contexto nace suspendido hasta que el jugador toca la pantalla
+ if(a.state!=='running'){try{a.resume()}catch(e){}return}
+ try{
+  var g=a.createGain();g.gain.value=0.0;g.connect(a.destination);
+  RT.audioGain=g;
+  // zumbido grave
+  var o1=a.createOscillator();o1.type='sine';o1.frequency.value=46;
+  var o2=a.createOscillator();o2.type='triangle';o2.frequency.value=69;
+  var lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=210;
+  var g2=a.createGain();g2.gain.value=0.35;
+  o1.connect(lp);o2.connect(g2);g2.connect(lp);lp.connect(g);
+  o1.start();o2.start();
+  // viento: ruido filtrado
+  var buf=a.createBuffer(1,a.sampleRate*3,a.sampleRate),d=buf.getChannelData(0),i;
+  for(i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  var src=a.createBufferSource();src.buffer=buf;src.loop=true;
+  var bp=a.createBiquadFilter();bp.type='bandpass';bp.frequency.value=380;bp.Q.value=0.6;
+  var gw=a.createGain();gw.gain.value=0.05;
+  src.connect(bp);bp.connect(gw);gw.connect(a.destination);
+  var lfo=a.createOscillator();lfo.type='sine';lfo.frequency.value=0.07;
+  var lg=a.createGain();lg.gain.value=0.03;lfo.connect(lg);lg.connect(gw.gain);lfo.start();
+  src.start();
+  try{g.gain.setTargetAtTime(0.055,a.currentTime,3.0)}catch(e){g.gain.value=0.055}
+  RT.audio=a;RT.audioOn=true;RT.audioViento=gw;
+ }catch(e){RT.audio=null}
+}
+// ruido propio: las funciones noise()/tone() del motor no son accesibles
+// desde un módulo aparte, así que el ambiente trae su propio generador.
+function ruido(freq,q,dur,vol,tipo,sweep){
+ var a=RT.ac;if(!a||a.state!=='running'||vol<=0.002)return;
+ try{
+  var n=a.createBuffer(1,Math.max(1,Math.floor(a.sampleRate*dur)),a.sampleRate);
+  var d=n.getChannelData(0),i;for(i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  var s=a.createBufferSource();s.buffer=n;
+  var f=a.createBiquadFilter();f.type=tipo||'bandpass';f.frequency.value=freq;f.Q.value=q||1;
+  if(sweep)f.frequency.exponentialRampToValueAtTime(Math.max(40,freq*sweep),a.currentTime+dur);
+  var g=a.createGain();g.gain.setValueAtTime(vol,a.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0008,a.currentTime+dur);
+  s.connect(f);f.connect(g);g.connect(a.destination);s.start();s.stop(a.currentTime+dur+0.02);
+ }catch(e){}
+}
+function sonarCrujido(){ruido(300,1.1,1.1,0.10,'bandpass',1.7)}
+function sonarTrueno(){ruido(64,0.5,3.4,0.30,'lowpass',0.55);ruido(150,0.5,2.2,0.16,'lowpass',0.5);
+ if(RT.relampago)RT.relT=1;
+}
+
+function arrancar(){
+ var W=window.__w;
+ if(!W||!W.WORLD||!W.camera){setTimeout(arrancar,250);return}
+ if(mundoActual()!=='re')return;
+ if(RT.listo)return;
+ var scene=W.camera.parent;
+ if(!scene||typeof THREE==='undefined'){setTimeout(arrancar,300);return}
+ RT.listo=true;
+ RT.grupo=new THREE.Group();scene.add(RT.grupo);
+ var i;
+
+ // lluvia fija: el mundo siempre está bajo la tormenta (setWeather es el
+ // camino público del motor para fijar el clima; WX_OVR no es accesible)
+ try{if(W.setWeather)W.setWeather('rain')}catch(e){}
+
+ crearLuna();crearBruma(26);crearPolvo(220);crearHalos();crearRelampago();
+ var Ls=(window.__reLetreros||[]);
+ for(i=0;i<Ls.length;i++){try{cartel(Ls[i])}catch(e){}}
+
+ // posición de salida: en la calle, mirando a la mansión
+ try{var me0=W.me;me0.x=LUG.spawn[0]+.5;me0.y=PAD+1.2;me0.z=LUG.spawn[1]+.5;
+  me0.yaw=0;me0.pitch=0.03;me0.vx=0;me0.vy=0;me0.vz=0}catch(e){}
+
+ // el navegador deja el audio en pausa hasta que el jugador toca la pantalla
+ function despertar(){try{if(RT.ac&&RT.ac.state!=='running')RT.ac.resume()}catch(e){}}
+ ['pointerdown','touchstart','keydown','click'].forEach(function(ev){
+  try{document.addEventListener(ev,despertar,true)}catch(e){}
+ });
+
+ var t0=performance.now();
+ function paso(t){
+  var dt=Math.min(0.05,(t-t0)/1000);t0=t;
+  try{tick(dt,t/1000)}catch(e){}
+  requestAnimationFrame(paso);
+ }
+ requestAnimationFrame(paso);
+}
+
+function tick(dt,t){
+ var W=window.__w;if(!W||mundoActual()!=='re')return;
+ var scene=W.camera&&W.camera.parent;
+ var me=W.me,i;
+
+ // niebla densa y luz baja: el mundo siempre es de noche
+ if(scene&&scene.fog){
+  scene.fog.near=6;scene.fog.far=62;
+  try{scene.fog.color.setHex(0x0b1018)}catch(e){}
+ }
+ try{if(W.uLight&&W.uLight.value>0.5)W.uLight.value=0.5}catch(e){}
+
+ // luna pegada al jugador
+ if(RT.luna&&W.camera){
+  var cp=W.camera.position;
+  RT.luna.position.set(cp.x-90,cp.y+120,cp.z-150);
+ }
+ if(RT.relampago){
+  if(RT.relT>0){RT.relT=Math.max(0,RT.relT-dt*3.2);
+   RT.relampago.material.opacity=RT.relT*0.55;
+   if(W.camera)RT.relampago.position.copy(W.camera.position)}
+  else RT.relampago.material.opacity=0;
+ }
+
+ // bruma baja a la deriva
+ for(i=0;i<RT.brumas.length;i++){
+  var b=RT.brumas[i],u=b.userData;
+  b.position.x+=u.vx*dt;b.position.z+=u.vz*dt;
+  if(b.position.x<BRUMA_C.x0-20)b.position.x=BRUMA_C.x1+18;
+  if(b.position.x>BRUMA_C.x1+20)b.position.x=BRUMA_C.x0-18;
+  if(b.position.z<BRUMA_C.z0-20)b.position.z=BRUMA_C.z1+18;
+  if(b.position.z>BRUMA_C.z1+20)b.position.z=BRUMA_C.z0-18;
+  b.material.opacity=0.07+0.04*Math.sin(t*0.4+u.fase);
+ }
+ // polvo
+ if(RT.polvo){
+  var PP=RT.polvo,ps=PP.pos;
+  var px=me?me.x:160,pz=me?me.z:200;
+  for(i=0;i<PP.n;i++){
+   ps[i*3]+=Math.sin(t*0.4+i)*dt*0.25;
+   ps[i*3+1]+=Math.sin(t*0.3+i*1.3)*dt*0.12;
+   ps[i*3+2]+=Math.cos(t*0.35+i*0.7)*dt*0.25;
+   if(Math.abs(ps[i*3]-px)>44)ps[i*3]=px-40+Math.random()*80;
+   if(Math.abs(ps[i*3+2]-pz)>44)ps[i*3+2]=pz-40+Math.random()*80;
+   if(ps[i*3+1]>27||ps[i*3+1]<14.5)ps[i*3+1]=14.5+Math.random()*10;
+  }
+  PP.pts.geometry.attributes.position.needsUpdate=true;
+ }
+ // halos que parpadean como velas
+ for(i=0;i<RT.halos.length;i++){
+  var h=RT.halos[i];
+  var f=0.72+0.28*Math.sin(t*h.vel*3.1+h.fase)+0.08*Math.sin(t*11.3+h.fase*2);
+  h.sp.material.opacity=Math.max(0.25,Math.min(1,f));
+  var s=h.base*(0.94+0.08*Math.sin(t*h.vel*2.3+h.fase));
+  h.sp.scale.set(s,s,1);
+ }
+
+ // sonido de ambiente (arranca tras el primer toque del jugador)
+ if(!RT.audioOn)audioAmbiente();
+ if(RT.ac&&!RT.audioOn&&RT.ac.state!=='running'){try{RT.ac.resume()}catch(e){}}
+ if(RT.audioOn){
+  RT.tCreak+=dt;RT.tThunder+=dt;
+  if(RT.tCreak>22+Math.random()*40){RT.tCreak=0;sonarCrujido()}
+  if(RT.tThunder>RT.thunderT){RT.tThunder=0;RT.thunderT=34+Math.random()*70;sonarTrueno()}
+ }
+}
+
+/* ============================== API DE PRUEBAS ============================= */
+function solido(x,y,z){
+ try{var W=window.__w;var t=W.get(Math.floor(x),Math.floor(y),Math.floor(z));
+  return !(t===0||t===31)}catch(e){return true}
+}
+function libre(x,y,z){
+ try{var W=window.__w;var t=W.get(Math.floor(x),Math.floor(y),Math.floor(z));
+  return (t===0||t===31)}catch(e){return false}
+}
+function pruebaCamino(pts){
+ var y=PAD+1,pasos=0,subidas=0,fallos=[],i,k;
+ for(i=1;i<pts.length;i++){
+  var a=pts[i-1],b=pts[i];
+  var dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),n=Math.max(1,Math.ceil(L*2));
+  for(k=1;k<=n;k++){
+   var x=a[0]+dx*k/n,z=a[1]+dz*k/n;
+   pasos++;
+   if(libre(x,y,z)&&libre(x,y+1,z))continue;
+   if(libre(x,y+1,z)&&libre(x,y+2,z)){y+=1;subidas++;continue}
+   if(libre(x,y+2,z)&&libre(x,y+3,z)){y+=2;subidas+=2;continue}
+   fallos.push([+x.toFixed(2),+z.toFixed(2),y]);
+   if(fallos.length>12)return {pasos:pasos,subidas:subidas,fallos:fallos,y:y};
+  }
+ }
+ return {pasos:pasos,subidas:subidas,fallos:fallos,y:y};
+}
+
+window.__re={
+ version:'1.0',mundo:'re',
+ huella:function(){return HU},
+ lugares:function(){return M.lugares.re},
+ spawn:function(){return M.spawn.re.slice()},
+ estado:function(){
+  var W=window.__w,me=W&&W.me,sc=W&&W.camera&&W.camera.parent;
+  return {world:(W&&W.WORLD)||'',listo:RT.listo,
+   jugador:me?{x:+me.x.toFixed(2),y:+me.y.toFixed(2),z:+me.z.toFixed(2),yaw:+me.yaw.toFixed(2)}:null,
+   niebla:sc&&sc.fog?{near:+sc.fog.near.toFixed(1),far:+sc.fog.far.toFixed(1),color:'#'+sc.fog.color.getHexString()}:null,
+   luz:W&&W.uLight?+W.uLight.value.toFixed(2):null,
+   clima:(typeof wxType==='function')?wxType():'?',
+   lluviaVisible:!!(W&&W.rainVisible),gotas:W?W.rainDrops:0,
+   brumas:RT.brumas.length,halos:RT.halos.length,carteles:(window.__reLetreros||[]).length,
+   audio:RT.audioOn,halosEncendidos:RT.halos.filter(function(h){return h.sp.material.opacity>0.4}).length};
+ },
+ solido:solido,libre:libre,pruebaCamino:pruebaCamino,
+ ir:function(x,z,y){try{var me=window.__w.me;me.x=x;me.z=z;me.y=(y==null?PAD+1.2:y);me.vy=0;me.peak=me.y;return true}catch(e){return false}},
+ mirar:function(yaw,pitch){try{var me=window.__w.me;me.yaw=yaw;if(pitch!=null)me.pitch=pitch;return true}catch(e){return false}},
+ trueno:function(){sonarTrueno();return true}
+};
+
+/* miniatura de la tarjeta del menú (no hace falta tocar index.html) */
+(function portada(){
+ try{
+  if(typeof document==='undefined')return;
+  win.PORTADAS=win.PORTADAS||{};
+  if(win.PORTADAS.re)return;
+  var cv=document.createElement('canvas');cv.width=320;cv.height=150;
+  var g=cv.getContext('2d'),i;
+  var gr=g.createLinearGradient(0,0,0,150);
+  gr.addColorStop(0,'#1a2233');gr.addColorStop(0.55,'#0e131c');gr.addColorStop(1,'#05070c');
+  g.fillStyle=gr;g.fillRect(0,0,320,150);
+  // luna tras las nubes
+  g.fillStyle='rgba(220,230,250,0.55)';g.beginPath();g.arc(250,36,20,0,6.3);g.fill();
+  g.fillStyle='rgba(10,14,20,0.75)';
+  g.beginPath();g.ellipse(232,30,60,11,0,0,6.3);g.fill();
+  g.beginPath();g.ellipse(286,44,54,10,0,0,6.3);g.fill();
+  // colinas y árboles muertos
+  g.fillStyle='#0a0f16';g.beginPath();g.moveTo(0,104);g.quadraticCurveTo(80,86,160,102);
+  g.quadraticCurveTo(240,116,320,98);g.lineTo(320,150);g.lineTo(0,150);g.closePath();g.fill();
+  g.strokeStyle='#05070a';g.lineWidth=3;
+  for(i=0;i<6;i++){var tx=18+i*54,ty=104;
+   g.beginPath();g.moveTo(tx,ty);g.lineTo(tx,ty-26);g.moveTo(tx,ty-18);g.lineTo(tx-8,ty-28);
+   g.moveTo(tx,ty-22);g.lineTo(tx+8,ty-32);g.stroke()}
+  // la mansión al fondo
+  g.fillStyle='#232b38';g.fillRect(112,62,96,44);
+  g.fillStyle='#1a2029';g.fillRect(112,62,96,6);
+  g.fillStyle='#171d26';g.fillRect(104,54,18,52);g.fillRect(198,54,18,52);
+  g.fillStyle='#101620';g.beginPath();g.moveTo(100,54);g.lineTo(113,40);g.lineTo(126,54);g.closePath();g.fill();
+  g.beginPath();g.moveTo(194,54);g.lineTo(207,40);g.lineTo(220,54);g.closePath();g.fill();
+  // ventanas encendidas
+  g.fillStyle='#ffb066';
+  var vv=[[120,72],[132,72],[176,72],[188,72],[124,88],[184,88]];
+  for(i=0;i<vv.length;i++){g.fillRect(vv[i][0],vv[i][1],7,9)}
+  g.fillStyle='#ffd9a0';g.fillRect(154,92,10,14);
+  // reja y camino
+  g.strokeStyle='#2a2a24';g.lineWidth=2;
+  for(i=0;i<=320;i+=10){g.beginPath();g.moveTo(i,126);g.lineTo(i,138);g.stroke()}
+  g.fillStyle='#1b1f26';g.fillRect(0,138,320,12);
+  g.fillStyle='#23262c';g.beginPath();g.moveTo(148,150);g.lineTo(158,126);g.lineTo(166,126);g.lineTo(178,150);g.closePath();g.fill();
+  // farol
+  g.fillStyle='#2a2a24';g.fillRect(40,96,4,42);
+  g.fillStyle='#ffb066';g.fillRect(36,90,12,8);
+  g.fillStyle='rgba(255,176,102,0.25)';g.beginPath();g.arc(42,94,16,0,6.3);g.fill();
+  win.PORTADAS.re=cv.toDataURL('image/jpeg',0.82);
+ }catch(e){}
+})();
+
+if(document.readyState==='complete'||document.readyState==='interactive')setTimeout(arrancar,0);
+else document.addEventListener('DOMContentLoaded',function(){setTimeout(arrancar,0)});
+
+// la tarjeta del menú usa la miniatura propia aunque otro script la pinte antes
+function fixCard(){try{var ims=document.querySelectorAll('#w_re img');var p=window.PORTADAS&&window.PORTADAS.re;
+ if(p)for(var i=0;i<ims.length;i++){if(ims[i].getAttribute('src')!==p)ims[i].setAttribute('src',p)}}catch(e){}}
+setTimeout(fixCard,0);setTimeout(fixCard,800);setTimeout(fixCard,2600);
+
+})();
