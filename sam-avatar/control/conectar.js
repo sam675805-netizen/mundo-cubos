@@ -87,26 +87,47 @@
   });
 
 
+  var ICO = {
+    apuntar:'<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+    saltar:'<path d="M12 20V5"/><path d="M6 11l6-6 6 6"/>',
+    agacharse:'<path d="M12 4v15"/><path d="M6 13l6 6 6-6"/>',
+    arrastrarse:'<path d="M4 8h10"/><path d="M4 14h16"/><path d="M16 5l4 3-4 3"/>',
+    disparar:'<circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+    picar:'<path d="M5 19L17 7"/><path d="M13 4c4 0 7 3 7 7-3-2-6-2-9 0"/>',
+    construir:'<rect x="6" y="4" width="12" height="7" rx="1"/><path d="M12 11v9"/>',
+    inventario:'<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M9 8V6a3 3 0 016 0v2"/>',
+    recoger:'<path d="M8 20v-6l-2 2"/><path d="M8 14V7a2 2 0 014 0v7"/>',
+    arma:'<path d="M6 18L18 6"/><path d="M14 4h6v6"/>',
+    correr:'<circle cx="15" cy="5" r="2"/><path d="M8 21l3-5 3 2 2-6"/><path d="M5 12l4-3 4 1"/>',
+    auto:'<path d="M6 8l5 4-5 4"/><path d="M13 8l5 4-5 4"/>',
+    emote:'<circle cx="12" cy="12" r="8"/><path d="M9 10h.01M15 10h.01"/><path d="M8 15c1.5 1.5 6.5 1.5 8 0"/>',
+    senalar:'<path d="M4 12h11"/><path d="M11 8l5 4-5 4"/>',
+    marcar:'<path d="M12 21s6-6.5 6-11a6 6 0 10-12 0c0 4.5 6 11 6 11z"/><circle cx="12" cy="10" r="2"/>',
+    deslizar:'<path d="M4 10h12"/><path d="M13 6l4 4-4 4"/><path d="M4 18h16"/>',
+    menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+    rumbo:'<circle cx="12" cy="12" r="8"/><path d="M9 15l2-4 4-2-2 4-4 2z"/>',
+    materiales:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>'
+  };
   var LISTA = [
-    ['apuntar',   'APUNTAR', 0.660, 0.380],
-    ['saltar',    'SALTAR',  0.720, 0.365],
-    ['agacharse', 'AGACH',   0.780, 0.365],
-    ['arrastrarse','ARRAST', 0.845, 0.385],
-    ['disparar',  'FUEGO',   0.900, 0.450],
-    ['picar',     'PICAR',   0.930, 0.560],
-    ['construir', 'CONSTR',  0.700, 0.560],
-    ['inventario','BOLSA',   0.760, 0.560],
-    ['recoger',   'RECOGER', 0.820, 0.575],
-    ['arma',      'ARMA',    0.880, 0.620],
-    ['correr',    'CORRER',  0.930, 0.680],
-    ['auto',      'AUTO',    0.720, 0.700],
-    ['emote',     'EMOTE',   0.780, 0.700],
-    ['senalar',   'SENAL',   0.840, 0.730],
-    ['marcar',    'MARCAR',  0.900, 0.760],
-    ['deslizar',  'DESLIZ',  0.940, 0.820],
-    ['menu',      'MENU',    0.760, 0.850],
-    ['rumbo',     'RUMBO',   0.820, 0.870],
-    ['materiales','MAT',     0.890, 0.900]];
+    ['inventario', 0.080, 0.360, 0.085, ''],
+    ['recoger',    0.196, 0.350, 0.080, ''],
+    ['materiales', 0.068, 0.510, 0.080, ''],
+    ['correr',     0.155, 0.620, 0.080, ''],
+    ['apuntar',    0.735, 0.470, 0.080, ''],
+    ['saltar',     0.890, 0.600, 0.115, 'SALTAR'],
+    ['agacharse',  0.900, 0.860, 0.080, ''],
+    ['arrastrarse',0.780, 0.900, 0.080, ''],
+    ['disparar',   0.700, 0.900, 0.115, 'DISPARAR'],
+    ['marcar',     0.810, 0.520, 0.075, ''],
+    ['rumbo',      0.730, 0.300, 0.075, ''],
+    ['arma',       0.900, 0.220, 0.080, ''],
+    ['emote',      0.620, 0.230, 0.075, ''],
+    ['senalar',    0.520, 0.320, 0.075, ''],
+    ['auto',       0.300, 0.560, 0.075, ''],
+    ['deslizar',   0.420, 0.780, 0.075, ''],
+    ['picar',      0.430, 0.460, 0.115, 'PICAR'],
+    ['construir',  0.600, 0.700, 0.115, 'CONSTRUIR'],
+    ['menu',       0.930, 0.080, 0.070, '']];
   function rejilla() {
     var g = document.getElementById('padDer');
     if (!g) {
@@ -117,14 +138,23 @@
     }
     g.innerHTML = '';
     LISTA.forEach(function (it) {
+      var k = it[0], fx = it[1], fy = it[2], sz = it[3];
       var b = document.createElement('button');
       b.type = 'button';
-      b.dataset.accion = it[0];
-      b.textContent = it[1];
-      b.style.cssText = 'position:fixed;left:' + (it[2] * 100) + 'vw;top:' + (it[3] * 100) + 'vh;transform:translate(-50%,-50%);width:9vh;height:9vh;border-radius:50%;border:2px solid #fff8;background:#0007;color:#fff;font-size:1.9vh;line-height:1;padding:0;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none';
-      b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.style.background = '#3a7d3a'; mandar(it[0], 1); });
-      b.addEventListener('pointerup', function (e) { e.preventDefault(); b.style.background = '#0007'; mandar(it[0], 0); });
-      b.addEventListener('pointercancel', function () { b.style.background = '#0007'; mandar(it[0], 0); });
+      b.dataset.accion = k;
+      b.setAttribute('aria-label', k);
+      var et = it[4] || '';
+      b.style.cssText = 'position:fixed;left:' + (fx * 100) + 'vw;top:' + (fy * 100) + 'vh;transform:translate(-50%,-50%);width:' + (sz * 100) + 'vh;height:' + (sz * 100) + 'vh;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box';
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="56%" height="56%" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (ICO[k] || '') + '</svg>';
+      if (et) {
+        var lb = document.createElement('span');
+        lb.textContent = et;
+        lb.style.cssText = 'position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:3px;font:600 11px system-ui;color:rgba(255,255,255,.9);text-shadow:0 1px 2px #000a;white-space:nowrap';
+        b.appendChild(lb);
+      }
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.style.borderColor = 'rgba(255,255,255,.95)'; b.style.background = 'rgba(255,255,255,.12)'; mandar(k, 1); });
+      b.addEventListener('pointerup', function (e) { e.preventDefault(); b.style.borderColor = 'rgba(255,255,255,.55)'; b.style.background = 'transparent'; mandar(k, 0); });
+      b.addEventListener('pointercancel', function () { b.style.borderColor = 'rgba(255,255,255,.55)'; b.style.background = 'transparent'; mandar(k, 0); });
       g.appendChild(b);
     });
   }
