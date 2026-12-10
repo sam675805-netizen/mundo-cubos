@@ -20,7 +20,7 @@ try{
   css+='#bTex{top:330px!important}';
   css+='#recBtn{top:330px!important}';
  }
- css+='body.menuOpen #ambQ,body.menuOpen #bDron{display:none!important}';
+ css+='body.menuOpen #ambQ,body.menuOpen #bDron{display:none!important}';css+='body.menuMundos #ambQ,body.menuMundos #bDron,body.menuMundos #bVistaSam,body.menuMundos #bMenuBib{display:none!important}';
  var s=document.createElement('style');
  s.id='ctlFix';
  s.textContent=css;
@@ -29,7 +29,7 @@ try{
   try{
    var mb=document.getElementById('bMenu');
    var open=!!(mb&&mb.classList&&mb.classList.contains('on'));
-   if(document.body) document.body.classList.toggle('menuOpen',open);
+   if(document.body) document.body.classList.toggle('menuOpen',open);var nm=document.getElementById('nm');var abierto=!!(nm&&nm.offsetParent!==null&&getComputedStyle(nm).display!=='none');if(document.body) document.body.classList.toggle('menuMundos',abierto);
   }catch(e){}
  }
  function colocarMk(){
