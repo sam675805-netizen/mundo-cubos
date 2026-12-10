@@ -523,6 +523,60 @@ function revisar(op){
   return r;
 }
 
+/* ---------------- vanos: columnas de puerta del predio ----------------
+ * Devuelve cada columna de puerta con su direccion hacia adentro. Se busca en el
+ * perimetro del predio, asi sirve igual para una puerta nueva y para una que ya estaba.
+ */
+function vanosDe(ctx){
+  var x0=ctx.x0,z0=ctx.z0,x1=ctx.x1,z1=ctx.z1,hb=ctx.hb;
+  var out=[],visto={},pts=[];
+  for(var x=x0;x<=x1;x++){pts.push([x,z0,0,1]);pts.push([x,z1,0,-1]);}
+  for(var z=z0+1;z<=z1-1;z++){pts.push([x0,z,1,0]);pts.push([x1,z,-1,0]);}
+  for(var i=0;i<pts.length;i++){
+    var px=pts[i][0],pz=pts[i][1],k=px+','+pz;
+    if(visto[k])continue;
+    var a=get(px,hb+1,pz),b=get(px,hb+2,pz);
+    if(a===B.PUERTA||a===B.PUERTA_AB||b===B.PUERTA||b===B.PUERTA_AB){visto[k]=1;out.push({x:px,z:pz,ix:pts[i][2],iz:pts[i][3]});}
+  }
+  return out;
+}
+
+/* ---------------- proteger el paso: dos celdas adentro del vano ----------------
+ * Se llama ANTES de amueblar: asi no se pone un mueble en la entrada, exista la
+ * puerta desde antes o se acabe de abrir.
+ */
+function protegerPaso(ctx){
+  var v=vanosDe(ctx),n=0;
+  for(var i=0;i<v.length;i++)for(var k=1;k<=2;k++){
+    ctx.prohibido[(v[i].x+v[i].ix*k)+','+(v[i].z+v[i].iz*k)]=1;n++;
+  }
+  return n;
+}
+
+/* ---------------- curar vanos: las dos hojas y el paso libre ----------------
+ * 1) toda columna de puerta tiene que tener sus dos hojas (30/31). Si falta una y
+ *    la celda esta vacia, se pone abierta (31): no es solida, se entra caminando.
+ * 2) las dos celdas de adentro del vano no pueden tener un mueble solido (tablon,
+ *    cofre, lana, nieve, hojas, arena, madera oscura): se despejan.
+ * Solo toca celdas con defecto; no toca piso, muro ni marco.
+ */
+function curarVanos(ctx){
+  var v=vanosDe(ctx),r={vanos:v.length,hojasPuestas:0,despejadas:0,en:[]};
+  var MUEBLE={};MUEBLE[B.TABLON]=1;MUEBLE[B.COFRE]=1;MUEBLE[B.LANA]=1;MUEBLE[B.NIEVE]=1;MUEBLE[B.HOJAS]=1;MUEBLE[B.ARENA]=1;MUEBLE[B.DWOOD]=1;
+  for(var i=0;i<v.length;i++){
+    var px=v[i].x,pz=v[i].z;
+    for(var y=ctx.hb+1;y<=ctx.hb+2;y++){
+      var t=get(px,y,pz);
+      if(t===B.AIRE||t===B.AGUA){pon(px,y,pz,B.PUERTA_AB);r.hojasPuestas++;r.en.push([px,y,pz]);}
+    }
+    for(var k=1;k<=2;k++)for(var y2=ctx.hb+1;y2<=ctx.hb+2;y2++){
+      var qx=px+v[i].ix*k,qz=pz+v[i].iz*k;
+      if(MUEBLE[get(qx,y2,qz)]){pon(qx,y2,qz,B.AIRE);r.despejadas++;r.en.push([qx,y2,qz]);}
+    }
+  }
+  return r;
+}
+
 /* ================= reparar: arreglar un edificio existente sin tirarlo ================= */
 function reparar(op){
   op=op||{};
@@ -556,6 +610,8 @@ function reparar(op){
   }else{
     hecho.como='ya tenia puerta';
   }
+  /* el paso queda protegido exista la puerta desde antes o se acabe de abrir */
+  hecho.pasoProtegido=protegerPaso(ctx);
 
   /* 2. losas y escalera: SOLO si el edificio esta hueco por dentro.
    * Si ya tiene muebles o es una sola planta alta, no se le mete una losa en
@@ -588,6 +644,7 @@ function reparar(op){
     if(mueble<=2)hecho.muebles+=amueblar(ctx,f);
   }
 
+  hecho.vanos=curarVanos(ctx);
   hecho.bloques=n;
   hecho.antes=antes.resumen;
   hecho.despues=revisar(op).resumen;
@@ -915,20 +972,59 @@ function puertasCerradas(){
   }
   return out;
 }
+/* ---------------- todas las puertas: hoja de abajo, cerrada o abierta ----------------
+ * auto() necesita ver tambien las puertas que ya estan abiertas (31): si solo
+ * mira las cerradas, en una carga donde ya estan abiertas no encuentra ninguna
+ * y no despeja el paso.
+ */
+function puertasTodas(){
+  var d=dimensiones(); if(!d)return [];
+  var arr=W.world,SX=d.SX,SXZ=d.SXZ,out=[],i,y,rem,z,x,t;
+  for(i=0;i<arr.length;i++){
+    t=arr[i];
+    if(t!==B.PUERTA&&t!==B.PUERTA_AB)continue;
+    if(i-SXZ>=0&&(arr[i-SXZ]===B.PUERTA||arr[i-SXZ]===B.PUERTA_AB))continue;  /* solo la celda de abajo de la hoja */
+    y=Math.floor(i/SXZ); rem=i-y*SXZ; z=Math.floor(rem/SX); x=rem-z*SX;
+    out.push([x,y,z]);
+  }
+  return out;
+}
+
+/* ---------------- despejar el paso de una puerta ya puesta ----------------
+ * Mira a los cuatro lados del vano, 1 y 2 celdas, a la altura de la hoja y una
+ * arriba, y saca los muebles que tapan la entrada. No toca cofres (guardan
+ * cosas), ni el piso, ni el muro, ni el marco de madera oscura, ni la hoja.
+ * Si falta la hoja de arriba, la pone abierta.
+ */
+function despejarPaso(x,y,z){
+  var M={};M[B.TABLON]=1;M[B.LANA]=1;M[B.NIEVE]=1;M[B.HOJAS]=1;M[B.ARENA]=1;
+  var r={hojasPuestas:0,despejadas:0,en:[]},lados=[[1,0],[-1,0],[0,1],[0,-1]],i,k,yy;
+  for(i=0;i<lados.length;i++)for(k=1;k<=2;k++)for(yy=y;yy<=y+1;yy++){
+    var qx=x+lados[i][0]*k,qz=z+lados[i][1]*k;
+    if(M[get(qx,yy,qz)]){pon(qx,yy,qz,B.AIRE);r.despejadas++;r.en.push([qx,yy,qz]);}
+  }
+  if(get(x,y+1,z)===B.AIRE||get(x,y+1,z)===B.AGUA){pon(x,y+1,z,B.PUERTA_AB);r.hojasPuestas++;r.en.push([x,y+1,z]);}
+  return r;
+}
 function autoCorrer(){
-  var det=puertasCerradas(),enmarcadas=0,celdas=0,enSitio=0,lista=[],i,k,c;
+  var det=puertasTodas(),enmarcadas=0,celdas=0,enSitio=0,paso=0,hojas=0,lista=[],i,k,c;
   for(i=0;i<det.length;i++){
     var x=det[i][0],y=det[i][1],z=det[i][2];
-    if(get(x,y,z)!==B.PUERTA)continue;             /* otra pasada ya la abrio */
-    if(enSitioElevador(x,y,z))continue;            /* guarda del sitio del elevador */
-    var r=marcoPuerta({x:x,y:y,z:z});
-    if(!r.ok)continue;
-    enmarcadas++; celdas+=r.celdas;
-    for(k=0;k<r.tocadas.length;k++){c=r.tocadas[k]; if(enSitioElevador(c[0],c[1],c[2]))enSitio++;}
-    lista.push({x:x,y:y,z:z,jambas:r.jambas,dintel:r.dintelUmbral,hojasAbiertas:r.hojasAbiertas,despeje:r.despeje||0});
+    if(enSitioElevador(x,y,z))continue;             /* guarda del sitio del elevador */
+    if(get(x,y,z)===B.PUERTA){
+      var r=marcoPuerta({x:x,y:y,z:z});
+      if(r&&r.ok){
+        enmarcadas++; celdas+=r.celdas;
+        for(k=0;k<r.tocadas.length;k++){c=r.tocadas[k]; if(enSitioElevador(c[0],c[1],c[2]))enSitio++;}
+        lista.push({x:x,y:y,z:z,jambas:r.jambas,dintel:r.dintelUmbral,hojasAbiertas:r.hojasAbiertas,despeje:r.despeje||0});
+      }
+    }
+    var dp=despejarPaso(x,y,z);
+    paso+=dp.despejadas; hojas+=dp.hojasPuestas;
+    if(dp.despejadas||dp.hojasPuestas)lista.push({x:x,y:y,z:z,paso:dp.despejadas,hojas:dp.hojasPuestas,en:dp.en});
   }
   var rep={ok:true,puertasDetectadas:det.length,puertasEnmarcadas:enmarcadas,
-    celdasEscritas:celdas,celdasEnSitioElevador:enSitio,puertas:lista};
+    celdasEscritas:celdas,celdasEnSitioElevador:enSitio,celdasPasoDespejadas:paso,hojasPuestas:hojas,puertas:lista};
   log.push(['auto',rep]);
   return rep;
 }
@@ -963,7 +1059,7 @@ function auto(op){
 
 /* ---------------- api ---------------- */
 window.MundoEdificios={
-  cargado:true,version:'3.5',
+  cargado:true,version:'3.6',
   B:B,PAL:PAL,CINE:CINE,
   escala:escala,construir:construir,revisar:revisar,reparar:reparar,ambientar:ambientar,placaPared:placaPared,marcoPuerta:marcoPuerta,temploGrande:temploGrande,auto:auto,enSitioElevador:enSitioElevador,SITIO_ELEVADOR:SITIO_ELEVADOR,
   suelo:suelo,detectar:detectar,
