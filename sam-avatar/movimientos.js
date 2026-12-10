@@ -300,7 +300,7 @@
   function iniciar() {
     var ba = document.createElement('button');
     ba.id = 'bAcc';
-    ba.textContent = 'ð¤¸';
+    ba.textContent = '🤸';
     ba.setAttribute('aria-label', 'Acciones');
     ba.style.cssText = 'position:fixed;right:8px;top:170px;z-index:60;width:44px;height:44px;border-radius:50%;border:3px solid #373737;background:#1e5d8a;color:#fff;font:800 18px system-ui,sans-serif;touch-action:manipulation;';
     ba.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); panelAcciones(); });
