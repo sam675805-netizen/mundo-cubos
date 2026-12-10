@@ -4,6 +4,12 @@
    mundos.js ni index.html. Genera una pista de carreras, karts manejables,
    bots que corren y una carrera de 3 vueltas con cronómetro.
    Todo el terreno es determinista (semilla fija, sin Math.random).
+   v9 (9 dic 2026): el boton Drones solo sube mientras conduces; al caminar
+                    se queda donde estaba (arriba tapaba el panel de "Eres:").
+   v8 (9 dic 2026): la barra sigue visible conduciendo y la camara no se
+                    fuerza a 3ª persona al bajarte (tapaba la vista el avatar).
+   v7 (9 dic 2026): volante compacto abajo a la derecha, Bajarte y Drones
+                    recolocados, mano sin bloque delante de la camara.
    v6 (9 dic 2026): barra propia del mundo (el volante) y botones del kart.
    v5 (9 dic 2026): arreglo del kart que no se veia al entrar al mundo.
    1) Los karts se colocan tambien mientras se camina (antes solo se pintaban
@@ -642,7 +648,7 @@ function cartel(txt,ancho,alto,px,py,pz,ry){
 function inyectarCss(){
  if(win.__mkCss)return;win.__mkCss=1;
  var st=document.createElement('style');
- st.textContent='body.mk-conduciendo #bar,body.mk-conduciendo #hearts,body.mk-conduciendo #cross,'+
+ st.textContent='body.mk-conduciendo #hearts,body.mk-conduciendo #cross,'+
   'body.mk-conduciendo #bFly,body.mk-conduciendo #bInv,body.mk-conduciendo #bJump,'+
   'body.mk-conduciendo #bDown,body.mk-conduciendo #stick,body.mk-conduciendo #bMic,'+
   'body.mk-conduciendo #hud,body.mk-conduciendo #bSet,body.mk-conduciendo #bBuild{display:none!important}'+
@@ -738,34 +744,41 @@ function crearControles(){
   ctl.appendChild(b);return b;
  };
  // volante tactil: pad horizontal proporcional, sin zona muerta
+ /* volante compacto abajo a la derecha: aro, raya y centro, semitransparente.
+    Antes era un rectangulo grande a la izquierda que parecia un minimapa. */
  var pad=document.createElement('div');pad.id='mkPad';
- pad.style.cssText='position:absolute;left:10px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 6px);width:158px;height:112px;border:4px solid #fff;border-radius:18px;background:#0009;pointer-events:auto;touch-action:none;overflow:hidden';
+ pad.style.cssText='position:absolute;right:14px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 6px);width:150px;height:150px;border-radius:50%;border:4px solid rgba(255,255,255,.6);background:rgba(0,0,0,.3);pointer-events:auto;touch-action:none;box-sizing:border-box';
+ var aro=document.createElement('div');aro.id='mkAro';
+ aro.style.cssText='position:absolute;inset:11px;border-radius:50%;border:10px solid rgba(240,240,240,.7);box-sizing:border-box';
+ var raya=document.createElement('div');raya.id='mkRaya';
+ raya.style.cssText='position:absolute;left:24px;right:24px;top:50%;height:9px;margin-top:-4px;border-radius:5px;background:rgba(240,240,240,.65);will-change:transform';
  var knob=document.createElement('div');knob.id='mkKnob';
- knob.style.cssText='position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:#ffd400;border:3px solid #fff;box-shadow:0 3px 10px #0008;will-change:transform';
- pad.appendChild(knob);
+ knob.style.cssText='position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(214,40,40,.85);border:3px solid rgba(255,255,255,.9);box-shadow:0 3px 10px #0006;will-change:transform';
+ pad.appendChild(aro);pad.appendChild(raya);pad.appendChild(knob);
  var ptrPad=null;
  var moverPad=function(cx){
   var r=pad.getBoundingClientRect();
   var dx=(cx-(r.left+r.width/2))/(r.width*0.32);
   dx=Math.max(-1,Math.min(1,dx));
   inp.giro=Math.abs(dx)<0.02?0:dx;
-  knob.style.transform='translateX('+(inp.giro*r.width*0.30).toFixed(1)+'px)';
+  knob.style.transform='translateX('+(inp.giro*r.width*0.26).toFixed(1)+'px)';
+  raya.style.transform='rotate('+(inp.giro*26).toFixed(1)+'deg)';
  };
  pad.addEventListener('pointerdown',function(e){e.preventDefault();e.stopPropagation();if(ac&&ac.state==='suspended')ac.resume();ptrPad=e.pointerId;try{pad.setPointerCapture(ptrPad)}catch(_){}moverPad(e.clientX)});
  pad.addEventListener('pointermove',function(e){if(ptrPad===null||e.pointerId!==ptrPad)return;e.preventDefault();moverPad(e.clientX)});
- var soltarPad=function(e){if(e&&ptrPad!==null&&e.pointerId!==ptrPad)return;ptrPad=null;inp.giro=0;knob.style.transform='translateX(0)'};
+ var soltarPad=function(e){if(e&&ptrPad!==null&&e.pointerId!==ptrPad)return;ptrPad=null;inp.giro=0;knob.style.transform='translateX(0)';raya.style.transform='rotate(0deg)'};
  pad.addEventListener('pointerup',soltarPad);pad.addEventListener('pointercancel',soltarPad);
  ctl.appendChild(pad);
- mk('mkA','A','right:14px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 6px);width:96px;height:96px;background:#1f9a3f');
- mk('mkB','B','right:122px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 10px);width:74px;height:74px;background:#b32d2d;font-size:26px');
+ mk('mkA','A','left:14px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 6px);width:96px;height:96px;background:#1f9a3f');
+ mk('mkB','B','left:122px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 10px);width:74px;height:74px;background:#b32d2d;font-size:26px');
  var it=document.createElement('button');it.id='mkItem';it.textContent='';
- it.style.cssText='position:absolute;right:30px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 112px);width:66px;height:66px;border:4px solid #fff;border-radius:50%;background:#0009;color:#fff;font:900 32px system-ui;pointer-events:auto;display:block;opacity:.45;touch-action:none';
+ it.style.cssText='position:absolute;left:30px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 118px);width:66px;height:66px;border:4px solid #fff;border-radius:50%;background:#0009;color:#fff;font:900 32px system-ui;pointer-events:auto;display:block;opacity:.45;touch-action:none';
  it.addEventListener('pointerdown',function(e){e.preventDefault();e.stopPropagation();
   if(!karts[0]||!karts[0].item){grande('Coge un item en las cajas ?',900);return}
   usarItem()});
  ctl.appendChild(it);
  var sal=document.createElement('button');sal.textContent='Bajarte';
- sal.style.cssText='position:absolute;right:10px;top:calc(max(8px,env(safe-area-inset-top)) + 60px);padding:8px 14px;border:3px solid #fff;border-radius:10px;background:#0009;color:#fff;font:800 14px system-ui;pointer-events:auto';
+ sal.style.cssText='position:absolute;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 74px);padding:8px 16px;border:3px solid #fff;border-radius:10px;background:#0009;color:#fff;font:800 14px system-ui;pointer-events:auto';
  sal.addEventListener('click',function(e){e.stopPropagation();bajar()});
  ctl.appendChild(sal);
  document.body.appendChild(ctl);
@@ -841,7 +854,7 @@ function montar(){
  colocarKarts();
  estado='kart';st.fase='cuenta';st.tCuenta=performance.now()+3200;st.t0=0;st.reloj=0;
  inp.acel=inp.freno=inp.izq=inp.der=0;inp.giro=0;
- try{W.me.fly=false;W.me.vy=0;if(W.camView===0)W.setCamView(1);var tp=document.getElementById('tip');if(tp)tp.style.opacity=0}catch(e){}
+ try{W.me.fly=false;W.me.vy=0;var tp=document.getElementById('tip');if(tp)tp.style.opacity=0}catch(e){}
  hud.style.display='block';ctl.style.display='block';
  inyectarCss();document.body.classList.add('mk-conduciendo');
  if(btnSubir)btnSubir.style.display='none';
@@ -860,7 +873,7 @@ function bajar(){
  document.body.classList.remove('mk-conduciendo');
  var p=karts[0];
  W.me.x=p.x+2;W.me.z=p.z+2;W.me.y=TY+1;W.me.vy=0;
- try{W.setCamView(1)}catch(e){}
+ /* la camara se queda como la tenia el jugador: nada de forzar 3a persona */
  try{if(metaEl&&metaEl.parentNode)metaEl.parentNode.removeChild(metaEl);metaEl=null}catch(e){}
  try{if(msgEl){clearTimeout(msgT);msgEl.textContent='';msgEl.style.opacity='0';msgEl.style.display='none'}}catch(e){}
  audioOff();
@@ -1526,8 +1539,45 @@ function engancharBarra(){
  },true);
 }
 setTimeout(engancharBarra,1200);setTimeout(engancharBarra,4000);
+/* El motor dibuja el objeto de la mano como un bloque de color pegado a la
+   camara (0,2 x 0,2 x 0,2 a 0,55 delante): con el volante en la mano tapaba
+   media pista. Mientras lo llevas se encoge a cero; al cambiar de objeto vuelve.
+   Solo presentacion, no toca nada del kart. */
+function manoFuera(){
+ try{
+  var w=window.__w,cam=w&&w.camera;
+  if(!cam||!cam.children)return;
+  var enMano=conVolante();
+  for(var i=0;i<cam.children.length;i++){
+   var c=cam.children[i];
+   if(!c||!c.isMesh||!c.geometry||!c.geometry.parameters)continue;
+   if(c.geometry.parameters.width!==0.2)continue;
+   if(enMano){c.scale.set(0.0001,0.0001,0.0001);c.visible=false}
+   else if(c.scale.x<0.01){c.scale.set(1,1,1);c.visible=true}
+  }
+ }catch(e){}
+}
+/* El boton Drones (drones.js) vive abajo a la izquierda y quedaba tapado:
+   en el mundo de Mario sube arriba a la izquierda. */
+(function estiloDrones(){
+ try{
+  var st=document.createElement('style');st.id='mkEstilo';
+  st.textContent='html.mkMundo body.mk-conduciendo .mcdr-btn{left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 8px);bottom:auto}';
+  (document.head||document.documentElement).appendChild(st);
+ }catch(e){}
+})();
+function marcaMundoMario(){
+ try{var w=window.__w;var m=!!(w&&w.WORLD&&esMario(w.WORLD));
+  document.documentElement.classList.toggle('mkMundo',m)}catch(e){}
+}
+(function cuidadoPresentacion(){
+ manoFuera();marcaMundoMario();
+ setTimeout(function(){manoFuera();marcaMundoMario()},600);
+ setTimeout(function(){manoFuera();marcaMundoMario()},2200);
+ setInterval(function(){manoFuera();marcaMundoMario()},300);
+})();
 
-win.MARIO={version:'2.2',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
+win.MARIO={version:'2.5',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
  usar:usarItem,orden:function(){return posiciones().map(function(k){return {n:k.nombre,pos:k.place,fin:k.fin,best:k.bestLap,vuelta:k.vuelta}})},
  luces:function(){return luces.map(function(m){return m.material.color.getHex()})},
  item:function(){return karts[0]?karts[0].item:null},
