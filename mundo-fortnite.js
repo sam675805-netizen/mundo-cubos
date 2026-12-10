@@ -430,8 +430,8 @@ function crearHud(){
  var ag=document.getElementById('fntAgachar');
  if(ag)ag.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();agacharse()});
  var tir=document.createElement('button');tir.id='fntTirar';
- tir.style.cssText='position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 300px);'+
-  'padding:14px 26px;border-radius:14px;border:3px solid #fff;background:#e8462d;color:#fff;font:900 20px system-ui;'+
+ tir.style.cssText='position:fixed;z-index:9;right:calc(env(safe-area-inset-right) + 106px);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 6px);'+
+  'padding:12px 18px;border-radius:14px;border:3px solid #fff;background:#e8462d;color:#fff;font:900 17px system-ui;'+
   'display:none;touch-action:manipulation;pointer-events:auto;box-shadow:0 4px 16px #0008';
  tir.textContent='TIRARSE';
  document.body.appendChild(tir);
@@ -489,6 +489,7 @@ function pintarBarra(){
   }else{
    it=INV[i];
    if(it){txt=abItem(it);sub=(it.tipo==='arma')?(''+it.balas):('x'+it.n);col=colorItem(it);on=(SEL===i)}
+   else{sl.style.display='none';continue}
   }
   sl.style.display='flex';
   sl.style.borderColor=on?'#ffd166':'#ffffff55';
