@@ -40,7 +40,7 @@
   var ORDEN = ['entrega', 'vigilancia', 'recreativo', 'tripulado'];
 
   var CSS = [
-    '.mcdr-btn{position:fixed;width:max-content;max-width:60vw;right:8px;bottom:calc(env(safe-area-inset-bottom) + 300px);z-index:7;padding:10px 12px;font:800 14px system-ui,sans-serif;border:0;border-radius:10px;background:#1f4b8a;color:#fff;box-shadow:0 2px 0 #0006;touch-action:manipulation}',
+    '.mcdr-btn{position:fixed;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;font:800 19px system-ui,sans-serif;line-height:1;left:8px;right:auto;top:calc(max(8px,env(safe-area-inset-top)) + 128px);bottom:auto;z-index:7;border:3px solid #373737;border-radius:50%;background:#1f4b8a;color:#fff;box-shadow:0 2px 0 #0006;touch-action:manipulation}',
     '.mcdr-panel{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:8;background:#14181f;color:#e8eef6;border:3px solid #0008;border-radius:12px;padding:10px;font:600 13px system-ui,sans-serif;display:none;max-height:60vh;overflow:auto}',
     '.mcdr-panel h4{margin:0 0 8px;font:800 15px system-ui,sans-serif}',
     '.mcdr-panel .fila{display:flex;align-items:center;gap:8px;margin:6px 0}',
@@ -414,10 +414,14 @@
 
     boton = document.createElement('button');
     boton.className = 'mcdr-btn';
-    boton.textContent = '🛩 Drones';
+    boton.textContent = '🛩';
+    boton.setAttribute('aria-label','Drones');
+    boton.title = 'Drones';
     boton.addEventListener('click', function () { panel.style.display = panel.style.display === 'block' ? 'none' : 'block'; pintarPanel(); });
     document.body.appendChild(boton);
-    var _colBtn = function () { try { var m = document.getElementById('bMenu'); if (!m) return; var r = m.getBoundingClientRect(); if (r.width < 1) return; boton.style.top = Math.round(r.bottom + 8) + 'px'; boton.style.bottom = 'auto'; boton.style.right = Math.round(innerWidth - r.right) + 'px'; } catch (e) {} };
+    var _colBtn = function () { try { var z = document.getElementById('hudZone'), r = z ? z.getBoundingClientRect() : null;
+      var t = (r && r.height > 0 ? Math.round(r.bottom) : 128) + 8; if (t < 60) t = 60; var maxT = innerHeight - 240; if (maxT > 60 && t > maxT) t = maxT;
+      boton.style.top = t + 'px'; boton.style.left = '8px'; boton.style.right = 'auto'; boton.style.bottom = 'auto'; } catch (e) {} };
     _colBtn(); addEventListener('resize', _colBtn); setInterval(_colBtn, 1200);
 
     panel = document.createElement('div');
