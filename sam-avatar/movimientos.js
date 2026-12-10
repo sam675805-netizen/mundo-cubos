@@ -13,10 +13,7 @@
   var PAQUETES = [
     { v: 'ANIM_UAL1', f: 'anim-ual1.js' },
     { v: 'ANIM_UAL2', f: 'anim-ual2.js' },
-    { v: 'ANIM_CMU', f: 'anim-cmu.js' },
-    { v: 'ANIM_CMU2', f: 'anim-cmu2.js' },
-    { v: 'ANIM_CMU3', f: 'anim-cmu3.js' },
-    { v: 'ANIM_CMU4', f: 'anim-cmu4.js' }
+    { v: 'ANIM_CMU', f: 'anim-cmu.js' }
   ];
   var M = {
     listo: false, cargando: false, error: null,
@@ -35,7 +32,7 @@
     var falta = PAQUETES.length, fallo = null;
     PAQUETES.forEach(function (p) {
       var s = document.createElement('script');
-      s.src = RUTA + p.f + '?v=2';
+      s.src = RUTA + p.f + '?v=1';
       s.onload = function () { listo(); };
       s.onerror = function () { fallo = p.f; listo(); };
       document.head.appendChild(s);
@@ -106,6 +103,7 @@
         prev = ahora;
         M.mx.update(dt);
         M.tocado = (ahora - M.t0) / 1000;
+        if (M.max && M.tocado >= M.max) { parar(); }
         if (!M.bucle && M.tocado >= M.dur) { parar(); }
       } else { prev = performance.now(); }
       return orig(esc, cam);
@@ -120,7 +118,8 @@
     M.last = now;
     M.mx.update(dt);
     M.tocado = (now - M.t0) / 1000;
-    if (!M.bucle && M.tocado >= M.dur) { parar(); }
+    if (M.max && M.tocado >= M.max) { parar(); }
+        if (!M.bucle && M.tocado >= M.dur) { parar(); }
   }
   var primera = true;
   function arrancarTick() { if (primera) { primera = false; requestAnimationFrame(function (t) { M.last = t; requestAnimationFrame(tick); }); } }
@@ -148,7 +147,7 @@
           a.clampWhenFinished = !opciones.bucle;
           a.play();
           M.accion = a; M.actual = nombre; M.nombre = nombre;
-          M.dur = cl.duration; M.bucle = !!opciones.bucle;
+          M.dur = cl.duration; M.bucle = !!opciones.bucle; M.max = opciones.max || 0;
           M.t0 = performance.now(); M.last = M.t0; M.tocado = 0;
           var hijo = M.obj.children && M.obj.children[0];
           if (hijo) {
@@ -286,7 +285,97 @@
   M.cerrar = cerrarCat;
   M.creditos = 'Datos de mocap.cs.cmu.edu. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.';
 
+
+  // ---------- Acciones del juego (definitivo) ----------
+  var BAILES = ['Dance_Loop','CMU_Dance_A','CMU_Dance_B','CMU_Dance_C','CMU_Dance_D','CMU_Salsa_A','CMU_Salsa_B','CMU_Breakdance_A','CMU_Breakdance_B'];
+  var ACCIONES = [
+    { t: 'Agacharse',  c: 'Crouch_Idle_Loop', b: true,  postura: 1 },
+    { t: 'Levantarse', postura: 0 },
+    { t: 'Brincar',    c: 'Jump_Loop', salto: true },
+    { t: 'Saludar',    c: 'CMU_Wave_A', max: 3.5 },
+    { t: 'Sentarse',   c: 'Sitting_Idle_Loop', b: true },
+    { t: 'Bailar',     bailes: true }
+  ];
+  var AP = { abierto: false };
+
+  function postura(v) {
+    try { if (window.__postura && window.__postura.set) { window.__postura.set(v); return; } } catch (e) {}
+    try { if (window.__postura && window.__postura.get && window.__postura.get() !== v) window.__postura.ciclo(); } catch (e) {}
+  }
+
+  function panelAcciones() {
+    if (AP.abierto) { cerrarAcciones(); return; }
+    cargar(function () {
+      conAvatar(function () {
+        var caja = document.createElement('div');
+        caja.id = 'accPanel';
+        caja.style.cssText = 'position:fixed;left:0;right:0;bottom:0;background:#0b1420f2;border-top:2px solid #ffffff22;border-radius:16px 16px 0 0;padding:12px;z-index:99998;font:800 14px system-ui,sans-serif;color:#fff;box-sizing:border-box;';
+        var tit = document.createElement('div');
+        tit.textContent = 'Acciones';
+        tit.style.cssText = 'font-size:12px;opacity:.6;margin-bottom:8px;';
+        caja.appendChild(tit);
+        var grid = document.createElement('div');
+        grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;';
+        caja.appendChild(grid);
+        var cerrar = document.createElement('button');
+        cerrar.textContent = 'Cerrar';
+        cerrar.style.cssText = 'margin-top:8px;width:100%;padding:9px;border-radius:10px;border:2px solid #ffffff33;background:#7a1f1f;color:#fff;font:800 13px system-ui,sans-serif;';
+        cerrar.addEventListener('click', cerrarAcciones);
+        caja.appendChild(cerrar);
+        document.body.appendChild(caja);
+        AP.abierto = true;
+        AP.grid = grid; AP.tit = tit;
+        pintarAcciones(ACCIONES, 'Acciones');
+      });
+    });
+  }
+
+  function pintarAcciones(lista, titulo, esBaile) {
+    AP.grid.innerHTML = '';
+    AP.tit.textContent = titulo;
+    lista.forEach(function (a) {
+      var b = document.createElement('button');
+      b.textContent = esBaile ? a.replace(/_/g, ' ') : a.t;
+      b.style.cssText = 'padding:12px 6px;border-radius:10px;border:2px solid #ffffff33;background:' + (esBaile ? '#243a52' : '#1e5d8a') + ';color:#fff;font:800 12px system-ui,sans-serif;';
+      b.addEventListener('click', function () {
+        if (esBaile) { ejecutar({ c: a, b: true }); cerrarAcciones(); return; }
+        if (a.bailes) { pintarAcciones(BAILES, 'Elige baile', true); return; }
+        ejecutar(a); cerrarAcciones();
+      });
+      AP.grid.appendChild(b);
+    });
+    if (esBaile) {
+      var volver = document.createElement('button');
+      volver.textContent = 'Volver';
+      volver.style.cssText = 'padding:12px 6px;border-radius:10px;border:2px solid #ffffff33;background:#2b3b4d;color:#fff;font:800 12px system-ui,sans-serif;';
+      volver.addEventListener('click', function () { pintarAcciones(ACCIONES, 'Acciones'); });
+      AP.grid.appendChild(volver);
+    }
+  }
+
+  function ejecutar(a) {
+    if (a.postura !== undefined) postura(a.postura);
+    if (a.salto) { try { var bj = document.getElementById('bJump'); if (bj) bj.click(); } catch (e) {} }
+    if (a.c) { tocar(a.c, { bucle: !!a.b, max: a.max }); }
+    else if (!a.salto && a.postura === 0) { parar(); }
+  }
+
+  function cerrarAcciones() {
+    AP.abierto = false;
+    var c = document.getElementById('accPanel');
+    if (c) c.remove();
+  }
+
+  M.acciones = panelAcciones;
+
   function iniciar() {
+    var ba = document.createElement('button');
+    ba.id = 'bAcc';
+    ba.textContent = '🤸';
+    ba.setAttribute('aria-label', 'Acciones');
+    ba.style.cssText = 'position:fixed;right:8px;top:170px;z-index:60;width:44px;height:44px;border-radius:50%;border:3px solid #373737;background:#1e5d8a;color:#fff;font:800 18px system-ui,sans-serif;touch-action:manipulation;';
+    ba.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); panelAcciones(); });
+    document.body.appendChild(ba);
     var q = new URLSearchParams(location.search);
     if (q.get('movs') !== '1') return;
     var b = document.createElement('button');
