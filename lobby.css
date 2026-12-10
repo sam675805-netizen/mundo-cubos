@@ -93,7 +93,7 @@
 #lbPanel #wsel button{height:auto !important;min-height:8vh !important;border-radius:.6vh !important}
 #lbPanel input{width:100%;padding:1.4vh;font-size:2.2vh;border-radius:.6vh;border:.2vh solid #f5c211;
   background:#fff;color:#111;box-sizing:border-box;text-align:center;font-weight:800}
-#lbToast{position:absolute;left:50%;bottom:4vh;transform:translateX(-50%);z-index:4;display:none;
+#lbToast{position:absolute;left:50%;bottom:21vh;transform:translateX(-50%);z-index:4;display:none;
   background:rgba(6,10,20,.92);border:.16vh solid #f5c211;border-radius:1.4vh;padding:.9vh 1.8vh;
   font-size:2.1vh;font-weight:800;max-width:80vw;text-align:center}
 
@@ -124,4 +124,5 @@
  #lbSlot{left:4% !important;top:auto !important;bottom:1.6% !important;width:20% !important;height:7vh !important}
  #lbStart{left:26% !important;top:auto !important;bottom:1.6% !important;width:70% !important;height:7vh !important;font-size:3.4vh}
  #lbPanel,#lbPanel2,#lbPanel3{width:92vw !important;max-height:74vh !important}
+ #lbToast{bottom:27vh !important;font-size:2.2vh}
 }
