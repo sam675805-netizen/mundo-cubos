@@ -711,15 +711,15 @@ function crearHud(){
   var d=document.createElement('div');d.id=id;d.style.cssText=css;
   if(txt)d.textContent=txt;document.body.appendChild(d);return d;
  }
- mk('dbHud','position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:calc(max(6px,env(safe-area-inset-bottom)) + 224px);'+
-  'background:#12305ad9;color:#fff;padding:5px 10px;border-radius:14px;font:800 12px system-ui;'+
-  'border:2px solid #8fd8ff99;white-space:nowrap;pointer-events:none;display:none;text-shadow:0 1px 2px #000','');
- mk('dbRadar','position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:calc(max(6px,env(safe-area-inset-bottom)) + 254px);'+
-  'background:#04140bd9;color:#7dffb0;padding:4px 12px;border-radius:12px;font:800 13px system-ui;'+
-  'border:2px solid #4bff9a66;white-space:nowrap;pointer-events:none;display:none;text-shadow:0 1px 2px #000','');
- mk('dbAviso','position:fixed;z-index:8;left:50%;transform:translateX(-50%);bottom:calc(max(6px,env(safe-area-inset-bottom)) + 300px);'+
-  'background:#0a1a2ee6;color:#fff;padding:9px 16px;border-radius:14px;font:800 14px system-ui;max-width:84vw;'+
-  'text-align:center;opacity:0;transition:opacity .35s;pointer-events:none;border:2px solid #8fd8ff77','');
+ mk('dbHud','position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:calc(max(6px,env(safe-area-inset-bottom)) + 96px);'+
+  'background:#0a1a2e8c;color:#eaf6ff;padding:2px 9px;border-radius:10px;font:700 10.5px system-ui;letter-spacing:.2px;'+
+  'border:1px solid #8fd8ff4d;white-space:nowrap;pointer-events:none;display:none;text-shadow:0 1px 2px #000','');
+ mk('dbRadar','position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:calc(max(6px,env(safe-area-inset-bottom)) + 122px);'+
+  'background:#04140b8c;color:#7dffb0;padding:2px 9px;border-radius:10px;font:700 10.5px system-ui;'+
+  'border:1px solid #4bff9a4d;white-space:nowrap;pointer-events:none;display:none;text-shadow:0 1px 2px #000','');
+ mk('dbAviso','position:fixed;z-index:8;left:50%;transform:translateX(-50%);bottom:calc(max(6px,env(safe-area-inset-bottom)) + 150px);'+
+  'background:#0a1a2ed9;color:#fff;padding:6px 13px;border-radius:11px;font:800 12px system-ui;max-width:86vw;'+
+  'text-align:center;opacity:0;transition:opacity .35s;pointer-events:none;border:1px solid #8fd8ff66','');
  var jb=mk('dbJefe','position:fixed;z-index:7;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 200px);'+
   'width:170px;background:#1a0a1add;border:2px solid #c86aff99;border-radius:10px;padding:4px 6px;display:none;pointer-events:none','');
  var jl=document.createElement('div');jl.id='dbJefeT';
@@ -732,6 +732,23 @@ function crearHud(){
   'font-family:system-ui,sans-serif','');
 }
 function hudEl(id){return document.getElementById(id)}
+/* el HUD del mundo va pegado abajo, justo encima del joystick y de la barra */
+function colocarHud(){
+ try{
+  var h=win.innerHeight||0;if(!h)return;
+  var alto=h;
+  ['stick','bar','hearts'].forEach(function(id){
+   var el=document.getElementById(id);if(!el)return;
+   var r=el.getBoundingClientRect();
+   if(r.height>2&&r.top>0&&r.top<alto)alto=r.top;
+  });
+  var base=Math.max(4,h-alto)+6;
+  var hud=hudEl('dbHud'),rad=hudEl('dbRadar'),av=hudEl('dbAviso');
+  if(hud)hud.style.bottom=base+'px';
+  if(rad)rad.style.bottom=(base+25)+'px';
+  if(av)av.style.bottom=(base+50)+'px';
+ }catch(e){}
+}
 function pintarHud(){
  var h=hudEl('dbHud');if(!h)return;
  var W=W_();var hp=W&&W.me?Math.round(W.me.hp):0;
@@ -830,7 +847,9 @@ function arrancar(){
  repararMundo(W);
  [300,900,1800,3500,7000,12000].forEach(function(ms){setTimeout(function(){try{repararMundo(W_())}catch(e){}},ms)});
 
- crearHud();pintarHud();
+ crearHud();pintarHud();colocarHud();
+ try{win.addEventListener('resize',colocarHud)}catch(e){}
+ [300,1200,3000].forEach(function(ms){setTimeout(colocarHud,ms)});
  try{if(W.setWeather)W.setWeather('clear')}catch(e){}
  RT.t0=performance.now();RT.municion=24;
  instalarMundoDron();
@@ -1268,6 +1287,8 @@ function tick(dt,t){
  var me=W.me;if(!me)return;
  protegerMundo(W,dt);
  calmarBots();silenciarChatBots();arreglarAire();
+ RT.tHud=(RT.tHud||0)+dt;
+ if(RT.tHud>1){RT.tHud=0;colocarHud()}
  RT.tOculto=(RT.tOculto||0)+dt;
  if(RT.tOculto>1.5){RT.tOculto=0;ocultarSpritesAjenos()}
  if(!RT.fin)RT.municion=Math.min(24,(RT.municion||0)+dt*0.4);
@@ -1924,6 +1945,13 @@ win.__dragonball={
  reiniciar:function(){reiniciar()},
  tiempoPrueba:function(s){RT.tiempo=(s==null?0:+s);return RT.tiempo},
  hudMotor:function(){return hudMotorEls().map(function(e){return e.id+':'+e.style.display})},
+ cajas:function(){
+  var ids=['dbHud','dbRadar','dbAviso','dbJefe','stick','bar','hearts','bJump'],o={};
+  for(var i=0;i<ids.length;i++){var el=document.getElementById(ids[i]);
+   if(!el)continue;var r=el.getBoundingClientRect();
+   if(r.width<2||r.height<2)continue;
+   o[ids[i]]=[Math.round(r.left),Math.round(r.top),Math.round(r.right),Math.round(r.bottom)]}
+  return o},
  jugando:function(){return !!RT.jugando},
  protegidos:function(){return PROT?PROT.size:0},
  reparados:function(){return PROT_REP},
