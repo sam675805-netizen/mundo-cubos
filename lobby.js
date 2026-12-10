@@ -96,6 +96,7 @@ function refreshList(){
  var cm=document.getElementById('lbChatM');if(cm)cm.textContent='bienvenido, '+n;
 }
 var lastErr='',tried=false,hudHidden=[];
+try{var lbst=document.createElement('style');lbst.id='lbStyle';lbst.textContent='body.lb-on>*:not(#lobby){visibility:hidden!important}body.lb-on>#lobby{visibility:visible!important}';document.head.appendChild(lbst)}catch(e){}
 function hideHud(){var k=document.body.children;for(var i=0;i<k.length;i++){var e=k[i];if(!e||e.nodeType!==1)continue;if(e.id==='lobby'||e.id==='nm'||e.id==='load')continue;
  var cs=getComputedStyle(e);if(cs.position==='fixed'){if(e.style.display!=='none'){hudHidden.push([e,e.style.display]);e.style.display='none'}}}}
 function showHud(){hudHidden.forEach(function(p){p[0].style.display=p[1]||''});hudHidden=[]}
@@ -103,7 +104,7 @@ setInterval(function(){
  var g=document.getElementById('nmGo');if(g)start.classList.toggle('off',!!g.disabled);
  var er=document.getElementById('nmErr');
  if(er&&er.style.display!=='none'&&er.textContent&&er.textContent!==lastErr){lastErr=er.textContent;toast(er.textContent)}
- if(L.style.display!=='none')hideHud();
+ if(L.style.display!=='none'){document.body.classList.add('lb-on');hideHud()}else{document.body.classList.remove('lb-on')}
  var me=document.getElementById('me');
  if(tried&&me&&/^Eres:/.test(me.textContent||'')){L.style.display='none';showHud();if(loadEl)loadEl.style.display='none'}
  refreshList();
@@ -122,9 +123,11 @@ function entrarAlJuego(){
   },2000);
  },2200);
 }
-function listo(){L.style.display='none';showHud();if(loadEl)loadEl.style.display='none'}
+function restoreNm(){try{var nm0=document.getElementById('nm');if(nm0){var wsn=document.getElementById('wsel');if(wsn&&wsn.parentNode!==nm0)nm0.appendChild(wsn);
+  var inn=document.getElementById('nmIn');if(inn&&inn.parentNode!==nm0)nm0.appendChild(inn)}}catch(e){}}
+function listo(){L.style.display='none';document.body.classList.remove('lb-on');showHud();restoreNm();if(loadEl)loadEl.style.display='none'}
 function volverAlaEntradaVieja(){
- L.style.display='none';showHud();
+ L.style.display='none';document.body.classList.remove('lb-on');showHud();
  try{var nm0=document.getElementById('nm');if(nm0){var wsn=document.getElementById('wsel');if(wsn&&wsn.parentNode!==nm0)nm0.appendChild(wsn);
   var inn=document.getElementById('nmIn');if(inn&&inn.parentNode!==nm0)nm0.appendChild(inn);nm0.style.display='flex'}}catch(e){}
 }
