@@ -338,6 +338,8 @@ var ICO={
  abajo:'<path d="M12 3.5v11M6 9.5l6 6 6-6" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
  bala:'<path d="M12 2.5c2.6 3 3.6 5.6 3.6 8.2a3.6 3.6 0 1 1-7.2 0c0-2.6 1-5.2 3.6-8.2z" fill="#fff"/><rect x="10.6" y="14.5" width="2.8" height="7" fill="#fff"/>',
  aviso:'<path d="M12 3 2 21h20z" fill="none" stroke="#fff" stroke-width="2"/><rect x="11" y="9" width="2" height="6" fill="#fff"/><rect x="11" y="17" width="2" height="2" fill="#fff"/>',
+ entrar:'<path d="M4 12h11M11 7l5 5-5 5" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 4v16" stroke="#fff" stroke-width="2.4"/>',
+ salir:'<path d="M20 12H9M13 7l-5 5 5 5" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 4v16" stroke="#fff" stroke-width="2.4"/>',
  pico:'<path d="M3 20 14 9" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M9 4c5-1 10 2 12 7-4-3-8-3-12-2z" fill="#fff"/>',
  mano:'<rect x="5.5" y="9" width="13" height="7.5" rx="3.2" fill="#fff"/><rect x="6.6" y="4" width="2.2" height="6" rx="1" fill="#fff"/><rect x="9.6" y="2.8" width="2.2" height="7.2" rx="1" fill="#fff"/><rect x="12.6" y="3.6" width="2.2" height="6.4" rx="1" fill="#fff"/><rect x="15.4" y="6" width="2.2" height="4.6" rx="1" fill="#fff"/>'
 };
@@ -406,6 +408,7 @@ function crearHud(){
     '<div id="fntVidaB" style="height:100%;width:100%;background:#4cd964"></div></div>'+
   '</div>'+
   '<div id="fntVitT" style="position:absolute;left:38px;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 280px);color:#fff;font:800 9px system-ui;text-shadow:0 1px 2px #000;width:196px">100 + 0</div>'+
+  '<div id="fntVeh" style="position:absolute;left:50%;transform:translateX(-50%);top:calc(max(6px,env(safe-area-inset-top)) + 62px);color:#fff;font:800 10px system-ui;text-shadow:0 1px 3px #000;white-space:nowrap"></div>'+
   '<div id="fntMat" style="position:absolute;left:258px;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 230px);color:#fff;font:800 9px system-ui;line-height:1.35;text-shadow:0 1px 2px #000"></div>';
  document.body.appendChild(d);
  var mk=function(id,label,sub,size){
@@ -580,12 +583,17 @@ function pintarHud(){
   var labA=AGACHADO?'DE PIE':'AGACHARSE';
   if(ag2.getAttribute('data-lab')!==labA){ag2.setAttribute('data-lab',labA);
    ag2.innerHTML=rotulo(56,'abajo',labA);ag2.style.background=AGACHADO?'#2f8f4a88':'#0b1a2e55'}}
- if(cg){var hay=(lootCercano()||cofreCerca());
+ if(cg){var vc=vehCerca(),hay=(lootCercano()||cofreCerca()||vc||VEHACT);
   cg.style.display=(suelo&&hay)?'flex':'none';
-  var labC=cofreCerca()?'ABRIR':'COGER';
-  if(cg.getAttribute('data-lab')!==labC){cg.setAttribute('data-lab',labC);cg.innerHTML=rotulo(56,'mano',labC)}}
+  var labC=VEHACT?'BAJAR':(vc?'ENTRAR':(cofreCerca()?'ABRIR':'COGER'));
+  if(cg.getAttribute('data-lab')!==labC){cg.setAttribute('data-lab',labC);cg.innerHTML=rotulo(56,(VEHACT?'salir':(vc?'entrar':'mano')),labC)}}
  if(rc){rc.style.display=(suelo&&df&&recargando<=0&&ar.balas<df.cap)?'flex':'none';
   if(!rc.getAttribute('data-lab')){rc.setAttribute('data-lab','1');rc.innerHTML=rotulo(56,'bala','RECARGAR')}}
+ var ve=document.getElementById('fntVeh');
+ if(ve){
+  var tv2=VEHACT?(VEHACT.n+' · BAJAR'):'';
+  if(ve.getAttribute('data-t')!==tv2){ve.setAttribute('data-t',tv2);ve.innerHTML=VEHACT?('<span style="color:#59e0ff">'+VEHACT.n+'</span> <span style="color:#cfe0f0">BAJAR</span>'):''}
+ }
  pintarBarra();
  if(!RT.hudT||Date.now()-RT.hudT>110){RT.hudT=Date.now();pintarMini();pintarBrujula();actualizarGuia();if(MAPA.ab)pintarMapa()}
 }
@@ -876,7 +884,7 @@ function limpiarHud(){
  if(RT.chatT){clearInterval(RT.chatT);RT.chatT=null}
  if(GUIA){try{escena.remove(GUIA)}catch(e){}GUIA=null}
  MINGRID=null;MARKS=[];MAPA.ab=false;MAPA.sel=-1;
- var ids=['fntHud','fntBar','fntMat','fntMiniC','fntConta','fntBruj','fntObj','fntVit','fntVitT','fntMapa','fntDisparo','fntConstruir','fntCoger',
+ var ids=['fntHud','fntBar','fntMat','fntVeh','fntMiniC','fntConta','fntBruj','fntObj','fntVit','fntVitT','fntMapa','fntDisparo','fntConstruir','fntCoger',
   'fntRecargar','fntAgachar','fntTirar','fntSalir','fntFin'];
  for(var i=0;i<ids.length;i++){var e=document.getElementById(ids[i]);if(e&&e.parentNode)e.parentNode.removeChild(e)}
  var m=document.getElementById('fntMsg');if(m&&m.parentNode)m.parentNode.removeChild(m);
@@ -1388,6 +1396,98 @@ function abrirCofre(){
  return true;
 }
 
+
+/* ------------------------------- vehiculos -------------------------------- */
+var VEH=[],VEHACT=null,VEHLAST=null;
+var TIPOSVEH={
+ tabla:{n:'Tabla de surf',v:2.4,col:0x2f9be0,agua:1,tierra:0.35,y:0.35},
+ auto:{n:'Auto',v:2.9,col:0xd23c3c,agua:0,tierra:1,y:0.75},
+ moto:{n:'Moto',v:3.3,col:0xf0a020,agua:0,tierra:1,y:0.6},
+ dron:{n:'Dron tripulado',v:2.6,col:0x59e0ff,agua:1,tierra:1,y:2.2,vuela:1},
+ planeador:{n:'Planeador',v:3.0,col:0xffd166,agua:1,tierra:1,y:2.4,vuela:1,baja:0.9}
+};
+function crearVehiculos(){
+ if(!escena||!win.THREE)return;
+ var sitios=[['auto',150,178],['moto',176,158],['tabla',124,196],['dron',196,204],['planeador',140,132]];
+ for(var i=0;i<sitios.length;i++){
+  var t=sitios[i][0],d=TIPOSVEH[t],x=sitios[i][1],z=sitios[i][2];
+  var g=new THREE.Group();
+  var cuerpo=caja(t==='auto'?1.7:(t==='moto'?0.5:1.1),t==='auto'?0.7:0.3,t==='tabla'?2.2:1.6,d.col);
+  cuerpo.position.y=d.y;g.add(cuerpo);
+  if(t==='auto'){
+   var cab=caja(1.1,0.6,0.9,0x22303f);cab.position.set(0,d.y+0.55,-0.1);g.add(cab);
+   for(var w=0;w<4;w++){var r=caja(0.34,0.34,0.34,0x111111);
+    r.position.set(w<2?-0.8:0.8,d.y-0.35,w%2?-0.55:0.55);g.add(r)}
+  }else if(t==='moto'){
+   var as=caja(0.8,0.1,0.1,0x22303f);as.position.set(0,d.y+0.35,-0.6);g.add(as);
+   for(var w2=0;w2<2;w2++){var r2=caja(0.4,0.4,0.4,0x111111);
+    r2.position.set(0,d.y-0.25,w2?0.6:-0.6);g.add(r2)}
+  }else if(t==='tabla'){
+   var quilla=caja(0.2,0.5,0.3,d.col);quilla.position.set(0,d.y-0.35,0.4);g.add(quilla);
+  }else if(t==='dron'){
+   for(var b=0;b<4;b++){var br=caja(0.16,0.16,0.9,0x8fa3bb);
+    br.position.set(b<2?-0.55:0.55,d.y,b%2?0.45:-0.45);g.add(br)}
+  }else{
+   var ala=caja(3.0,0.08,0.8,d.col);ala.position.set(0,d.y+0.2,0);g.add(ala);
+  }
+  var gy=sueloY(x,z);
+  g.scale.set(d.vuela?0.5:0.7,d.vuela?0.5:0.7,d.vuela?0.5:0.7);
+  g.position.set(x,gy,z);
+  try{G.add(g)}catch(e){}
+  VEH.push({t:t,n:d.n,x:x,z:z,y:gy,g:g,def:d});
+ }
+}
+function vehCerca(){
+ if(!W||!W.me)return null;
+ var i,mejor=null,md=3.0;
+ for(i=0;i<VEH.length;i++){
+  var v=VEH[i],d=Math.hypot(v.x-W.me.x,v.z-W.me.z);
+  if(d<md){md=d;mejor=v}
+ }
+ return mejor;
+}
+function entrarVehiculo(v){
+ if(!v||VEHACT)return false;
+ VEHACT=v;VEHLAST={x:W.me.x,z:W.me.z};
+ aviso('Entraste: '+v.n,1400);pitido(520,.08);
+ return true;
+}
+function salirVehiculo(){
+ if(!VEHACT)return false;
+ var v=VEHACT;VEHACT=null;
+ W.me.x=v.x+1.2;W.me.z=v.z;W.me.fly=false;
+ aviso('Bajaste: '+v.n,1200);pitido(420,.08);
+ return true;
+}
+function pasoVehiculo(dt){
+ if(!VEHACT||!W||!W.me)return;
+ var v=VEHACT,me=W.me;
+ var dx=me.x-(VEHLAST.x!=null?VEHLAST.x:me.x),dz=me.z-(VEHLAST.z!=null?VEHLAST.z:me.z);
+ var vel=v.def.v;
+ var suelo=1;try{suelo=sueloY(v.x,v.z)}catch(e){suelo=1}
+ var enAgua=suelo<=SEA+0.5;
+ var factor=v.def.vuela?1:(enAgua?(v.def.agua?1:0.05):(v.def.tierra||1));
+ v.x+=dx*vel*factor;v.z+=dz*vel*factor;
+ v.x=Math.max(2,Math.min(SX-2,v.x));v.z=Math.max(2,Math.min(SZ-2,v.z));
+ var gy=sueloY(v.x,v.z);
+ if(v.def.vuela){
+  var piso=gy+(v.def.baja?0.6:2.2);
+  v.y=Math.max(piso,(v.y||gy+2.2)-((v.def.baja||0)*dt));
+ }else{
+  v.y=enAgua?SEA+0.1:gy;
+ }
+ v.g.position.set(v.x,v.y,v.z);
+ v.g.rotation.y=me.yaw;
+ me.x=v.x;me.z=v.z;me.y=v.y+(v.def.y||0.6);
+ me.fly=true;me.vy=0;
+ VEHLAST={x:me.x,z:me.z};
+}
+function limpiarVehiculos(){
+ var i;
+ for(i=0;i<VEH.length;i++){try{if(VEH[i].g&&VEH[i].g.parent)VEH[i].g.parent.remove(VEH[i].g)}catch(e){}}
+ VEH=[];VEHACT=null;VEHLAST=null;
+}
+
 /* ------------------------------- recolección ------------------------------ */
 function golpearBot(){
  var me=W.me,i,mejor=null,md=1e9;
@@ -1629,6 +1729,15 @@ function paso(dt){
    }else if(GUN)GUN.visible=false;
   }
  }catch(e){}
+ try{pasoVehiculo(dt)}catch(e){}
+ try{
+  if(W&&W.camera){
+   if(RT.fov0==null)RT.fov0=W.camera.fov||70;
+   if(W.camera.fov!==RT.fov0+18){W.camera.fov=RT.fov0+18;W.camera.updateProjectionMatrix()}
+   /* camara un poco mas alta: el cuerpo baja en pantalla y el centro queda libre */
+   W.camera.position.y+=(VEHACT?2.3:1.15);
+  }
+ }catch(e){}
  RT.frames=(RT.frames||0)+1;RT.seg=(RT.seg||0)+dt;
  if(!W||!G)return;
  var me=W.me,i;
@@ -1679,7 +1788,7 @@ function enlazarBotones(){
   b.addEventListener('touchstart',function(e){e.preventDefault();e.stopPropagation();fn()},{passive:false});
  }
  on('fntDisparo',disparar);on('fntConstruir',construir);
- on('fntCoger',function(){if(cofreCerca())abrirCofre();else coger()});
+ on('fntCoger',function(){if(VEHACT)salirVehiculo();else{var v=vehCerca();if(v)entrarVehiculo(v);else if(cofreCerca())abrirCofre();else coger()}});
  on('fntRecargar',recargar);
  on('fntTirar',tirarse);on('fntSalir',salir);
  /* teclado: 1-5 huecos, 6 pico, E coger, G soltar, R recargar, B construir, F usar */
@@ -1708,9 +1817,9 @@ function iniciar(){
  RT.listo=true;
  /* blindaje: si el HUD o el arranque fallan, se deja el motor como estaba */
  try{
-  crearEscena();crearHud();enlazarBotones();reiniciarPartida();
+  crearEscena();crearHud();enlazarBotones();reiniciarPartida();crearVehiculos();
   if(RT.chatT)clearInterval(RT.chatT);
-  RT.chatT=setInterval(function(){try{taparCharlaBots()}catch(e){}},800);
+  RT.chatT=setInterval(function(){try{taparCharlaBots()}catch(e){}},300);
   try{taparCharlaBots()}catch(e){}
  }catch(e){
   RT.hudRoto=1;
@@ -1722,7 +1831,9 @@ function iniciar(){
 }
 function salir(){
  fase='fuera';RT.listo=false;RT.bloqueado=true;quitarCabina();quitarAutobus();
- limpiarHud();
+ limpiarHud();limpiarVehiculos();
+ try{if(win.__w&&win.__w.camera&&RT.fov0!=null){win.__w.camera.fov=RT.fov0;win.__w.camera.updateProjectionMatrix()}}catch(e){}
+ RT.fov0=null;
  try{delete win.MUNDO_DRON}catch(e){}
  if(G&&escena){try{escena.remove(G)}catch(e){}}
  G=null;bots=[];cofres=[];trazos=[];
@@ -1852,6 +1963,10 @@ win.FORTNITE={
   m.x=me.x+fx*4;m.z=me.z+fz*4;m.y=sueloBot(m.x,m.z);m.g.position.set(m.x,m.y,m.z);
   return {x:Math.round(m.x),z:Math.round(m.z)}},
  matarCerca:function(){var i,m=null,md=1e9;for(i=0;i<bots.length;i++){if(!bots[i].vivo)continue;var d=Math.hypot(bots[i].x-W.me.x,bots[i].z-W.me.z);if(d<md){md=d;m=bots[i]}}if(!m)return null;matarBot(m,true);return {nombre:m.nombre,dist:+md.toFixed(1)}},
+ vehiculos:function(){var r=[],i;for(i=0;i<VEH.length;i++)r.push({t:VEH[i].t,n:VEH[i].n,x:Math.round(VEH[i].x),z:Math.round(VEH[i].z),y:+VEH[i].y.toFixed(1)});return r},
+ montado:function(){return VEHACT?{t:VEHACT.t,x:+VEHACT.x.toFixed(1),z:+VEHACT.z.toFixed(1),y:+VEHACT.y.toFixed(1)}:null},
+ entrar:function(){var v=vehCerca();return v?entrarVehiculo(v):false},
+ bajar:function(){return salirVehiculo()},
  matarTodos:function(){for(var i=0;i<bots.length;i++)if(bots[i].vivo)matarBot(bots[i],true);return vivos()},
  danar:function(n){dano(n);return {vida:vida,escudo:escudo}},
  tirar:tirarse,paso:paso,disparo:disparar,picar:picar,cofre:abrirCofre,
