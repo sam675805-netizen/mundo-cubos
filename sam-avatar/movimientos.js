@@ -218,6 +218,7 @@
     if (!d || !obj) return 0;
     var h = obj.getObjectByName('Hips');
     var mx = new THREE.AnimationMixer(obj), a = mx.clipAction(crearClip(n));
+    a.play();
     var v = new THREE.Vector3(), mejor = 1e9, bt = 0;
     var pasos = Math.max(8, Math.min(40, Math.round(d.dur * 20)));
     for (var k = 0; k <= pasos; k++) {
