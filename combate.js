@@ -29,12 +29,17 @@
   var CSS = COMUN + (MUNDO === 'fortnite' ? FORT : '');
 
   function poner() {
+    var cabeza = document.head || document.documentElement;
     var st = document.getElementById('mcCombateCss');
-    if (st) { if (st.textContent !== CSS) st.textContent = CSS; return; }
-    st = document.createElement('style');
-    st.id = 'mcCombateCss';
-    st.textContent = CSS;
-    (document.head || document.documentElement).appendChild(st);
+    if (!st) {
+      st = document.createElement('style');
+      st.id = 'mcCombateCss';
+      st.textContent = CSS;
+    } else if (st.textContent !== CSS) {
+      st.textContent = CSS;
+    }
+    /* siempre al final del head: si el modulo mete su hoja despues, esta gana */
+    if (cabeza.lastElementChild !== st) cabeza.appendChild(st);
   }
 
   function inicio() {
