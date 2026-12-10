@@ -2736,7 +2736,7 @@ function refreshBar(){try{window.__aplicarBarra&&window.__aplicarBarra()}catch(e
 function selSlot(i){me.slot=i;refreshBar()}
 window.__juego={
  pos:function(){return{x:me.x,y:me.y,z:me.z,yaw:me.yaw,pitch:me.pitch}},
- mirando:function(){var h=raycast(6);return h?{x:h.x,y:h.y,z:h.z}:null},
+ mirar:function(pi,ya){me.pitch=pi;me.yaw=ya;return true},mirando:function(){var h=raycast(6);return h?{x:h.x,y:h.y,z:h.z}:null},
  minar:function(){var h=raycast(6);if(!h)return false;doBreakAt(h.x,h.y,h.z);return true},
  poner:function(){var h=raycast(6);if(!h)return false;var t=me.hot[me.slot];if(!t)return false;setBlock(h.x,h.y+1,h.z,t);return true},
  slot:function(i){selSlot(i);return me.slot},
