@@ -1006,27 +1006,50 @@ function pitido(f,d,v,tipo){
 }
 
 /* ----------------------------------- HUD --------------------------------- */
+/* Deja libre la esquina inferior derecha para el boton de ataque.
+   - #bJump (motor): sale de la esquina y se coloca a la izquierda del ataque.
+   - #bar (motor): se recoge a la izquierda para no quedar debajo del ataque.
+   - #hearts (motor): se corre 10 px para que el ultimo corazon no toque el ataque.
+   Solo aplica en este mundo: crearHUD corre unicamente en re. */
+function acomodarMotor(){
+ if(document.getElementById('reCss'))return;
+ var st=document.createElement('style');st.id='reCss';
+ st.textContent=
+  '#bJump{right:120px!important;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 112px)!important}'+
+  '#bar{left:8px!important;transform:none!important}'+
+  '#bar button{width:26px!important;height:26px!important}'+
+  '#hearts{left:calc(50% - 10px)!important}';
+ try{document.head.appendChild(st)}catch(e){}
+}
+
 function crearHUD(){
  if(J.hud)return;
+ acomodarMotor();
  var d=document.createElement('div');d.id='reHud';
- d.style.cssText='position:fixed;left:8px;top:218px;z-index:7;font:800 12px/17px system-ui,sans-serif;'+
-  'color:#e9e4da;background:rgba(9,11,16,.86);border:2px solid #4a2222;border-radius:9px;'+
-  'padding:7px 9px;max-width:216px;pointer-events:none;text-shadow:1px 1px 0 #000;white-space:nowrap';
+ /* esquina superior izquierda, sin tocar la placa del nombre (.mcg-barra, x 142) */
+ d.style.cssText='position:fixed;left:6px;top:36px;z-index:7;font:700 10px/11px system-ui,sans-serif;'+
+  'color:#e9e4da;background:rgba(9,11,16,.8);border:1px solid #4a2222;border-radius:8px;'+
+  'padding:3px 6px;width:134px;box-sizing:border-box;pointer-events:none;'+
+  'text-shadow:1px 1px 0 #000;overflow:hidden';
  document.body.appendChild(d);J.hud=d;
 
  var b=document.createElement('button');b.id='reBtn';
- b.style.cssText='position:fixed;left:14px;bottom:296px;z-index:9;min-width:96px;height:56px;'+
-  'padding:0 14px;font:900 15px system-ui,sans-serif;border:4px solid #3a1414;border-radius:28px;'+
-  'background:#8c1f1f;color:#fff;touch-action:manipulation;box-shadow:0 3px 0 #0007';
+ /* mismo rectangulo que el boton DISPARO de Fortnite: 96x96, right 4, bottom max(6,safe)+4 */
+ b.style.cssText='position:fixed;left:auto;top:auto;right:4px;'+
+  'bottom:calc(max(6px,env(safe-area-inset-bottom)) + 4px);width:96px;height:96px;z-index:9;'+
+  'padding:0 5px;font:900 14px/1.1 system-ui,sans-serif;border:2px solid #3a1414;border-radius:50%;'+
+  'background:#8c1f1f;color:#fff;box-sizing:border-box;display:flex;align-items:center;'+
+  'justify-content:center;text-align:center;touch-action:manipulation;box-shadow:0 2px 8px #0005';
  b.textContent='ACCIÓN';
  b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();accion()});
  b.addEventListener('touchstart',function(e){e.preventDefault();e.stopPropagation();accion()},{passive:false});
  document.body.appendChild(b);J.btn=b;
 
  var m=document.createElement('div');m.id='reMsg';
- m.style.cssText='position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:8;'+
-  'font:900 14px/18px system-ui,sans-serif;color:#fff;background:rgba(20,10,10,.9);'+
-  'border:2px solid #6a2a2a;border-radius:8px;padding:8px 12px;max-width:280px;text-align:center;'+
+ /* avisos arriba, justo debajo del marcador de objetivo (motor: top 16%) */
+ m.style.cssText='position:fixed;left:50%;top:calc(16% + 42px);transform:translateX(-50%);z-index:8;'+
+  'font:800 12px/15px system-ui,sans-serif;color:#fff;background:rgba(20,10,10,.9);'+
+  'border:2px solid #6a2a2a;border-radius:8px;padding:5px 9px;max-width:140px;text-align:center;'+
   'opacity:0;transition:opacity .3s;pointer-events:none;text-shadow:1px 1px 0 #000';
  document.body.appendChild(m);J.msg=m;
 
@@ -1051,18 +1074,15 @@ function aviso(txt,seg){
 function actualizarHUD(){
  if(!J.hud)return;
  var W=window.__w,me=W&&W.me;if(!me)return;
- var hp=Math.max(0,Math.round(me.hp));
  var ob=J.cajaOk?'Sal del área por el portón':'Devuelve la corriente al portón';
- var v='<div style="color:#d8b48a;font-size:10px;letter-spacing:1px">RESIDENT EVIL</div>'+
-  '<div style="color:#e8c07a;font-size:11px;line-height:14px;margin:1px 0 4px">'+ob+'</div>'+
-  '<div style="white-space:nowrap">Fusibles '+J.fus+'/3 &nbsp;·&nbsp; Balas '+J.balas+'</div>'+
-  '<div style="white-space:nowrap">Hierbas '+J.hierbas+' &nbsp;·&nbsp; Infectados '+J.bichos.length+'</div>'+
-  '<div style="font-size:11px;color:#c9a07a">Abatidos '+J.muertes+'</div>'+
-  (J.llave?'<div style="color:#e0cc7a">Llave de la caja: sí</div>':'' )+
-  '<div style="margin-top:4px">VIDA '+hp+'/20'+(J.luz?' &nbsp;<span style="color:#cfe0ff">linterna</span>':'')+'</div>'+
-  '<div style="height:6px;background:#2a2020;border-radius:3px;overflow:hidden;margin-top:2px">'+
-  '<div style="height:6px;width:'+(hp*5)+'%;background:'+(hp>10?'#a83232':hp>4?'#c8781e':'#d02020')+'"></div></div>';
- J.hud.innerHTML=v;
+ /* panel recogido: objetivo, fusibles, balas y hierbas de un vistazo.
+    La vida ya la muestran los corazones y la barra del motor. */
+ var v='<div style="color:#d8b48a;font-size:8.5px;line-height:9px;letter-spacing:.4px">RESIDENT EVIL'+
+   (J.llave?' <span style="color:#e0cc7a">· llave</span>':'')+'</div>'+
+  '<div style="color:#e8c07a;font-size:10px;line-height:11px;margin:0 0 1px">'+ob+'</div>'+
+  '<div style="font-size:9px;line-height:11px;white-space:nowrap">Fusibles '+J.fus+'/3 · Balas '+J.balas+'</div>'+
+  '<div style="font-size:9px;line-height:11px;white-space:nowrap">Hierbas '+J.hierbas+' · Abatidos '+J.muertes+'</div>';
+ if(J.hud.__v!==v){J.hud.__v=v;J.hud.innerHTML=v}
 }
 
 function actualizarBoton(){
@@ -2143,6 +2163,25 @@ window.__re={
    bichosDet:J.bichos.map(function(m){return {tipo:m.tipo,x:+m.x.toFixed(1),y:+m.y.toFixed(1),z:+m.z.toFixed(1),hp:m.hp,estado:m.estado}})}
  },
  accion:function(){return accion()},
+ /* rectangulos del HUD de este mundo y choques entre ellos (prueba de vista) */
+ hud:function(){
+  var ids=['reHud','reBtn','reMsg','stick','bJump','mm','bChat','bMenu','mcSalir','bar','hearts','status','recBtn'];
+  var caja={},i,e,b,cs;
+  for(i=0;i<ids.length;i++){
+   e=document.getElementById(ids[i]);if(!e)continue;
+   b=e.getBoundingClientRect();cs=getComputedStyle(e);
+   if(b.width<1||b.height<1||cs.display==='none'||cs.visibility==='hidden')continue;
+   caja[ids[i]]={x:Math.round(b.x),y:Math.round(b.y),w:Math.round(b.width),h:Math.round(b.height),
+    r:Math.round(b.right),b:Math.round(b.bottom)};
+  }
+  var sujetos=['reHud','reBtn','reMsg','bJump'],k,j,p,q,cruces=[],claves=Object.keys(caja);
+  for(i=0;i<sujetos.length;i++)for(j=0;j<claves.length;j++){
+   if(sujetos[i]===claves[j])continue;
+   p=caja[sujetos[i]];q=caja[claves[j]];if(!p||!q)continue;
+   if(p.x<q.r&&q.x<p.r&&p.y<q.b&&q.y<p.b)cruces.push(sujetos[i]+' x '+claves[j]);
+  }
+  return {vw:innerWidth,vh:innerHeight,caja:caja,cruces:cruces};
+ },
  reiniciar:function(){reiniciar();return J.estado},
  matarBicho:function(){if(J.bichos[0]){herir(J.bichos[0],999);return true}return false},
  herir:function(n){try{window.__w.hurt(n);return +window.__w.me.hp.toFixed(1)}catch(e){return null}},
