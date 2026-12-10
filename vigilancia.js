@@ -32,19 +32,21 @@
   var SEG_POR_CAMARA = 8;              // cada cuanto cambia la camara del cine
   var CICLO_DRON = 1;                  // multiplicador de velocidad
 
-  // Camaras fijas. alto = altura sobre el suelo (el suelo del pueblo es y=14).
-  // mira = a donde apunta.
-  // Cada camara cuelga del techo o de la fachada con una mensula. ancla = la
-  // celda del techo de donde cuelga (siempre una celda solida del edificio,
-  // nunca el paso); mira = el punto de la zona que vigila.
+  // Camaras fijas, atornilladas a la pared de un edificio del pueblo.
+  //   ancla: [x, z, y] = celda de pared (ladrillo, madera, piedra labrada...) y
+  //          la de abajo tambien de pared. Nunca hojas, tronco, tierra ni aire.
+  //   cara:  lado por el que sale la mensula, hacia la calle que vigila.
+  //   mira:  punto de la calle que vigila.
+  // La cabeza queda 1 bloque sobre el ancla (6 a 10 sobre la calle) y a 2
+  // bloques de la pared como maximo. Ninguna camara tiene poste al piso.
   var CAMARAS = [
-    { n: 'Plaza',             ancla: [79, 190], alto: 13, mira: [80, 15.6, 199] },
-    { n: 'Calle principal',   ancla: [90, 210], alto: 13, mira: [78, 15.6, 208] },
-    { n: 'Entrada del cine',  ancla: [86, 190], alto: 12, mira: [80, 15.8, 196] },
-    { n: 'Taquilla',          ancla: [90, 202], alto: 12, mira: [85, 15.4, 198.5] },
-    { n: 'Tienda',            ancla: [66, 190], alto: 12, mira: [66, 15.6, 200] },
-    { n: 'Restaurante',       ancla: [54, 211], alto: 12, mira: [59, 15.4, 207] },
-    { n: 'Camino de entrada', ancla: [80, 227], alto: 13, mira: [80, 15.6, 216] }
+    { n: 'Plaza',             ancla: [77, 190, 20], cara: 'S', mira: [79, 15.6, 200] },
+    { n: 'Calle principal',   ancla: [98, 190, 22], cara: 'O', mira: [88, 15.6, 200] },
+    { n: 'Entrada del cine',  ancla: [80, 190, 20], cara: 'S', mira: [80, 15.6, 195] },
+    { n: 'Taquilla',          ancla: [85, 190, 20], cara: 'S', mira: [85, 15.6, 198] },
+    { n: 'Tienda',            ancla: [54, 202, 21], cara: 'E', mira: [66, 15.6, 204] },
+    { n: 'Restaurante',       ancla: [54, 208, 21], cara: 'E', mira: [62, 15.6, 207] },
+    { n: 'Camino de entrada', ancla: [54, 216, 21], cara: 'E', mira: [68, 15.6, 216] }
   ];
   for (var _i = 0; _i < CAMARAS.length; _i++) { CAMARAS[_i].x = CAMARAS[_i].ancla[0]; CAMARAS[_i].z = CAMARAS[_i].ancla[1]; }
   var SUELO_PUEBLO = 14;
@@ -167,36 +169,47 @@
       return 14;
     }
 
-    // Ultimo bloque solido de la columna: el techo de donde cuelga la camara.
-    function techoEn(x, z) {
-      for (var y = 44; y >= 0; y--) if (bloque(x, y, z)) return y;
-      return SUELO_PUEBLO - 1;
+    var PARED = { 7: 1, 11: 1, 19: 1, 20: 1, 21: 1, 23: 1, 25: 1 };   // bloques de edificio
+    var CARAS = { S: [0, 1], N: [0, -1], E: [1, 0], O: [-1, 0] };
+    var BRAZO = 2;          // largo maximo de la mensula, en bloques
+    var hechas = {};
+
+    function caraDe(c) { return CARAS[c.cara] || CARAS.S; }
+    function esPared(x, y, z) { return !!PARED[bloque(x, y, z)]; }
+
+    // El ancla sirve si es pared, la de abajo tambien, y el lado por el que sale
+    // la mensula esta libre de bloques hasta la punta del brazo.
+    function anclaSirve(x, z, y, dir) {
+      if (!esPared(x, y, z)) return false;
+      if (!esPared(x, y - 1, z)) return false;
+      for (var k = 1; k <= BRAZO; k++) {
+        if (bloque(x + dir[0] * k, y, z + dir[1] * k) !== 0) return false;
+        if (bloque(x + dir[0] * k, y + 1, z + dir[1] * k) !== 0) return false;
+      }
+      return true;
     }
 
-    function esTecho(x, z) { return techoEn(x, z) >= SUELO_PUEBLO + 4; }
-
-    // Si la celda ancla todavia no esta cargada (o no es un techo), se busca el
-    // techo mas cercano. Si no hay ninguno, la camara espera: nunca se planta
-    // un poste en el paso.
+    // Si el ancla no sirve (bloque cambiado o trozo sin cargar), se busca la pared
+    // de edificio mas cercana, a menos de 8 bloques, con la misma regla.
     function buscarAncla(c) {
-      if (esTecho(c.ancla[0], c.ancla[1])) return c.ancla;
-      var mejor = null, r;
-      for (r = 1; r <= 12; r++) {
-        for (var dx = -r; dx <= r; dx++) for (var dz = -r; dz <= r; dz++) {
+      var dir = caraDe(c), a = c.ancla;
+      if (anclaSirve(a[0], a[1], a[2], dir)) return a;
+      var mejor = null, r, dx, dz, dy, y;
+      for (r = 1; r <= 8; r++) {
+        for (dx = -r; dx <= r; dx++) for (dz = -r; dz <= r; dz++) {
           if (Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
-          var x = c.ancla[0] + dx, z = c.ancla[1] + dz;
-          if (!esTecho(x, z)) continue;
-          var d = Math.abs(dx) + Math.abs(dz);
-          var dm = Math.hypot(x - c.mira[0], z - c.mira[2]);
-          if (dm > 22) continue;
-          if (!mejor || d < mejor.d) mejor = { x: x, z: z, d: d };
+          for (dy = -1; dy <= 1; dy++) {
+            y = a[2] + dy;
+            if (y < SUELO_PUEBLO + 6 || y > SUELO_PUEBLO + 10) continue;
+            if (!anclaSirve(a[0] + dx, a[1] + dz, y, dir)) continue;
+            var d = Math.abs(dx) + Math.abs(dz);
+            if (!mejor || d < mejor.d) mejor = { x: a[0] + dx, z: a[1] + dz, y: y, d: d };
+          }
         }
         if (mejor) break;
       }
-      return mejor ? [mejor.x, mejor.z] : null;
+      return mejor ? [mejor.x, mejor.z, mejor.y] : null;
     }
-
-    var hechas = {};
 
     function construirCamaras() {
       var sc = escena();
@@ -206,32 +219,28 @@
         if (hechas[i]) continue;
         var c = CAMARAS[i];
         try {
-          var an = buscarAncla(c);
-          // Si no hay techo cargado cerca, la camara espera: nunca se construye
-          // a nivel del piso (eso volveria a plantar un poste en el paso).
-          if (!an) { faltan = true; continue; }
-          var ax = an[0], az = an[1];
-          var techo = techoEn(ax, az);       // bloque mas alto de la celda ancla
-          if (techo < SUELO_PUEBLO + 4) { faltan = true; continue; }
+          var a = buscarAncla(c);
+          // Sin pared cargada la camara espera: nunca se construye a nivel del piso.
+          if (!a) { faltan = true; continue; }
+          var dir = caraDe(c);
+          var ax = a[0], az = a[1], ay = a[2];
+          var yCam = ay + 1;                        // 6 a 10 bloques sobre la calle
+          var hx = ax + 0.5 + dir[0] * (BRAZO + 0.5), hz = az + 0.5 + dir[1] * (BRAZO + 0.5);
+          var rot = Math.atan2(dir[0], dir[1]);     // el grupo da la cara a la calle
           hechas[i] = 1;
-          var base = techo + 1;               // superficie del techo
-          var yCam = SUELO_PUEBLO + c.alto;   // 12-14 bloques sobre el suelo
-          var rot = Math.atan2(c.mira[0] - ax, c.mira[2] - az);
-          var brazo = 1.9;
+          c.ancla = [ax, az, ay]; c.x = ax; c.z = az; c.alto = yCam - SUELO_PUEBLO;
           var g = new THREE.Group();
           g.position.set(ax + 0.5, 0, az + 0.5);
           g.rotation.y = rot;
-          // placa de anclaje sobre el techo (dentro de la celda del edificio)
-          g.add(caja(0.86, 0.2, 0.86, 0x54585f, 0, base + 0.1, 0));
-          // poste corto: SOLO dentro de la celda del techo, nunca en el paso
-          var altoPoste = Math.max(0.6, yCam - base);
-          g.add(caja(0.26, altoPoste, 0.26, 0x6e737b, 0, base + altoPoste / 2, 0));
-          // mensula: brazo que sale del techo hacia la zona
-          g.add(caja(0.16, 0.16, brazo, 0x6e737b, 0, yCam - 0.12, brazo / 2));
-          var riostra = caja(0.1, 0.1, 1.15, 0x6e737b, 0, yCam - 0.66, brazo * 0.44);
-          riostra.rotation.x = -0.62; g.add(riostra);
+          // placa atornillada a la cara de la pared
+          g.add(caja(0.9, 0.9, 0.12, 0x54585f, 0, ay + 0.5, 0.5));
+          g.add(caja(0.18, 0.18, 0.24, 0x6e737b, 0, ay + 1.0, 0.6));
+          // mensula: brazo corto, 2 bloques como maximo, pegado a la pared
+          g.add(caja(0.13, 0.13, BRAZO, 0x6e737b, 0, ay + 1.0, 0.5 + BRAZO / 2));
+          var riostra = caja(0.09, 0.09, 1.1, 0x6e737b, 0, ay + 0.62, 0.95);
+          riostra.rotation.x = -0.75; g.add(riostra);
           var cabeza = new THREE.Group();
-          cabeza.position.set(0, yCam - 0.5, brazo + 0.42);
+          cabeza.position.set(0, ay + 1.05, 0.5 + BRAZO);
           cabeza.add(caja(1.05, 0.8, 0.62, 0x23262b, 0, 0, 0));
           cabeza.add(caja(1.12, 0.12, 0.7, 0x2f333a, 0, 0.44, 0.02));
           cabeza.add(caja(0.34, 0.34, 0.1, 0x1b2a38, 0, -0.02, 0.34));
@@ -239,18 +248,18 @@
           var led = caja(0.14, 0.14, 0.14, 0xff2a2a, 0.34, 0.26, 0.32);
           cabeza.add(led);
           cabeza.add(caja(0.12, 0.12, 0.12, 0x9aa1aa, -0.42, 0.3, 0.28));
-          cabeza.rotation.x = 0.52;
+          var dist = Math.hypot(c.mira[0] - hx, c.mira[2] - hz);
+          cabeza.rotation.x = Math.atan2(yCam - c.mira[1], Math.max(0.6, dist));
           g.add(cabeza);
           var texOn = textura('CAM ' + (i + 1 < 10 ? '0' : '') + (i + 1), 'REC'),
               texOff = textura('CAM ' + (i + 1 < 10 ? '0' : '') + (i + 1), '   ');
           var rotulo = etiqueta3d(texOn, 2.6);
-          rotulo.position.set(0, yCam + 1.25, brazo);
+          rotulo.position.set(0, yCam + 1.05, 0.5 + BRAZO);
           rotulo.renderOrder = 5;
           g.add(rotulo);
           sc.add(g);
           var cam = new THREE.PerspectiveCamera(40, ASPECTO, 0.2, 400);
-          var off = new THREE.Vector3(0, yCam - 0.5, brazo + 0.42).applyEuler(new THREE.Euler(0, rot, 0));
-          cam.position.set(ax + 0.5 + off.x, off.y, az + 0.5 + off.z);
+          cam.position.set(hx, yCam, hz);
           cam.lookAt(c.mira[0], c.mira[1], c.mira[2]);
           cams.push({
             def: c, n: c.n, i: i, g: g, led: led, rotulo: rotulo, cam: cam,
