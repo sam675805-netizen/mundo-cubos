@@ -5,7 +5,7 @@
    y nombres de los personajes. */
 
 /* --- columna unica a la derecha --- */
-#bDron, #bAcc, #bVistaSam, #mcSalir, #bChat, #bMenuBib, #bMenu {
+#bDron, #bAcc, #bVistaSam, #mcSalir, #bChat, #bMenuBib, #bMenu, #bBuild {
   position: fixed !important;
   right: 8px !important;
   left: auto !important;
@@ -26,13 +26,14 @@
   line-height: 1 !important;
   z-index: 40 !important;
 }
-#bDron      { top: 140px !important; }
-#bAcc       { top: 196px !important; }
-#bVistaSam  { top: 252px !important; }
-#mcSalir    { top: 308px !important; }
-#bChat      { top: 364px !important; }
-#bMenuBib   { top: 420px !important; }
-#bMenu      { top: 476px !important; }
+#bDron      { top: 132px !important; }
+#bAcc       { top: 188px !important; }
+#bVistaSam  { top: 244px !important; }
+#mcSalir    { top: 300px !important; }
+#bChat      { top: 356px !important; }
+#bMenuBib   { top: 412px !important; }
+#bMenu      { top: 468px !important; }
+#bBuild     { top: 524px !important; }
 
 /* --- el boton suelto de armar ya no existe dentro del juego --- */
 #mcArmar { display: none !important; }
