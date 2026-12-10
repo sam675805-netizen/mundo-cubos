@@ -85,7 +85,7 @@
       if (pedido) return; pedido = true;
       try {
         var s = document.createElement('script');
-        s.src = 'armador-ui.js?v=2';
+        s.src = 'armador-ui.js?v=3';
         s.defer = true;
         s.onerror = function () {};
         document.head.appendChild(s);
