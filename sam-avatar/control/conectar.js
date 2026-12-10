@@ -6,20 +6,33 @@
   function guardar(v) { try { localStorage.setItem(CLAVE, v); } catch (e) {} }
 
   var ifr = document.createElement('iframe');
-  ifr.src = 'sam-avatar/control/pad.html?v=4';
+  ifr.src = 'sam-avatar/control/pad.html?v=5';
   ifr.setAttribute('aria-label', 'Control');
-  ifr.style.cssText = 'position:fixed;left:0;bottom:0;width:100vw;height:52vh;min-height:300px;border:0;background:transparent;z-index:7;display:none';
+  ifr.style.cssText = 'position:fixed;left:0;bottom:0;width:100vw;height:min(46vh,260px);min-height:220px;border:0;background:transparent;z-index:7;display:none';
   document.body.appendChild(ifr);
 
-  var estilo = document.createElement('style');
-  estilo.textContent =
-    'body.pad-limpio .pbtn,body.pad-limpio #bPos,body.pad-limpio #bFly,body.pad-limpio #bJump,' +
-    'body.pad-limpio #bDown,body.pad-limpio #mcCtrl,body.pad-limpio #mcBarra,' +
-    'body.pad-limpio #bSet,body.pad-limpio #bChat,body.pad-limpio #bBuild,body.pad-limpio #bInv{display:none !important}';
-  document.head.appendChild(estilo);
+  var KEEP = { gl: 1, zone: 1, cross: 1, hearts: 1, bar: 1, mm: 1, dmg: 1, tip: 1, bPadHud: 1, bPadEdit: 1 };
+  function limpiarHud() {
+    if (!document.body.classList.contains('pad-limpio')) return;
+    var nodos = document.querySelectorAll('body *');
+    for (var i = 0; i < nodos.length; i++) {
+      var e = nodos[i];
+      if (e.tagName === 'IFRAME' || e.id === 'bPadHud' || e.id === 'bPadEdit') continue;
+      if (KEEP[e.id]) continue;
+      if (e.__padOculto) continue;
+      var cs = getComputedStyle(e);
+      if (cs.position !== 'fixed' || cs.display === 'none') continue;
+      var r = e.getBoundingClientRect();
+      if (r.width < 8 || r.height < 8) continue;
+      e.style.setProperty('display', 'none', 'important');
+      e.__padOculto = true;
+    }
+  }
+  setInterval(limpiarHud, 900);
 
   function aplicar(v) {
     document.body.classList.toggle('pad-limpio', v === 'fuera');
+    if (v === 'fuera') limpiarHud();
     guardar(v);
     if (boton) boton.textContent = v === 'fuera' ? '\u25a3' : '\u2630';
   }
