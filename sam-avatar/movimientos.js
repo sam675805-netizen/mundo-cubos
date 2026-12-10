@@ -1,6 +1,7 @@
 /* Mundo Cubos - Movimientos: clips de animacion para el avatar del jugador.
    - Carga diferida: los paquetes (sam-avatar/anim-ual1.js, anim-ual2.js, anim-cmu.js)
-     solo se piden cuando se usan. Nada se carga al arrancar.
+     solo se piden cuando se usan. Nada se carga al arrancar. Paquetes: 2 de la Universal
+     Animation Library y 4 del CMU Graphics Lab Motion Capture Database.
    - Reproduce un clip sobre el esqueleto real del jugador (window.__samAvatar.obj).
    - Catalogo de revision: se abre con ?movs=1 (temporal, para verlos en el telefono).
    - Acciones para el juego: window.MOVS.tocar(nombre), MOVS.parar(), MOVS.lista().
@@ -13,7 +14,10 @@
   var PAQUETES = [
     { v: 'ANIM_UAL1', f: 'anim-ual1.js' },
     { v: 'ANIM_UAL2', f: 'anim-ual2.js' },
-    { v: 'ANIM_CMU', f: 'anim-cmu.js' }
+    { v: 'ANIM_CMU', f: 'anim-cmu.js' },
+    { v: 'ANIM_CMU2', f: 'anim-cmu2.js' },
+    { v: 'ANIM_CMU3', f: 'anim-cmu3.js' },
+    { v: 'ANIM_CMU4', f: 'anim-cmu4.js' }
   ];
   var M = {
     listo: false, cargando: false, error: null,
