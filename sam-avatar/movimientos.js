@@ -3,7 +3,6 @@
      solo se piden cuando se usan. Nada se carga al arrancar. Paquetes: 2 de la Universal
      Animation Library y 4 del CMU Graphics Lab Motion Capture Database.
    - Reproduce un clip sobre el esqueleto real del jugador (window.__samAvatar.obj).
-   - Catalogo de revision: se abre con ?movs=1 (temporal, para verlos en el telefono).
    - Acciones para el juego: window.MOVS.tocar(nombre), MOVS.parar(), MOVS.lista().
    Creditos CMU (obligatorios al usar esos clips):
      "The data used in this project was obtained from mocap.cs.cmu.edu."
@@ -176,117 +175,9 @@
 
   function lista() { return Object.keys(M.datos).sort(); }
 
-  // ---------- Catalogo de revision (?movs=1) ----------
-  var CAT = { abierto: false, i: 0, lista: [], timer: null };
-  function catalogo() {
-    var estilo = 'position:fixed;z-index:99999;font:700 14px system-ui,sans-serif;color:#fff;';
-    var caja = document.createElement('div');
-    caja.id = 'movsCat';
-    caja.style.cssText = estilo + 'left:0;right:0;bottom:0;height:46%;background:#0b1420f2;display:flex;flex-direction:column;padding:12px;box-sizing:border-box;border-top:2px solid #ffffff22;border-radius:16px 16px 0 0;';
-    var titulo = document.createElement('div');
-    titulo.textContent = 'Movimientos (' + CAT.lista.length + ')';
-    titulo.style.cssText = 'font-size:12px;opacity:.6;margin-bottom:2px;flex:0 0 auto;';
-    var nom = document.createElement('div');
-    nom.style.cssText = 'font-size:19px;font-weight:800;color:#7fe3a1;margin-bottom:2px;min-height:24px;flex:0 0 auto;';
-    var sub = document.createElement('div');
-    sub.style.cssText = 'font-size:11px;opacity:.7;margin-bottom:6px;flex:0 0 auto;';
-    var barra = document.createElement('div');
-    barra.style.cssText = 'height:3px;background:#ffffff22;border-radius:2px;overflow:hidden;margin-bottom:8px;flex:0 0 auto;';
-    var relleno = document.createElement('div');
-    relleno.style.cssText = 'height:100%;width:0%;background:#7fe3a1;';
-    barra.appendChild(relleno);
-    var fila = document.createElement('div');
-    fila.style.cssText = 'display:flex;gap:8px;margin-bottom:8px;flex:0 0 auto;';
-    function boton(t, fn, color) {
-      var b = document.createElement('button');
-      b.textContent = t;
-      b.style.cssText = 'flex:1 1 auto;padding:9px 6px;border-radius:10px;border:2px solid #ffffff33;background:' + (color || '#1e2d3d') + ';color:#fff;font:800 14px system-ui,sans-serif;';
-      b.addEventListener('click', fn);
-      return b;
-    }
-    var prev = boton('◀', function () { ir(CAT.i - 1); });
-    var play = boton('▶', function () { if (CAT.parado) { CAT.parado = false; ir(CAT.i); } else { CAT.parado = true; parar(); } });
-    var next = boton('▶|', function () { ir(CAT.i + 1); });
-    fila.appendChild(prev); fila.appendChild(play); fila.appendChild(next);
-    var listaBox = document.createElement('div');
-    listaBox.style.cssText = 'flex:1 1 auto;min-height:60px;overflow:auto;-webkit-overflow-scrolling:touch;font:600 12px system-ui,sans-serif;';
-    var pie = document.createElement('div');
-    pie.style.cssText = 'font:600 9px system-ui,sans-serif;opacity:.6;margin-top:6px;line-height:1.3;flex:0 0 auto;';
-    pie.textContent = 'Clips CMU: datos de mocap.cs.cmu.edu. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.';
-    var cerrar = boton('Cerrar', function () { cerrarCat(); }, '#7a1f1f');
-    cerrar.style.marginTop = '6px';
-    cerrar.style.flex = '0 0 auto';
-    cerrar.style.padding = '8px';
-    caja.appendChild(titulo); caja.appendChild(nom); caja.appendChild(sub); caja.appendChild(barra);
-    caja.appendChild(fila); caja.appendChild(listaBox); caja.appendChild(pie); caja.appendChild(cerrar);
-    document.body.appendChild(caja);
-    CAT.ui = { nom: nom, sub: sub, relleno: relleno, listaBox: listaBox, play: play };
-
-    CAT.lista.forEach(function (n, i) {
-      var it = document.createElement('div');
-      it.textContent = n;
-      it.style.cssText = 'padding:7px 8px;border-radius:6px;' + (i % 2 ? 'background:#ffffff08;' : '');
-      it.addEventListener('click', function () { ir(i); });
-      listaBox.appendChild(it);
-      it.dataset.n = n;
-    });
-
-    CAT.abierto = true;
-    ir(CAT.i);
-  }
-
-  function ir(i) {
-    if (!CAT.lista.length) return;
-    CAT.i = (i + CAT.lista.length) % CAT.lista.length;
-    var n = CAT.lista[CAT.i];
-    var d = M.datos[n];
-    var seg = Math.max(1.6, Math.min(4, d ? d.dur : 2));
-    var bonito = n.replace(/_/g, ' ');
-    CAT.ui.nom.textContent = bonito;
-    CAT.ui.sub.textContent = 'clip ' + (CAT.i + 1) + ' de ' + CAT.lista.length + ' · ' + (d ? d.dur.toFixed(2) + ' s' : '');
-    if (CAT.ui.play) CAT.ui.play.textContent = '❚❚';
-    tocar(n, { bucle: false });
-    clearTimeout(CAT.timer);
-    var t0 = performance.now();
-    (function paso() {
-      if (!CAT.abierto || CAT.parado) return;
-      var p = (performance.now() - t0) / (seg * 1000);
-      CAT.ui.relleno.style.width = Math.min(100, p * 100) + '%';
-      if (p >= 1) { ir(CAT.i + 1); return; }
-      CAT.timer = setTimeout(paso, 60);
-    })();
-  }
-
-  function cerrarCat() {
-    CAT.abierto = false; CAT.parado = true;
-    clearTimeout(CAT.timer);
-    var g = document.querySelector('#movsCat');
-    var a = window.__samAvatar;
-    if (a && CAT.modoPrev !== undefined) a.modo = CAT.modoPrev;
-    var gr = document.getElementById('movsGrande');
-    parar();
-    var c = document.getElementById('movsCat');
-    if (c) c.remove();
-  }
-
-  function abrirCatalogo() {
-    if (CAT.abierto) return;
-    cargar(function () {
-      conAvatar(function () {
-        CAT.lista = lista();
-        CAT.i = 0; CAT.parado = false;
-        var a = window.__samAvatar;
-        if (a) { CAT.modoPrev = a.modo; a.modo = 1; }
-        catalogo();
-      });
-    });
-  }
-
   M.tocar = tocar;
   M.parar = parar;
   M.lista = lista;
-  M.abrirCatalogo = abrirCatalogo;
-  M.cerrar = cerrarCat;
   M.creditos = 'Datos de mocap.cs.cmu.edu. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.';
 
 
@@ -380,14 +271,6 @@
     ba.style.cssText = 'position:fixed;right:8px;top:170px;z-index:60;width:44px;height:44px;border-radius:50%;border:3px solid #373737;background:#1e5d8a;color:#fff;font:800 18px system-ui,sans-serif;touch-action:manipulation;';
     ba.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); panelAcciones(); });
     document.body.appendChild(ba);
-    var q = new URLSearchParams(location.search);
-    if (q.get('movs') !== '1') return;
-    var b = document.createElement('button');
-    b.id = 'bMovs';
-    b.textContent = 'Movimientos';
-    b.style.cssText = 'position:fixed;left:10px;bottom:calc(max(10px, env(safe-area-inset-bottom)) + 96px);z-index:60;padding:10px 12px;border-radius:12px;border:3px solid #373737;background:#1e5d8a;color:#fff;font:800 12px system-ui,sans-serif;touch-action:manipulation;';
-    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); abrirCatalogo(); });
-    document.body.appendChild(b);
   }
   if (document.readyState !== 'loading') iniciar(); else document.addEventListener('DOMContentLoaded', iniciar);
 })();
