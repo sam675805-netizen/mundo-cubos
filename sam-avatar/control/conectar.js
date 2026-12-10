@@ -23,10 +23,24 @@
       e.__padOculto = true;
     }
   }
-  setInterval(limpiarHud, 900);
+  var IDS_MUERTOS = ['bMenuBib','bChat','bVoice','bMenu','bBuild','bAcc','bDron','bTex','bPos','bVistaSam','recBtn','mcSalir','mcCtrl','ambQ','bMic','bInv','mcdr-btn'];
+  function reglaFija() {
+    if (document.getElementById('padCss')) return;
+    var st = document.createElement('style');
+    st.id = 'padCss';
+    st.textContent = 'body.pad-limpio #' + IDS_MUERTOS.join(',body.pad-limpio #') + '{display:none !important}';
+    document.head.appendChild(st);
+  }
+  function vigilar() {
+    if (window.__padObs) return;
+    window.__padObs = new MutationObserver(function () { limpiarHud(); });
+    window.__padObs.observe(document.body, { childList: true, subtree: true });
+  }
+  setInterval(limpiarHud, 300);
 
   function aplicar(v) {
     document.body.classList.toggle('pad-limpio', v === 'fuera');
+    reglaFija(); vigilar();
     if (v === 'fuera') limpiarHud();
     guardar(v);
     if (boton) boton.textContent = v === 'fuera' ? '\u25a3' : '\u2630';
@@ -82,7 +96,7 @@
     if (!g) {
       g = document.createElement('div');
       g.id = 'padDer';
-      g.style.cssText = 'position:fixed;right:0.4vw;top:0;height:100vh;width:calc(19vh + 1vw);display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:10vh;pointer-events:none;z-index:7';
+      g.style.cssText = 'position:fixed;right:0.6vw;bottom:1vh;display:grid;grid-template-columns:repeat(7,9vh);grid-auto-rows:9vh;gap:1vh 0.6vh;pointer-events:none;z-index:7';
       document.body.appendChild(g);
     }
     g.innerHTML = '';
