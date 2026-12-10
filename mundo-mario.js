@@ -36,8 +36,45 @@ M.cielo.mario=0x86c9ff;
 M.noche.mario=0x0b1533;
 M.clima.mario='clear';
 M.semillas.mario=1985;
+M.nombres.mario2='Mario Kart · Pista del desierto';
+M.cielo.mario2=0xf0a25e;
+M.noche.mario2=0x2a1440;
+M.clima.mario2='clear';
+M.semillas.mario2=4477;
 // sin animales sueltos: la lista de suelo vacía impide que aparezca ninguno
 M.mobs.mario={suelo:[],pasivos:[],hostiles:[],aldeano:{k:'villager',n:'Aldeano',t:0xffffff}};
+M.mobs.mario2={suelo:[],pasivos:[],hostiles:[],aldeano:{k:'villager',n:'Aldeano',t:0xffffff}};
+function pistaCfg(id){
+ if(id==='mario2')return {ctrl:CTRL2,road:B.ARENA,k1:B.TERRACOTA,k2:B.ORO,tronco:B.MADERAOSC,dens:0.995};
+ return {ctrl:CTRL,road:B.HORMIGON,k1:B.NIEVE,k2:B.LADRILLO,tronco:B.TRONCO,dens:0.982};
+}
+function esMario(w){return w==='mario'||w==='mario2'}
+// portada del menu para la segunda pista (el motor usa window.PORTADAS)
+(function(){
+ try{
+  if(typeof document==='undefined')return;
+  win.PORTADAS=win.PORTADAS||{};
+  if(win.PORTADAS.mario2)return;
+  var cv=document.createElement('canvas');cv.width=320;cv.height=150;
+  var g=cv.getContext('2d');
+  var gr=g.createLinearGradient(0,0,0,150);gr.addColorStop(0,'#f2a25e');gr.addColorStop(1,'#8a3f6a');
+  g.fillStyle=gr;g.fillRect(0,0,320,150);
+  g.fillStyle='#ffe9a8';g.beginPath();g.arc(252,42,22,0,6.3);g.fill();
+  g.fillStyle='#e8cf9a';g.fillRect(0,84,320,66);
+  g.fillStyle='#c9b077';g.beginPath();g.moveTo(52,150);g.lineTo(122,150);g.lineTo(196,84);g.lineTo(150,84);g.closePath();g.fill();
+  g.fillStyle='#b9a06a';g.beginPath();g.moveTo(122,150);g.lineTo(190,150);g.lineTo(220,84);g.lineTo(196,84);g.closePath();g.fill();
+  for(var i=0;i<7;i++){g.fillStyle=i%2?'#e03a2a':'#f5f0e0';g.fillRect(150+i*8,146-i*8,7,4)}
+  g.fillStyle='#2a2a2a';g.fillRect(96,124,20,16);g.fillRect(146,124,20,16);
+  g.fillStyle='#d42a2a';g.fillRect(100,102,58,28);
+  g.fillStyle='#111111';g.fillRect(108,92,34,12);
+  g.fillStyle='#f1c27d';g.fillRect(116,84,16,12);
+  g.fillStyle='#e03a2a';g.beginPath();g.arc(186,102,11,3.1416,6.2832);g.fill();
+  g.fillStyle='#ffffff';g.beginPath();g.arc(182,99,3,0,6.3);g.fill();g.beginPath();g.arc(190,100,2.4,0,6.3);g.fill();
+  g.fillStyle='#f4e6c8';g.fillRect(181,102,10,11);
+  for(var y=0;y<3;y++)for(var x=0;x<4;x++){g.fillStyle=((x+y)%2)?'#ffffff':'#111111';g.fillRect(28+x*11,24+y*11,11,11)}
+  win.PORTADAS.mario2=cv.toDataURL('image/jpeg',0.72);
+ }catch(e){}
+})();
 
 /* ---------------------------- ruido determinista -------------------------- */
 function sh(x,z,s){var h=(x*374761393+z*668265263+s*1442695041)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967295}
@@ -53,6 +90,10 @@ function clamp(v,a,b){return v<a?a:(v>b?b:v)}
 var CTRL=[[62,220],[62,160],[62,120],[68,98],[86,78],[112,64],[148,58],[184,60],
  [206,72],[224,90],[244,86],[260,102],[268,134],[266,170],[256,202],[238,226],
  [212,242],[180,250],[148,248],[118,240],[94,242],[76,244],[64,236]];
+// segundo trazado: oval con horquilla arriba y ese del desierto
+var CTRL2=[[54,74],[96,58],[140,54],[178,66],[206,90],[224,120],[236,152],[228,186],
+ [206,210],[176,222],[146,214],[124,196],[104,200],[86,216],[64,214],[50,192],
+ [44,160],[44,118]];
 
 function chaikin(P,it){
  var Q=P,i,k;
@@ -111,8 +152,10 @@ function campoPista(P){
 var PISTA=null;   // {m,N,largo,dist,near} de la última generación
 
 /* --------------------------- generación del mundo ------------------------- */
-M.gen.mario=function(ctx){
- var sd=M.semilla?M.semilla('mario'):M.semillas.mario;
+function generarPista(ctx,id){
+ var cfg=pistaCfg(id);
+ CTRL=cfg.ctrl;ROAD=cfg.road;K1=cfg.k1;K2=cfg.k2;
+ var sd=M.semilla?M.semilla(id):M.semillas[id];
  var P=muestrear(),CP=campoPista(P);
  P.dist=CP.dist;P.near=CP.near;
  var world=ctx.world,heightMap=ctx.heightMap,idx=ctx.idx;
@@ -247,9 +290,9 @@ M.gen.mario=function(ctx){
   var hh=heightMap[z*SX+x];
   if(get(x,hh,z)!==B.PASTO)continue;
   var q2=sh(x*5+3,z*11+7,sd+31);
-  if(q2<0.982)continue;
+  if(q2<cfg.dens)continue;
   var alto2=4+Math.floor(sh(x,z,sd+41)*3),y2;
-  for(y2=1;y2<=alto2;y2++)set(x,hh+y2,z,B.TRONCO);
+  for(y2=1;y2<=alto2;y2++)set(x,hh+y2,z,cfg.tronco);
   var ty2=hh+alto2;
   for(var dx2=-2;dx2<=2;dx2++)for(var dz2=-2;dz2<=2;dz2++){
    if(Math.abs(dx2)===2&&Math.abs(dz2)===2)continue;
@@ -272,19 +315,21 @@ M.gen.mario=function(ctx){
   }
  }
 
- M.spawn.mario=[Math.round(P.m[P.N-6].x),Math.round(P.m[P.N-6].z)];
- M.lugares.mario={meta:[Math.round(P.m[0].x),Math.round(P.m[0].z)],tribunas:stands};
+ M.spawn[id]=[Math.round(P.m[P.N-6].x),Math.round(P.m[P.N-6].z)];
+ M.lugares[id]={meta:[Math.round(P.m[0].x),Math.round(P.m[0].z)],tribunas:stands};
  if(ctx.wonders){
   ctx.wonders.push(['Línea de meta',Math.round(P.m[0].x),Math.round(P.m[0].z)]);
   for(var wi=0;wi<stands.length;wi++)ctx.wonders.push(['Tribuna '+(wi+1),stands[wi][0],stands[wi][1]]);
  }
  PISTA=P;
- M.yaGenerado.mario=true;
+ M.yaGenerado[id]=true;
  return true;
-};
+}
+M.gen.mario=function(ctx){return generarPista(ctx,'mario')};
+M.gen.mario2=function(ctx){return generarPista(ctx,'mario2')};
 
 /* =========================== MOTOR DE CARRERA ============================= */
-var karts=[],estado='libre',st={fase:'libre',tCuenta:0,t0:0,tFin:0};
+var karts=[],estado='libre',st={fase:'libre',tCuenta:0,t0:0,tFin:0,reloj:0};
 var inp={izq:0,der:0,acel:0,freno:0};
 var autoJugador=false;
 var W=null;            // window.__w del motor
@@ -382,7 +427,11 @@ function pasoBot(k,dt,m){
  else if(k.v>vt){i2.acel=false}
  if(Math.abs(dif)>0.62)i2.acel=false;
  if(k.item==='seta'&&Math.abs(curv)<0.12&&k.v>10){k.turbo=1.3;k.item=null}
- if(k.item==='caparazon'){var obj=kartDelante(k,16);if(obj){lanzarShell(k);k.item=null}}
+ if(k.item==='caparazon'){
+  var obj=kartDelante(k,16);
+  if(obj){lanzarShell(k,1);k.item=null}
+  else{var objAtras=kartDetras(k,12);if(objAtras){lanzarShell(k,-1);k.item=null}}
+ }
  pasoKart(k,dt,i2,m);
 }
 
@@ -398,11 +447,24 @@ function kartDelante(k,maxd){
  }
  return mejor;
 }
-function lanzarShell(p){
+function kartDetras(k,maxd){
+ var mejor=null,md=maxd;
+ for(var i=0;i<karts.length;i++){
+  var o=karts[i];if(o===k)continue;
+  var ddx=o.x-k.x,ddz=o.z-k.z;
+  var atras=(-Math.sin(k.yaw))*ddx+(-Math.cos(k.yaw))*ddz;
+  if(atras>=-1)continue;
+  var d=Math.hypot(ddx,ddz);
+  if(d<md){md=d;mejor=o}
+ }
+ return mejor;
+}
+function lanzarShell(p,dir){
+ var d0=dir||1;
  var sh=null;
  try{if(escena&&win.THREE){sh=crearCaparazon();sh.visible=true}}catch(e){sh=null}
  var s0=PISTA.m[p.si];
- shells.push({si:p.si,t:0,g:sh,dueño:p,x:s0.x+s0.nx*p.off,z:s0.z+s0.nz*p.off});
+ shells.push({si:p.si,dir:d0,t:0,g:sh,dueño:p,x:s0.x+s0.nx*p.off,z:s0.z+s0.nz*p.off});
  if(p.bot)st.shellsBot=(st.shellsBot||0)+1;
 }
 
@@ -489,7 +551,7 @@ function pasoShells(dt){
  var N=PISTA.N,ds=PISTA.largo/N,vs=26;
  for(var i=shells.length-1;i>=0;i--){
   var s=shells[i];s.t+=dt;
-  s.si=(s.si+vs*dt/ds)%N;
+  s.si=((s.si+(s.dir||1)*vs*dt/ds)%N+N)%N;
   var p=PISTA.m[Math.floor(s.si)%N];
   s.x=p.x;s.z=p.z;
   if(s.g){s.g.position.set(p.x,TY+1.25,p.z);s.g.rotation.y+=dt*7}
@@ -537,6 +599,20 @@ function crearKart(color,casco){
  var visera=caja(0.44,0.08,0.2,casco);visera.position.set(0,1.8,0.24);g.add(visera);
  var volante=caja(0.06,0.32,0.32,0x111111);volante.position.set(0,1.05,-0.35);g.add(volante);
  g.userData.ruedas=ruedas;
+ var itG=new THREE.Group();itG.position.set(0,1.42,1.0);
+ var seta=new THREE.Group();
+ var sombrero=new THREE.Mesh(new THREE.SphereGeometry(0.3,10,6,0,6.283,0,1.5708),matCol(0xe03a2a));sombrero.position.y=0.24;seta.add(sombrero);
+ var tallo=caja(0.22,0.26,0.22,0xf4e6c8);tallo.position.y=0.13;seta.add(tallo);
+ for(var mm=0;mm<3;mm++){
+  var man=new THREE.Mesh(new THREE.SphereGeometry(0.08,6,4),matCol(0xffffff));
+  man.position.set(Math.cos(mm*2.1)*0.17,0.34,Math.sin(mm*2.1)*0.17);seta.add(man);
+ }
+ var cap=new THREE.Group();
+ var capa=new THREE.Mesh(new THREE.SphereGeometry(0.3,10,6,0,6.283,0,1.5708),matCol(0x2fae4a));capa.position.y=0.18;cap.add(capa);
+ var borde=new THREE.Mesh(new THREE.CylinderGeometry(0.31,0.31,0.1,10),matCol(0xf0e0b0));borde.position.y=0.16;cap.add(borde);
+ seta.visible=false;cap.visible=false;
+ itG.add(seta);itG.add(cap);g.add(itG);
+ g.userData.itemSeta=seta;g.userData.itemCap=cap;
  return g;
 }
 function texturaTexto(txt,bg,fg,ancho,alto,fs){
@@ -692,7 +768,7 @@ function actualizarHud(ahora){
  var v=Math.min(VUELTAS,vueltaDe(p)+1);
  var el=hud.querySelector('#mkVuelta');
  if(el)el.textContent=(st.fase==='fin'?'META · ':'VUELTA ')+Math.min(VUELTAS,v)+'/'+VUELTAS;
- var t=st.fase==='corre'?(ahora-st.t0):(st.fase==='fin'?(st.tFin-st.t0):0);
+ var t=st.fase==='corre'?((st.reloj||0)-st.t0):(st.fase==='fin'?((st.tFin||0)-st.t0):0);
  el=hud.querySelector('#mkTiempo');if(el)el.textContent=fmt(t);
  var pos=p.place||1;
  el=hud.querySelector('#mkPos');if(el)el.textContent=pos+'º/'+karts.length;
@@ -712,10 +788,13 @@ function apiMundo(){
  };
 }
 function colocarKarts(){
- var N=PISTA.N;
- var grid=[[-1.8],[1.8],[0],[-1.8]];
- for(var i=0;i<karts.length;i++){
-  var row=(i===0?3:i-1),si=((N-9-row*4)%N+N)%N,p=PISTA.m[si],off=grid[i][0];
+ var N=PISTA.N,n=karts.length;
+ var filas=Math.ceil((n-1)/2)+1;
+ for(var i=0;i<n;i++){
+  var row,off;
+  if(i===0){row=filas;off=0}
+  else{var qq=i-1;row=1+Math.floor(qq/2);off=(qq%2?1.8:-1.8)}
+  var si=((N-9-row*4)%N+N)%N,p=PISTA.m[si];
   karts[i].x=p.x+p.nx*off;karts[i].z=p.z+p.nz*off;
   karts[i].yaw=p.ang;karts[i].v=0;karts[i].turbo=0;karts[i].total=0;
   karts[i].si=si;karts[i].startSi=si;karts[i].vuelta=0;karts[i].lapT=0;karts[i].mejor=0;
@@ -752,7 +831,7 @@ function montar(){
  crearHud();crearControles();cargarMejor();
  try{if(metaEl&&metaEl.parentNode)metaEl.parentNode.removeChild(metaEl);metaEl=null}catch(e){}
  colocarKarts();
- estado='kart';st.fase='cuenta';st.tCuenta=performance.now()+3200;st.t0=0;
+ estado='kart';st.fase='cuenta';st.tCuenta=performance.now()+3200;st.t0=0;st.reloj=0;
  inp.acel=inp.freno=inp.izq=inp.der=0;inp.giro=0;
  try{W.me.fly=false;W.me.vy=0;if(W.camView===0)W.setCamView(1);var tp=document.getElementById('tip');if(tp)tp.style.opacity=0}catch(e){}
  hud.style.display='block';ctl.style.display='block';
@@ -815,7 +894,7 @@ function reiniciar(){
   shells=[];
   for(var b=0;b<boxes.length;b++){boxes[b].activo=true;boxes[b].g.visible=true;boxes[b].t=0;boxes[b].mask=0}
   colocarKarts();
-  st.fase='cuenta';st.tCuenta=performance.now()+3200;st.t0=0;st.tFin=0;
+  st.fase='cuenta';st.tCuenta=performance.now()+3200;st.t0=0;st.tFin=0;st.reloj=0;
   inp.acel=inp.freno=inp.izq=inp.der=0;inp.giro=0;
   if(hud)hud.style.display='block';
   if(ctl)ctl.style.display='block';
@@ -858,7 +937,9 @@ function crearEscenaMario(){
   {n:'Tú',color:0xd42a2a,casco:0xd42a2a,off:0,skill:1,bot:false},
   {n:'Luigi',color:0x2fa84f,casco:0x2fa84f,off:-1.5,skill:0.90,bot:true},
   {n:'Peach',color:0xe86ab0,casco:0xe86ab0,off:1.5,skill:0.95,bot:true},
-  {n:'Bowser',color:0xf0a020,casco:0x3a2a1a,off:0,skill:1.0,bot:true}];
+  {n:'Bowser',color:0xf0a020,casco:0x3a2a1a,off:0,skill:1.0,bot:true},
+  {n:'Yoshi',color:0x63c132,casco:0x2f7a1c,off:0,skill:0.92,bot:true},
+  {n:'Wario',color:0x8b3fbf,casco:0xf2d21a,off:0,skill:0.97,bot:true}];
  karts=[];
  estrellas=[];
  try{escena.traverse(function(o){if(o.isPoints)estrellas.push(o)})}catch(e){}
@@ -974,6 +1055,15 @@ function animarKarts(dt){
    if(k.flamas.visible!==enc)k.flamas.visible=enc;
    if(enc){var s2=0.85+0.5*Math.abs(Math.sin(performance.now()/45));k.flamas.scale.set(1,s2,1)}
   }
+  var iseta=g.userData.itemSeta,icap=g.userData.itemCap;
+  if(iseta){
+   var ts=k.item==='seta',tc=k.item==='caparazon';
+   if(iseta.visible!==ts)iseta.visible=ts;
+   if(icap.visible!==tc)icap.visible=tc;
+   if(ts||tc){var bob=Math.sin(performance.now()/220)*0.07;
+    iseta.position.y=bob;icap.position.y=bob;
+    iseta.rotation.y+=dt*1.5;icap.rotation.y+=dt*1.5}
+  }
   if(k.spin>0){k.spin-=dt;g.rotation.y=k.yaw+Math.sin(performance.now()/60)*0.5}
  }
 }
@@ -1031,14 +1121,15 @@ function instalarTeclado(){
  win.addEventListener('keyup',function(e){teclas[e.code]=0});
 }
 function paso(dt){
- if(!W||W.WORLD!=='mario')return;
+ if(!W||!esMario(W.WORLD))return;
+ st.reloj=(st.reloj||0)+dt*1000;
  if(estado!=='kart'){pasoLibre();animarCajas(dt);return}
  var ahora=performance.now(),m=apiMundo(),p=karts[0];
  if(st.fase==='cuenta'){
   var falta=st.tCuenta-ahora;
   if(falta<=0){
-   st.fase='corre';st.t0=ahora;p.lapT=ahora;
-   for(var q=1;q<karts.length;q++)karts[q].lapT=ahora;
+   st.fase='corre';st.t0=st.reloj;p.lapT=st.reloj;
+   for(var q=1;q<karts.length;q++)karts[q].lapT=st.reloj;
    grande('¡YA!',800);
   }else{
    var n=Math.ceil(falta/1000);
@@ -1062,12 +1153,12 @@ function paso(dt){
   for(i=0;i<karts.length;i++){
    var kk=karts[i],vv=vueltaDe(kk);
    if(vv>kk.vuelta){
-    var tl=ahora-kk.lapT;kk.lapT=ahora;kk.vuelta=vv;
+    var tl=st.reloj-kk.lapT;kk.lapT=st.reloj;kk.vuelta=vv;
     if(vv<=VUELTAS){kk.lapTimes.push(tl);if(!kk.bestLap||tl<kk.bestLap)kk.bestLap=tl}
-    if(vv>=VUELTAS&&!kk.fin){kk.fin=ahora-st.t0;if(metaEl&&i>0){posiciones();mostrarMeta()}}
+    if(vv>=VUELTAS&&!kk.fin){kk.fin=st.reloj-st.t0;if(metaEl&&i>0){posiciones();mostrarMeta()}}
     if(i===0&&st.fase==='corre'){
      if(kk.bestLap&&tl<=kk.bestLap)guardarMejor(tl);
-     if(vv>=VUELTAS){st.fase='fin';st.tFin=ahora;grande('¡META! '+fmt(ahora-st.t0),2600);posiciones();mostrarMeta()}
+     if(vv>=VUELTAS){st.fase='fin';st.tFin=st.reloj;grande('¡META! '+fmt(ahora-st.t0),2600);posiciones();mostrarMeta()}
      else grande('VUELTA '+(vv+1)+'/'+VUELTAS+'   '+fmt(tl),1400);
     }
    }
@@ -1079,8 +1170,9 @@ function paso(dt){
  W.me.vx=0;W.me.vz=0;
  try{
   if(W.uLight)W.uLight.value=1;
-  if(escena&&escena.background&&escena.background.isColor)escena.background.set(0x86c9ff);
-  if(escena&&escena.fog)escena.fog.color.set(0xa8d8ff);
+  var cieloDia=(M.cielo&&M.cielo[W.WORLD])||0x86c9ff;
+  if(escena&&escena.background&&escena.background.isColor)escena.background.set(cieloDia);
+  if(escena&&escena.fog)escena.fog.color.set(cieloDia);
   for(var es=0;es<estrellas.length;es++)if(estrellas[es].visible)estrellas[es].visible=false;
   for(var nb=0;nb<nubes.length;nb++){var mm2=nubes[nb].material.color;if(mm2.getHex()!==0xffffff)mm2.setHex(0xffffff)}
  }catch(e){}
@@ -1107,11 +1199,11 @@ function hashArr(a){
  for(var i=0;i<a.length;i+=1){h^=a[i];h=Math.imul(h,16777619)}
  return (h>>>0).toString(16);
 }
-function mundoTemporal(){
+function mundoTemporal(id){
  var world=new Uint8Array(SX*SY*SZ),heightMap=new Int16Array(SX*SZ);
  var idx=function(x,y,z){return (y*SZ+z)*SX+x};
  var ctx={world:world,heightMap:heightMap,idx:idx,SX:SX,SY:SY,SZ:SZ,SEA:10,Sb:function(){},wonders:[],structChests:[]};
- M.gen.mario(ctx);
+ M.gen[id||'mario'](ctx);
  return {world:world,heightMap:heightMap,idx:idx,
   solido:function(x,y,z){if(x<0||y<0||z<0||x>=SX||y>=SY||z>=SZ)return true;
    var t=world[idx(x,y,z)];return t!==0&&t!==10&&t!==27&&t!==28&&t!==31},
@@ -1164,9 +1256,9 @@ function medirTodo(){
   completo:vueltas>=VUELTAS,choques:kp.choques||0};
  // los 3 rivales corren 3 vueltas
  var bots=[],b0=Date.now();
- for(i=1;i<=3;i++){
+ for(i=1;i<=5;i++){
   var b=kartEnGrid(i%2?1.5:-1.5,i-1);
-  b.skill=[0.94,0.98,1.0][i-1];b.off=[-1.5,1.5,0][i-1];
+  b.skill=[0.90,0.95,1.0,0.92,0.97][i-1];b.off=[-1.5,1.5,0,0,0][i-1];
   var lf=0,lapT=0,laps=[],fuera=0,dmax=0,vT=0;
   for(t=0;t<300;t+=1/60){
    pasoBot(b,1/60,A);
@@ -1183,20 +1275,20 @@ function medirTodo(){
    fueraFrames:fuera,distMaxCentro:+dmax.toFixed(2),choques:b.choques||0});
  }
  bots.sort(function(a,b2){return a.tiempo-b2.tiempo});
- r.bots={cuenta:3,terminan:bots.filter(function(x){return x.vuelta>=VUELTAS}).length,
+ r.bots={cuenta:bots.length,terminan:bots.filter(function(x){return x.vuelta>=VUELTAS}).length,
   tiempos:bots.map(function(x){return x.tiempo}),
-  distintos:(bots[0].tiempo!==bots[1].tiempo&&bots[1].tiempo!==bots[2].tiempo),
+  distintos:bots.every(function(x,j){return j===0||x.tiempo!==bots[j-1].tiempo}),
   detalle:bots,ms:Date.now()-b0};
  // los 4 juntos: la posicion cambia de verdad
  var eq=[],cambios=0,lastPos=null,log=[];
- for(i=0;i<4;i++){
-  var q=kartEnGrid(i===0?0:(i%2?1.5:-1.5),(i===0?3:i-1));
-  q.skill=[1.0,0.94,0.98,1.0][i];q.off=[0,-1.5,1.5,0][i];
-  q.nombre=['Tú','Luigi','Peach','Bowser'][i];q.bot=(i>0);
+ for(i=0;i<6;i++){
+  var q=kartEnGrid(i===0?0:(i%2?1.5:-1.5),(i===0?4:i-1));
+  q.skill=[1.0,0.90,0.95,1.0,0.92,0.97][i];q.off=[0,-1.5,1.5,0,0,0][i];
+  q.nombre=['Tú','Luigi','Peach','Bowser','Yoshi','Wario'][i];q.bot=(i>0);
   eq.push(q);
  }
  for(t=0;t<300;t+=1/60){
-  for(i=0;i<4;i++){pasoBot(eq[i],1/60,A);avanzar(eq[i],buscarCerca(eq[i].si,eq[i].x,eq[i].z,100))}
+  for(i=0;i<6;i++){pasoBot(eq[i],1/60,A);avanzar(eq[i],buscarCerca(eq[i].si,eq[i].x,eq[i].z,100))}
   if(Math.round(t*240)%60===0){
    var ord=ordenarCarrera(eq);
    for(i=0;i<ord.length;i++)ord[i].place=i+1;
@@ -1204,8 +1296,8 @@ function medirTodo(){
    if(lastPos!==null&&pos!==lastPos){cambios++;if(log.length<14)log.push(+t.toFixed(1)+'->'+pos)}
    lastPos=pos;
   }
-  var fin=0;for(i=0;i<4;i++)if(vueltaDe(eq[i])>=VUELTAS)fin++;
-  if(fin===4)break;
+  var fin=0;for(i=0;i<6;i++)if(vueltaDe(eq[i])>=VUELTAS)fin++;
+  if(fin===6)break;
  }
  r.carrera={cambiosDePosicion:cambios,log:log,posFinal:lastPos,
   tiempos:eq.map(function(k){return {n:k.nombre,t:+(vueltaDe(k)>=VUELTAS?1:0)}}),
@@ -1220,7 +1312,20 @@ function medirTodo(){
  karts=kartsAntes;
  var lanzados=(st.shellsBot||0)-shAntes;
  for(var zz=shells.length-1;zz>=0;zz--){try{escena.remove(shells[zz].g)}catch(e){}shells.splice(zz,1)}
- r.objetos={caparazonesRival:lanzados,itemTrasLanzar:kb.item,shellsActivos:shells.length};
+ // y si lleva a alguien pegado detras, dispara hacia atras
+ var kartsAntes2=karts;
+ var kb2=kartEnGrid(0,0),pers=kartEnGrid(0,2);
+ kb2.bot=true;kb2.item='caparazon';kb2.skill=1;pers.bot=true;
+ pers.nombre='Perseguidor';kb2.nombre='Rival';
+ var shA2=st.shellsBot||0;
+ karts=[pers,kb2];
+ for(t=0;t<0.6;t+=1/60)pasoBot(kb2,1/60,A);
+ karts=kartsAntes2;
+ var atras=(st.shellsBot||0)-shA2;
+ var dirAtras=shells.length?shells[shells.length-1].dir:0;
+ for(var zz2=shells.length-1;zz2>=0;zz2--){try{escena.remove(shells[zz2].g)}catch(e){}shells.splice(zz2,1)}
+ r.objetos={caparazonesRival:lanzados,caparazonesAtras:atras,direccionAtras:dirAtras,
+  itemTrasLanzar:kb.item,shellsActivos:shells.length};
  // champiñón: acelera de verdad
  var base=kartEnGrid(0,3),conTurbo=kartEnGrid(0,3);
  conTurbo.turbo=1.7;
@@ -1261,6 +1366,27 @@ function medirTodo(){
  r.controles={velGiro:+vGiro.toFixed(2),gradosPorSegTope:+gTope.toFixed(1),gradosPorSegMedio:+gMedio.toFixed(1),
   proporcion:+(gMedio/(gTope||1)).toFixed(2),arranque0aMax:+ta.toFixed(2),
   frenada:{desde:+vf0.toFixed(2),tiempo:+tf.toFixed(2)}};
+ // segunda pista: existe y es distinta
+ var pista1=PISTA;
+ var W2=mundoTemporal('mario2');
+ var p2=PISTA;
+ var b2=kartEnGrid(0,0),f2=0,d2=0,laps2=[],lf2=0,lapT2=0,tt2=0;
+ for(t=0;t<300;t+=1/60){
+  pasoBot(b2,1/60,W2);
+  avanzar(b2,buscarCerca(b2.si,b2.x,b2.z,100));
+  var pm3=PISTA.m[b2.si],dd3=Math.hypot(pm3.x-b2.x,pm3.z-b2.z);
+  if(dd3>RH+KERB)f2++;
+  if(dd3>d2)d2=dd3;
+  var vv3=vueltaDe(b2);
+  if(vv3>lf2){laps2.push(+(t-lapT2).toFixed(2));lapT2=t;lf2=vv3}
+  tt2=t;
+  if(vv3>=VUELTAS)break;
+ }
+ r.pista2={muestras:p2.N,largo:+p2.largo.toFixed(1),
+  distinta:(p2.N!==835||Math.abs(p2.largo-667.8)>1),
+  vueltaCompleta:vueltaDe(b2)>=VUELTAS,tiempo:+tt2.toFixed(2),vueltas:laps2,
+  fueraFrames:f2,distMaxCentro:+d2.toFixed(2),choques:b2.choques||0};
+ PISTA=pista1;
  r.totalMs=Date.now()-t0;
  return r;
 }
@@ -1309,7 +1435,7 @@ function vigilarMenu(){
 function arrancar(){
  if(!win.__w||!win.THREE)return false;
  W=win.__w;
- if(W.WORLD!=='mario')return true;
+ if(!esMario(W.WORLD))return true;
  try{vigilarMenu()}catch(e){}
  if(!PISTA)return true;
  try{
