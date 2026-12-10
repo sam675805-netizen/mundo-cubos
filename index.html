@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 
-<script src="portadas.js?v=3"></script>
+<script src="lista-mundos.js?v=1"></script><script src="portadas.js?v=3"></script><script>try{if(new URLSearchParams(location.search).get('w')){sessionStorage.mc_auto='1';setTimeout(function(){try{sessionStorage.removeItem('mc_auto')}catch(e){}},8000)}}catch(e){}</script>
 <script>window.addEventListener("error",function(e){try{var d=document.getElementById("__err");if(!d){d=document.createElement("div");d.id="__err";d.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#7a1f1f;color:#fff;font:700 12px system-ui;padding:8px;white-space:pre-wrap;max-height:40%;overflow:auto";document.body.appendChild(d)}d.textContent="Error: "+(e.message||"")+" @ "+((e.filename||"").split("/").pop())+":"+(e.lineno||"")+" · v"+(window.__VER||"?");}catch(_){}});</script>
 <meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230e5a2a'/%3E%3Crect x='6' y='6' width='20' height='20' fill='%238a6141' stroke='%23373737' stroke-width='3'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -100,7 +100,7 @@ window.__cargaMundos={pedido:q,archivo:f,mapa:S};
 <script>
 (function(){
  var W0={principal:'Mundo principal',plano:'Mundo plano (construir)',islas:'Mundo de islas (aventura)',desierto:'Desierto',nieve:'Mundo nevado',flotantes:'Islas flotantes',pueblo:'Pueblo de Cubos'};
- var O0=['principal','plano','islas','desierto','nieve','flotantes','pueblo'];
+ var O0=['principal','plano','islas','desierto','nieve','flotantes','pueblo','highland','canyon'];
  var C0={principal:'#3d7a35',plano:'#4a7a3f',islas:'#2f6fa8',desierto:'#b99a5b',nieve:'#9fc6d8',flotantes:'#5aa9c8',pueblo:'#8a5a2b'};
  var ws=document.getElementById('wsel'); if(!ws) return;
  ws.innerHTML='';
@@ -139,7 +139,7 @@ window.__cargaMundos={pedido:q,archivo:f,mapa:S};
 })();
 </script>
 
-<script src="three.min.js?v=1"></script><script src="sam-avatar/sam-avatar.js"></script><script src="sam-avatar/movimientos.js?v=4"></script><script src="creditos.js?v=2"></script><script src="gltfloader.js?v=1"></script><script src="mundo-highland.js?v=2"></script><script src="mundo-canyon.js?v=1"></script><script src="biblioteca/biblioteca.js"></script><script src="biblioteca/menu-biblioteca.js"></script>
+<script src="three.min.js?v=1"></script><script src="sam-avatar/sam-avatar.js"></script><script src="sam-avatar/movimientos.js?v=4"></script><script src="creditos.js?v=2"></script><script src="gltfloader.js?v=1"></script><script src="gltf-adaptador.js?v=1"></script><script src="mundo-highland.js?v=2"></script><script src="mundo-canyon.js?v=1"></script><script src="biblioteca/biblioteca.js"></script><script src="biblioteca/menu-biblioteca.js"></script>
 <script src="dron/dron.js"></script>
 <script src="biblioteca/conducir.js"></script>
 <script src="biblioteca/entrar.js"></script>
@@ -2928,7 +2928,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=437;window.__VER=416;
+const VER=440;window.__VER=416;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;top:44px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';try{const _stb=document.createElement('style');_stb.id='barraFix';_stb.textContent='@media (max-width:520px){html:not(.mkMundo) #bar{top:auto!important;bottom:max(6px,env(safe-area-inset-bottom))!important}}';document.head.appendChild(_stb)}catch(e){}try{console.log('Mundo Cubos v'+VER)}catch(e){}d.style.setProperty('display','block','important');try{(function(){var g=function(){var e=document.getElementById('verTag');if(!e)return;if(getComputedStyle(e).display==='none'){e.style.setProperty('display','block','important')}};var t=document.getElementById('verTag');if(t){try{new MutationObserver(g).observe(t,{attributes:true,attributeFilter:['style']})}catch(e){}}[0,300,1200,3000,6000].forEach(function(ms){setTimeout(g,ms)})})();}catch(e){}
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 196px);z-index:60;display:none;background:rgba(18,22,28,.93);color:#fff;font:700 12px system-ui,sans-serif;padding:9px 14px;border-radius:20px;border:2px solid rgba(255,255,255,.55);box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:auto;cursor:pointer;touch-action:manipulation;white-space:nowrap;max-width:92vw';nu.textContent='Hay versión nueva · tocar para recargar';nu.setAttribute('role','button');nu.setAttribute('aria-label','Hay versión nueva. Tocar para recargar.');nu.addEventListener('click',function(){try{go(String(Date.now()))}catch(e){location.reload()}});document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2977,12 +2977,15 @@ function startGame(){
  wait()}
 {let sv='';try{sv=localStorage.getItem('mc_name')||''}catch(e){}$('nmIn').value=sv;$('nmIn').placeholder=me.name}
 $('nmGo').addEventListener('click',startGame);$('nmGo').addEventListener('click',function(e){try{var p=window.__mundoPend;if(!p)return;var nm=$('nmIn').value.trim();if(!nm)return;localStorage.setItem('mc_name',nm);window.__mundoPend=null;sessionStorage.setItem('mc_auto','1');var u=new URL(location.href);u.searchParams.set('w',p);u.searchParams.set('v',Date.now());e.preventDefault();e.stopPropagation();location.href=u.toString()}catch(x){}},true);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
-const LANZAMIENTO=['pueblo','principal','plano','flotantes','nieve','desierto','islas','mario','bob','mario2','futurista','re','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans'];
+const LM=(window.LISTA_MUNDOS&&window.LISTA_MUNDOS.mundos)||null;
+const LANZAMIENTO=(LM&&LM.length)?LM.filter(m=>m&&m.clave&&m.publicado!==false).map(m=>m.clave):['pueblo','principal','plano','flotantes','nieve','desierto','islas','mario','bob','mario2','futurista','re','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans'];
 let __playMap={};
 function __playTot(){const tot={},cli={};LANZAMIENTO.forEach(k=>{tot[k]=0;cli[k]=0});Object.keys(__playMap).forEach(t=>{const p=t.split('/');const k=p[2];if(tot[k]===undefined)return;const v=__playMap[t];if(typeof v!=='number'||isNaN(v))return;tot[k]+=v;cli[k]++});return {tot:tot,cli:cli}}
 function pintarCola(){const ws=$('wsel');ws.innerHTML='';
- const LUGAR={principal:'Bosque, castillo y aldea',plano:'Construir libre',islas:'Aventura entre islas',desierto:'Dunas, oasis y aldea',nieve:'Nieve, hielo y osos',flotantes:'Islas en el cielo',pueblo:'Plaza, cine, restaurante y tienda',mario:'Circuito, karts y 3 vueltas',bob:'Fondo de Bikini, medusas y el Crustaceo',mario2:'Circuito del desierto, otro trazado',futurista:'Ciudad de neón, torres y maglev',re:'Mansión Spencer y calles oscuras',montanas:'Picos nevados, refugios y cima',inframundo:'Cavernas, lava y el trono',fortnite:'Isla, autobús, tormenta y #1',dragonball:'Islas, esferas, nube y Shenron',pocoyo:'Pradera, fuente y picnic',harry:'Castillo, Quidditch y bosque',panales:'Casa, patio y mesa gigante',backyardigans:'Patio, pistas y tesoro pirata'};
+ const LUGAR={principal:'Bosque, castillo y aldea',plano:'Construir libre',islas:'Aventura entre islas',desierto:'Dunas, oasis y aldea',nieve:'Nieve, hielo y osos',flotantes:'Islas en el cielo',pueblo:'Plaza, cine, restaurante y tienda',mario:'Circuito, karts y 3 vueltas',bob:'Fondo de Bikini, medusas y el Crustaceo',mario2:'Circuito del desierto, otro trazado',futurista:'Ciudad de neón, torres y maglev',re:'Mansión Spencer y calles oscuras',montanas:'Picos nevados, refugios y cima',inframundo:'Cavernas, lava y el trono',fortnite:'Isla, autobús, tormenta y #1',dragonball:'Islas, esferas, nube y Shenron',pocoyo:'Pradera, fuente y picnic',harry:'Castillo, Quidditch y bosque',panales:'Casa, patio y mesa gigante',backyardigans:'Patio, pistas y tesoro pirata',highland:'Vereda entre pinos, cuesta arriba',canyon:'Canon de arenisca y pasarelas'};
+ if(LM)LM.forEach(function(m){if(m&&m.clave&&m.lugar)LUGAR[m.clave]=m.lugar});
  const portada=(k)=>{try{
+  if(LM){for(var __p=0;__p<LM.length;__p++){var __pm=LM[__p];if(__pm&&__pm.clave===k&&__pm.portada)return __pm.portada}}
   const cv=document.createElement('canvas');cv.width=320;cv.height=150;const g=cv.getContext('2d');
   const ci=(window.MUNDOS&&MUNDOS.cielo&&MUNDOS.cielo[k])||null,no=(window.MUNDOS&&MUNDOS.noche&&MUNDOS.noche[k])||null;
   const hexi=(v,d)=>'#'+('000000'+((v||d)>>>0).toString(16)).slice(-6);
@@ -3013,7 +3016,8 @@ function pintarCola(){const ws=$('wsel');ws.innerHTML='';
   b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;touch-action:manipulation;background:#222;height:'+alto+'px;width:'+ancho+';text-align:left';
   const im=document.createElement('img');im.addEventListener('error',function(){im.style.background='#4a7a3f';im.removeAttribute('src')});im.src=portada(k);im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';b.appendChild(im);
   const cap=document.createElement('div');cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';
-  cap.textContent=(k===WORLD?'\u2714 ':'')+WORLDS[k];
+  var __nom=(function(){if(!LM)return null;for(var __i=0;__i<LM.length;__i++){var __m=LM[__i];if(__m&&__m.clave===k&&__m.nombre)return __m.nombre}return null})()||WORLDS[k];
+  cap.textContent=(k===WORLD?'\u2714 ':'')+__nom;
   const sub=document.createElement('div');sub.style.cssText='font:600 11px system-ui;opacity:.92;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';sub.textContent=LUGAR[k]||'Mundo';
   cap.appendChild(sub);b.appendChild(cap);
   b.addEventListener('click',()=>entrar(k));
@@ -3029,6 +3033,7 @@ function pintarCola(){const ws=$('wsel');ws.innerHTML='';
  const maxP=Math.max(0,...LANZAMIENTO.map(k=>PL[k]||0));
  const DESTACADOS=maxP>0?LANZAMIENTO.filter(k=>WORLDS[k]&&(PL[k]||0)===maxP):[];
  const FECHAS={'principal':'2026-12-09','plano':'2026-12-09','islas':'2026-12-09','desierto':'2026-12-09','nieve':'2026-12-09','flotantes':'2026-12-09','pueblo':'2026-12-09','mario':'2026-12-09','mario2':'2026-12-09','bob':'2026-12-09','re':'2026-12-09','futurista':'2026-12-09','montanas':'2026-12-09','inframundo':'2026-12-09','fortnite':'2026-12-09','dragonball':'2026-12-09','pocoyo':'2026-12-09','harry':'2026-12-09','panales':'2026-12-09','backyardigans':'2026-12-09'};
+ if(LM)LM.forEach(function(m){if(m&&m.clave&&m.fecha)FECHAS[m.clave]=m.fecha});
  const DIAS_NUEVO=7;
  const esNuevo=(k)=>{const f=FECHAS[k];if(!f)return false;const t=Date.parse(f+'T00:00:00');return isFinite(t)&&(Date.now()-t)<DIAS_NUEVO*86400000};
  const CAR=[];
@@ -3039,7 +3044,7 @@ function pintarCola(){const ws=$('wsel');ws.innerHTML='';
  const rr=document.createElement('div');rr.style.cssText='display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;width:100%;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch';
  CAR.forEach(k=>{const c=tarjeta(k,96,'150px');c.style.flex='0 0 150px';c.style.scrollSnapAlign='start';const esD=DESTACADOS.indexOf(k)>=0;const tg=document.createElement('div');tg.textContent=esD?'Destacado':'Nuevo';tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:'+(esD?'#c2410c':'#d9a300')+';color:#fff;font:800 10px system-ui';c.appendChild(tg);rr.appendChild(c)});
  const rrWrap=document.createElement('div');rrWrap.style.cssText='position:relative;width:100%';const arrCss='position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:34px;height:56px;border-radius:10px;border:0;background:#000a;color:#fff;font:800 26px system-ui;display:none;align-items:center;justify-content:center';const arrIzq=document.createElement('button');arrIzq.textContent='\u2039';arrIzq.setAttribute('aria-label','Anterior');arrIzq.style.cssText=arrCss+';left:-6px';const arrDer=document.createElement('button');arrDer.textContent='\u203a';arrDer.setAttribute('aria-label','Siguiente');arrDer.style.cssText=arrCss+';right:-6px';arrIzq.onclick=()=>{rr.scrollBy({left:-320,behavior:'smooth'})};arrDer.onclick=()=>{rr.scrollBy({left:320,behavior:'smooth'})};function arrUpd(){const sobra=rr.scrollWidth-rr.clientWidth>8;arrIzq.style.display=(sobra&&rr.scrollLeft>4)?'flex':'none';arrDer.style.display=(sobra&&rr.scrollLeft<rr.scrollWidth-rr.clientWidth-4)?'flex':'none'}rr.addEventListener('scroll',arrUpd);addEventListener('resize',arrUpd);setTimeout(arrUpd,400);rrWrap.appendChild(rr);rrWrap.appendChild(arrIzq);rrWrap.appendChild(arrDer);ws.appendChild(rrWrap);
- const CATS=[['Mundos del motor',['principal','plano','islas','desierto','nieve','flotantes','pueblo']],['Mundos de juego',['mario','mario2','bob','re','futurista','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans']]];
+ const CATS=(window.LISTA_MUNDOS&&window.LISTA_MUNDOS.categorias&&window.LISTA_MUNDOS.categorias.length)?window.LISTA_MUNDOS.categorias.map(c=>[c.nombre,(c.mundos||[]).slice()]):[['Mundos del motor',['principal','plano','islas','desierto','nieve','flotantes','pueblo']],['Mundos de juego',['mario','mario2','bob','re','futurista','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans']]];
  const CATDE={};CATS.forEach(c=>c[1].forEach(k=>{CATDE[k]=c[0]}));
  const ORDEN=[];CATS.forEach(c=>c[1].forEach(k=>{if(WORLDS[k]&&ORDEN.indexOf(k)<0)ORDEN.push(k)}));LANZAMIENTO.forEach(k=>{if(WORLDS[k]&&ORDEN.indexOf(k)<0)ORDEN.push(k)});
  const gr2=document.createElement('div');gr2.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
@@ -3059,6 +3064,8 @@ function pintarCola(){const ws=$('wsel');ws.innerHTML='';
 pintarCola();
 let __reT=0;
 function __reRender(){try{clearTimeout(__reT)}catch(e){}__reT=setTimeout(()=>{try{pintarCola()}catch(e){}},700)}
+// Este bloque solo cuenta partidas por mundo para el directorio. Ver a otros jugadores en vivo
+// va por el canal del juego y no depende de la lista de mundos.
 try{if(typeof mqtt!=='undefined'){__mcMenu=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mcm_'+CID,clean:true,connectTimeout:6000,reconnectPeriod:0});__mcMenu.on('connect',()=>{try{__mcMenu.subscribe(LANZAMIENTO.map(k=>'mc/plays/'+k+'/+'),{qos:0})}catch(e){}});__mcMenu.on('message',(t,b)=>{const p=t.split('/');if(p[0]!=='mc'||p[1]!=='plays')return;const vv=parseInt(b.toString(),10);if(isNaN(vv))return;if(__playMap[t]===vv)return;__playMap[t]=vv;__reRender()});__mcMenu.on('error',()=>{})}}catch(e){}
 requestAnimationFrame(frame);
 // ================= Elevador (v126) =================
