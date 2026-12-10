@@ -1318,43 +1318,84 @@ function cajaM(g,w,h,d,col,x,y,z,rx){
  m.position.set(x,y,z);if(rx)m.rotation.x=rx;g.add(m);return m;
 }
 function mallaBicho(tipo){
- var g=new THREE.Group();
+ var g=new THREE.Group(),m;
+ var caja=function(w,h,d,col,x,y,z,rx,rz){
+  var b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:col}));
+  b.position.set(x,y,z);
+  if(rx)b.rotation.x=rx;if(rz)b.rotation.z=rz;
+  g.add(b);return b;
+ };
  if(tipo==='zombi'){
-  cajaM(g,.52,.64,.3,0x6f8a63,0,.98,0);            // torso
-  cajaM(g,.3,.3,.3,0xc8c98a,0,1.45,0);             // cabeza
-  cajaM(g,.11,.11,.5,0x5d7454,-.33,1.16,-.22);     // brazos al frente
-  cajaM(g,.11,.11,.5,0x5d7454,.33,1.16,-.22);
-  cajaM(g,.15,.64,.15,0x44523f,-.14,.32,0);        // piernas
-  cajaM(g,.15,.64,.15,0x44523f,.14,.32,0);
+  // humanoide encorvado, brazos colgando, ropa rota
+  caja(.17,.7,.19,0x4a4a3e,-.14,.35,0);            // piernas
+  caja(.17,.7,.19,0x4a4a3e,.14,.35,.06);
+  caja(.5,.56,.28,0x3c4650,0,.98,.02,.26);          // tronco encorvado
+  caja(.56,.18,.32,0x2f3841,0,1.18,-.02,.26);       // hombros
+  caja(.3,.3,.3,0x8d9066,0,1.36,-.16,.34);          // cabeza caida
+  caja(.12,.62,.12,0x8d9066,-.32,1.0,-.1,.42);      // brazos colgando
+  caja(.12,.62,.12,0x8d9066,.32,1.0,-.1,.42);
+  caja(.14,.14,.14,0x8d9066,-.32,.66,-.24);         // manos
+  caja(.14,.14,.14,0x8d9066,.32,.66,-.24);
+  caja(.3,.22,.06,0x2f3841,.05,.78,-.15,0);         // jiron de camisa
+  caja(.18,.14,.05,0x6f2a22,-.12,1.06,-.15);        // mancha
  }else if(tipo==='licker'){
-  cajaM(g,.72,.34,.44,0xa03a34,0,.62,0);           // cuerpo agachado
-  cajaM(g,.46,.3,.34,0xc25a4e,0,.86,-.22);         // cabeza ciega
-  cajaM(g,.34,.12,.26,0xe8a39a,0,1.04,-.24);       // cerebro al aire
-  cajaM(g,.1,.1,.6,0x8a2f2a,-.3,.62,-.04);         // brazos largos
-  cajaM(g,.1,.1,.6,0x8a2f2a,.3,.62,-.04);
-  cajaM(g,.1,.6,.1,0x8a2f2a,-.26,.3,-.2);
-  cajaM(g,.1,.6,.1,0x8a2f2a,.26,.3,-.2);
-  g.userData.lengua=cajaM(g,.07,.07,.9,0xff9a95,0,.82,-.62);
+  // cuerpo bajo, sin ojos, lengua larga y garras delanteras
+  caja(.95,.28,.5,0x9c3a33,0,.45,0);                // cuerpo pegado al suelo
+  caja(.5,.2,.34,0x6d2622,0,.62,.1);                // lomo
+  caja(.42,.3,.4,0xa8473d,0,.5,-.42);               // cabeza sin ojos
+  caja(.3,.1,.26,0xe8a39a,0,.68,-.44);              // cerebro al aire
+  caja(.32,.1,.12,0x4a1512,0,.42,-.62);             // boca abierta
+  caja(.1,.1,.55,0x6d2622,-.32,.44,-.3);            // brazos
+  caja(.1,.1,.55,0x6d2622,.32,.44,-.3);
+  caja(.05,.05,.2,0xd8d0c0,-.32,.36,-.62,.5);       // garras
+  caja(.05,.05,.2,0xd8d0c0,-.22,.34,-.62,.5);
+  caja(.05,.05,.2,0xd8d0c0,.32,.36,-.62,.5);
+  caja(.05,.05,.2,0xd8d0c0,.22,.34,-.62,.5);
+  caja(.12,.5,.12,0x6d2622,-.28,.24,.16);           // patas
+  caja(.12,.5,.12,0x6d2622,.28,.24,.16);
+  g.userData.lengua=caja(.07,.07,1.1,0xff8f88,0,.4,-1.1);
  }else if(tipo==='cerbero'){
-  cajaM(g,.86,.34,.34,0x6b7076,0,.62,0);           // cuerpo
-  cajaM(g,.32,.3,.4,0x7c8288,0,.7,-.5);            // cabeza
-  cajaM(g,.1,.1,.1,0xff3b2a,-.1,.78,-.66);      // ojos rojos
-  cajaM(g,.1,.1,.1,0xff3b2a,.1,.78,-.66);
-  cajaM(g,.09,.42,.09,0x4a4f55,-.3,.22,-.28);      // patas
-  cajaM(g,.09,.42,.09,0x4a4f55,.3,.22,-.28);
-  cajaM(g,.09,.42,.09,0x4a4f55,-.3,.22,.3);
-  cajaM(g,.09,.42,.09,0x4a4f55,.3,.22,.3);
-  cajaM(g,.08,.08,.38,0x4a4f55,0,.66,.5);          // cola
+  // perro: cuatro patas, lomo bajo, mandibula abierta
+  caja(.9,.3,.36,0x60676e,0,.62,0);                 // lomo
+  caja(.24,.22,.3,0x6a7178,0,.64,-.42);             // cuello
+  caja(.28,.24,.34,0x6a7178,0,.64,-.62);            // cabeza
+  caja(.26,.1,.3,0x5f666c,0,.74,-.78,-.22);         // mandibula arriba
+  caja(.24,.09,.28,0x4e5359,0,.54,-.76,.3);         // mandibula abajo
+  caja(.2,.06,.1,0x8c2a26,0,.63,-.8);               // boca
+  caja(.05,.05,.05,0xe6e2d4,-.07,.7,-.88);          // colmillos
+  caja(.05,.05,.05,0xe6e2d4,.07,.7,-.88);
+  caja(.08,.09,.06,0x3a3f44,-.12,.8,-.58);          // orejas
+  caja(.08,.09,.06,0x3a3f44,.12,.8,-.58);
+  caja(.07,.07,.07,0xff3b2a,-.09,.68,-.76);         // ojos
+  caja(.07,.07,.07,0xff3b2a,.09,.68,-.76);
+  caja(.11,.55,.11,0x3a3f44,-.3,.28,-.26);          // cuatro patas
+  caja(.11,.55,.11,0x3a3f44,.3,.28,-.26);
+  caja(.11,.55,.11,0x3a3f44,-.3,.28,.3);
+  caja(.11,.55,.11,0x3a3f44,.3,.28,.3);
+  caja(.13,.09,.13,0x2b2f33,-.3,.06,-.26);          // patas
+  caja(.13,.09,.13,0x2b2f33,.3,.06,-.26);
+  caja(.13,.09,.13,0x2b2f33,-.3,.06,.3);
+  caja(.13,.09,.13,0x2b2f33,.3,.06,.3);
+  caja(.07,.07,.42,0x3a3f44,0,.72,.46,.5);          // cola
  }else if(tipo==='nemesis'){
-  cajaM(g,.34,.9,.26,0x40553a,-.18,.45,0);         // piernas
-  cajaM(g,.34,.9,.26,0x40553a,.18,.45,0);
-  cajaM(g,.8,.92,.44,0x4e6a46,0,1.4,0);            // tronco con gabardina
-  cajaM(g,.26,.92,.26,0x4e6a46,-.53,1.32,0);       // brazos
-  cajaM(g,.26,.92,.26,0x4e6a46,.53,1.32,0);
-  cajaM(g,.36,.34,.34,0x8a8a6e,0,2.02,0);          // cabeza
-  cajaM(g,.07,.07,.07,0xff2a1a,-.09,2.07,-.18);    // ojos
-  cajaM(g,.07,.07,.07,0xff2a1a,.09,2.07,-.18);
-  cajaM(g,.2,.2,.95,0x3a4238,.53,1.8,-.3);         // lanzacohetes
+  // el perseguidor: mas alto y ancho que el jugador, abrigo largo, botas y
+  // un brazo desproporcionado
+  caja(.3,.34,.32,0x14160f,-.24,.17,0);             // botas
+  caja(.3,.34,.32,0x14160f,.24,.17,0);
+  caja(.26,.5,.26,0x23281f,-.22,.6,0);              // piernas
+  caja(.26,.5,.26,0x23281f,.22,.6,0);
+  caja(.92,.78,.56,0x33392b,0,1.16,0);              // abrigo hasta la rodilla
+  caja(.98,.72,.52,0x3d4536,0,1.72,0);              // tronco
+  caja(1.12,.2,.58,0x33392b,0,2.08,0);              // hombros anchos
+  caja(.34,.36,.34,0x6b6f52,0,2.36,-.04);           // cabeza
+  caja(.06,.07,.07,0xff2a1a,-.09,2.4,-.2);          // ojos
+  caja(.06,.07,.07,0xff2a1a,.09,2.4,-.2);
+  caja(.24,.86,.24,0x33392b,-.66,1.6,0);            // brazo normal
+  caja(.26,.26,.26,0x6b6f52,-.66,1.12,0);           // mano
+  caja(.4,.4,.4,0x3d4536,.66,1.94,0);               // brazo monstruoso
+  caja(.36,.36,.36,0x6b6f52,.7,1.5,-.06);
+  caja(.3,.3,.3,0x6b6f52,.74,1.08,-.12);            // puno enorme
+  caja(.16,.5,.16,0x6b6f52,.74,.72,-.16);           // tentaculo colgando
  }
  return g;
 }
