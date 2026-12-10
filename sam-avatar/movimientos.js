@@ -99,6 +99,30 @@
     return M.off[n];
   }
 
+  // Apoyo por cuadro: cada fotograma se sube el muneco lo justo para que el pie mas
+  // bajo quede a ras del suelo. Es lo que arregla los clips cuyo ajuste deja los pies
+  // hundidos (Crouch_Idle_Loop se enterraba 44 cm) sin tocar el salto, que va en el aire.
+  var PIES = ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'];
+  function apoyar() {
+    var obj = M.obj;
+    if (!obj) return;
+    var hijo = obj.children && obj.children[0];
+    if (!hijo) return;
+    if (M.hijoY === undefined) M.hijoY = hijo.position.y;
+    if (!M.pies) {
+      M.pies = [];
+      for (var i = 0; i < PIES.length; i++) { var b = obj.getObjectByName(PIES[i]); if (b) M.pies.push(b); }
+    }
+    if (!M.pies.length) return;
+    var base = M.hijoY + (M.offActual || 0);
+    hijo.position.y = base;
+    var v = M.v || (M.v = new THREE.Vector3()), bajo = 1e9;
+    for (var k = 0; k < M.pies.length; k++) { M.pies[k].getWorldPosition(v); if (v.y < bajo) bajo = v.y; }
+    if (bajo > 1e8) return;
+    var falta = obj.position.y - bajo;
+    if (falta > 0.002) hijo.position.y = base + Math.min(falta, 1.2);
+  }
+
 
   // El juego recompone el esqueleto en cada fotograma, asi que aplicamos el clip
   // justo antes de que se dibuje: enganchamos el render del avatar.
@@ -113,6 +137,7 @@
         var dt = Math.min(0.06, (ahora - prev) / 1000);
         prev = ahora;
         M.mx.update(dt);
+        apoyar();
         M.tocado = (ahora - M.t0) / 1000;
         if (M.max && M.tocado >= M.max) { parar(); }
         if (!M.bucle && M.tocado >= M.dur) { parar(); }
@@ -163,7 +188,8 @@
           var hijo = M.obj.children && M.obj.children[0];
           if (hijo) {
             if (M.hijoY === undefined) M.hijoY = hijo.position.y;
-            hijo.position.y = M.hijoY + calcularOff(nombre);
+            M.offActual = calcularOff(nombre);
+            hijo.position.y = M.hijoY + M.offActual;
           }
           enganchar();
           res(true);
@@ -274,7 +300,7 @@
   function iniciar() {
     var ba = document.createElement('button');
     ba.id = 'bAcc';
-    ba.textContent = '🤸';
+    ba.textContent = 'ð¤¸';
     ba.setAttribute('aria-label', 'Acciones');
     ba.style.cssText = 'position:fixed;right:8px;top:170px;z-index:60;width:44px;height:44px;border-radius:50%;border:3px solid #373737;background:#1e5d8a;color:#fff;font:800 18px system-ui,sans-serif;touch-action:manipulation;';
     ba.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); panelAcciones(); });
