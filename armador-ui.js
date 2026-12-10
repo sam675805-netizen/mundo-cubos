@@ -233,6 +233,7 @@
       if (mp) {
         var bl = crearBloque();
         if (bl.parentNode !== mp) mp.insertBefore(bl, mp.children[1] || null);
+        meterEstructuras(mp, bl);
         return;
       }
     }
@@ -257,6 +258,81 @@
     if (!panelPropio || panelPropio.style.display === 'none') return;
     if (panelPropio.contains(e.target)) return;
     cerrar();
+  }
+
+  /* La grua (estructuras precargadas) vive en el mismo panel, debajo de la frase. */
+  function meterEstructuras(mp, despuesDe) {
+    if (!mp || document.getElementById('mcEstructuras')) return;
+    var lista = document.getElementById('bmList');
+    if (!lista) return;
+    var sec = document.createElement('div');
+    sec.id = 'mcEstructuras';
+    sec.style.cssText = 'padding:8px 12px 6px;border-bottom:1px solid rgba(255,255,255,.10)';
+    var h = document.createElement('div');
+    h.textContent = 'Estructuras';
+    h.style.cssText = 'font:800 14px system-ui;margin-bottom:6px';
+    sec.appendChild(h);
+    sec.appendChild(lista);
+    if (despuesDe && despuesDe.parentNode === mp) mp.insertBefore(sec, despuesDe.nextSibling);
+    else mp.insertBefore(sec, mp.children[1] || null);
+    if (!mp.__mcObs) {
+      mp.__mcObs = new MutationObserver(function () { renombrar(mp); });
+      mp.__mcObs.observe(mp, { childList: true, subtree: true, characterData: true });
+    }
+    renombrar(mp);
+  }
+
+  /* El panel se llama como lo llama Sam y el boton dice lo que hace. */
+  function renombrar(mp) {
+    if (!mp) return;
+    var cab = mp.firstElementChild;
+    if (cab) {
+      var t = cab.firstElementChild;
+      if (t && /^Biblioteca/i.test((t.textContent || '').trim())) t.textContent = 'Construir';
+    }
+    var bs = mp.querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i];
+      if (!b.dataset.mcArmar && (b.textContent || '').trim() === 'Armar') {
+        b.dataset.mcArmar = '1';
+        b.textContent = 'Crear el mundo';
+      }
+    }
+  }
+
+  /* Un solo boton de construir por mundo que construye: se va la grua suelta
+     y se va la cuadricula suelta; las dos viven en el panel de arriba. */
+  var MUNDO = (function () { try { return (new URLSearchParams(location.search).get('w') || 'principal').toLowerCase(); } catch (e) { return 'principal'; } })();
+  var BATALLA = { fortnite: 1, re: 1, inframundo: 1 };
+
+  function botonConstruir() {
+    if (BATALLA[MUNDO]) return false;   /* los mundos de batalla tienen su propio control */
+    var grua = document.getElementById('bBuild');
+    if (!grua) return false;
+    if (!document.getElementById('bConstruir')) {
+      var b = document.createElement('button');
+      b.id = 'bConstruir';
+      b.type = 'button';
+      b.textContent = 'Construir';
+      b.setAttribute('aria-label', 'Construir: frase, estructuras y materiales');
+      b.style.cssText = 'position:fixed;right:8px;top:524px;width:48px;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.28);background:rgba(18,22,30,.78);color:#fff;font:800 10px system-ui;line-height:1.05;padding:0;z-index:40;touch-action:manipulation';
+      b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); abrir(); };
+      document.body.appendChild(b);
+    }
+    return true;
+  }
+  /* El juego reescribe el style de esos botones a cada rato, asi que display:none
+     por atributo no aguanta: la regla con !important si. */
+  function ocultarPuertasViejas() {
+    if (!document.getElementById('bBuild')) return;
+    var css = '#bBuild,#bMenuBib{display:none !important}' +
+      '#bMenu{top:412px !important}#bConstruir{top:468px !important}';
+    var st = document.getElementById('mcOcultar');
+    if (st) { if (st.textContent !== css) st.textContent = css; return; }
+    st = document.createElement('style');
+    st.id = 'mcOcultar';
+    st.textContent = css;
+    (document.head || document.documentElement).appendChild(st);
   }
 
   /* El cuadro "+" en la lista de mundos, junto a los demas mundos. */
@@ -293,6 +369,7 @@
       var ws = document.getElementById('wsel');
       var visible = ws && getComputedStyle(ws).display !== 'none' && ws.getBoundingClientRect().height > 20;
       if (visible && !document.getElementById('w_crear')) cuadroCrear();
+      if (botonConstruir()) ocultarPuertasViejas();
       if (++n > 400) clearInterval(iv);
     }, 500);
     var f = new URLSearchParams(location.search).get('f');
