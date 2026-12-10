@@ -29,7 +29,7 @@ try{
   try{
    var mb=document.getElementById('bMenu');
    var open=!!(mb&&mb.classList&&mb.classList.contains('on'));
-   if(document.body) document.body.classList.toggle('menuOpen',open);var nm=document.getElementById('nm');var abierto=!!(nm&&nm.offsetParent!==null&&getComputedStyle(nm).display!=='none');if(document.body) document.body.classList.toggle('menuMundos',abierto);
+   if(document.body) document.body.classList.toggle('menuOpen',open);var nm=document.getElementById('nm');var abierto=!!(nm&&getComputedStyle(nm).display!=='none'&&nm.getBoundingClientRect().height>50);if(document.body) document.body.classList.toggle('menuMundos',abierto);
   }catch(e){}
  }
  function colocarMk(){
