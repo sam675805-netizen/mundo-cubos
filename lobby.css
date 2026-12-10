@@ -96,3 +96,9 @@
 #lbToast{position:absolute;left:50%;bottom:4vh;transform:translateX(-50%);z-index:4;display:none;
   background:rgba(6,10,20,.92);border:.16vh solid #f5c211;border-radius:1.4vh;padding:.9vh 1.8vh;
   font-size:2.1vh;font-weight:800;max-width:80vw;text-align:center}
+
+#lbPanel3 h4{margin:0 0 1.4vh;font-size:2.8vh;font-weight:900;letter-spacing:.04em;color:#f5c211}
+#lbPanel3 #lbPvB{font-size:2.1vh;line-height:1.45;opacity:.95}
+#lbPanel3 .volver{margin-top:2vh;background:linear-gradient(180deg,#ffd83a,#f2a800);color:#2b1a00;
+ font-weight:900;font-size:2.2vh;padding:1.2vh;border-radius:.8vh;border:.2vh solid #fff2b8}
+#lbPanel3 .x{position:absolute;right:1.2vh;top:1vh;font-weight:900;font-size:2.2vh;opacity:.8}
