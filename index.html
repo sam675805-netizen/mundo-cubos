@@ -260,6 +260,7 @@ function aguaNivel(x,y,z){const v=aguaLvl.get(aguaKey(x,y,z));return v===undefin
 function aguaAltura(lvl){return 0.12+0.095*Math.max(1,Math.min(8,lvl))}
 window.TYPES=TYPES;
 for(let i=1;i<TYPES.length;i++){const t=TYPES[i]||{};if(t.opaque===undefined)t.opaque=true;t.avg=tileAvg(t.tiles[4])}
+window.__recalcMapa=function(){try{var T=window.__texturas,sel={};if(T&&T.elegidas&&T.tipos){var el=T.elegidas(),ts=T.tipos();for(var q=0;q<ts.length;q++){var tp=ts[q];if(!el[tp.id])continue;for(var w=0;w<tp.celdas.length;w++)sel[tp.celdas[w]]=1}}var cv=null,esc=window.__w&&window.__w.camera&&window.__w.camera.parent;if(esc){esc.traverse(function(o){if(cv)return;var ms=o.material?(o.material.length?o.material:[o.material]):null;if(!ms)return;for(var i=0;i<ms.length;i++){var t=ms[i]&&ms[i].map;if(t&&t.image&&t.image.getContext&&t.image.width===t.image.height&&t.image.width%AT===0&&t.image.width>=96){cv=t.image;return}}})}if(cv){var CS=cv.width/AT,c=cv.getContext('2d');for(var i=1;i<TYPES.length;i++){var tt=TYPES[i]||{};var ti=tt.tiles&&tt.tiles[4];if(ti===undefined||ti===null||!sel[ti])continue;var d=c.getImageData((ti%AT)*CS,Math.floor(ti/AT)*CS,CS,CS).data,rr=0,gg=0,bb=0,n=0;for(var k=0;k<d.length;k+=4){if(d[k+3]<128)continue;rr+=d[k];gg+=d[k+1];bb+=d[k+2];n++}if(n)tt.avg=[rr/n/255,gg/n/255,bb/n/255]}}mapDirty=true}catch(e){}};
 const isSolidT=t=>t!==0&&t!==WATER&&t!==27&&t!==28&&t!==31;const isTarg=t=>t!==0&&t!==WATER;
 const EMIT={13:14,26:9,27:13,28:14,29:15};
 
@@ -2870,7 +2871,7 @@ $('load').style.display='none';
 
 // ================= Mapa y marcas =================
 const mapCv=document.createElement('canvas');mapCv.width=SX;mapCv.height=SZ;const mapCx=mapCv.getContext('2d');
-function mapBuild(){const img=mapCx.createImageData(SX,SZ);
+function mapBuild(){try{window.__recalcMapa&&window.__recalcMapa()}catch(e){}const img=mapCx.createImageData(SX,SZ);
  for(let z=0;z<SZ;z++)for(let x=0;x<SX;x++){let y=SY-1;while(y>0&&world[idx(x,y,z)]===0)y--;const t=world[idx(x,y,z)];let r,g,b;
   if(t===WATER){let d=0;let yy=y;while(yy>0&&world[idx(x,yy,z)]===WATER){d++;yy--}const k=Math.max(.45,1-d*.06);r=40*k;g=100*k;b=200*k}
   else{const a=TYPES[t]?(TYPES[t]||{}).avg:[.5,.5,.5];const sh=.65+.35*Math.min(1,y/36);r=a[0]*255*sh;g=a[1]*255*sh;b=a[2]*255*sh}
@@ -2921,7 +2922,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=394;
+const VER=395;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;top:44px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';try{const _stb=document.createElement('style');_stb.id='barraFix';_stb.textContent='@media (max-width:520px){html:not(.mkMundo) #bar{top:auto!important;bottom:max(6px,env(safe-area-inset-bottom))!important}}';document.head.appendChild(_stb)}catch(e){}try{console.log('Mundo Cubos v'+VER)}catch(e){}d.style.setProperty('display','block','important');try{(function(){var g=function(){var e=document.getElementById('verTag');if(!e)return;if(getComputedStyle(e).display==='none'){e.style.setProperty('display','block','important')}};var t=document.getElementById('verTag');if(t){try{new MutationObserver(g).observe(t,{attributes:true,attributeFilter:['style']})}catch(e){}}[0,300,1200,3000,6000].forEach(function(ms){setTimeout(g,ms)})})();}catch(e){}
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:0;right:0;top:0;z-index:40;display:none;background:rgba(196,122,26,.92);color:#fff;font:700 11px sans-serif;line-height:20px;text-align:center;pointer-events:none;padding-top:env(safe-area-inset-top)';nu.innerHTML='<span style="font:800 14px sans-serif">Hay una versión nueva · TOCA AQUÍ PARA ACTUALIZAR</span>';nu.style.pointerEvents='auto';nu.style.cursor='pointer';nu.style.lineHeight='36px';nu.style.background='rgba(190,50,20,.97)';nu.addEventListener('click',function(){try{go(nu.dataset.v||String(Date.now()))}catch(e){}});document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -3310,7 +3311,7 @@ try{
 }catch(e){}
 </script>
 <script src="edificios.js?v=36"></script>
-<script>MundoEdificios.auto()</script><script src="ambiente.js?v=7"></script><script src="texturas-selector.js?v=1"></script>
+<script>MundoEdificios.auto()</script><script src="ambiente.js?v=7"></script><script src="texturas-selector.js?v=1"></script><script src="texturas-biblioteca.js?v=1"></script><script src="texturas-panel.js?v=1"></script>
 <script>
 (function(){
   function init(){
