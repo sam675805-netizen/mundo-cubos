@@ -28,9 +28,17 @@
     b.id = 'bBib';
     b.setAttribute('aria-label', 'Biblioteca');
     b.textContent = 'Biblioteca';
-    b.style.cssText = 'position:fixed;left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 8px);z-index:36;padding:7px 11px;border-radius:12px;border:2px solid #2b2b2b;background:#1f4b8a;color:#fff;font:800 12px system-ui,sans-serif;touch-action:manipulation';
+    b.style.cssText = 'position:fixed;left:8px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 10px);z-index:36;padding:7px 11px;border-radius:12px;border:2px solid #2b2b2b;background:#1f4b8a;color:#fff;font:800 12px system-ui,sans-serif;touch-action:manipulation;display:none';
     b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); abrir(); });
     document.body.appendChild(b);
+    var vis = function () {
+      try {
+        var sel = document.getElementById('wsel');
+        var enMenu = !!sel && sel.offsetParent !== null;
+        b.style.display = enMenu ? 'block' : 'none';
+      } catch (e) {}
+    };
+    vis(); setInterval(vis, 600);
   }
   function fila(html, css) {
     var d = document.createElement('div');
@@ -41,7 +49,7 @@
   function monta() {
     if (ov) return;
     ov = document.createElement('div');
-    ov.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(8,10,12,.94);display:none;flex-direction:column;padding:calc(max(10px,env(safe-area-inset-top))) 12px calc(max(10px,env(safe-area-inset-bottom)))';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:60;background:#0a0c0e;display:none;flex-direction:column;padding:calc(max(10px,env(safe-area-inset-top))) 12px calc(max(10px,env(safe-area-inset-bottom)))';
     var cab = document.createElement('div');
     cab.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px';
     var tt = document.createElement('div');
