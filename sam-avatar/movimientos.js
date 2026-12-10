@@ -16,7 +16,8 @@
     { v: 'ANIM_CMU', f: 'anim-cmu.js' },
     { v: 'ANIM_CMU2', f: 'anim-cmu2.js' },
     { v: 'ANIM_CMU3', f: 'anim-cmu3.js' },
-    { v: 'ANIM_CMU4', f: 'anim-cmu4.js' }
+    { v: 'ANIM_CMU4', f: 'anim-cmu4.js' },
+    { v: 'ANIM_CMU_ESTADOS', f: 'anim-cmu-estados.js' }
   ];
   var M = {
     listo: false, cargando: false, error: null,
@@ -64,6 +65,11 @@
     var tr = Object.keys(d.bones).map(function (h) {
       return new THREE.QuaternionKeyframeTrack(h + '.quaternion', d.times, d.bones[h]);
     });
+    // posicion de cadera por cuadro: es la que baja el cuerpo en la sentadilla y lo apoya acostado
+    var pos = d.pos || d.hip;
+    if (pos && pos.length === d.times.length * 3) {
+      tr.push(new THREE.VectorKeyframeTrack('Hips.position', d.times, pos));
+    }
     M.clips[n] = new THREE.AnimationClip(n, d.dur, tr);
     return M.clips[n];
   }
@@ -73,6 +79,8 @@
     if (M.off[n] !== undefined) return M.off[n];
     var d = M.datos[n], obj = M.obj;
     if (!d || !obj) { M.off[n] = 0; return 0; }
+    // el clip puede traer su propio ajuste de suelo ya medido (d.off, en metros)
+    if (typeof d.off === 'number') { M.off[n] = d.off; return d.off; }
     var pies = ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'].map(function (b) { return obj.getObjectByName(b); }).filter(Boolean);
     if (!pies.length) { M.off[n] = 0; return 0; }
     var mx = new THREE.AnimationMixer(obj);
