@@ -566,14 +566,8 @@ function crearHud(){
   'background:#0a2b4acc;color:#fff;padding:6px 14px;border-radius:14px;font-weight:800;font-size:14px;'+
   'border:2px solid #7fe3ff88;display:none;pointer-events:none;text-shadow:0 1px 2px #000';
  document.body.appendChild(hud);
- var b=document.createElement('button');b.id='bobRed';
- b.style.cssText=css+'right:18px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 226px);width:66px;height:66px;'+
-  'border-radius:50%;border:3px solid #fff8;background:#ff4fbf;color:#fff;font:800 11px system-ui;'+
-  'display:none;align-items:center;justify-content:center;flex-direction:column;gap:0;line-height:1.05;'+
-  'touch-action:manipulation;box-shadow:0 2px 10px #0006';
- b.innerHTML='<span style="font-size:22px">&#127917;</span>RED';
- b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();atrapar()});
- document.body.appendChild(b);
+ /* Sin boton "RED" en pantalla: Sam quiere cargar la red en la mano y atrapar
+    con ella. La unica forma de lanzar la red es tenerla elegida en la barra. */
  var av=document.createElement('div');av.id='bobAviso';
  av.style.cssText=css+'left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 300px);'+
   'background:#0a2b4add;color:#fff;padding:10px 16px;border-radius:14px;font-weight:800;font-size:14px;'+
@@ -654,9 +648,8 @@ function tick(dt,t){
  var me=W.me,i;
  var nm=document.getElementById('nm');
  var jugando=nm&&getComputedStyle(nm).display==='none';
- var hud=document.getElementById('bobHud'),red=document.getElementById('bobRed');
+ var hud=document.getElementById('bobHud');
  if(hud)hud.style.display=jugando?'block':'none';
- if(red)red.style.display=jugando?'flex':'none';
 
  // aire: traje de buceo (sin esto el motor ahoga a los 15 s bajo el agua)
  if(me&&typeof me.air==='number'&&me.air<4)me.air=10;
@@ -1268,6 +1261,116 @@ pintarHud=function(){
  var atr=(RT.atrapadas||0),tot=(RT.total||0),mon=(RT.monedas||0),bur=(RT.burgers||0);
  h.textContent='🕸 Medusas '+atr+'/'+tot+'   🪙 '+mon+'   🍔 '+bur+'   ✅ '+misionesHechas()+'/2';
 };
+
+/* ------------------------- barra de la mano (Bob) -------------------------- */
+/* Sam pidio la barra con la red de medusas y la cangreburger: con la red en la
+   mano se atrapan las medusas (cuenta la mision de las 12), y la cangreburger
+   es el objeto que se lleva a la mesa. Nada de pico, hacha ni pala en este mundo.
+
+   Contrato con el nucleo (window.MUNDOS.barra):
+     MUNDOS.barra[mundo]      = [idRed, idBurger]  ids numericos de TYPES
+     MUNDOS.barraIconos[mundo]= {id: dataURL PNG 32x32}
+   El nucleo pinta el icono con TYPES[id].icono (data URL) cuando existe, y no
+   dibuja barra de durabilidad si el tipo trae sinBarra:true. */
+var ID_RED=90, ID_BURGER=91;
+var ICONO_RED='', ICONO_BURGER='';
+function pintarIcono(fn){
+ try{
+  var c=document.createElement('canvas');c.width=c.height=32;
+  var g=c.getContext('2d');fn(g);return c.toDataURL('image/png');
+ }catch(e){return ''}
+}
+ICONO_RED=pintarIcono(function(g){
+ g.clearRect(0,0,32,32);
+ /* mango */
+ g.strokeStyle='#8a5a2b';g.lineWidth=4;g.lineCap='round';
+ g.beginPath();g.moveTo(6,29);g.lineTo(20,15);g.stroke();
+ /* aro de la red */
+ g.strokeStyle='#dff3ff';g.lineWidth=3;
+ g.beginPath();g.ellipse(21,11,9,8,-0.5,0,6.2832);g.stroke();
+ /* malla */
+ g.strokeStyle='#9fd6f5';g.lineWidth=1;
+ for(var i=-6;i<=6;i+=3){
+  g.beginPath();g.moveTo(21+i,4);g.lineTo(21+i+3,19);g.stroke();
+  g.beginPath();g.moveTo(13,11+i);g.lineTo(29,11+i+2);g.stroke();
+ }
+ /* medusa atrapada */
+ g.fillStyle='#ff9ad5';
+ g.beginPath();g.arc(21,11,3.4,Math.PI,0);g.fill();
+ g.strokeStyle='#ff9ad5';g.lineWidth=1.2;
+ for(var k=-2;k<=2;k++){g.beginPath();g.moveTo(21+k*1.4,11);g.lineTo(21+k*1.4,15);g.stroke()}
+});
+ICONO_BURGER=pintarIcono(function(g){
+ g.clearRect(0,0,32,32);
+ /* pan de arriba */
+ g.fillStyle='#e8a94b';g.beginPath();g.ellipse(16,11,12,7,0,Math.PI,0);g.fill();
+ g.fillStyle='#f6d79a';g.fillRect(4,11,24,2);
+ /* semillas */
+ g.fillStyle='#fff3d0';
+ g.beginPath();g.arc(11,8,1.2,0,6.3);g.fill();
+ g.beginPath();g.arc(17,6.6,1.2,0,6.3);g.fill();
+ g.beginPath();g.arc(22,8.6,1.2,0,6.3);g.fill();
+ /* lechuga */
+ g.fillStyle='#4fae4a';g.beginPath();
+ for(var x=4;x<=28;x+=4){g.arc(x,14,2.4,0,Math.PI)}g.fill();
+ /* carne */
+ g.fillStyle='#7a3b1e';g.fillRect(4,15,24,4);
+ /* queso */
+ g.fillStyle='#f2c14e';g.fillRect(4,19,24,2);
+ /* pan de abajo */
+ g.fillStyle='#d99539';g.beginPath();g.ellipse(16,25,12,5,0,0,Math.PI);g.fill();
+ g.fillStyle='#f6d79a';g.fillRect(4,23,24,1.6);
+});
+function registrarTiposBob(){
+ var T=null;
+ try{ if(typeof TYPES!=='undefined'&&TYPES)T=TYPES }catch(e){}
+ if(!T){try{T=window.__w&&window.__w.TYPES}catch(e){}}
+ if(!T)return false;
+ if(T[ID_RED]&&T[ID_BURGER])return true;
+ T[ID_RED]={n:'Red de medusas',hard:0,snd:'dirt',tiles:[0,0,0,0,0,0],icon:0,
+  icono:ICONO_RED,avg:[.62,.85,1],sinBarra:true,noBloque:true,barra:true};
+ T[ID_BURGER]={n:'Cangreburger',hard:0,snd:'dirt',tiles:[0,0,0,0,0,0],icon:0,
+  icono:ICONO_BURGER,avg:[.85,.6,.35],noBloque:true,barra:true};
+ try{T.length=Math.max(T.length,ID_BURGER+1)}catch(e){}
+ return true;
+}
+M.barra=M.barra||{};
+M.barraIconos=M.barraIconos||{};
+M.barraIconos.bob={};M.barraIconos.bob[ID_RED]=ICONO_RED;M.barraIconos.bob[ID_BURGER]=ICONO_BURGER;
+/* los tipos tienen que existir antes de que el nucleo lea MUNDOS.barra al
+   arrancar: el script del motor define TYPES enseguida, asi que esperamos */
+(function esperarTipos(n){
+ if(registrarTiposBob()){try{M.barra.bob=[ID_RED,ID_BURGER]}catch(e){}return}
+ if(n>600)return;
+ setTimeout(function(){esperarTipos(n+1)},5);
+})(0);
+function barraBob(){registrarTiposBob();return [ID_RED,ID_BURGER]}
+function conRed(){
+ try{var W=window.__w;if(!W||!W.me||mundoActual()!=='bob')return false;
+  return W.me.hot[W.me.slot]===ID_RED}catch(e){return false}
+}
+function conBurger(){
+ try{var W=window.__w;if(!W||!W.me||mundoActual()!=='bob')return false;
+  return W.me.hot[W.me.slot]===ID_BURGER}catch(e){return false}
+}
+/* la red en la mano es la que atrapa: el toque en el mundo con la red elegida
+   lanza la red en vez de romper bloque */
+function engancharBarra(){
+ var cv=document.querySelector('canvas');if(!cv||cv.__bobBarra)return;
+ cv.__bobBarra=true;
+ cv.addEventListener('pointerdown',function(e){
+  try{
+   if(conRed()){
+    if(atrapar()){e.preventDefault();e.stopPropagation();return}
+    e.preventDefault();e.stopPropagation();return;
+   }
+   if(conBurger()){
+    if(entregarBurger()){e.preventDefault();e.stopPropagation()}
+   }
+  }catch(_){}
+ },true);
+}
+setTimeout(engancharBarra,1200);setTimeout(engancharBarra,4000);
 
 /* ---------------------------- registro y arranque ------------------------- */
 window.__bob={
