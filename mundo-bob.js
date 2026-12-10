@@ -1376,6 +1376,31 @@ function texturaAlga(){
  }
  var t=new THREE.CanvasTexture(cv);t.magFilter=THREE.LinearFilter;return t;
 }
+/* ----------------------------- monedas del pueblo -------------------------
+   v9: crearMoneda no existia y v2Init se cortaba ahi (ReferenceError en la
+   linea del bucle de monedas): no nacian las monedas, no nacia el boton de
+   pedir, no se creaban las algas y la mision de la cangreburger no se podia
+   completar ("Te faltan monedas: necesitas 2"). Se repone con el contrato que
+   ya esperaban tickMonedas() y recogerCercana(): {g,x,y,z,fase,viva}, con g
+   colgado de RT.grupo. 24 monedas de oro, una por punto de la ruta del pueblo. */
+var MONEDA_N=0;
+function crearMoneda(x,y,z){
+ var g=new THREE.Group();
+ var oro=new THREE.MeshBasicMaterial({color:0xffd23f,fog:true});
+ var canto=new THREE.MeshBasicMaterial({color:0xb8860b,fog:true});
+ var disco=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.19,0.055,14),oro);
+ disco.rotation.x=Math.PI/2;g.add(disco);
+ var aro=new THREE.Mesh(new THREE.TorusGeometry(0.19,0.03,6,16),canto);
+ g.add(aro);
+ var brillo=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.12,0.07),
+  new THREE.MeshBasicMaterial({color:0xfff3b0,fog:true}));
+ brillo.position.set(-0.06,0.03,0.03);g.add(brillo);
+ g.position.set(x,y,z);
+ RT.grupo.add(g);
+ var m={g:g,x:x,y:y,z:z,fase:(MONEDA_N++)*0.7,viva:true};
+ RT.monedas3.push(m);
+ return m;
+}
 function crearAlgas(){
  var tex=texturaAlga();
  var mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,fog:true,alphaTest:0.2,opacity:0.92});
