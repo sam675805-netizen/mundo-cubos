@@ -31,32 +31,41 @@ var logo=mk('div',null,L,'MUNDO CUBOS');logo.id='lbLogo';box(logo,P.logo);
 var topR=mk('div',null,L,'<div class="ic tap" data-t="Amigos: el que esté conectado sale en la lista de la derecha">'+ic('people')+'</div>'+
  '<div class="ic tap" data-t="Correo: los avisos del juego llegan aquí">'+ic('mail')+'</div>'+
  '<div class="ic tap" data-t="Ajustes: sonido y calidad se cambian dentro del mundo">'+ic('gear')+'</div>');
-topR.id='lbTopR';box(topR,P.icons);
+topR.id='lbTopR';box(topR,P.icons);topR.style.display='none';
 var bars=mk('div',null,L);bars.id='lbBars';box(bars,P.bars);
-[['cart','TIENDA','La tienda abre dentro del mundo'],
- ['clover','LUCK ROYALE','Ruleta de la suerte: todavía no está abierta'],
- ['ticket','PASE BOOYAH','El pase de temporada llega con las misiones'],
- ['list','MISIONES','Las misiones salen al entrar al mundo'],
- ['gift','EVENTOS','No hay eventos abiertos todavía']].forEach(function(o){
- var b=mk('div','bar tap',bars,'<s>'+ic(o[0])+'</s><span>'+o[1]+'</span>');b.setAttribute('data-t',o[2]);});
+[['cart','TIENDA'],['clover','LUCK ROYALE'],['ticket','PASE BOOYAH'],['list','MISIONES'],['gift','EVENTOS']].forEach(function(o){
+ var b=mk('div','bar tap',bars,'<s>'+ic(o[0])+'</s><span>'+o[1]+'</span>');b.setAttribute('data-p',o[1]);});
 var bottom=mk('div',null,L);bottom.id='lbBottom';box(bottom,P.bottom);
 [['pack','INVENTARIO'],['gun','ARMAS'],['shirt','PRESET'],['bolt','ESPECIAL']].forEach(function(o){
- mk('div','it tap',bottom,'<s>'+ic(o[0])+'</s>'+o[1]).setAttribute('data-t',o[1]+': se abre dentro del mundo, cuando estés jugando');});
+ mk('div','it tap',bottom,'<s>'+ic(o[0])+'</s>'+o[1]).setAttribute('data-p',o[1]);});
 var mode=mk('div',null,L,'<div><div class="t1">MUNDO CUBOS</div><div class="t2"><span id="lbMundo">Mundo</span></div></div><div class="side tap">'+ic('list')+'</div>');
 mode.id='lbMode';box(mode,P.mode);
-var slot=mk('div',null,L,'1<small>MUNDO</small>');slot.id='lbSlot';box(slot,P.slot);
+var slot=mk('div',null,L,'');slot.id='lbSlot';box(slot,P.slot);slot.style.display='none';
 var start=mk('div',null,L,'INICIAR');start.id='lbStart';box(start,P.start);
 var gear=mk('div',null,L,ic('gear'));gear.id='lbGear';gear.style.cssText='position:absolute;width:6vh;height:6vh;left:'+P.mode.l+'%;top:70%';
-gear.classList.add('tap');gear.setAttribute('data-t','Ajustes: sonido y calidad se cambian dentro del mundo');
+gear.style.display='none';
 var list=mk('div',null,L);list.id='lbList';box(list,P.list);
 var chat=mk('div',null,L,'<div class="mic">'+ic('people')+'</div><div><b>Sistema</b>: <span id="lbChatM">bienvenido</span></div>');chat.id='lbChat';box(chat,P.chat);
 var panel=mk('div',null,L,'<div class="x tap">&#10005;</div><h4>Elige tu mundo</h4>');panel.id='lbPanel';
 var host=mk('div',null,panel);
 var pname=mk('div',null,L,'<div class="x tap">&#10005;</div><h4>¿Cómo te llamas?</h4>');pname.id='lbPanel2';
 var toastEl=mk('div',null,L);toastEl.id='lbToast';
+var PAN={'TIENDA':'La tienda todavía no está abierta. Aquí van a ir los bloques y los trajes que se compren con monedas.',
+ 'LUCK ROYALE':'La ruleta de la suerte abre cuando haya premios que dar. Todavía no hay.',
+ 'PASE BOOYAH':'El pase de temporada llega con las misiones del mundo. Todavía no hay temporada.',
+ 'MISIONES':'Las misiones se ven dentro del mundo, en el panel de arriba a la izquierda, cuando estés jugando.',
+ 'EVENTOS':'No hay eventos abiertos todavía.',
+ 'INVENTARIO':'Los bloques que llevas van en la barra de abajo dentro del mundo. Aquí no se cambia nada.',
+ 'ARMAS':'Las armas se agarran dentro del mundo. Aquí no se cambia nada.',
+ 'PRESET':'Los trajes todavía no están.',
+ 'ESPECIAL':'Todavía no hay nada especial que usar.'};
+var pv=mk('div',null,L,'<div class="x tap">&#10005;</div><h4 id="lbPvT"></h4><div id="lbPvB"></div><div class="volver tap">Volver al lobby</div>');
+pv.id='lbPanel3';
 var ws=document.getElementById('wsel');if(ws)host.appendChild(ws);
 var nmIn=document.getElementById('nmIn');if(nmIn)pname.appendChild(nmIn);
 var nm=document.getElementById('nm');if(nm)nm.style.display='none';
+var nmGoEl=document.getElementById('nmGo');
+if(nmGoEl){var realClick=nmGoEl.click.bind(nmGoEl);nmGoEl.click=function(){if(!tried)return;realClick()}}
 var loadEl=document.getElementById('load');
 var T=null;function toast(t){toastEl.textContent=t;toastEl.style.display='block';clearTimeout(T);T=setTimeout(function(){toastEl.style.display='none'},2600)}
 function nameOf(){var v='';try{v=(nmIn&&nmIn.value.trim())||localStorage.getItem('mc_name')||''}catch(e){}return v||'Jugador'}
@@ -65,11 +74,16 @@ function worldName(){var k=worldKey();try{var b=document.getElementById('w_'+k);
  var N={principal:'Mundo principal',plano:'Mundo plano (construir)',islas:'Mundo de islas (aventura)',desierto:'Desierto',nieve:'Mundo nevado',flotantes:'Islas flotantes',pueblo:'Pueblo de Cubos'};return N[k]||k}
 function closeP(){panel.style.display='none';pname.style.display='none'}
 var pst='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;width:min(88vw,560px);max-height:80vh;overflow:auto;display:none;background:linear-gradient(180deg,#131c2e,#0a1120);border:.24vh solid #f5c211;border-radius:1vh;box-shadow:0 1vh 3vh #000c;padding:1.6vh';
-panel.style.cssText=pst;pname.style.cssText=pst;
-[panel,pname].forEach(function(p){p.querySelector('.x').addEventListener('click',closeP)});
+panel.style.cssText=pst;pname.style.cssText=pst;pv.style.cssText=pst+'text-align:center';
+[panel,pname,pv].forEach(function(p){p.querySelector('.x').addEventListener('click',closeP)});
+function openInfo(k){closeP();document.getElementById('lbPvT').textContent=k;
+ document.getElementById('lbPvB').textContent=PAN[k]||'';pv.style.display='block'}
+pv.querySelector('.volver').addEventListener('click',closeP);
 mode.addEventListener('click',function(){closeP();panel.style.display='block'});
 prof.addEventListener('click',function(){closeP();pname.style.display='block'});
-L.addEventListener('click',function(e){var t=e.target.closest('[data-t]');if(t)toast(t.getAttribute('data-t'))},true);
+L.addEventListener('click',function(e){
+ var p=e.target.closest('[data-p]');if(p){openInfo(p.getAttribute('data-p'));return}
+ var t=e.target.closest('[data-t]');if(t)toast(t.getAttribute('data-t'))},true);
 function refreshList(){
  var n=nameOf(),out=[{n:n,me:1}];
  try{if(typeof peers!=='undefined'&&peers&&peers.forEach){var now=Date.now();peers.forEach(function(p){if(p&&p.name&&p.name!==n&&(now-(p.seen||0)<20000))out.push({n:p.name})})}}catch(e){}
