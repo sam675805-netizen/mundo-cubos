@@ -55,7 +55,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 #load{position:fixed;inset:0;z-index:10;background:linear-gradient(#79b8ff,#bfe3ff);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;color:#10335a}
 #load h1{margin:0;font-size:40px}
 </style>
-<style>#bVistaSam{left:284px!important;top:246px!important;right:auto!important;bottom:auto!important;width:62px!important;height:62px!important}#bMenuBib{left:308px!important;top:466px!important;right:auto!important;bottom:auto!important;width:44px!important;height:44px!important}#bDron{left:308px!important;top:118px!important;right:auto!important;bottom:auto!important;width:44px!important;height:44px!important}#ambQ{position:relative}#ambQ::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}#bManejar{left:50%!important;top:auto!important;right:auto!important;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 294px)!important;width:auto!important;height:auto!important;min-height:44px!important;border-radius:14px!important;border:0!important;background:rgba(16,20,28,.92)!important;color:#fff!important;font:700 13px system-ui,sans-serif!important;padding:8px 14px!important;box-shadow:0 4px 16px rgba(0,0,0,.45)!important;transform:translateX(-50%)!important;z-index:60!important}#mbAviso{bottom:246px!important}</style></head>
+<style>#bVistaSam{left:284px!important;top:246px!important;right:auto!important;bottom:auto!important;width:62px!important;height:62px!important}#bMenuBib{left:308px!important;top:466px!important;right:auto!important;bottom:auto!important;width:44px!important;height:44px!important}#bDron{left:308px!important;top:118px!important;right:auto!important;bottom:auto!important;width:44px!important;height:44px!important}#ambQ{position:relative}#ambQ::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}#bManejar{left:50%!important;top:auto!important;right:auto!important;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 294px)!important;width:auto!important;height:auto!important;min-height:44px!important;border-radius:14px!important;border:0!important;background:rgba(16,20,28,.92)!important;color:#fff!important;font:700 13px system-ui,sans-serif!important;padding:8px 14px!important;box-shadow:0 4px 16px rgba(0,0,0,.45)!important;transform:translateX(-50%)!important;z-index:60!important}#mbAviso{bottom:246px!important}</style><link rel="stylesheet" href="hud.css?v=1"></head>
 <body>
 <script defer src="thumbs.js?v=101"></script>
 <script src="mundos.js?v=26"></script><script>(function(){try{var M=window.MUNDOS;if(!M||!M.ponerLetreros)return;var o=M.ponerLetreros;M.ponerLetreros=function(){try{var k=new URLSearchParams(location.search).get('w')||'principal';var e=M.escena&&M.escena[k];if(k!=='principal'&&(!e||!e.letreros))return false}catch(x){}return o.apply(this,arguments)}}catch(e){}})();</script>
@@ -139,7 +139,7 @@ window.__cargaMundos={pedido:q,archivo:f,mapa:S};
 })();
 </script>
 
-<script src="three.min.js?v=1"></script><script src="sam-avatar/sam-avatar.js"></script><script src="sam-avatar/movimientos.js?v=4"></script><script src="creditos.js?v=3"></script><script src="gltfloader.js?v=1"></script><script src="gltf-adaptador.js?v=1"></script><script src="mundo-highland.js?v=2"></script><script src="mundo-canyon.js?v=1"></script><script src="biblioteca/biblioteca.js"></script><script src="biblioteca/menu-biblioteca.js"></script>
+<script src="three.min.js?v=1"></script><script src="sam-avatar/sam-avatar.js"></script><script src="sam-avatar/movimientos.js?v=4"></script><script src="creditos.js?v=4"></script><script src="gltfloader.js?v=1"></script><script src="gltf-adaptador.js?v=1"></script><script src="mundo-highland.js?v=2"></script><script src="mundo-canyon.js?v=1"></script><script src="biblioteca/biblioteca.js"></script><script src="biblioteca/menu-biblioteca.js"></script>
 <script src="dron/dron.js"></script>
 <script src="biblioteca/conducir.js"></script>
 <script src="biblioteca/entrar.js"></script>
@@ -3297,9 +3297,9 @@ addEventListener('pagehide',()=>{try{for(let i=0;i<bots.length;i++)pub(PFX+'/p/b
 </script>
 <script src="bloques-extra.js?v=3"></script>
 <script src="elevador.js?v=3"></script>
-<script src="golpeBots.js?v=2"></script>
+<script src="golpeBots.js?v=3"></script>
 <script src="vigilancia.js?v=3"></script>
-<script src="drones.js?v=8"></script><script>(function(){var n=0;function k(){try{var w=window.__w;if(!w||!w.me){if(++n<400)setTimeout(k,300);return}var W=new URLSearchParams(location.search).get('w')||'principal';var M=window.MUNDOS;var cfg=M&&M.drones&&M.drones[W];if(cfg&&window.CUBOS_DRONES&&window.CUBOS_DRONES.estado&&window.CUBOS_DRONES.estado().drones===0){window.CUBOS_DRONES.montar({})}if(window.CUBOS_DRONES&&!window.DRONES){window.DRONES={montar:function(t){return window.CUBOS_DRONES.llamar(t||'recreativo')},bajar:function(){try{window.CUBOS_DRONES.parar()}catch(e){}},estado:function(){return window.CUBOS_DRONES.estado()}}}}catch(e){}}setTimeout(k,1500)})();</script>
+<script src="drones.js?v=9"></script><script>(function(){var n=0;function k(){try{var w=window.__w;if(!w||!w.me){if(++n<400)setTimeout(k,300);return}var W=new URLSearchParams(location.search).get('w')||'principal';var M=window.MUNDOS;var cfg=M&&M.drones&&M.drones[W];if(cfg&&window.CUBOS_DRONES&&window.CUBOS_DRONES.estado&&window.CUBOS_DRONES.estado().drones===0){window.CUBOS_DRONES.montar({})}if(window.CUBOS_DRONES&&!window.DRONES){window.DRONES={montar:function(t){return window.CUBOS_DRONES.llamar(t||'recreativo')},bajar:function(){try{window.CUBOS_DRONES.parar()}catch(e){}},estado:function(){return window.CUBOS_DRONES.estado()}}}}catch(e){}}setTimeout(k,1500)})();</script>
 <script>
 /* barra de vida sobre la cabeza de cada bot y de cada jugador (solo lee vida y posiciones) */
 try{
