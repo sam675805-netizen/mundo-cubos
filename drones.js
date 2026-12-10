@@ -736,6 +736,26 @@
     return { empezar: empezar, parar: parar, estado: estado, llamar: llamar };
   }
 
+
+  // --------- avisos y guia (raiz de drones v4) ---------
+  var _avT={enem:0,peli:0,obj:0};
+  function _dist(a,b){var dx=a.x-b.x,dz=a.z-b.z;return Math.sqrt(dx*dx+dz*dz)}
+  function _avisos(){
+    try{
+      var w=juego(), me=yo(); if(!w||!me) return;
+      var ahora=performance.now();
+      var cfg=null; try{var M=window.MUNDOS;var WK=new URLSearchParams(location.search).get('w')||'principal';cfg=M&&M.drones&&M.drones[WK]}catch(e){}
+      var rad=(cfg&&cfg.radioPeligro)||20;
+      var bots=(w.bots||[]), i, dmin=1e9, quien=null;
+      for(i=0;i<bots.length;i++){var b=bots[i];if(!b||typeof b.x!=='number'||b.caido)continue;var dd=_dist(me,b);if(dd<dmin){dmin=dd;quien=b.name||'enemigo'}}
+      if(dmin<rad&&ahora-_avT.enem>8000){_avT.enem=ahora;aviso('Enemigo cerca: '+quien+' a '+dmin.toFixed(0)+' m')}
+      if(w.aguaNivel!=null&&me.y<w.aguaNivel-0.5&&ahora-_avT.peli>10000){_avT.peli=ahora;aviso('Peligro: bajo el agua')}
+      var m=marcaActual();
+      if(m&&ahora-_avT.obj>3000){_avT.obj=ahora;var dm=_dist(me,{x:m.x,z:m.z});aviso('Objetivo a '+dm.toFixed(0)+' m')}
+    }catch(e){}
+  }
+  (function(){ if(window.__mcdrAvisos) return; window.__mcdrAvisos=1; setInterval(_avisos,2000); })();
+
   window.CUBOS_DRONES = { version: VERSION, cargado: true, montar: montar, estado: estado, llamar: llamar, parar: parar };
 
   // Se monta solo, salvo que alguien ponga window.CUBOS_DRONES_AUTO = false.
