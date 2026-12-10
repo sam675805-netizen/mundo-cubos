@@ -18,7 +18,14 @@
   'use strict';
   var Q = new URLSearchParams(location.search);
   var ON = Q.get('ao');
-  if (!ON || ON === '0' || ON === 'off') return;
+  if (ON === null) ON = 'principal';
+  ON = String(ON).trim().toLowerCase();
+  if (!ON || ON === '0' || ON === 'off' || ON === 'no') return;
+  var MUNDO_AO = 'principal';
+  try { MUNDO_AO = String((typeof WORLD !== 'undefined' && WORLD) ? WORLD : (Q.get('w') || 'principal')).toLowerCase(); } catch (e) {}
+  var _l = ON.split(','), _vale = false;
+  for (var _i = 0; _i < _l.length; _i++) { var _n = _l[_i].trim(); if (_n === '1' || _n === 'si' || _n === 'on') _n = 'principal'; if (_n === MUNDO_AO) _vale = true; }
+  if (!_vale) return;
 
   var FUERZA = parseFloat(Q.get('aof') || '0.60');
   if (!isFinite(FUERZA) || FUERZA < 0) FUERZA = 0.60;
