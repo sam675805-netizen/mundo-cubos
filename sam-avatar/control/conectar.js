@@ -109,25 +109,7 @@
     materiales:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>'
   };
   var LISTA = [
-    ['apuntar',    0.745, 0.460, 0.115, ''],
-    ['marcar',     0.805, 0.530, 0.070, ''],
-    ['arma',       0.705, 0.600, 0.090, ''],
-    ['correr',     0.885, 0.550, 0.115, ''],
-    ['recoger',    0.775, 0.650, 0.090, ''],
-    ['arrastrarse',0.775, 0.900, 0.070, ''],
-    ['agacharse',  0.885, 0.900, 0.115, ''],
-    ['disparar',   0.635, 0.790, 0.090, 'DISPARAR'],
-    ['picar',      0.685, 0.920, 0.090, 'PICAR'],
-    ['saltar',     0.830, 0.700, 0.115, ''],
-    ['inventario', 0.070, 0.370, 0.090, ''],
-    ['materiales', 0.070, 0.480, 0.070, ''],
-    ['auto',       0.160, 0.580, 0.090, ''],
-    ['emote',      0.265, 0.140, 0.070, ''],
-    ['senalar',    0.450, 0.140, 0.070, ''],
-    ['menu',       0.200, 0.250, 0.080, ''],
-    ['construir',  0.205, 0.345, 0.090, ''],
-    ['rumbo',      0.550, 0.790, 0.080, ''],
-    ['deslizar',   0.545, 0.880, 0.080, '']];
+    ['disparar',   0.893, 0.839, 0.100, '']];
   function rejilla() {
     var g = document.getElementById('padDer');
     if (!g) {
@@ -144,7 +126,7 @@
       b.dataset.accion = k;
       b.setAttribute('aria-label', k);
       var et = it[4] || '';
-      b.style.cssText = 'position:fixed;left:' + (fx * 100) + 'vw;top:' + (fy * 100) + 'vh;transform:translate(-50%,-50%);width:' + (sz * 100) + 'vh;height:' + (sz * 100) + 'vh;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box';
+      b.style.cssText = 'position:fixed;left:' + (fx * 100) + 'vw;top:' + (fy * 100) + 'vh;transform:translate(-50%,-50%);width:' + (sz * 100) + 'vw;height:' + (sz * 100) + 'vw;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box';
       b.innerHTML = '<svg viewBox="0 0 24 24" width="56%" height="56%" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (ICO[k] || '') + '</svg>';
       if (et) {
         var lb = document.createElement('span');
