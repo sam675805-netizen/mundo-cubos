@@ -12,12 +12,17 @@
      - Aldea de Hogsmeade con casitas.
      - Objetivo con victoria y derrota: destruir los 3 horrocruxes y derrotar
        a Voldemort.
-     - Barra propia: varita (Expelliarmus), Expecto Patronum, poción y Mapa del
-       Merodeador. Sin pico, hacha, pala ni bloques de obra.
+     - Barra propia: varita (Expelliarmus), Expecto Patronum, poción, Mapa del
+       Merodeador y Accio. Sin pico, hacha, pala ni bloques de obra.
      - Héroes propios (Harry, Hermione, Ron, Dumbledore) que pelean, y villanos
        propios (mortífagos, dementores, el basilisco y Voldemort).
      - Nada del motor: ni bots Mateo/Valeria/Santiago, ni animales, ni carteles
-       de otros mundos.
+       de otros mundos, ni los drones ni las camaras de vigilancia que el motor
+       monta por su cuenta (aqui se apagan antes de que se monten).
+     - Rendimiento: cada personaje es UNA malla fusionada con colores por
+       vertice y los 76 halos de luz son un solo objeto de puntos. Antes eran
+       ~200 cajas sueltas y 77 sprites: los dibujos por fotograma bajan de ~219
+       a ~70 en la misma vista.
    Determinista: misma semilla = mismo mundo byte a byte.
    ============================================================================ */
 (function(){
@@ -41,6 +46,15 @@ M.cielo.harry=0x33477a;
 M.noche.harry=0x161c38;
 M.clima.harry='clear';
 M.semillas.harry=1997;
+
+/* El motor monta drones y camaras de vigilancia en cualquier mundo que los
+   declare en barras.js. Aqui no son de este mundo: se apagan antes de que
+   drones.js y vigilancia.js se carguen (este modulo va antes en el index). */
+try{
+ if(M.drones)delete M.drones.harry;
+ win.CUBOS_DRONES_AUTO=false;
+ win.CUBOS_VIGILANCIA_AUTO=false;
+}catch(e){}
 
 var PAD=13;
 var LUG={
@@ -267,7 +281,7 @@ M.gen.harry=function(ctx){
 };
 
 /* ================================ AMBIENTE ================================= */
-var RT={listo:false,grupo:null,halos:[],luna:null,estrellas:null,niebla:0};
+var RT={listo:false,grupo:null,halos:[],halosPts:null,luna:null,estrellas:null,niebla:0};
 
 function mundoActual(){try{return (window.__w&&window.__w.WORLD)||''}catch(e){return ''}}
 function escena(){try{return window.__w.camera.parent}catch(e){return null}}
@@ -305,18 +319,55 @@ function cartel(L){
 }
 
 function crearHalos(){
- var tex=texturaHalo(),i;
- for(i=0;i<LUCES.length;i++){
+ var n=LUCES.length,i;
+ if(!n)return;
+ var pos=new Float32Array(n*3),col=new Float32Array(n*3),tam=new Float32Array(n),fas=new Float32Array(n);
+ var c=new THREE.Color();
+ for(i=0;i<n;i++){
   var L=LUCES[i];
-  var col=L.tipo==='magia'?0x9fd8ff:(L.tipo==='agua'?0x7fc8ff:(L.tipo==='vela'?0xffd9a0:0xffb066));
-  var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,color:col,transparent:true,
-   opacity:0.8,depthWrite:false,blending:THREE.AdditiveBlending}));
-  var tam=L.tipo==='magia'?6:(L.tipo==='agua'?4.5:3);
-  sp.scale.set(tam,tam,1);
-  sp.position.set(L.x,L.y,L.z);
-  RT.grupo.add(sp);
-  RT.halos.push({sp:sp,base:tam,vel:0.6+Math.random()*0.8,fase:Math.random()*6.28});
+  var hex=L.tipo==='magia'?0x9fd8ff:(L.tipo==='agua'?0x7fc8ff:(L.tipo==='vela'?0xffd9a0:0xffb066));
+  c.setHex(hex);
+  pos[i*3]=L.x;pos[i*3+1]=L.y;pos[i*3+2]=L.z;
+  col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;
+  tam[i]=L.tipo==='magia'?6:(L.tipo==='agua'?4.5:3);
+  fas[i]=0.6+Math.random()*0.8;
+  RT.halos.push({x:L.x,y:L.y,z:L.z,tam:tam[i]});
  }
+ var geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ geo.setAttribute('aColor',new THREE.BufferAttribute(col,3));
+ geo.setAttribute('aTam',new THREE.BufferAttribute(tam,1));
+ geo.setAttribute('aFase',new THREE.BufferAttribute(fas,1));
+ var mat=new THREE.ShaderMaterial({
+  uniforms:{uTime:{value:0},uTex:{value:texturaHalo()},uEscala:{value:800},
+   uNebCerca:{value:10},uNebLejos:{value:96}},
+  vertexShader:[
+   'attribute vec3 aColor;attribute float aTam;attribute float aFase;',
+   'uniform float uTime;uniform float uEscala;uniform float uNebCerca;uniform float uNebLejos;',
+   'varying vec3 vColor;varying float vAlfa;',
+   'void main(){',
+   ' vColor=aColor;',
+   ' float pulso=0.72+0.28*sin(uTime*aFase*2.7+aFase*6.0);',
+   ' vAlfa=clamp(pulso,0.25,1.0);',
+   ' float s=aTam*(0.94+0.08*sin(uTime*aFase*2.1+aFase*6.0));',
+   ' vec4 mv=modelViewMatrix*vec4(position,1.0);',
+   ' float d=max(0.001,-mv.z);',
+   ' vAlfa*=1.0-clamp((d-uNebCerca)/max(0.001,uNebLejos-uNebCerca),0.0,1.0);',
+   ' gl_PointSize=max(1.0,s*uEscala/d);',
+   ' gl_Position=projectionMatrix*mv;',
+   '}'].join('\n'),
+  fragmentShader:[
+   'uniform sampler2D uTex;varying vec3 vColor;varying float vAlfa;',
+   'void main(){',
+   ' vec4 tx=texture2D(uTex,gl_PointCoord);',
+   ' gl_FragColor=vec4(vColor*tx.rgb,tx.a*vAlfa*0.85);',
+   '}'].join('\n'),
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
+ });
+ var pts=new THREE.Points(geo,mat);
+ pts.frustumCulled=false;
+ RT.grupo.add(pts);
+ RT.halosPts=pts;
 }
 
 function crearLuna(){
@@ -401,12 +452,11 @@ function tick(dt,t){
   var cp=W.camera.position;
   RT.luna.position.set(cp.x-110,cp.y+140,cp.z-170);
  }
- for(i=0;i<RT.halos.length;i++){
-  var h=RT.halos[i];
-  var f=0.72+0.28*Math.sin(t*h.vel*2.7+h.fase);
-  h.sp.material.opacity=Math.max(0.25,Math.min(1,f));
-  var s=h.base*(0.94+0.08*Math.sin(t*h.vel*2.1+h.fase));
-  h.sp.scale.set(s,s,1);
+ if(RT.halosPts){
+  var uh=RT.halosPts.material.uniforms;
+  uh.uTime.value=t;
+  uh.uEscala.value=(window.innerHeight*(window.devicePixelRatio||1)*0.5)/Math.tan(((W.camera.fov||75))*Math.PI/360);
+  if(scene&&scene.fog){uh.uNebCerca.value=scene.fog.near;uh.uNebLejos.value=scene.fog.far}
  }
  try{juegoTick(dt,t)}catch(e){}
 }
@@ -478,9 +528,11 @@ function crearHUD(){
  document.body.appendChild(b);J.btn=b;
 
  var m=document.createElement('div');m.id='hpMsg';
- m.style.cssText='position:fixed;left:50%;top:168px;transform:translateX(-50%);z-index:8;'+
-  'font:900 14px/18px system-ui,sans-serif;color:#fff;background:rgba(16,10,30,.92);'+
-  'border:2px solid #6a4aa0;border-radius:8px;padding:8px 12px;max-width:280px;text-align:center;'+
+ /* los avisos van en la columna izquierda, debajo del panel: ni en el centro de
+    la pantalla ni encima del minimapa */
+ m.style.cssText='position:fixed;left:8px;top:370px;z-index:8;'+
+  'font:800 12px/16px system-ui,sans-serif;color:#fff;background:rgba(16,10,30,.92);'+
+  'border:2px solid #6a4aa0;border-radius:8px;padding:6px 9px;max-width:198px;text-align:left;'+
   'opacity:0;transition:opacity .3s;pointer-events:none;text-shadow:1px 1px 0 #000';
  document.body.appendChild(m);J.msg=m;
 
@@ -518,6 +570,7 @@ function actualizarHUD(){
   '<div style="height:6px;background:#241a30;border-radius:3px;overflow:hidden;margin-top:2px">'+
   '<div style="height:6px;width:'+(hp*5)+'%;background:'+(hp>10?'#7a4ac8':hp>4?'#c8781e':'#d02020')+'"></div></div>';
  J.hud.innerHTML=v;
+ try{if(J.msg){var rb=J.hud.getBoundingClientRect();J.msg.style.top=Math.round(rb.bottom+6)+'px'}}catch(e){}
 }
 
 function actualizarBoton(){
@@ -548,83 +601,126 @@ function nombreSprite(txt,col){
  var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:false}));
  sp.scale.set(2.2,0.55,1);return sp;
 }
-function humano(opt){
- var g=new THREE.Group(),m;
- var robe=opt.robe,skin=opt.skin,hair=opt.hair,acc=opt.acc,esc=opt.esc||1;
- var caja=function(w,h,d,col,x,y,z,rx,rz){return cajaM(g,w,h,d,col,x,y,z,rx,rz)};
+/* ---- personajes: una sola malla fusionada por personaje (1 dibujo cada uno) ----
+   Antes cada personaje eran 15-26 cajas sueltas: 12 personajes = ~200 dibujos
+   por fotograma. Ahora cada uno es una geometria con colores por vertice. */
+var GEO_CACHE={};
+function fusionar(partes){
+ var pos=[],nor=[],col=[],i,k;
+ var m4=new THREE.Matrix4(),q=new THREE.Quaternion(),eu=new THREE.Euler(),
+     v=new THREE.Vector3(),uno=new THREE.Vector3(1,1,1),cc=new THREE.Color();
+ for(i=0;i<partes.length;i++){
+  var p=partes[i];
+  var g=new THREE.BoxGeometry(p.w,p.h,p.d);
+  if(g.index)g=g.toNonIndexed();
+  eu.set(p.rx||0,p.ry||0,p.rz||0);q.setFromEuler(eu);
+  v.set(p.x,p.y,p.z);m4.compose(v,q,uno);
+  g.applyMatrix4(m4);
+  var pa=g.attributes.position.array,na=g.attributes.normal.array;
+  cc.setHex(p.col);
+  for(k=0;k<pa.length;k+=3){
+   pos.push(pa[k],pa[k+1],pa[k+2]);
+   nor.push(na[k],na[k+1],na[k+2]);
+   col.push(cc.r,cc.g,cc.b);
+  }
+  g.dispose();
+ }
+ var geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ geo.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+ return geo;
+}
+function malla(partes,clave){
+ var g=new THREE.Group(),geo=null;
+ if(clave){geo=GEO_CACHE[clave]||null;if(!geo){geo=fusionar(partes);GEO_CACHE[clave]=geo}}
+ if(!geo)geo=fusionar(partes);
+ g.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true})));
+ return g;
+}
+function partesHumano(opt){
+ var robe=opt.robe,skin=opt.skin,hair=opt.hair,acc=opt.acc,P=[];
+ function c(w,h,d,col,x,y,z,rx,rz){P.push({w:w,h:h,d:d,col:col,x:x,y:y,z:z,rx:rx||0,rz:rz||0})}
  // piernas y zapatos
- caja(.16,.62,.18,0x241c14,-.13,.31,0);caja(.16,.62,.18,0x241c14,.13,.31,0);
- caja(.19,.10,.26,0x14100c,-.13,.05,-.03);caja(.19,.10,.26,0x14100c,.13,.05,-.03);
- // túnica
- caja(.52,.86,.30,robe,0,.98,0);
- caja(.58,.16,.34,robe,0,.56,0);
+ c(.16,.62,.18,0x241c14,-.13,.31,0);c(.16,.62,.18,0x241c14,.13,.31,0);
+ c(.19,.10,.26,0x14100c,-.13,.05,-.03);c(.19,.10,.26,0x14100c,.13,.05,-.03);
+ // tunica
+ c(.52,.86,.30,robe,0,.98,0);
+ c(.58,.16,.34,robe,0,.56,0);
  // cuello y escudo
- caja(.24,.10,.22,acc||0x8a1a1a,0,1.44,-.02);
+ c(.24,.10,.22,acc||0x8a1a1a,0,1.44,-.02);
  // brazos
- caja(.14,.66,.16,robe,-.32,1.0,0);caja(.14,.66,.16,robe,.32,1.0,0);
- caja(.13,.13,.15,skin,-.32,.62,-.02);caja(.13,.13,.15,skin,.32,.62,-.02);
+ c(.14,.66,.16,robe,-.32,1.0,0);c(.14,.66,.16,robe,.32,1.0,0);
+ c(.13,.13,.15,skin,-.32,.62,-.02);c(.13,.13,.15,skin,.32,.62,-.02);
  // cabeza
- caja(.34,.36,.32,skin,0,1.66,0);
- caja(.36,.14,.34,hair,0,1.86,0);
- caja(.36,.30,.10,hair,0,1.70,.16);
- if(opt.glasses){caja(.10,.10,.04,0x111111,-.09,1.68,-.17);caja(.10,.10,.04,0x111111,.09,1.68,-.17);caja(.06,.03,.03,0x111111,0,1.68,-.17)}
- if(opt.beard){caja(.30,.34,.16,0xf0f0f0,0,1.50,-.10);caja(.22,.10,.14,0xf0f0f0,0,1.36,-.10)}
+ c(.34,.36,.32,skin,0,1.66,0);
+ c(.36,.14,.34,hair,0,1.86,0);
+ c(.36,.30,.10,hair,0,1.70,.16);
+ if(opt.glasses){c(.10,.10,.04,0x111111,-.09,1.68,-.17);c(.10,.10,.04,0x111111,.09,1.68,-.17);c(.06,.03,.03,0x111111,0,1.68,-.17)}
+ if(opt.beard){c(.30,.34,.16,0xf0f0f0,0,1.50,-.10);c(.22,.10,.14,0xf0f0f0,0,1.36,-.10)}
  // varita en la mano derecha
- caja(.035,.035,.34,0x6b4620,.32,.72,-.14,.9,0);
- g.scale.setScalar(esc);
+ c(.035,.035,.34,0x6b4620,.32,.72,-.14,.9,0);
+ return P;
+}
+function humano(opt,extra,clave){
+ var P=partesHumano(opt),i;
+ if(extra)for(i=0;i<extra.length;i++)P.push(extra[i]);
+ var g=malla(P,clave);
+ g.scale.setScalar(opt.esc||1);
  return g;
 }
 function mallaHeroe(n){
- if(n==='Harry')return humano({robe:0x1a1a22,skin:0xd8a878,hair:0x14100c,acc:0x8a1a1a,glasses:true});
- if(n==='Hermione')return humano({robe:0x241a2a,skin:0xd8b088,hair:0x4a2a14,acc:0x8a6a2a});
- if(n==='Ron')return humano({robe:0x1a1a22,skin:0xe0b890,hair:0xa8401a,acc:0x8a6a2a});
- return humano({robe:0x4a2a6a,skin:0xe0c0a0,hair:0xf0f0f0,acc:0xc8a44a,beard:true,esc:1.06});
+ if(n==='Harry')return humano({robe:0x1a1a22,skin:0xd8a878,hair:0x14100c,acc:0x8a1a1a,glasses:true},null,'heroe-harry');
+ if(n==='Hermione')return humano({robe:0x241a2a,skin:0xd8b088,hair:0x4a2a14,acc:0x8a6a2a},null,'heroe-hermione');
+ if(n==='Ron')return humano({robe:0x1a1a22,skin:0xe0b890,hair:0xa8401a,acc:0x8a6a2a},null,'heroe-ron');
+ return humano({robe:0x4a2a6a,skin:0xe0c0a0,hair:0xf0f0f0,acc:0xc8a44a,beard:true,esc:1.06},null,'heroe-dumbledore');
 }
 function mallaMortifago(){
- var g=humano({robe:0x14121a,skin:0x9a9aa8,hair:0x0a0a10,acc:0x2a2a34});
- cajaM(g,.30,.16,.06,0xc8ccd8,0,1.66,-.17);   // máscara
- cajaM(g,.08,.04,.03,0x111111,-.08,1.70,-.20);
- cajaM(g,.08,.04,.03,0x111111,.08,1.70,-.20);
- cajaM(g,.06,.06,.60,0x1a1a24,-.34,.9,.12,1.2,0); // capa
- return g;
+ return humano({robe:0x14121a,skin:0x9a9aa8,hair:0x0a0a10,acc:0x2a2a34},[
+  {w:.30,h:.16,d:.06,col:0xc8ccd8,x:0,y:1.66,z:-.17},      // mascara
+  {w:.08,h:.04,d:.03,col:0x111111,x:-.08,y:1.70,z:-.20},
+  {w:.08,h:.04,d:.03,col:0x111111,x:.08,y:1.70,z:-.20},
+  {w:.06,h:.06,d:.60,col:0x1a1a24,x:-.34,y:.9,z:.12,rx:1.2} // capa
+ ],'mortifago');
 }
 function mallaDementor(){
- var g=new THREE.Group();
- var caja=function(w,h,d,col,x,y,z,rx){return cajaM(g,w,h,d,col,x,y,z,rx,0)};
- caja(.62,1.5,.36,0x0a0a12,0,1.05,0);
- for(var i=0;i<7;i++){caja(.16,.7+Math.random()*.5,.10,0x08080e,-.34+i*.11,.35,0,(Math.random()-.5)*.3)}
- caja(.42,.44,.34,0x0a0a12,0,1.95,0);
- caja(.34,.30,.06,0x020204,0,1.94,-.18);
- caja(.10,.10,.06,0x4a6aff,-.09,1.98,-.21);
- caja(.10,.10,.06,0x4a6aff,.09,1.98,-.21);
- caja(.20,.20,.16,0x0a0a12,-.36,1.5,-.02);
- caja(.20,.20,.16,0x0a0a12,.36,1.5,-.02);
- return g;
+ var P=[];
+ function c(w,h,d,col,x,y,z,rx){P.push({w:w,h:h,d:d,col:col,x:x,y:y,z:z,rx:rx||0,rz:0})}
+ c(.62,1.5,.36,0x0a0a12,0,1.05,0);
+ for(var i=0;i<7;i++)c(.16,.7+Math.random()*.5,.10,0x08080e,-.34+i*.11,.35,0,(Math.random()-.5)*.3);
+ c(.42,.44,.34,0x0a0a12,0,1.95,0);
+ c(.34,.30,.06,0x020204,0,1.94,-.18);
+ c(.10,.10,.06,0x4a6aff,-.09,1.98,-.21);
+ c(.10,.10,.06,0x4a6aff,.09,1.98,-.21);
+ c(.20,.20,.16,0x0a0a12,-.36,1.5,-.02);
+ c(.20,.20,.16,0x0a0a12,.36,1.5,-.02);
+ return malla(P);
 }
 function mallaBasilisco(){
- var g=new THREE.Group();
- var caja=function(w,h,d,col,x,y,z,rx,rz){return cajaM(g,w,h,d,col,x,y,z,rx,rz)};
+ var P=[];
+ function c(w,h,d,col,x,y,z,rx,rz){P.push({w:w,h:h,d:d,col:col,x:x,y:y,z:z,rx:rx||0,rz:rz||0})}
  for(var i=0;i<9;i++){
-  var w=.62-i*.045,seg=caja(w,.5,w,0x2a5a24,Math.sin(i*.55)*.9,.42,-.55*i,0,0);
-  caja(w*.7,.16,w*.7,0x3a7a30,Math.sin(i*.55)*.9,.70,-.55*i);
+  var w=.62-i*.045;
+  c(w,.5,w,0x2a5a24,Math.sin(i*.55)*.9,.42,-.55*i,0,0);
+  c(w*.7,.16,w*.7,0x3a7a30,Math.sin(i*.55)*.9,.70,-.55*i,0,0);
  }
- caja(.8,.62,1.0,0x2a5a24,0,.66,-.9);          // cabeza
- caja(.6,.24,.5,0x3a7a30,0,.98,-.9);
- caja(.18,.18,.14,0xffcc22,-.22,.74,-1.36);    // ojos
- caja(.18,.18,.14,0xffcc22,.22,.74,-1.36);
- caja(.10,.26,.10,0xf0f0e0,-.18,.46,-1.32,.2,0); // colmillos
- caja(.10,.26,.10,0xf0f0e0,.18,.46,-1.32,.2,0);
- caja(.12,.5,.12,0x1a3a16,-.3,.25,-.2);caja(.12,.5,.12,0x1a3a16,.3,.25,-.2);
- return g;
+ c(.8,.62,1.0,0x2a5a24,0,.66,-.9);           // cabeza
+ c(.6,.24,.5,0x3a7a30,0,.98,-.9);
+ c(.18,.18,.14,0xffcc22,-.22,.74,-1.36);     // ojos
+ c(.18,.18,.14,0xffcc22,.22,.74,-1.36);
+ c(.10,.26,.10,0xf0f0e0,-.18,.46,-1.32,.2,0); // colmillos
+ c(.10,.26,.10,0xf0f0e0,.18,.46,-1.32,.2,0);
+ c(.12,.5,.12,0x1a3a16,-.3,.25,-.2);c(.12,.5,.12,0x1a3a16,.3,.25,-.2);
+ return malla(P);
 }
 function mallaVoldemort(){
- var g=humano({robe:0x0e0e16,skin:0xd8d8d0,hair:0x101014,acc:0x1a1a24,esc:1.14});
- cajaM(g,.30,.30,.06,0xe8e8e0,0,1.64,-.17);  // calavera
- cajaM(g,.10,.06,.04,0x8a1a1a,-.08,1.70,-.21);
- cajaM(g,.10,.06,.04,0x8a1a1a,.08,1.70,-.21);
- cajaM(g,.05,.05,.05,0x2a2a2a,0,1.62,-.21);
- cajaM(g,.06,.06,.70,0x0e0e16,-.36,.9,.1,1.1,0);
- return g;
+ return humano({robe:0x0e0e16,skin:0xd8d8d0,hair:0x101014,acc:0x1a1a24,esc:1.14},[
+  {w:.30,h:.30,d:.06,col:0xe8e8e0,x:0,y:1.64,z:-.17},   // calavera
+  {w:.10,h:.06,d:.04,col:0x8a1a1a,x:-.08,y:1.70,z:-.21},
+  {w:.10,h:.06,d:.04,col:0x8a1a1a,x:.08,y:1.70,z:-.21},
+  {w:.05,h:.05,d:.05,col:0x2a2a2a,x:0,y:1.62,z:-.21},
+  {w:.06,h:.06,d:.70,col:0x0e0e16,x:-.36,y:.9,z:.1,rx:1.1}
+ ],'voldemort');
 }
 
 /* ------------------------------ horrocruxes ------------------------------ */
@@ -834,6 +930,67 @@ function limpiarMotorUI(){
   if(co&&co.style.top!=='764px'){co.style.top='764px';co.style.bottom='auto'}
  }catch(e){}
 }
+/* El boton de chat del motor nace justo debajo del icono de salir y se encima
+   con el. Aqui se coloca en la columna derecha, debajo del menu y sin tocar el
+   minimapa. El icono de salir no se mueve: es de la raiz. */
+function rectDe(e){try{var r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height}}catch(x){return null}}
+function seCruzan(a,b){return a&&b&&!(a.r<=b.l||b.r<=a.l||a.b<=b.t||b.b<=a.t)}
+function acomodarBotonChat(){
+ try{
+  var ch=document.getElementById('bChat');
+  if(!ch||getComputedStyle(ch).display==='none')return;
+  var sal=document.getElementById('mcSalir'),menu=document.getElementById('bMenu'),mm=document.getElementById('mm');
+  var ref=null;
+  if(menu&&getComputedStyle(menu).display!=='none')ref=rectDe(menu);
+  if(!ref&&sal&&getComputedStyle(sal).display!=='none')ref=rectDe(sal);
+  if(!ref)return;
+  var ancho=Math.round(ref.w)||48;
+  var derecha=Math.round(innerWidth-ref.r);
+  var ocupados=[rectDe(sal),rectDe(menu),rectDe(mm),rectDe(document.getElementById('recBtn'))];
+  var otros=['bFly','bInv','bMic','bBuild','bSet'],k;
+  for(k=0;k<otros.length;k++){var ob=document.getElementById(otros[k]);if(ob&&getComputedStyle(ob).display!=='none')ocupados.push(rectDe(ob))}
+  var top=Math.round(ref.b+8),i,choque=true,intentos=0;
+  while(choque&&intentos<6){
+   choque=false;
+   var mio={l:innerWidth-derecha-ancho,t:top,r:innerWidth-derecha,b:top+ancho,w:ancho,h:ancho};
+   for(i=0;i<ocupados.length;i++)if(seCruzan(mio,ocupados[i])){choque=true;top=Math.round(ocupados[i].b+8)}
+   intentos++;
+  }
+  if(top+ancho>innerHeight-8)return;
+  if(ch.dataset.hpTop===String(top)&&ch.dataset.hpRight===String(derecha))return;
+  ch.dataset.hpTop=String(top);ch.dataset.hpRight=String(derecha);
+  ch.style.position='fixed';ch.style.left='auto';ch.style.bottom='auto';
+  ch.style.right=derecha+'px';ch.style.top=top+'px';
+ }catch(e){}
+}
+/* los drones del motor no son de este mundo: fuera */
+function quitarDronesMotor(){
+ try{
+  var st=window.CUBOS_DRONES&&window.CUBOS_DRONES.estado?window.CUBOS_DRONES.estado():null;
+  if(st&&st.drones>0&&window.CUBOS_DRONES.parar)window.CUBOS_DRONES.parar();
+ }catch(e){}
+ try{
+  var sc=escena();if(!sc)return;
+  for(var i=sc.children.length-1;i>=0;i--){
+   var o=sc.children[i];
+   if(o&&o.isGroup&&o.userData&&o.userData.rotores)sc.remove(o);
+  }
+ }catch(e){}
+}
+/* los corazones del motor estaban encima del joystick: se corren a su derecha */
+function acomodarCorazones(){
+ try{
+  var co=document.getElementById('hearts');if(!co)return;
+  var izq=Math.min(162,Math.max(8,innerWidth-170-8));
+  if(co.dataset.hpIzq===String(izq))return;
+  co.dataset.hpIzq=String(izq);
+  co.style.left=izq+'px';co.style.transform='none';
+ }catch(e){}
+}
+function vigilarInterfaz(){
+ try{acomodarBotonChat();acomodarCorazones();quitarDronesMotor()}catch(e){}
+}
+
 /* las nubes del motor son cajas blancas flotando a y~60: de noche y en este mundo sobran */
 function ocultarNubes(){
  try{
@@ -875,6 +1032,8 @@ function juegoArrancar(){
  for(i=0;i<HEROES.length;i++)crearHeroe(HEROES[i]);
  for(i=0;i<VILLANOS.length;i++)crearBicho(VILLANOS[i]);
  ocultarBotsMotor();ocultarPeersBot();quitarMobsMotor();taparAjeno();filtrarChat();limpiarLista();limpiarBarrasBot();vigilarLista();limpiarMotorUI();ocultarNubes();
+ vigilarInterfaz();
+ setInterval(vigilarInterfaz,700);
  crearMano();ocultarManoMotor();
  try{W.refreshBar()}catch(e){}
  aviso('Hogwarts te espera: destruye los 3 horrocruxes',4.5);
