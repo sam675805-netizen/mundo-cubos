@@ -23,6 +23,7 @@ B.nieve=[16,17,18,14,7,8,1,11,27];
 B.flotantes=[16,17,18,4,8,11,5,22,27];
 B.pueblo=[16,17,18,7,19,11,8,27,9];
 B.futurista=[16,17,18,26,21,20,24,8,27];
+B.re=[16,17,18,30,28,7,19,11,27];
 /* mundos que no son de construir: sin casillas de obra (la barra se oculta) */
 B.mario=[];
 B.mario2=[];
