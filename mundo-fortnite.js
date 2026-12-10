@@ -493,7 +493,7 @@ function reiniciarPartida(){
  me.x=bus.x;me.z=bus.z;me.y=bus.y;me.vx=0;me.vy=0;me.vz=0;me.fly=true;me.peak=me.y;
  me.pitch=-1.02;me.yaw=-Math.PI*0.75;
  try{W.setCamView(0)}catch(e){}
- crearHud();mostrarBotones(true);pintarHud();
+ crearHud();mostrarBotones(true);pintarHud();instalarDron();
 }
 function tirarse(){
  if(fase!=='bus')return false;
@@ -724,7 +724,7 @@ function stormTick(dt){
 function paso(dt){
  if(!W||!G)return;
  var me=W.me,i;
- disparoCd=Math.max(0,disparoCd-dt);
+ disparoCd=Math.max(0,disparoCd-dt);cdDron=Math.max(0,cdDron-dt);
  if(fase==='bus'){
   bus.t=Math.min(1,bus.t+dt/20);
   me.x=104+112*bus.t;me.z=104+112*bus.t;me.y=44;
@@ -770,6 +770,7 @@ function iniciar(){
 function salir(){
  fase='fuera';RT.listo=false;RT.bloqueado=true;quitarCabina();
  limpiarHud();
+ try{delete win.MUNDO_DRON}catch(e){}
  if(G&&escena){try{escena.remove(G)}catch(e){}}
  G=null;bots=[];cofres=[];trazos=[];
  RT.muro=null;RT.anillo=null;
@@ -777,6 +778,71 @@ function salir(){
   try{win.__w.me.fly=false;win.__w.me.vy=0;win.__w.setCamView(0)}catch(e){}
  }
  return true;
+}
+
+
+/* --------------------------- puente con los drones ------------------------ */
+/* Contrato del motor: window.MUNDO_DRON. Todas las funciones son opcionales;
+   el dron llama a lo que exista y se calla lo que no. Aquí no se mueve nada
+   del dron: solo se le da lo que hay que vigilar y, si dispara, el daño. */
+var municionDron=30,cdDron=0;
+function cofreCercano(){
+ if(!W||!W.me)return null;
+ var i,mejor=null,md=1e9;
+ for(i=0;i<cofres.length;i++){
+  var c=cofres[i];if(c.abierto)continue;
+  var d=Math.hypot(c.x-W.me.x,c.z-W.me.z);
+  if(d<md){md=d;mejor=c}
+ }
+ return mejor?{c:mejor,d:md}:null;
+}
+function capZona(z){z=''+z;return z.charAt(0).toUpperCase()+z.slice(1)}
+function instalarDron(){
+ win.MUNDO_DRON={
+  fase:function(){return fase},
+  jugador:function(){var m=W&&W.me;return m?{x:m.x,y:m.y,z:m.z,yaw:m.yaw}:{x:0,y:0,z:0,yaw:0}},
+  enemigos:function(){
+   var o=[],i;
+   for(i=0;i<bots.length;i++){var b=bots[i];if(!b.vivo)continue;
+    o.push({x:b.x,y:b.y,z:b.z,hp:b.hp,vivo:true,nombre:b.nombre})}
+   return o},
+  objetivos:function(){
+   var o=[],i;
+   for(i=0;i<cofres.length;i++){var c=cofres[i];if(c.abierto)continue;
+    o.push({x:c.x,y:sueloY(c.x,c.z),z:c.z,nombre:'Cofre de '+capZona(c.zona)})}
+   return o},
+  peligros:function(){
+   var o=[],i,m=W&&W.me;if(!m)return o;
+   for(i=0;i<bots.length;i++){var b=bots[i];if(!b.vivo)continue;
+    var d=Math.hypot(b.x-m.x,b.z-m.z);if(d>40)continue;
+    o.push({tipo:'bot',x:b.x,z:b.z,dist:+d.toFixed(1),hp:Math.round(b.hp),meAtaca:b.obj==='jugador'})}
+   o.sort(function(a,b2){return a.dist-b2.dist});
+   return o.slice(0,6)},
+  mision:function(){
+   var cc=cofreCercano(),ab=0,i;
+   for(i=0;i<cofres.length;i++)if(cofres[i].abierto)ab++;
+   var fin=(fase==='victoria'||fase==='derrota'||fase==='fuera');
+   var av='Quedan '+vivos();
+   var fuera=false,m=W&&W.me;
+   if(m&&fase==='suelo')fuera=Math.hypot(m.x-storm.x,m.z-storm.z)>storm.r;
+   if(fase==='bus')av='Autobús: elige dónde caer';
+   else if(fase==='caida')av='Cae y busca un cofre dorado';
+   else if(fase==='suelo'&&fuera)av='¡Tormenta! Entra al círculo · quedan '+vivos();
+   else if(fase==='suelo'&&cc)av='Quedan '+vivos()+' · cofre a '+Math.round(cc.d)+' m';
+   else if(fase==='victoria')av='¡Victoria! El último en pie';
+   else if(fase==='derrota')av='Eliminado';
+   return {aviso:av,destino:cc?{x:cc.c.x,z:cc.c.z,nombre:'Cofre de '+capZona(cc.c.zona)}:null,
+    hechos:ab,total:cofres.length,fin:fin}},
+  municion:function(){return municionDron},
+  disparar:function(id){
+   if(fase!=='suelo'||municionDron<=0||cdDron>0)return false;
+   var i,b=null;
+   for(i=0;i<bots.length;i++)if(bots[i].id===id&&bots[i].vivo){b=bots[i];break}
+   if(!b)return false;
+   municionDron--;cdDron=.8;b.hp-=6;
+   if(b.hp<=0)matarBot(b,true);
+   return true}
+ };
 }
 
 /* --------------------------------- arranque ------------------------------- */
