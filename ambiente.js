@@ -11,15 +11,15 @@ if(window.__AMBIENTE)return;
 var A=window.__AMBIENTE={v:2,estado:'esperando',calidad:'media'};
 
 /* ================= 0. ENCENDIDO POR MUNDO (bandera ?amb=) =================
-   Sin bandera no se hace NADA: ni atlas, ni cielo, ni nubes, ni chip. El
-   ambiente solo se enciende en los mundos que nombra la bandera.
+   Por defecto se enciende SOLO en el mundo principal. ?amb=0 lo apaga;
+   ?amb=mundo1,mundo2 lo enciende en esos mundos.
    ?amb=1  o  ?amb=principal   -> solo el principal
    ?amb=principal,fortnite     -> esos dos
    ========================================================================= */
 var MUNDOS=[];
 (function(){
   var q='';
-  try{q=String((new URLSearchParams(location.search).get('amb')||'')).trim().toLowerCase()}catch(e){}
+  try{var _ra=new URLSearchParams(location.search).get('amb');q=String(_ra===null?'principal':_ra).trim().toLowerCase()}catch(e){q='principal'}
   if(!q||q==='0'||q==='no'||q==='off')return;
   var lista=q.split(',');
   for(var i=0;i<lista.length;i++){
