@@ -207,6 +207,49 @@
     if (M.q0) { for (var i = 0; i < M.q0.length; i++) { M.q0[i][0].userData.q0 = M.q0[i][1]; } M.q0 = null; }
   }
 
+  // El boton de postura (De pie / Agacha / Acosta) solo cambiaba la etiqueta.
+  // Aqui se engancha para que cada postura ponga su clip CMU, con el apoyo por cuadro.
+  var CLIP_POST = { 0: 'CMU_Quieto_A', 1: 'CMU_Agachado_A', 2: 'CMU_Acostado_A' };
+
+  function tiempoBajo(n) {
+    if (M.tBajo && M.tBajo[n] !== undefined) return M.tBajo[n];
+    var d = M.datos[n], obj = M.obj;
+    if (!d || !obj) return 0;
+    var h = obj.getObjectByName('Hips');
+    var mx = new THREE.AnimationMixer(obj), a = mx.clipAction(crearClip(n));
+    var v = new THREE.Vector3(), mejor = 1e9, bt = 0;
+    var pasos = Math.max(8, Math.min(40, Math.round(d.dur * 20)));
+    for (var k = 0; k <= pasos; k++) {
+      var t = d.dur * k / pasos;
+      mx.setTime(t);
+      if (h) { h.updateWorldMatrix(true, false); h.getWorldPosition(v); if (v.y < mejor) { mejor = v.y; bt = t; } }
+    }
+    a.stop(); mx.uncacheRoot(obj);
+    M.tBajo = M.tBajo || {}; M.tBajo[n] = bt;
+    return bt;
+  }
+
+  function aplicarPostura(v) {
+    var c = CLIP_POST[v | 0];
+    if (!c) { parar(); return; }
+    tocar(c, { bucle: true }).then(function (ok) {
+      if (!ok || !M.mx) return;
+      if ((v | 0) === 1) { M.mx.setTime(tiempoBajo(c)); M.mx.timeScale = 0; }
+      else { M.mx.timeScale = 1; }
+    });
+  }
+
+  function engancharPostura() {
+    var P = window.__postura;
+    if (!P || P.__movsPost) return false;
+    P.__movsPost = true;
+    var setO = P.set, cicloO = P.ciclo;
+    P.set = function (v) { var r = setO.call(P, v); aplicarPostura(r); return r; };
+    P.ciclo = function () { var r = cicloO.call(P); aplicarPostura(r); return r; };
+    aplicarPostura(P.get ? P.get() : 0);
+    return true;
+  }
+
   function lista() { return Object.keys(M.datos).sort(); }
 
   M.tocar = tocar;
@@ -306,5 +349,10 @@
     ba.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); panelAcciones(); });
     document.body.appendChild(ba);
   }
-  if (document.readyState !== 'loading') iniciar(); else document.addEventListener('DOMContentLoaded', iniciar);
+  function arranquePostura() {
+    if (engancharPostura()) return;
+    var iv = setInterval(function () { if (engancharPostura()) clearInterval(iv); }, 400);
+  }
+  if (document.readyState !== 'loading') { iniciar(); arranquePostura(); }
+  else document.addEventListener('DOMContentLoaded', function () { iniciar(); arranquePostura(); });
 })();
