@@ -49,7 +49,9 @@ function esperarMotor(){
   }
   try{arrancar(w);}catch(e){console.error('[elevador] no pude arrancar',e);}
 }
-function arrancar(w){
+var MUNDOS_ELEVADOR={principal:1,plano:1,islas:1,desierto:1,nieve:1,flotantes:1,pueblo:1};
+function mundoPideElevador(nombre){try{var M=window.MUNDOS;var D=M&&M.elevador;if(D){if(typeof D==='function'){if(D(nombre))return true}else if(D[nombre])return true}}catch(e){}return !!MUNDOS_ELEVADOR[nombre]}
+function arrancar(w){   if(!mundoPideElevador(w&&w.WORLD)){return}
   W=w;me=w.me;get=w.get;setB=w.setBlock;scene=w.camera.parent||null;
   SY=Math.round(w.world.length/(320*320))||48;
   if(!scene){console.warn('[elevador] sin escena');return;}
