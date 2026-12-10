@@ -4,6 +4,12 @@
    mundos.js ni index.html. Genera una pista de carreras, karts manejables,
    bots que corren y una carrera de 3 vueltas con cronómetro.
    Todo el terreno es determinista (semilla fija, sin Math.random).
+   v12 (9 dic 2026): en pantallas estrechas el boton Drones baja 22 px para
+                    dejar 12 px libres con "Subir al kart".
+   v11 (9 dic 2026): en pantallas estrechas el marcador se alinea a la derecha
+                    (no pisa el boton Drones) y la barra de 9 huecos sube justo
+                    debajo de "Bajarte" mientras conduces; Drones queda por encima
+                    de la capa de controles y se puede tocar.
    v10 (9 dic 2026): la pista del desierto (mario2) deja de ser una copia de
                     Mario: arena, dunas, cactus, piedras, valla de adobe, arco
                     de arena con viga de oro, gradas de adobe mas bajas y
@@ -679,7 +685,10 @@ function inyectarCss(){
   'body.mk-conduciendo #bDown,body.mk-conduciendo #stick,body.mk-conduciendo #bMic,'+
   'body.mk-conduciendo #hud,body.mk-conduciendo #bSet,body.mk-conduciendo #bBuild{display:none!important}'+
  'body.mk-conduciendo #wsel{pointer-events:none!important}'+
- 'body.mk-conduciendo #nm{display:none!important}';
+ 'body.mk-conduciendo #nm{display:none!important}'+
+ '@media (max-width:520px){body.mk-conduciendo #mkHud>div:first-child{width:100%!important;justify-content:flex-end!important;padding-right:8px!important;box-sizing:border-box!important}'+
+ 'body.mk-conduciendo #mkVuelta,body.mk-conduciendo #mkTiempo,body.mk-conduciendo #mkPos{font-size:12px!important;padding:2px 6px!important}}'+
+ '@media (max-width:520px){body.mk-conduciendo #bar{top:calc(max(8px,env(safe-area-inset-top)) + 122px)!important;bottom:auto!important}}';
  document.head.appendChild(st);
 }
 
@@ -1590,7 +1599,8 @@ function manoFuera(){
 (function estiloDrones(){
  try{
   var st=document.createElement('style');st.id='mkEstilo';
-  st.textContent='html.mkMundo body.mk-conduciendo .mcdr-btn{left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 8px);bottom:auto}';
+  st.textContent='html.mkMundo body.mk-conduciendo .mcdr-btn{left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 8px);bottom:auto;z-index:40!important}'+
+  '@media (max-width:520px){html.mkMundo body:not(.mk-conduciendo) .mcdr-btn{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 54px)!important}}';
   (document.head||document.documentElement).appendChild(st);
  }catch(e){}
 })();
@@ -1605,7 +1615,7 @@ function marcaMundoMario(){
  setInterval(function(){manoFuera();marcaMundoMario()},300);
 })();
 
-win.MARIO={version:'2.6a',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
+win.MARIO={version:'2.6d',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
  usar:usarItem,orden:function(){return posiciones().map(function(k){return {n:k.nombre,pos:k.place,fin:k.fin,best:k.bestLap,vuelta:k.vuelta}})},
  luces:function(){return luces.map(function(m){return m.material.color.getHex()})},
  item:function(){return karts[0]?karts[0].item:null},
