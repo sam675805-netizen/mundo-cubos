@@ -13,7 +13,10 @@
   var PAQUETES = [
     { v: 'ANIM_UAL1', f: 'anim-ual1.js' },
     { v: 'ANIM_UAL2', f: 'anim-ual2.js' },
-    { v: 'ANIM_CMU', f: 'anim-cmu.js' }
+    { v: 'ANIM_CMU', f: 'anim-cmu.js' },
+    { v: 'ANIM_CMU2', f: 'anim-cmu2.js' },
+    { v: 'ANIM_CMU3', f: 'anim-cmu3.js' },
+    { v: 'ANIM_CMU4', f: 'anim-cmu4.js' }
   ];
   var M = {
     listo: false, cargando: false, error: null,
@@ -32,7 +35,7 @@
     var falta = PAQUETES.length, fallo = null;
     PAQUETES.forEach(function (p) {
       var s = document.createElement('script');
-      s.src = RUTA + p.f + '?v=1';
+      s.src = RUTA + p.f + '?v=2';
       s.onload = function () { listo(); };
       s.onerror = function () { fallo = p.f; listo(); };
       document.head.appendChild(s);
