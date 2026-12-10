@@ -1027,9 +1027,69 @@ function v2Init(){
  pintarHud();
 }
 
+
+/* ===== v3: movimiento con inercia (agua y tierra) y flotar con el toque ===== */
+var MV={vx:0,vz:0,px:null,pz:null,arriba:false,abajo:false,btn:null};
+var TAU={agua:0.30,tierra:0.12};       // constante de tiempo: mas grande = mas inercia
+function suavizarMovimiento(dt){
+ var W=window.__w;if(!W||!W.me||!W.solidBox)return;
+ var me=W.me;if(me.fly){MV.px=null;MV.vx=0;MV.vz=0;return}
+ if(MV.px===null||MV.pz===null){MV.px=me.x;MV.pz=me.z;return}
+ var dx=me.x-MV.px,dz=me.z-MV.pz;MV.px=me.x;MV.pz=me.z;
+ if(!(dt>0))return;
+ var ax=dx/dt,az=dz/dt;                       // velocidad que aplico el motor este frame
+ if(Math.abs(dx)>3||Math.abs(dz)>3||Math.abs(ax)>20||Math.abs(az)>20){MV.vx=me.vx;MV.vz=me.vz;return} // teletransporte: sin inercia
+ var tau=me.swim?TAU.agua:TAU.tierra;
+ var k=1-Math.exp(-dt/tau);
+ MV.vx+=(ax-MV.vx)*k;MV.vz+=(az-MV.vz)*k;
+ var ex=(MV.vx-ax)*dt,ez=(MV.vz-az)*dt;       // correccion: arranque suave y frenada con inercia
+ if(Math.abs(ex)<1e-4)ex=0;
+ if(Math.abs(ez)<1e-4)ez=0;
+ var TOPE=0.45;if(ex>TOPE)ex=TOPE;else if(ex<-TOPE)ex=-TOPE;if(ez>TOPE)ez=TOPE;else if(ez<-TOPE)ez=-TOPE;
+ if(ex){var nx=me.x+ex;if(!W.solidBox(nx,me.y,me.z,0.29))me.x=nx;else MV.vx=ax}
+ if(ez){var nz=me.z+ez;if(!W.solidBox(me.x,me.y,nz,0.29))me.z=nz;else MV.vz=az}
+}
+function flotarTick(dt){
+ var W=window.__w;if(!W||!W.me||!W.solidBox)return;
+ var me=W.me;if(me.fly||!me.swim){mostrarBotonesFlotar(false);return}
+ mostrarBotonesFlotar(true);
+ var empuje=(MV.arriba?2.4:0)-(MV.abajo?2.4:0);
+ var dy=(empuje+3.0)*dt;                       // 3.0 compensa el hundimiento del motor: quedas a flote
+ if(!dy)return;
+ if(!W.solidBox(me.x,me.y+dy,me.z,0.29))me.y+=dy;
+}
+function mostrarBotonesFlotar(v){
+ if(!MV.btn){return}
+ MV.btn.style.display=v?'flex':'none';
+ if(!v){MV.arriba=false;MV.abajo=false}
+}
+function crearBotonesFlotar(){
+ if(MV.btn||typeof document==='undefined')return;
+ var d=document.createElement('div');
+ d.id='bobFlotar';
+ d.style.cssText='position:fixed;left:14px;bottom:150px;display:none;flex-direction:column;gap:10px;z-index:60';
+ [['▲',-1],['▼',1]].forEach(function(par){
+  var b=document.createElement('div');
+  b.textContent=par[0];
+  b.style.cssText='width:46px;height:46px;border-radius:23px;background:rgba(255,255,255,.92);color:#0b4a6f;'+
+   'font:700 20px/46px system-ui,sans-serif;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.35);'+
+   'touch-action:manipulation;user-select:none;-webkit-user-select:none;pointer-events:auto';
+  var on=function(e){e.preventDefault();if(par[1]<0)MV.arriba=true;else MV.abajo=true;b.style.background='#7fd4ff'};
+  var off=function(e){if(e&&e.preventDefault)e.preventDefault();if(par[1]<0)MV.arriba=false;else MV.abajo=false;b.style.background='rgba(255,255,255,.92)'};
+  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);
+  b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off);
+  d.appendChild(b);
+ });
+ document.body.appendChild(d);MV.btn=d;
+}
+
 function v2Tick(dt,t){
  if(!RT.listo||mundoActual()!=='bob')return;
  if(!RT.v2)v2Init();
+ try{if(!MV.btn)crearBotonesFlotar()}catch(e){}
+ /* movimiento suave: aceleracion y frenado con inercia, y flotar en el agua */
+ try{suavizarMovimiento(dt)}catch(e){}
+ try{flotarTick(dt)}catch(e){}
  /* la ciudad es una bolsa de aire: no dejamos que el motor meta agua en ella */
  try{var W0=window.__w;if(W0&&W0.flowQ&&W0.flowQ.length)W0.flowQ.length=0}catch(e){}
  /* movimiento suave: aceleracion y frenado con inercia */
@@ -1055,6 +1115,7 @@ pintarHud=function(){
 
 /* ---------------------------- registro y arranque ------------------------- */
 window.__bob={
+ mov:function(){var m=window.__w.me;return {vx:+m.vx.toFixed(3),vz:+m.vz.toFixed(3),vy:+m.vy.toFixed(3),agua:!!m.swim,inercia:[+MV.vx.toFixed(3),+MV.vz.toFixed(3)],botones:!!(MV.btn&&MV.btn.style.display!=='none')}},
  version:'2.0',mundo:'bob',huella:function(){return HU},
  atrapadas:function(){return RT.atrapadas},
  total:function(){return RT.total},
