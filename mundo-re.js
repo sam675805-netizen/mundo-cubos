@@ -526,6 +526,22 @@ M.gen.re=function(ctx){
  })();
  LETREROS.push({t:'NO PASAR',sub:'ZONA EN CUARENTENA',x:160.5,y:PAD+4.2,z:250.06,w:9,h:2.2,rot:0});
 
+ /* ---- 11. muro de cuarentena y portón de salida (sur) ---- */
+ (function cuarentena(){
+  var z=298,x,y2;
+  for(x=2;x<=SX-3;x++){
+   if(x>=154&&x<=166)continue;                       // hueco del portón
+   for(y2=PAD+1;y2<=PAD+5;y2++)put(x,y2,z,(y2===PAD+5)?B.HORMIGON:B.SBRICK);
+  }
+  for(x=154;x<=166;x++)for(y2=PAD+1;y2<=PAD+4;y2++)put(x,y2,z,B.MADERAOSC); // hoja cerrada
+  for(x=152;x<=168;x++)put(x,PAD+5,z,B.HORMIGON);   // dintel
+  for(y2=PAD+1;y2<=PAD+6;y2++){put(153,y2,z,B.SBRICK);put(167,y2,z,B.SBRICK)}
+  // soporte de la caja de control, en la cara interior del muro
+  for(y2=PAD+1;y2<=PAD+2;y2++)put(170,y2,z-1,B.HORMIGON);
+  put(170,PAD+3,z-1,B.LINTERNA);
+  LUCES.push({x:170.5,y:PAD+2.4,z:z-0.5,tipo:'farol'});
+  LETREROS.push({t:'SALIDA',sub:'PORTON DE CUARENTENA',x:160.5,y:PAD+7.4,z:z-0.06,w:10,h:2.2,rot:Math.PI});
+ })();
  M.spawn.re=[LUG.spawn[0],LUG.spawn[1]];
  M.yaGenerado.re=true;
  HU=huella(W);
@@ -727,6 +743,8 @@ function arrancar(){
   try{document.addEventListener(ev,despertar,true)}catch(e){}
  });
 
+ try{juegoArrancar()}catch(e){}
+
  var t0=performance.now();
  function paso(t){
   var dt=Math.min(0.05,(t-t0)/1000);t0=t;
@@ -801,7 +819,648 @@ function tick(dt,t){
   if(RT.tCreak>22+Math.random()*40){RT.tCreak=0;sonarCrujido()}
   if(RT.tThunder>RT.thunderT){RT.tThunder=0;RT.thunderT=34+Math.random()*70;sonarTrueno()}
  }
+
+ try{juegoTick(dt,t)}catch(e){}
 }
+
+/* ================================= JUEGO ==================================
+   Resident Evil, completo y jugable:
+     - Se entra, se camina y hay un objetivo: devolver la corriente al portón
+       de cuarentena y salir de la zona.
+     - Tres fusibles (mansión, piso superior, capilla). Con los tres se acciona
+       la caja de control del portón y el portón se abre.
+     - Herramientas propias del mundo en la barra, todas con función real:
+       cuchillo, pistola, linterna y hierba curativa. Nada de pico, hacha ni
+       pala del motor, y ninguna casilla decorativa.
+     - Se puede perder: los infectados pegan y la vida llega a cero.
+   Nada de esto usa modelos nuevos de bicho: los infectados son los zombis que
+   ya trae el motor.
+   ========================================================================= */
+var J={on:false,estado:'juego',fus:0,balas:16,hierbas:2,luz:false,muertes:0,
+ t:0,chequeo:0,tic:0,avisoT:0,cajaOk:false,zombis:[],proxSpawn:0,ultimoUso:0,llave:false,manoSel:-1,mano:null,
+ hud:null,btn:null,msg:null,over:null,items:[],caja:null,interact:null,
+ notas:0,vida:20};
+
+var ITEM={cuchillo:40,pistola:41,linterna:42,hierba:43,llave:44,vacio:45};
+// Barra propia del mundo, declarada para el motor y aplicada aqui mismo.
+M.barra=M.barra||{};
+M.barra.re=[
+ {k:'cuchillo',n:'Cuchillo',tipo:'arma',accion:'Ataca a corta distancia: 4 de dano'},
+ {k:'pistola',n:'Pistola',tipo:'arma',accion:'Dispara a lo que apunta: 9 de dano, gasta bala'},
+ {k:'linterna',n:'Linterna',tipo:'luz',accion:'Enciende y apaga la luz de mano'},
+ {k:'hierba',n:'Hierba curativa',tipo:'cura',accion:'Cura 8 de vida, dos usos'},
+ {k:'llave',n:'Llave de la caja',tipo:'objeto',accion:'Abre la caja de control del porton'}
+];
+var BARRA=[40,41,42,43,44,45,45,45,45];  // 5 cosas utiles y 4 casillas vacias de verdad
+
+var FUSIBLES=[
+ {x:160.5,y:14.6,z:80.5,n:'salón de la mansión'},
+ {x:160.5,y:23.6,z:52.5,n:'piso superior'},
+ {x:193.5,y:14.6,z:166.5,n:'capilla del cementerio'}
+];
+var MUNICION=[
+ {x:196.5,y:14.6,z:252.5,n:'gasolinera'},
+ {x:122.5,y:14.6,z:214.5,n:'comisaría'}
+];
+var NOTA={x:166.5,y:14.6,z:288.5,n:'nota junto al arco de entrada'};
+var LLAVE={x:122.5,y:14.6,z:208.5,n:'comisaría'};
+var PUERTA={x0:154,x1:166,z:298,y0:14,y1:17};
+var CAJA={x:170.5,y:15.4,z:297.6};
+var SALIDA_Z=299.5;
+var ZOMBIS_POS=[[160,272],[140,244],[184,228],[160,206],[122,232],[200,252],[160,150],[160,120]];
+
+/* --------------------------------- sonido -------------------------------- */
+function pitido(f,d,v,tipo){
+ try{
+  if(!RT.ac)return;
+  var ac=RT.ac,t0=ac.currentTime;
+  if(tipo==='ruido'){
+   var n=ac.createBufferSource(),len=Math.floor(ac.sampleRate*d),buf=ac.createBuffer(1,len,ac.sampleRate),ch=buf.getChannelData(0),i;
+   for(i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len);
+   n.buffer=buf;var f2=ac.createBiquadFilter();f2.type='lowpass';f2.frequency.value=f||900;
+   var g2=ac.createGain();g2.gain.value=v||0.2;
+   n.connect(f2);f2.connect(g2);g2.connect(ac.destination);n.start(t0);n.stop(t0+d);
+   return;
+  }
+  var o=ac.createOscillator(),g=ac.createGain();
+  o.type='square';o.frequency.value=f;
+  g.gain.value=v||0.1;
+  o.connect(g);g.connect(ac.destination);
+  o.frequency.setValueAtTime(f,t0);
+  o.frequency.exponentialRampToValueAtTime(Math.max(40,f*0.45),t0+d);
+  g.gain.setValueAtTime(v||0.1,t0);
+  g.gain.exponentialRampToValueAtTime(0.0001,t0+d);
+  o.start(t0);o.stop(t0+d+0.02);
+ }catch(e){}
+}
+
+/* ----------------------------------- HUD --------------------------------- */
+function crearHUD(){
+ if(J.hud)return;
+ var d=document.createElement('div');d.id='reHud';
+ d.style.cssText='position:fixed;left:8px;top:218px;z-index:7;font:800 12px/16px system-ui,sans-serif;'+
+  'color:#e9e4da;background:rgba(9,11,16,.86);border:2px solid #4a2222;border-radius:9px;'+
+  'padding:7px 9px;max-width:198px;pointer-events:none;text-shadow:1px 1px 0 #000';
+ document.body.appendChild(d);J.hud=d;
+
+ var b=document.createElement('button');b.id='reBtn';
+ b.style.cssText='position:fixed;left:14px;bottom:296px;z-index:9;min-width:96px;height:56px;'+
+  'padding:0 14px;font:900 15px system-ui,sans-serif;border:4px solid #3a1414;border-radius:28px;'+
+  'background:#8c1f1f;color:#fff;touch-action:manipulation;box-shadow:0 3px 0 #0007';
+ b.textContent='ACCIÓN';
+ b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();accion()});
+ b.addEventListener('touchstart',function(e){e.preventDefault();e.stopPropagation();accion()},{passive:false});
+ document.body.appendChild(b);J.btn=b;
+
+ var m=document.createElement('div');m.id='reMsg';
+ m.style.cssText='position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:8;'+
+  'font:900 14px/18px system-ui,sans-serif;color:#fff;background:rgba(20,10,10,.9);'+
+  'border:2px solid #6a2a2a;border-radius:8px;padding:8px 12px;max-width:280px;text-align:center;'+
+  'opacity:0;transition:opacity .3s;pointer-events:none;text-shadow:1px 1px 0 #000';
+ document.body.appendChild(m);J.msg=m;
+
+ var o=document.createElement('div');o.id='reOver';
+ o.style.cssText='position:fixed;inset:0;z-index:30;display:none;flex-direction:column;'+
+  'align-items:center;justify-content:center;gap:12px;background:rgba(4,5,8,.93);'+
+  'font-family:system-ui,sans-serif;color:#e9e4da;text-align:center;padding:24px';
+ o.innerHTML='<div id="reOverT" style="font:900 34px/38px system-ui;letter-spacing:2px"></div>'+
+  '<div id="reOverS" style="font:700 15px/21px system-ui;color:#b9b2a6;max-width:300px"></div>'+
+  '<button id="reOverB" style="margin-top:8px;padding:14px 22px;font:900 16px system-ui;'+
+  'border:4px solid #3a1414;border-radius:10px;background:#8c1f1f;color:#fff;touch-action:manipulation">'+
+  'Jugar otra vez</button>';
+ document.body.appendChild(o);J.over=o;
+ o.querySelector('#reOverB').addEventListener('click',function(e){e.preventDefault();reiniciar()});
+}
+
+function aviso(txt,seg){
+ if(!J.msg)return;
+ J.msg.textContent=txt;J.msg.style.opacity=1;J.avisoT=seg||2.4;
+}
+
+function actualizarHUD(){
+ if(!J.hud)return;
+ var W=window.__w,me=W&&W.me;if(!me)return;
+ var hp=Math.max(0,Math.round(me.hp));
+ var ob=J.cajaOk?'Sal del área por el portón':'Devuelve la corriente al portón';
+ var v='<div style="color:#d8b48a;font-size:10px;letter-spacing:1px">RESIDENT EVIL</div>'+
+  '<div style="color:#e8c07a;font-size:11px;line-height:14px;margin:1px 0 4px">'+ob+'</div>'+
+  '<div>Fusibles '+J.fus+'/3 &nbsp;·&nbsp; Balas '+J.balas+'</div>'+
+  '<div>Hierbas '+J.hierbas+' &nbsp;·&nbsp; Infectados '+J.muertes+'</div>'+
+  (J.llave?'<div style="color:#e0cc7a">Llave de la caja: sí</div>':'' )+
+  '<div style="margin-top:4px">VIDA '+hp+'/20'+(J.luz?' &nbsp;<span style="color:#cfe0ff">linterna</span>':'')+'</div>'+
+  '<div style="height:6px;background:#2a2020;border-radius:3px;overflow:hidden;margin-top:2px">'+
+  '<div style="height:6px;width:'+(hp*5)+'%;background:'+(hp>10?'#a83232':hp>4?'#c8781e':'#d02020')+'"></div></div>';
+ J.hud.innerHTML=v;
+}
+
+function actualizarBoton(){
+ if(!J.btn)return;
+ var txt='ACCIÓN';
+ if(J.interact){
+  txt=J.interact.tipo==='fusible'?'RECOGER':J.interact.tipo==='caja'?'ACCIONAR':
+      J.interact.tipo==='municion'?'RECOGER':J.interact.tipo==='nota'?'LEER':'USAR';
+ }else{
+  var W=window.__w,sel=W&&W.me?W.me.hot[W.me.slot]:0;
+  txt=sel===40?'ATACAR':sel===41?'DISPARAR':sel===42?'LUZ':sel===43?'CURAR':'ACCIÓN';
+ }
+ if(J.btn.textContent!==txt)J.btn.textContent=txt;
+ J.btn.style.background=J.interact?'#2f6a3a':'#8c1f1f';
+}
+
+/* ------------------------- barra: iconos propios ------------------------- */
+function dibujarIcono(g,S,t){
+ g.clearRect(0,0,S,S);
+ var u=S/16,px=function(x,y,w,h,c){g.fillStyle=c;g.fillRect(x*u,y*u,w*u,h*u)};
+ if(t===0||t===45)return;
+ if(t===44){ // llave
+  px(7,3,2,10,'#c8b25a');px(9,10,2,1,'#c8b25a');px(9,12,2,1,'#c8b25a');px(6,2,4,2,'#e0cc7a');
+ }else if(t===40){ // cuchillo
+  px(3,11,4,2,'#5a3a15');px(4,10,2,1,'#8a6a2a');
+  px(6,10,2,1,'#d8dde4');px(8,9,2,1,'#c8ced6');px(10,8,2,1,'#eef2f7');px(12,7,1,1,'#eef2f7');
+  px(6,11,1,1,'#9aa2ac');px(8,10,1,1,'#9aa2ac');px(10,9,1,1,'#9aa2ac');
+ }else if(t===41){ // pistola
+  px(4,6,9,2,'#3a3f46');px(4,8,4,1,'#2a2e34');px(4,9,2,3,'#24272c');
+  px(12,7,2,1,'#2a2e34');px(5,5,1,1,'#7a828c');px(11,5,1,1,'#7a828c');
+  px(4,8,9,1,'#4a5058');
+ }else if(t===42){ // linterna
+  px(3,7,6,3,'#4a4f57');px(9,6,3,5,'#8a9099');px(12,7,2,3,'#fff2b0');
+  px(14,6,1,5,'#ffe07a');px(3,7,6,1,'#6a707a');
+ }else if(t===43){ // hierba curativa
+  px(7,9,2,5,'#2f6a34');
+  px(4,5,4,4,'#3f9a48');px(9,4,4,5,'#4fae58');px(6,3,3,3,'#3f9a48');
+  px(5,6,1,1,'#7fd48a');px(10,5,1,1,'#7fd48a');
+ }
+}
+
+function vigilarBarra(){
+ var bar=document.getElementById('bar');if(!bar)return;
+ var pintar=function(){
+  for(var i=0;i<9;i++){
+   var b=bar.children[i];if(!b)continue;
+   var ds=b.querySelectorAll('div'),k;
+   for(k=0;k<ds.length;k++)ds[k].parentNode.removeChild(ds[k]);
+   b.style.opacity=1;
+   if(BARRA[i]<40)continue;                 // los bloques llevan el icono del motor
+   var cv=b.querySelector('canvas');if(!cv)continue;
+   var g=cv.getContext('2d');if(!g)continue;
+   dibujarIcono(g,cv.width,BARRA[i]);
+  }
+ };
+ pintar();
+ try{
+  var mo=new MutationObserver(function(){pintar()});
+  mo.observe(bar,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ }catch(e){}
+}
+
+/* ------------------------- objetos del mundo 3D ------------------------- */
+function halo(tex,color,esc){
+ var s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,color:color,transparent:true,
+  opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending}));
+ s.scale.set(esc,esc,1);return s;
+}
+function crearObjetos(){
+ var W=window.__w,scene=W&&W.camera&&W.camera.parent;
+ if(!scene||typeof THREE==='undefined')return;
+ var tex=null;try{tex=texturaHalo()}catch(e){}
+ var caja=function(x,y,z,col,esc){
+  var g=new THREE.Mesh(new THREE.BoxGeometry(esc,esc,esc),
+   new THREE.MeshBasicMaterial({color:col}));
+  g.position.set(x,y,z);scene.add(g);
+  if(tex){var h=halo(tex,col,esc*2.4);h.material.opacity=.45;h.position.set(x,y,z);scene.add(h);g.userData.h=h}
+  return g;
+ };
+ var i,o;
+ for(i=0;i<FUSIBLES.length;i++){
+  o=caja(FUSIBLES[i].x,FUSIBLES[i].y,FUSIBLES[i].z,0x8fd8ff,.34);
+  FUSIBLES[i].obj=o;
+ }
+ for(i=0;i<MUNICION.length;i++){
+  o=caja(MUNICION[i].x,MUNICION[i].y,MUNICION[i].z,0xffc247,.3);
+  MUNICION[i].obj=o;
+ }
+ o=caja(NOTA.x,NOTA.y,NOTA.z,0xf2ecd8,.26);NOTA.obj=o;
+ o=caja(LLAVE.x,LLAVE.y,LLAVE.z,0xe0cc7a,.3);LLAVE.obj=o;
+ J.caja=caja(CAJA.x,CAJA.y,CAJA.z,0xff3a2a,.62);
+ try{J.caja.scale.set(0.5,1.5,0.3)}catch(e){}
+}
+
+function ocultar(o){if(!o)return;o.visible=false;if(o.userData&&o.userData.h)o.userData.h.visible=false}
+function mostrar(o){if(!o)return;o.visible=true;if(o.userData&&o.userData.h)o.userData.h.visible=true}
+
+/* -------------------------- mano en primera persona ----------------------
+   El motor pinta un cubo de 0,2 delante de la camara (index.html, setHand).
+   Aqui se oculta y se dibuja el objeto que llevas en la mano.
+   ---------------------------------------------------------------------- */
+function ocultarManoMotor(){
+ var cam=window.__w&&window.__w.camera,i;
+ if(!cam)return;
+ // El motor cuelga su cubo de la camara y lo vuelve a mostrar cada frame
+ // (index.html: hand.visible=(camView===0)), asi que se apaga por escala y
+ // opacidad, que nadie reescribe.
+ for(i=0;i<cam.children.length;i++){
+  var c=cam.children[i];
+  try{
+   if(c&&c.isMesh){
+    c.scale.set(0.0001,0.0001,0.0001);
+    if(c.material){c.material.transparent=true;c.material.opacity=0}
+   }
+  }catch(e){}
+ }
+}
+function crearMano(){
+ var cam=window.__w&&window.__w.camera;
+ if(!cam||typeof THREE==='undefined'||J.mano)return;
+ var g=new THREE.Group();
+ colocarMano(cam,g);
+ cam.add(g);J.mano=g;
+}
+/* La camara del motor es 75 grados verticales: en vertical (telefono) el
+   ancho visible es la mitad que el alto, asi que la mano se coloca segun la
+   relacion de aspecto para que no se salga de la pantalla. */
+function colocarMano(cam,g){
+ var z=0.62,fov=(cam.fov||75)*Math.PI/360,hh=z*Math.tan(fov),hw=hh*(cam.aspect||1);
+ g.position.set(hw*0.62,-hh*0.42,-z);
+ g.rotation.set(0.08,0.85,0);
+ g.scale.setScalar(0.42);
+}
+function pintarMano(){
+ var W=window.__w,me=W&&W.me;
+ if(!me||!J.mano)return;
+ var sel=me.hot[me.slot];
+ if(J.manoSel===sel)return;
+ J.manoSel=sel;
+ var g=J.mano,i;
+ while(g.children.length)g.remove(g.children[0]);
+ var caja=function(w,h,d,col,x,y,z,rx){
+  var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:col}));
+  m.position.set(x,y,z);if(rx)m.rotation.x=rx;g.add(m);return m;
+ };
+ var PIEL=0x9a7458;
+ if(sel===40){ // cuchillo
+  caja(.045,.055,.26,0xc2cad3,0,.01,-.10);
+  caja(.07,.075,.13,0x53341b,0,0,.06);
+  caja(.09,.09,.10,PIEL,0,-.025,.09);
+ }else if(sel===41){ // pistola
+  caja(.085,.07,.24,0x8e97a1,0,.035,-.06);
+  caja(.035,.035,.05,0x5a626b,0,.035,-.20);
+  caja(.07,.13,.07,0x24272c,0,-.09,.02,-0.18);
+  caja(.105,.10,.11,PIEL,0,-.10,.035);
+ }else if(sel===42){ // linterna
+  caja(.085,.085,.22,0x6d747c,0,0,-.02);
+  caja(.105,.105,.05,0xfff3b8,0,0,-.15);
+  caja(.09,.09,.10,PIEL,0,-.02,.04);
+ }else if(sel===43){ // hierba
+  caja(.09,.10,.15,0x3f9a48,0,.01,-.03);
+  caja(.05,.05,.10,0x2f6a34,0,.07,-.06);
+  caja(.09,.09,.10,PIEL,0,-.03,.03);
+ }else if(sel===44){ // llave
+  caja(.035,.16,.035,0xc8b25a,0,.02,-.01);
+  caja(.10,.045,.035,0xc8b25a,.02,-.08,-.01);
+  caja(.09,.09,.10,PIEL,0,-.02,.05);
+ }
+}
+
+/* ------------------------------- arranque ------------------------------- */
+function juegoArrancar(){
+ var W=window.__w;if(!W||!W.TYPES)return;
+ if(J.on)return;
+ var T=W.TYPES;
+ var AV=[0.62,0.66,0.72];
+ T[40]={n:'Cuchillo',tool:'knife',dur:1,icon:0,hard:1,opaque:true,avg:AV};
+ T[41]={n:'Pistola',tool:'pistol',dur:1,icon:0,hard:1,opaque:true,avg:AV};
+ T[42]={n:'Linterna',tool:'lamp',dur:1,icon:0,hard:1,opaque:true,avg:AV};
+ T[43]={n:'Hierba curativa',tool:'herb',dur:1,icon:0,hard:1,opaque:true,avg:[0.35,0.62,0.38]};
+ T[44]={n:'Llave de la caja',tool:'key',dur:1,icon:0,hard:1,opaque:true,avg:[0.7,0.62,0.35]};
+ T[45]={n:'Vacío',tool:'empty',dur:1,icon:0,hard:1,opaque:true,avg:[0,0,0]};
+ var me=W.me,i;
+ for(i=0;i<9;i++){me.hot[i]=BARRA[i];me.dur[i]=BARRA[i]?1:0}
+ me.slot=0;
+ J.on=true;
+ instalarNoche();
+ crearHUD();vigilarBarra();crearObjetos();ocultarManoMotor();crearMano();
+ try{W.refreshBar()}catch(e){}
+ aviso('Encuentra los 3 fusibles y devuelve la corriente al portón',4.5);
+ setTimeout(function(){try{W.refreshBar()}catch(e){}},400);
+ setTimeout(function(){try{W.refreshBar()}catch(e){}},1500);
+}
+
+/* ------------------------------- combate -------------------------------- */
+function camDir(){
+ var W=window.__w,v=new THREE.Vector3();
+ try{W.camera.getWorldDirection(v)}catch(e){}
+ return v;
+}
+function zombiApun(maxD,cosMin){
+ var W=window.__w,o=W.camera.position,d=camDir(),i,mejor=null,mejorC=cosMin;
+ for(i=0;i<J.zombis.length;i++){
+  var m=J.zombis[i];if(!m||m.hp<=0)continue;
+  var vx=m.x-o.x,vy=(m.y+0.9)-o.y,vz=m.z-o.z,L=Math.sqrt(vx*vx+vy*vy+vz*vz);
+  if(L<0.3||L>maxD)continue;
+  var c=(vx*d.x+vy*d.y+vz*d.z)/L;
+  if(c<mejorC)continue;
+  try{if(!W.losClear(o.x,o.y,o.z,m.x,m.y+1,m.z))continue}catch(e){}
+  mejorC=c;mejor=m;
+ }
+ return mejor;
+}
+function herir(m,d){
+ if(!m)return;
+ if(m.reHp==null)m.reHp=m.hp;
+ m.reHp-=d;m.hp=m.reHp;m.flash=.3;
+ var W=window.__w,me=W.me;
+ var dx=m.x-me.x,dz=m.z-me.z,l=Math.hypot(dx,dz)||1;
+ m.kx=dx/l*6;m.kz=dz/l*6;m.vy=3.5;
+ if(m.hp<=0)matar(m);
+}
+function matar(m){
+ J.muertes++;
+ var i=J.zombis.indexOf(m);if(i>=0)J.zombis.splice(i,1);
+ pitido(90,.5,.22,'ruido');
+ try{m.hp=-1;m.x+=600;m.z+=600}catch(e){}
+}
+function zombiCerca(maxD){
+ var W=window.__w,me=W.me,i,mejor=null,mejorD=maxD;
+ for(i=0;i<J.zombis.length;i++){
+  var m=J.zombis[i];if(!m||m.hp<=0)continue;
+  var d=Math.hypot(m.x-me.x,m.z-me.z);
+  if(d<mejorD&&Math.abs(m.y-me.y)<2.2){mejorD=d;mejor=m}
+ }
+ return mejor;
+}
+function cuchillo(){
+ var m=zombiCerca(2.9);
+ pitido(300,.08,.12,'ruido');
+ if(!m){aviso('El cuchillo corta el aire');return 'aire'}
+ herir(m,4);
+ return 'golpe';
+}
+function pistola(){
+ if(J.balas<=0){pitido(120,.06,.08);aviso('Sin balas. Usa el cuchillo');return 'sinbalas'}
+ J.balas--;
+ pitido(1400,.16,.3,'ruido');pitido(220,.12,.18);
+ var m=zombiApun(30,0.975);
+ if(m){herir(m,9);return 'impacto'}
+ aviso('Fallo');
+ return 'fallo';
+}
+function hierba(){
+ var W=window.__w,me=W.me;
+ if(J.hierbas<=0){aviso('No te quedan hierbas');return 'sinhierbas'}
+ if(me.hp>=19.5){aviso('Estás entero');return 'lleno'}
+ J.hierbas--;
+ me.hp=Math.min(19.9,me.hp+8);
+ pitido(520,.18,.14);pitido(780,.14,.1);
+ aviso('Hierba curativa: +8 de vida');
+ return 'curado';
+}
+function linterna(){
+ J.luz=!J.luz;
+ pitido(J.luz?720:300,.08,.12);
+ aviso(J.luz?'Linterna encendida':'Linterna apagada');
+ return 'luz:'+J.luz;
+}
+
+/* ----------------------------- interacciones ---------------------------- */
+function buscarInteract(){
+ var W=window.__w,me=W.me,i,o;
+ var d=function(x,z){return Math.hypot(x-me.x,z-me.z)};
+ for(i=0;i<FUSIBLES.length;i++){o=FUSIBLES[i];
+  if(o.tomado)continue;
+  if(d(o.x,o.z)<2.8&&Math.abs(me.y-o.y)<3)return {tipo:'fusible',i:i,o:o,n:o.n}}
+ for(i=0;i<MUNICION.length;i++){o=MUNICION[i];
+  if(o.tomado)continue;
+  if(d(o.x,o.z)<2.8&&Math.abs(me.y-o.y)<3)return {tipo:'municion',i:i,o:o,n:o.n}}
+ if(!LLAVE.tomado&&d(LLAVE.x,LLAVE.z)<2.8&&Math.abs(me.y-LLAVE.y)<3)return {tipo:'llave',o:LLAVE,n:LLAVE.n};
+ if(!NOTA.tomado&&d(NOTA.x,NOTA.z)<2.8&&Math.abs(me.y-NOTA.y)<3)return {tipo:'nota',o:NOTA,n:NOTA.n};
+ if(!J.cajaOk&&d(CAJA.x,CAJA.z)<3.2&&Math.abs(me.y-CAJA.y)<3)return {tipo:'caja',n:'caja de control'};
+ return null;
+}
+
+function accion(){
+ var W=window.__w;
+ if(!W||!J.on||J.estado!=='juego')return 'no';
+ var ahora=performance.now();
+ if(ahora-J.ultimoUso<250)return 'espera';
+ J.ultimoUso=ahora;
+ var it=J.interact;
+ if(it){
+  if(it.tipo==='fusible'){
+   it.o.tomado=true;ocultar(it.o.obj);J.fus++;
+   pitido(880,.14,.16);pitido(1180,.12,.1);
+   aviso('Fusible '+J.fus+'/3 · '+it.n);
+   return 'fusible:'+J.fus;
+  }
+  if(it.tipo==='municion'){
+   it.o.tomado=true;ocultar(it.o.obj);J.balas+=6;
+   pitido(660,.12,.14);
+   aviso('Caja de munición: +6 balas');
+   return 'municion:'+J.balas;
+  }
+  if(it.tipo==='nota'){
+   NOTA.tomado=true;J.notas++;
+   aviso('Nota: "La corriente del portón está cortada. Tres fusibles: el salón, el piso de arriba y la capilla del cementerio. Sin luz no se sale."',7);
+   pitido(420,.1,.1);
+   try{
+    var W2=window.__w;
+    W2.addMark(FUSIBLES[0].x,FUSIBLES[0].z);
+    W2.addMark(FUSIBLES[1].x,FUSIBLES[1].z);
+    W2.addMark(FUSIBLES[2].x,FUSIBLES[2].z);
+   }catch(e){}
+   return 'nota';
+  }
+  if(it.tipo==='llave'){
+   it.o.tomado=true;ocultar(it.o.obj);J.llave=true;
+   pitido(760,.12,.14);aviso('Llave de la caja de control · '+it.n);
+   return 'llave';
+  }
+  if(it.tipo==='caja'){
+   if(!J.llave){pitido(180,.16,.16);aviso('La caja está cerrada con llave');return 'cerrada'}
+   if(J.fus<3){pitido(180,.16,.16);aviso('Faltan fusibles: '+J.fus+'/3');return 'faltan'}
+   J.cajaOk=true;
+   abrirPorton();
+   pitido(520,.2,.18);setTimeout(function(){pitido(700,.2,.18)},140);
+   aviso('Corriente restablecida. El portón está abierto: sal del área',5);
+   return 'caja';
+  }
+ }
+ var sel=W.me.hot[W.me.slot];
+ if(sel===40)return cuchillo();
+ if(sel===41)return pistola();
+ if(sel===42)return linterna();
+ if(sel===43)return hierba();
+ aviso('Elige una herramienta en la barra');
+ return 'nada';
+}
+
+function abrirPorton(){
+ var W=window.__w,x,y;
+ for(x=PUERTA.x0;x<=PUERTA.x1;x++)for(y=PUERTA.y0;y<=PUERTA.y1;y++){
+  try{W.setBlock(x,y,PUERTA.z,0)}catch(e){}
+ }
+ try{if(J.caja)J.caja.material.color.setHex(0x54ff6a)}catch(e){}
+}
+
+/* ------------------------------- infectados ----------------------------- */
+function spawnZombi(x,z){
+ var W=window.__w;
+ try{
+  if(!(solido(x,PAD,z)&&libre(x,PAD+1,z)&&libre(x,PAD+2,z)))return null;
+  W.spawnMob('zombie',x+0.5,PAD+1,z+0.5);
+  var m=W.mobs[W.mobs.length-1];
+  if(!m||m.kind!=='zombie')return null;
+  m.re=1;J.zombis.push(m);return m;
+ }catch(e){return null}
+}
+function podar(){
+ var W=window.__w,viv=[],i;
+ for(i=0;i<J.zombis.length;i++){
+  var m=J.zombis[i];
+  if(!m||m.hp<=0||W.mobs.indexOf(m)<0)continue;
+  if(m.reHp==null)m.reHp=m.hp;
+  if(m.hp<m.reHp)m.hp=m.reHp;      // el motor los quema de dia: aqui no mueren solos
+  viv.push(m);
+ }
+ J.zombis=viv;
+}
+function poblar(){
+ var W=window.__w,me=W.me,i;
+ if(J.zombis.length>=8)return;
+ if(J.t-J.proxSpawn<2.2)return;
+ J.proxSpawn=J.t;
+ var cand=null;
+ for(i=0;i<ZOMBIS_POS.length;i++){
+  var p=ZOMBIS_POS[i];
+  if(Math.hypot(p[0]-me.x,p[1]-me.z)<15)continue;
+  var ocupado=false,k;
+  for(k=0;k<J.zombis.length;k++)if(Math.hypot(J.zombis[k].x-p[0],J.zombis[k].z-p[1])<6)ocupado=true;
+  if(ocupado)continue;
+  if(solido(p[0],PAD,p[1])&&libre(p[0],PAD+1,p[1])&&libre(p[0],PAD+2,p[1])){cand=p;break}
+ }
+ if(!cand){
+  for(i=0;i<30;i++){
+   var a=Math.random()*6.283,r=18+Math.random()*26;
+   var x=Math.round(me.x+Math.cos(a)*r),z=Math.round(me.z+Math.sin(a)*r);
+   if(x<40||x>280||z<115||z>294)continue;
+   if(solido(x,PAD,z)&&libre(x,PAD+1,z)&&libre(x,PAD+2,z)){cand=[x,z];break}
+  }
+ }
+ if(cand)spawnZombi(cand[0],cand[1]);
+}
+
+/* -------------------------------- finales ------------------------------- */
+function cronometro(){
+ var s=Math.floor(J.t),m=Math.floor(s/60);
+ s=s%60;
+ return m+':'+(s<10?'0':'')+s;
+}
+function terminar(titulo,texto,boton){
+ if(!J.over)return;
+ J.over.style.display='flex';
+ J.over.querySelector('#reOverT').textContent=titulo;
+ J.over.querySelector('#reOverS').innerHTML=texto;
+ J.over.querySelector('#reOverB').textContent=boton;
+}
+function ganar(){
+ if(J.estado!=='juego')return;
+ J.estado='ganado';
+ J.over.querySelector('#reOverT').style.color='#8fe0a0';
+ terminar('ESCAPASTE',
+  'Saliste de la zona en cuarentena en '+cronometro()+'.<br>Infectados abatidos: '+J.muertes+
+  '.<br>Fusibles: 3/3.','Jugar otra vez');
+ pitido(600,.2,.2);setTimeout(function(){pitido(900,.3,.2)},200);
+}
+function perder(){
+ if(J.estado!=='juego')return;
+ J.estado='perdido';
+ J.over.querySelector('#reOverT').style.color='#e05a4a';
+ terminar('HAS MUERTO','La cuarentena te atrapó.<br>Infectados abatidos: '+J.muertes+
+  '.<br>Fusibles: '+J.fus+'/3.','Reintentar');
+ pitido(120,.7,.3,'ruido');
+}
+function reiniciar(){
+ var W=window.__w,me=W.me,i,x,y;
+ J.estado='juego';J.fus=0;J.balas=16;J.hierbas=2;J.muertes=0;J.luz=false;
+ J.t=0;J.cajaOk=false;J.proxSpawn=0;J.ultimoUso=0;
+ if(J.over)J.over.style.display='none';
+ for(x=PUERTA.x0;x<=PUERTA.x1;x++)for(y=PUERTA.y0;y<=PUERTA.y1;y++){
+  try{W.setBlock(x,y,PUERTA.z,25)}catch(e){}
+ }
+ try{if(J.caja)J.caja.material.color.setHex(0xff3a2a)}catch(e){}
+ for(i=0;i<FUSIBLES.length;i++){FUSIBLES[i].tomado=false;mostrar(FUSIBLES[i].obj)}
+ for(i=0;i<MUNICION.length;i++){MUNICION[i].tomado=false;mostrar(MUNICION[i].obj)}
+ NOTA.tomado=false;mostrar(NOTA.obj);
+ LLAVE.tomado=false;mostrar(LLAVE.obj);J.llave=false;
+ for(i=0;i<J.zombis.length;i++){try{J.zombis[i].hp=-1;J.zombis[i].x+=600;J.zombis[i].z+=600}catch(e){}}
+ J.zombis=[];
+ try{
+  me.x=LUG.spawn[0]+.5;me.y=PAD+1.2;me.z=LUG.spawn[1]+.5;
+  me.yaw=0;me.pitch=0.03;me.vx=0;me.vy=0;me.vz=0;
+  me.dead=false;me.hp=19;me.peak=me.y;
+ }catch(e){}
+ var dn=document.getElementById('death');if(dn)dn.style.display='none';
+ aviso('Otra vez: 3 fusibles y a la calle',4);
+}
+
+/* ------------------------- noche fija de este mundo ---------------------
+   El motor calcula el dia con Date.now()%300 (index.html, updateSky). Este
+   mundo es siempre de noche: dentro de cada frame se corre el reloj lo justo
+   para que la fase caiga en la noche, y se devuelve al salir. Asi la luz, el
+   cielo y el comportamiento de los bichos son los de noche a cualquier hora.
+   ---------------------------------------------------------------------- */
+var RELOJ=Date.now,RAF0=window.requestAnimationFrame;
+function desfaseNoche(){
+ var ms=Date.now(),fase=(ms/1000)%300;         // 0..300 s de ciclo
+ var s=Math.sin(fase/300*Math.PI*2);
+ if(s<-0.2)return 0;                            // ya es de noche
+ var obj=232;                                   // fase bien nocturna
+ return Math.round((((obj-fase)+300)%300)*1000);
+}
+function instalarNoche(){
+ if(!RAF0||window.__reNoche)return;
+ window.__reNoche=true;
+ window.requestAnimationFrame=function(cb){
+  return RAF0.call(window,function(t){
+   var off=desfaseNoche(),real=Date.now;
+   if(off>0)Date.now=function(){return real()+off};
+   try{cb(t)}finally{Date.now=real}
+  });
+ };
+}
+
+/* --------------------------------- tick --------------------------------- */
+function taparAjeno(){
+ try{
+  var bs=document.querySelectorAll('button'),i;
+  for(i=0;i<bs.length;i++){
+   var b=bs[i];
+   if(b.id==='reBtn')continue;
+   if(b.style.display==='none')continue;
+   var t=(b.textContent||'');
+   if(t.indexOf('Drones')>=0||t.indexOf('🛩')>=0)b.style.display='none';
+  }
+ }catch(e){}
+}
+
+function juegoTick(dt,t){
+ var W=window.__w;
+ if(!W||!J.on||mundoActual()!=='re')return;
+ var me=W.me;if(!me)return;
+ if(J.estado==='juego')J.t+=dt;
+ try{if(W.uLight)W.uLight.value=J.luz?0.9:0.5}catch(e){}
+ J.interact=J.estado==='juego'?buscarInteract():null;
+ actualizarBoton();actualizarHUD();pintarMano();
+ J.chequeo+=dt;
+ if(J.chequeo>0.6){J.chequeo=0;podar();if(J.estado==='juego')poblar()}
+ J.tic+=dt;
+ if(J.tic>1){J.tic=0;taparAjeno();ocultarManoMotor();if(J.mano&&window.__w)colocarMano(window.__w.camera,J.mano)}
+ if(J.avisoT>0){J.avisoT-=dt;if(J.avisoT<=0&&J.msg)J.msg.style.opacity=0}
+ if(J.estado==='juego'){
+  if(me.dead)perder();
+  else if(J.cajaOk&&me.z>=SALIDA_Z)ganar();
+ }
+}
+
 
 /* ============================== API DE PRUEBAS ============================= */
 function solido(x,y,z){
@@ -849,7 +1508,26 @@ window.__re={
  solido:solido,libre:libre,pruebaCamino:pruebaCamino,
  ir:function(x,z,y){try{var me=window.__w.me;me.x=x;me.z=z;me.y=(y==null?PAD+1.2:y);me.vy=0;me.peak=me.y;return true}catch(e){return false}},
  mirar:function(yaw,pitch){try{var me=window.__w.me;me.yaw=yaw;if(pitch!=null)me.pitch=pitch;return true}catch(e){return false}},
- trueno:function(){sonarTrueno();return true}
+ trueno:function(){sonarTrueno();return true},
+ juego:function(){
+  var W=window.__w,me=W&&W.me;
+  return {estado:J.estado,on:J.on,fusibles:J.fus,balas:J.balas,hierbas:J.hierbas,
+   linterna:J.luz,muertes:J.muertes,zombis:J.zombis.length,t:+(+J.t.toFixed(1)),
+   vida:me?+me.hp.toFixed(1):null,caja:J.cajaOk,
+   barra:me?me.hot.slice():[],slot:me?me.slot:null,
+   interact:J.interact?J.interact.tipo:null,llave:J.llave,barraDeclarada:(M.barra.re||[]).map(function(b){return b.k}),
+   fase:+(function(){var f=(Date.now()/1000)%300;return +f.toFixed(1)})(),
+   noche:!!window.__reNoche,
+   porton:function(){var i,c=0;for(i=154;i<=166;i++)if(window.__w.get(i,14,298)===0)c++;return c},
+   fusiblesPos:FUSIBLES.map(function(f){return {x:f.x,y:f.y,z:f.z,n:f.n,tomado:!!f.tomado}}),
+   zombisDet:J.zombis.map(function(m){return {x:+m.x.toFixed(1),z:+m.z.toFixed(1),hp:m.hp}})}
+ },
+ accion:function(){return accion()},
+ reiniciar:function(){reiniciar();return J.estado},
+ matarZombi:function(){if(J.zombis[0]){herir(J.zombis[0],99);return true}return false},
+ herir:function(n){try{window.__w.hurt(n);return +window.__w.me.hp.toFixed(1)}catch(e){return null}},
+ forzarZombi:function(x,z){var m=spawnZombi(x,z);return !!m},
+ limpiarZombis:function(){var i,n=0;for(i=0;i<J.zombis.length;i++){try{J.zombis[i].hp=-1;J.zombis[i].x+=600}catch(e){}n++}J.zombis=[];return n}
 };
 
 /* miniatura de la tarjeta del menú (no hace falta tocar index.html) */
