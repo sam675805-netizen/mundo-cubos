@@ -16,15 +16,10 @@ html,body{background:transparent !important;height:100%;margin:0}
 import { createPad } from './pad-local.js';
 import { layouts } from './layouts.js';
 import { layoutKey } from './phone/pad-layout.js';
-const L = layouts.simple({ movement: 'stick', buttons: ['SALTAR', 'VOLAR', 'ABAJO'], orientation: 'landscape' });
+const L = layouts.simple({ movement: 'stick', buttons: [], orientation: 'landscape' });
 // Posiciones y tamanos de partida, en fracciones del recuadro del pad:
 // stick a la izquierda, los tres botones en la esquina inferior derecha.
-const BASE = {
-  move:   { x: 0.10, y: 0.55, size: 0.42 },
-  saltar: { x: 0.74, y: 0.55, size: 0.28 },
-  volar:  { x: 0.84, y: 0.55, size: 0.28 },
-  abajo:  { x: 0.94, y: 0.55, size: 0.28 }
-};
+const BASE = { move: { x: 0.52, y: 0.56, size: 0.40 } };
 const key = layoutKey(L.controls, 'landscape');
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
