@@ -122,10 +122,30 @@
     deslizar:'<path d="M4 10h12"/><path d="M13 6l4 4-4 4"/><path d="M4 18h16"/>',
     menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
     rumbo:'<circle cx="12" cy="12" r="8"/><path d="M9 15l2-4 4-2-2 4-4 2z"/>',
-    materiales:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>'
+    materiales:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    recargar:'<path d="M4 12a8 8 0 0113.7-5.7"/><path d="M18 3v4h-4"/><path d="M20 12a8 8 0 01-13.7 5.7"/><path d="M6 21v-4h4"/>',
+    curar:'<path d="M12 5v14M5 12h14"/>',
+    evolucion:'<path d="M12 3l2.6 5.6L21 9.6l-4.6 4.2 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.6l6.4-1z"/>',
+    saltar:'<path d="M12 20V9"/><path d="M8 12l4-4 4 4"/><path d="M6 20h12"/>'
   };
   var LISTA = [
-    ['disparar',   0.893, 0.839, 0.100, '', '<g fill="#fff" stroke="none"><circle cx="10.5" cy="5.6" r="2.1"/><path d="M8.6 8.2l3.4-.9 2.2 3.1 3.9.4v2.1l-4.7-.4-2.4-1.6-1.2 3.1 3.3 2.2 3.4 3.2-1.4 1.5-3.9-3.5-3.6-1.9 1.2-4.4-1.4-1.7z"/><path d="M14.8 9.6h7.6v1.9h-7.6z"/><path d="M12.4 13.2l2.4 1.4 1.2 5.2-1.9.4-1.5-4.3-1.6-.9z"/><path d="M8.9 19.8h9.6v1.7H8.9z"/></g>']];
+    ['apuntar',    0.665, 0.300, 0.075],
+    ['agacharse',  0.735, 0.275, 0.075],
+    ['arrastrarse',0.805, 0.275, 0.075],
+    ['arma',       0.875, 0.330, 0.075],
+    ['recargar',   0.930, 0.450, 0.075],
+    ['correr',     0.935, 0.575, 0.075],
+    ['curar',      0.760, 0.440, 0.075],
+    ['evolucion',  0.610, 0.470, 0.075],
+    ['marcar',     0.680, 0.560, 0.075],
+    ['materiales', 0.545, 0.560, 0.075],
+    ['menu',       0.600, 0.660, 0.075],
+    ['inventario', 0.500, 0.760, 0.090],
+    ['picar',      0.680, 0.735, 0.115],
+    ['construir',  0.790, 0.800, 0.115],
+    ['saltar',     0.830, 0.600, 0.115],
+    ['disparar',   0.900, 0.735, 0.115, '', '<g fill="#fff" stroke="none"><circle cx="10.5" cy="5.6" r="2.1"/><path d="M8.6 8.2l3.4-.9 2.2 3.1 3.9.4v2.1l-4.7-.4-2.4-1.6-1.2 3.1 3.3 2.2 3.4 3.2-1.4 1.5-3.9-3.5-3.6-1.9 1.2-4.4-1.4-1.7z"/><path d="M14.8 9.6h7.6v1.9h-7.6z"/><path d="M12.4 13.2l2.4 1.4 1.2 5.2-1.9.4-1.5-4.3-1.6-.9z"/><path d="M8.9 19.8h9.6v1.7H8.9z"/></g>']
+  ];
   function rejilla() {
     var g = document.getElementById('padDer');
     if (!g) {
@@ -142,18 +162,12 @@
       b.dataset.accion = k;
       b.setAttribute('aria-label', k);
       var et = it[4] || '';
-      b.style.cssText = 'position:fixed;left:0;top:0;transform:translate(-50%,-50%);width:' + (sz * 100) + 'vw;height:' + (sz * 100) + 'vw;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box';
+      b.style.cssText = 'position:fixed;left:0;top:0;transform:translate(-50%,-50%);width:' + (sz * 100) + 'vw;height:' + (sz * 100) + 'vw;border-radius:50%;border:1px solid rgba(255,255,255,.20);background:rgba(8,12,18,.18);-webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px);color:#fff;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box;box-shadow:none';
       b.dataset.fx = fx; b.dataset.fy = fy; b.dataset.sz = sz;
-      b.innerHTML = '<svg viewBox="0 0 24 24" width="56%" height="56%" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (it[5] || ICO[k] || '') + '</svg>';
-      if (et) {
-        var lb = document.createElement('span');
-        lb.textContent = et;
-        lb.style.cssText = 'position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:3px;font:600 11px system-ui;color:rgba(255,255,255,.9);text-shadow:0 1px 2px #000a;white-space:nowrap';
-        b.appendChild(lb);
-      }
-      b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.style.borderColor = 'rgba(255,255,255,.95)'; b.style.background = 'rgba(255,255,255,.12)'; mandar(k, 1); });
-      b.addEventListener('pointerup', function (e) { e.preventDefault(); b.style.borderColor = 'rgba(255,255,255,.55)'; b.style.background = 'transparent'; mandar(k, 0); });
-      b.addEventListener('pointercancel', function () { b.style.borderColor = 'rgba(255,255,255,.55)'; b.style.background = 'transparent'; mandar(k, 0); });
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="58%" height="58%" fill="none" stroke="rgba(255,255,255,.86)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (it[5] || ICO[k] || '') + '</svg>';
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.style.borderColor = 'rgba(255,255,255,.55)'; b.style.background = 'rgba(255,255,255,.22)'; mandar(k, 1); });
+      b.addEventListener('pointerup', function (e) { e.preventDefault(); b.style.borderColor = 'rgba(255,255,255,.20)'; b.style.background = 'rgba(8,12,18,.18)'; mandar(k, 0); });
+      b.addEventListener('pointercancel', function () { b.style.borderColor = 'rgba(255,255,255,.20)'; b.style.background = 'rgba(8,12,18,.18)'; mandar(k, 0); });
       g.appendChild(b);
     });
     colocar();
