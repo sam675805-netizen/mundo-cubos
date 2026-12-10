@@ -24,7 +24,7 @@
     '#fntDisparo{width:48px !important;height:48px !important;left:auto !important;right:8px !important;top:582px !important;bottom:auto !important}' +
     '#fntAgachar{width:48px !important;height:48px !important;left:auto !important;right:8px !important;top:638px !important;bottom:auto !important}' +
     '#fntRecargar{width:48px !important;height:48px !important;left:auto !important;right:8px !important;top:694px !important;bottom:auto !important}' +
-    '#fntTirar{width:48px !important;height:48px !important;left:auto !important;right:8px !important;top:526px !important;bottom:auto !important;font-size:8px !important;line-height:1 !important;padding:0 !important}}';
+    '#fntTirar{width:48px !important;height:48px !important;left:auto !important;right:8px !important;top:582px !important;bottom:auto !important;font-size:8px !important;line-height:1 !important;padding:0 !important}}';
 
   var CSS = COMUN + (MUNDO === 'fortnite' ? FORT : '');
 
