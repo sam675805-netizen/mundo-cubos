@@ -1306,7 +1306,8 @@ function disparar(){
    if(dist<md){md=dist;mejor=b}
   }
   if(mejor){
-   var dd=d.dmg/d.pel*(1-0.35*Math.min(1,md/d.alc));
+   /* la rareza sube el daño, como en Fortnite: +5% por nivel */
+   var dd=d.dmg/d.pel*(1-0.35*Math.min(1,md/d.alc))*(1+0.05*((it.rareza||1)-1));
    mejor.hp-=dd;total+=dd;ultimo=mejor;
    trazo(me.x,me.y+1.4,me.z,mejor.x,mejor.y+1.1,mejor.z);
    if(mejor.hp<=0)matarBot(mejor,true);
@@ -1426,7 +1427,8 @@ function crearVehiculos(){
    var ala=caja(3.0,0.08,0.8,d.col);ala.position.set(0,d.y+0.2,0);g.add(ala);
   }
   var gy=sueloY(x,z);
-  g.scale.set(d.vuela?0.5:0.7,d.vuela?0.5:0.7,d.vuela?0.5:0.7);
+  var esc=d.vuela?0.5:(t==='auto'?0.58:0.7);
+  g.scale.set(esc,esc,esc);
   g.position.set(x,gy,z);
   try{G.add(g)}catch(e){}
   VEH.push({t:t,n:d.n,x:x,z:z,y:gy,g:g,def:d});
@@ -1965,6 +1967,8 @@ win.FORTNITE={
   if(!m)return null;var me=W.me,fx=-Math.sin(me.yaw),fz=-Math.cos(me.yaw);
   m.x=me.x+fx*4;m.z=me.z+fz*4;m.y=sueloBot(m.x,m.z);m.g.position.set(m.x,m.y,m.z);
   return {x:Math.round(m.x),z:Math.round(m.z)}},
+ bloques:function(){return B},
+ hpCerca:function(){var i,m=null,md=1e9;for(i=0;i<bots.length;i++){if(!bots[i].vivo)continue;var d=Math.hypot(bots[i].x-W.me.x,bots[i].z-W.me.z);if(d<md){md=d;m=bots[i]}}return m?{nombre:m.nombre,hp:+m.hp.toFixed(1),dist:+md.toFixed(1)}:null},
  matarCerca:function(){var i,m=null,md=1e9;for(i=0;i<bots.length;i++){if(!bots[i].vivo)continue;var d=Math.hypot(bots[i].x-W.me.x,bots[i].z-W.me.z);if(d<md){md=d;m=bots[i]}}if(!m)return null;matarBot(m,true);return {nombre:m.nombre,dist:+md.toFixed(1)}},
  vehiculos:function(){var r=[],i;for(i=0;i<VEH.length;i++)r.push({t:VEH[i].t,n:VEH[i].n,x:Math.round(VEH[i].x),z:Math.round(VEH[i].z),y:+VEH[i].y.toFixed(1)});return r},
  montado:function(){return VEHACT?{t:VEHACT.t,x:+VEHACT.x.toFixed(1),z:+VEHACT.z.toFixed(1),y:+VEHACT.y.toFixed(1)}:null},
