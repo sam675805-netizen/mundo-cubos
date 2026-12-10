@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Control</title>
+<link rel="stylesheet" href="controller.css">
+<style>
+html,body{background:transparent !important;height:100%;margin:0}
+#pad{position:fixed;inset:0}
+</style>
+</head>
+<body>
+<div id="pad"></div>
+<script type="module">
+import { createPad } from './pad-local.js';
+import { layouts } from './layouts.js';
+import { layoutKey } from './phone/pad-layout.js';
+const L = layouts.simple({ movement: 'stick', buttons: ['SALTAR', 'VOLAR', 'ABAJO'], orientation: 'landscape' });
+// Posiciones y tamanos de partida, en fracciones del recuadro del pad:
+// stick a la izquierda, los tres botones en la esquina inferior derecha.
+const BASE = {
+  move:   { x: 0.10, y: 0.58, size: 0.13 },
+  saltar: { x: 0.76, y: 0.38, size: 0.10 },
+  volar:  { x: 0.86, y: 0.56, size: 0.10 },
+  abajo:  { x: 0.76, y: 0.74, size: 0.10 }
+};
+const key = layoutKey(L.controls, 'landscape');
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
+const layout = saved || BASE;
+const pad = createPad(document.getElementById('pad'), L.controls, { layout });
+pad.pad.onLayoutChange((l) => { try { localStorage.setItem(key, JSON.stringify(l)); } catch (e) {} });
+window.__pad = pad;
+window.__editar = (on) => { pad.setEditing(on === undefined ? true : !!on); return true; };
+window.__reset = () => { try { localStorage.removeItem(key); } catch (e) {} pad.setLayout(BASE); return true; };
+pad.onInput((s) => { try { parent.postMessage({ tipo: 'pad', sticks: s.sticks, buttons: s.buttons }, '*'); } catch (e) {} });
+window.addEventListener('message', (e) => {
+  const d = e.data;
+  if (d && d.tipo === 'editar') window.__editar(d.on);
+});
+try { parent.postMessage({ tipo: 'pad-listo' }, '*'); } catch (e) {}
+</script>
+</body>
+</html>
