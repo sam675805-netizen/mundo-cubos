@@ -41,6 +41,10 @@ M.mobs=M.mobs||{};
 // Entrada vacia: su unico papel es apagar el poblamiento del motor. Los
 // enemigos de este mundo los pone el modulo (mas abajo, enemigos propios).
 M.mobs.re={};
+// Personajes de este mundo, declarados para que la raiz los recoja:
+// supervivientes con nombre propio, sin oficio de obra y con vida.
+M.bots=M.bots||{};
+M.bots.re={nombres:['Jill','Carlos','Ada'],mina:0,construye:0,hp:20,cuantos:3};
 M.cielo.re=0x1a2233;      // cielo de día: plomizo, nunca luminoso
 M.noche.re=0x05070c;      // noche casi negra
 M.clima.re='rain';
@@ -1498,6 +1502,20 @@ function actualizarBichos(dt){
     m.yaw=Math.atan2(dx,dz);
     pasoBicho(m,dx,dz,E.vel*(dist>10?1.25:1),dt);
     atacar(m,E,me,dist);
+    if(m.atk<=0){   // tambien levanta a los supervivientes que pilla
+     try{
+      var bs=window.__w.bots,j2;
+      for(j2=0;j2<bs.length;j2++){
+       var bb=bs[j2];
+       if(Math.hypot(bb.x-m.x,bb.z-m.z)<2.4){
+        window.__w.golpearJugador(bb.id,E.dmg);
+        m.atk=E.esp;
+        pitido(80,.2,.22,'ruido');
+        break;
+       }
+      }
+     }catch(e){}
+    }
    }
   }
   m.fase+=dt*(m.tipo==='cerbero'?16:m.tipo==='licker'?9:6);
@@ -1681,6 +1699,7 @@ function juegoTick(dt,t){
  try{if(W.uLight)W.uLight.value=J.luz?0.9:0.5}catch(e){}
  J.interact=J.estado==='juego'?buscarInteract():null;
  actualizarBoton();actualizarHUD();pintarMano();
+ arreglarBots();
  actualizarBichos(dt);
  J.chequeo+=dt;
  if(J.chequeo>0.6){J.chequeo=0;sinMobsMotor();if(J.estado==='juego')poblar()}
@@ -1693,6 +1712,118 @@ function juegoTick(dt,t){
  }
 }
 
+
+/* ---------------------------- supervivientes ----------------------------
+   El motor mete tres bots con nombres genericos y oficio de obra (pican y
+   ponen tablones). Aqui se convierten en Jill, Carlos y Ada: nombre propio,
+   sin picar ni construir, patrullan, avisan cuando ven un bicho y huyen del
+   Nemesis. Vida 20 y pueden caer.
+   ---------------------------------------------------------------------- */
+var SUP={nombres:['Jill','Carlos','Ada'],aviso:{},t:0};
+function etiquetaNombre(nombre){
+ try{
+  var c=document.createElement('canvas');c.width=256;c.height=64;
+  var g=c.getContext('2d');
+  g.clearRect(0,0,256,64);
+  g.font='bold 38px sans-serif';g.textAlign='center';g.textBaseline='middle';
+  g.fillStyle='rgba(0,0,0,0.55)';
+  g.fillRect(10,12,236,40);
+  g.fillStyle='#ffffff';g.fillText(nombre,128,33);
+  var tx=new THREE.CanvasTexture(c);
+  return tx;
+ }catch(e){return null}
+}
+function nemesisCercaDe(x,z,maxD){
+ var i,best=null,bd=maxD||14;
+ for(i=0;i<J.bichos.length;i++){
+  var m=J.bichos[i];
+  if(m.tipo!=='nemesis')continue;
+  var d=Math.hypot(m.x-x,m.z-z);
+  if(d<bd){bd=d;best=m}
+ }
+ return best;
+}
+function limpiarCharlaObra(){
+ try{
+  var d=null,ch=document.body.children,i,e;
+  for(i=0;i<ch.length;i++){
+   e=ch[i];
+   if(e.style&&e.style.position==='fixed'&&e.style.bottom==='210px'){d=e;break}
+  }
+  if(!d)return 0;
+  var n=0;
+  for(i=d.children.length-1;i>=0;i--){
+   var t=d.children[i].textContent||'';
+   if(/^(Jill|Carlos|Ada):/.test(t)&&/(picar|picando|tabla|bloque|mina|minando|constru|obra|madera|piedra)/i.test(t)){d.children[i].remove();n++}
+  }
+  return n;
+ }catch(e){return 0}
+}
+function puntoPatrulla(b){
+ var W=window.__w,me=W.me,i,x,z;
+ for(i=0;i<12;i++){
+  var a=Math.random()*6.283,r=7+Math.random()*9;
+  x=Math.round(b.x+Math.cos(a)*r);z=Math.round(b.z+Math.sin(a)*r);
+  if(x<45||x>275||z<118||z>292)continue;
+  if(!(solido(x,PAD,z)&&libre(x,PAD+1,z)&&libre(x,PAD+2,z)))continue;
+  return [x+.5,z+.5];
+ }
+ return null;
+}
+function arreglarBots(){
+ var W=window.__w,bs=W&&W.bots,i,b;
+ if(!bs||!bs.length)return;
+ var ahora=performance.now();
+ for(i=0;i<bs.length;i++){
+  b=bs[i];
+  if(!b.reNom){
+   b.reNom=SUP.nombres[i%SUP.nombres.length];
+   try{b.name=b.reNom}catch(e){}
+   b.hp=20;b.hpMax=20;
+   b.obra=null;
+   try{
+    var ch=b.g.children,k;
+    for(k=0;k<ch.length;k++){
+     if(ch[k].isSprite&&ch[k].material){
+      var tx=etiquetaNombre(b.reNom);
+      if(tx){ch[k].material.map=tx;ch[k].material.needsUpdate=true}
+      break;
+     }
+    }
+   }catch(e){}
+  }
+  // sin oficio de obra: se les quita el trabajo de picar o poner
+  if(b.job&&(b.job.type==='mine'||b.job.type==='place'))b.job=null;
+  b.obra=null;
+  // y en vez de quedarse plantados, patrullan la calle
+  if(!b.job){
+   var pt=puntoPatrulla(b);
+   if(pt)b.job={type:'follow',x:pt[0],z:pt[1],until:ahora+2600,porque:'patrullar'};
+  }
+  // huyen del Nemesis
+  var nm=nemesisCercaDe(b.x,b.z,14);
+  if(nm){
+   var ux=b.x-nm.x,uz=b.z-nm.z,L=Math.hypot(ux,uz)||1;
+   b.job={type:'follow',x:b.x+ux/L*10,z:b.z+uz/L*10,until:ahora+900,porque:'huir del Nemesis'};
+   if(!SUP.aviso[b.reNom]||ahora-SUP.aviso[b.reNom]>9000){
+    SUP.aviso[b.reNom]=ahora;
+    aviso(b.reNom+': ¡el Nemesis! ¡Corre!',3);
+   }
+   continue;
+  }
+  // avisan cuando ven un bicho
+  var i2,cerca=null,cd=11;
+  for(i2=0;i2<J.bichos.length;i2++){
+   var d2=Math.hypot(J.bichos[i2].x-b.x,J.bichos[i2].z-b.z);
+   if(d2<cd){cd=d2;cerca=J.bichos[i2]}
+  }
+  if(cerca&&(!SUP.aviso[b.reNom]||ahora-SUP.aviso[b.reNom]>9000)){
+   SUP.aviso[b.reNom]=ahora;
+   aviso(b.reNom+': hay algo a '+Math.round(cd)+' bloques',3);
+  }
+ }
+ if(ahora-(SUP.t||0)>500){SUP.t=ahora;limpiarCharlaObra()}
+}
 
 /* ============================== API DE PRUEBAS ============================= */
 function solido(x,y,z){
