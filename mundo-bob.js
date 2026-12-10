@@ -643,9 +643,51 @@ function arrancar(){
  requestAnimationFrame(paso);
 }
 
+/* la mano del nucleo es un cubo de color: con la red o la cangreburger en la
+   mano se esconde ese cubo y se dibuja el icono del objeto, para que se vea lo
+   que se lleva. */
+var MANO={cubos:[],sprites:{}};
+function ajustarMano(W){
+ try{
+  var cam=W&&W.camera;if(!cam||!cam.children)return;
+  var me=W.me;if(!me||!me.hot)return;
+  var t=me.hot[me.slot]|0;
+  var nuestro=(t===ID_RED||t===ID_BURGER);
+  var i,c;
+  for(i=0;i<cam.children.length;i++){
+   c=cam.children[i];
+   if(!c.geometry||!c.geometry.parameters)continue;
+   var w=c.geometry.parameters.width;
+   if(typeof w==='number'&&Math.abs(w-0.2)<1e-6&&MANO.cubos.indexOf(c)<0)MANO.cubos.push(c);
+  }
+  /* el nucleo vuelve a poner hand.visible=true en cada fotograma: se apaga por
+     material (opacidad 0), que el nucleo no toca */
+  for(i=0;i<MANO.cubos.length;i++){
+   var cu=MANO.cubos[i];
+   if(cu.material){
+    if(cu.material.transparent!==true){cu.material.transparent=true;cu.material.needsUpdate=true}
+    cu.material.opacity=nuestro?0:1;
+   }else{cu.visible=!nuestro}
+  }
+  for(var k in MANO.sprites)MANO.sprites[k].visible=false;
+  if(!nuestro)return;
+  var sp=MANO.sprites[t];
+  if(!sp){
+   var tex=new THREE.TextureLoader().load(t===ID_RED?ICONO_RED:ICONO_BURGER);
+   tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;
+   sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}));
+   sp.scale.set(.36,.36,1);sp.position.set(.34,-.3,-.5);
+   MANO.sprites[t]=sp;cam.add(sp);
+  }
+  sp.visible=true;
+ }catch(e){}
+}
+
 function tick(dt,t){
  var W=window.__w;if(!W||mundoActual()!=='bob')return;
  var me=W.me,i;
+ RT.tMano=(RT.tMano||0)+dt;
+ if(RT.tMano>0.05){RT.tMano=0;ajustarMano(W)}
  var nm=document.getElementById('nm');
  var jugando=nm&&getComputedStyle(nm).display==='none';
  var hud=document.getElementById('bobHud');
