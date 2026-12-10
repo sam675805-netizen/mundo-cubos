@@ -1534,7 +1534,9 @@ function misionesHechas(){var n=0;if(!RT.mis)return 0;if(RT.mis.medusas)n++;if(R
 function completarMision(id,txt){
  if(!RT.mis||RT.mis[id])return;
  RT.mis[id]=true;
- aviso(txt,6000);
+ /* v9.1: un solo mensaje al completar. Antes salian el aviso azul y el cartel
+    amarillo con el mismo texto, uno encima del otro. Se queda el amarillo,
+    que es el que mejor se lee en la columna izquierda. */
  var b=document.getElementById('bobMision');
  if(b){b.innerHTML=imgIcono(ICONO_CHECK,15)+' '+txt;b.style.display='block';colocarPaneles();clearTimeout(RT.misT);
   RT.misT=setTimeout(function(){b.style.display='none';colocarPaneles()},6500)}
