@@ -16,9 +16,9 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 #cross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;z-index:3}
 #cross:before,#cross:after{content:"";position:absolute;background:#fff;mix-blend-mode:difference}
 #cross:before{left:10px;top:0;width:2px;height:22px}#cross:after{top:10px;left:0;height:2px;width:22px}
-#hud{position:fixed;top:max(8px,env(safe-area-inset-top));left:8px;z-index:4;font-size:13px;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none;max-width:52vw}
+#hud{position:fixed;top:max(6px,env(safe-area-inset-top));left:6px;z-index:4;font-size:10px;font-weight:700;text-shadow:0 1px 2px #000;pointer-events:none;max-width:62vw}
 #hud .me{display:inline-block;padding:4px 10px;border-radius:12px;background:#0007;margin-bottom:4px}
-#plist{background:#0006;border-radius:12px;padding:6px 10px;line-height:1.5}
+#plist{background:#0005;border-radius:7px;padding:2px 7px;line-height:1.2;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
 #status{position:fixed;top:max(8px,env(safe-area-inset-top));right:8px;z-index:4;font-size:13px;font-weight:700;padding:4px 10px;border-radius:12px;background:#0007;pointer-events:none}
 .pbtn{position:fixed;z-index:6;border:0;border-radius:50%;font:inherit;font-weight:900;color:#fff;background:#0007;border:3px solid #fff8;touch-action:none;display:none;align-items:center;justify-content:center;padding:0}
 .pbtn:active,.pbtn.on{background:#fff9;color:#000}
@@ -2890,7 +2890,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=329;
+const VER=330;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;top:44px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';try{const _stb=document.createElement('style');_stb.id='barraFix';_stb.textContent='@media (max-width:520px){html:not(.mkMundo) #bar{top:auto!important;bottom:max(6px,env(safe-area-inset-bottom))!important}}';document.head.appendChild(_stb)}catch(e){}try{console.log('Mundo Cubos v'+VER)}catch(e){}d.style.setProperty('display','block','important');try{(function(){var g=function(){var e=document.getElementById('verTag');if(!e)return;if(getComputedStyle(e).display==='none'){e.style.setProperty('display','block','important')}};var t=document.getElementById('verTag');if(t){try{new MutationObserver(g).observe(t,{attributes:true,attributeFilter:['style']})}catch(e){}}[0,300,1200,3000,6000].forEach(function(ms){setTimeout(g,ms)})})();}catch(e){}
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:0;right:0;top:0;z-index:40;display:none;background:rgba(196,122,26,.92);color:#fff;font:700 11px sans-serif;line-height:20px;text-align:center;pointer-events:none;padding-top:env(safe-area-inset-top)';nu.innerHTML='<span>Versión nueva. Se actualiza sola al salir del mundo.</span>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
