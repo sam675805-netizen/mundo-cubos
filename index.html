@@ -55,6 +55,8 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 <script src="mundos.js?v=26"></script>
 <script src="pelicula.js?v=1"></script>
 <script src="pueblo-cine.js?v=18"></script>
+<script src="mundo-mario.js?v=1"></script>
+<script src="mundo-bob.js?v=1"></script>
 <canvas id="gl"></canvas>
 <div id="zone"></div>
 <div id="cross"></div>
@@ -249,7 +251,7 @@ const EMIT={13:14,26:9,27:13,28:14,29:15};
 const SX=320,SZ=320,SY=48,CH=16,SEA=10;
 const WORLDS={principal:'Mundo principal',plano:'Mundo plano (construir)',islas:'Mundo de islas (aventura)'};
 if(window.MUNDOS)Object.assign(WORLDS,MUNDOS.nombres);
-let WORLD='principal';try{const q=new URLSearchParams(location.search).get('w');WORLD=q||localStorage.getItem('mc_world')||'principal'}catch(e){}
+let WORLD='principal',CANAL='';try{const q=new URLSearchParams(location.search).get('w');if(q==='pueblo2'){WORLD='pueblo';CANAL='-pueblo2'}else{WORLD=q||localStorage.getItem('mc_world')||'principal'}}catch(e){} // ?w=pueblo2: mundo oculto de medicion (mismo pueblo, canal MQTT propio)
 if(!WORLDS[WORLD])WORLD='principal';
 const world=new Uint8Array(SX*SY*SZ);
 const idx=(x,y,z)=>(y*SZ+z)*SX+x;
@@ -1092,7 +1094,7 @@ function raycast(maxd){
 }
 
 // ================= Red (MQTT publico, sin cuenta) =================
-const PFX='mundocubos-sam675805-v3'+(WORLD==='principal'?'':'-'+WORLD);
+const PFX='mundocubos-sam675805-v3'+(CANAL||(WORLD==='principal'?'':'-'+WORLD));
 let client=null,connected=false,connT=0;const peers=new Map();
 function netStatus(t,ok){const s=$('status');s.textContent=t;s.style.background=ok?'#1a7f3caa':'#7f1a1aaa'}
 const edMap=new Map();
@@ -1883,7 +1885,7 @@ function limpiarDerrame(lista){
   setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);n++}
  if(n||prot.length)console.log('[derrame] quitados '+n+' | protegidos '+prot.length+(prot.length?' ('+prot.join(' ')+')':''));
  return n}
-function cleanStrayWater(){
+function cleanStrayWater(){if(WORLD==='bob')return 0;
  // Mundo plano: la limpieza automatica queda APAGADA a proposito (el agua que pone un jugador no se toca).
  if(WORLD==='plano')return 0;
  const seen=new Set();let removed=0;const log=[];
@@ -2815,7 +2817,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=252;
+const VER=254;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2857,7 +2859,7 @@ function startGame(){
   if(nameTaken(name)){
    if(raw){nmMsg('El nombre "'+name+'" ya está en uso por otro jugador conectado. Escribe otro nombre.',true);return}
    for(let t=0;t<40&&nameTaken(name);t++)name=ANI[(Math.random()*ANI.length)|0]+' '+ADJ[(Math.random()*ADJ.length)|0]}
-  me.name=name;me.hue=pickHue();nameOK=true;nmMsg('');bumpPlay(WORLD);
+  me.name=name;me.hue=pickHue();nameOK=true;nmMsg('');if(!CANAL)bumpPlay(WORLD); // pueblo2 no suma partidas al contador de pueblo
   try{localStorage.setItem('mc_name',raw)}catch(e){}
   {let sm=0;const tmr=setInterval(()=>{let n=0;try{n=cleanStrayWater()}catch(e){}if(n>0)sm=0;else if(++sm>=3)clearInterval(tmr)},12000);[1500,5000,9000].forEach(ms=>setTimeout(()=>{try{cleanStrayWater()}catch(e){}},ms));}
   $('me').style.background='hsl('+me.hue+',60%,35%)';
@@ -2865,11 +2867,11 @@ function startGame(){
  wait()}
 {let sv='';try{sv=localStorage.getItem('mc_name')||''}catch(e){}$('nmIn').value=sv;$('nmIn').placeholder=me.name}
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
-const LANZAMIENTO=['pueblo','principal','plano','flotantes','nieve','desierto','islas'];
+const LANZAMIENTO=['pueblo','principal','plano','flotantes','nieve','desierto','islas','mario','bob'];
 let __playMap={};
 function __playTot(){const tot={},cli={};LANZAMIENTO.forEach(k=>{tot[k]=0;cli[k]=0});Object.keys(__playMap).forEach(t=>{const p=t.split('/');const k=p[2];if(tot[k]===undefined)return;const v=__playMap[t];if(typeof v!=='number'||isNaN(v))return;tot[k]+=v;cli[k]++});return {tot:tot,cli:cli}}
 function pintarCola(){const ws=$('wsel');ws.innerHTML='';
- const LUGAR={principal:'Bosque, castillo y aldea',plano:'Construir libre',islas:'Aventura entre islas',desierto:'Dunas, oasis y aldea',nieve:'Nieve, hielo y osos',flotantes:'Islas en el cielo',pueblo:'Plaza, cine, restaurante y tienda'};
+ const LUGAR={principal:'Bosque, castillo y aldea',plano:'Construir libre',islas:'Aventura entre islas',desierto:'Dunas, oasis y aldea',nieve:'Nieve, hielo y osos',flotantes:'Islas en el cielo',pueblo:'Plaza, cine, restaurante y tienda',mario:'Circuito, karts y 3 vueltas',bob:'Fondo de Bikini, medusas y el Crustaceo'};
  const portada=(k)=>{try{
   const cv=document.createElement('canvas');cv.width=320;cv.height=150;const g=cv.getContext('2d');
   const ci=(window.MUNDOS&&MUNDOS.cielo&&MUNDOS.cielo[k])||null,no=(window.MUNDOS&&MUNDOS.noche&&MUNDOS.noche[k])||null;
