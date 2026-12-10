@@ -542,9 +542,9 @@ function medusa(x,y,z,tam,col){
  var g=new THREE.Group();
  var mat=new THREE.MeshBasicMaterial({color:colr,transparent:true,opacity:0.9,fog:true});
  var mat2=new THREE.MeshBasicMaterial({color:0xffd3f2,transparent:true,opacity:0.95,fog:true});
- var campana=new THREE.Mesh(new THREE.SphereGeometry(1,10,8,0,Math.PI*2,0,Math.PI*0.62),mat);
+ var campana=new THREE.Mesh(new THREE.SphereGeometry(1,7,5,0,Math.PI*2,0,Math.PI*0.62),mat);
  campana.scale.set(1,0.92,1);g.add(campana);
- var borde=new THREE.Mesh(new THREE.TorusGeometry(0.96,0.14,6,14),mat2);
+ var borde=new THREE.Mesh(new THREE.TorusGeometry(0.96,0.14,4,10),mat2);
  borde.rotation.x=Math.PI/2;borde.position.y=-0.12;g.add(borde);
  var tent=[];
  for(var i=0;i<5;i++){
@@ -856,7 +856,7 @@ function arrancar(){
   RT.peces.push(pez(px,15+Math.random()*6,pz,cols[i%cols.length]));
  }
  // 5) burbujas
- RT.burb=burbujas(340);RT.plancton=plancton(700);
+ RT.burb=burbujas(120);RT.plancton=plancton(220);
 
  // posición de salida: en la calle, delante del arco, mirando al pueblo
  try{var me0=W.me;me0.x=LUG.spawn[0]+.5;me0.y=14.2;me0.z=LUG.spawn[1]-.5;
