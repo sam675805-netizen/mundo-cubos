@@ -47,6 +47,26 @@
     '#bDron,#bAcc,#mcSalir,#bVoice,#bPos,#bTex,#ambQ,#bJump{position:fixed !important;left:8px !important;right:auto !important;width:40px !important;height:40px !important;font-size:9px !important;z-index:9 !important}' +
     '#bPos{top:30% !important}#bTex{top:calc(30% + 46px) !important}#ambQ{top:calc(30% + 92px) !important}#bDron{top:calc(30% + 138px) !important}#bAcc{top:calc(30% + 184px) !important}#mcSalir{top:calc(30% + 230px) !important}#bVoice{top:calc(30% + 276px) !important}#bJump{display:none !important}';
 
+  /* la tira izquierda se fija en linea con !important: el modulo reescribe sus
+     propias hojas y se comia la regla de #mcSalir */
+  var TIRA = [['bPos', 0], ['bTex', 46], ['ambQ', 92], ['bDron', 138], ['bAcc', 184], ['mcSalir', 230], ['bVoice', 276]];
+  function fijar() {
+    TIRA.forEach(function (par) {
+      var el = document.getElementById(par[0]);
+      if (!el) return;
+      el.style.setProperty('position', 'fixed', 'important');
+      el.style.setProperty('left', '8px', 'important');
+      el.style.setProperty('right', 'auto', 'important');
+      el.style.setProperty('top', 'calc(30% + ' + par[1] + 'px)', 'important');
+      el.style.setProperty('width', '40px', 'important');
+      el.style.setProperty('height', '40px', 'important');
+      el.style.setProperty('font-size', '9px', 'important');
+      el.style.setProperty('z-index', '9', 'important');
+    });
+    var j = document.getElementById('bJump');
+    if (j) j.style.setProperty('display', 'none', 'important');
+  }
+
   function pulsar(id) {
     var t = document.getElementById(id);
     if (!t) return;
@@ -136,6 +156,7 @@
     var mat = document.getElementById('mcMat');
     var src = document.getElementById('fntMat');
     if (mat && src) mat.textContent = (src.textContent || '').trim();
+    fijar();
   }
 
   function inicio() {
