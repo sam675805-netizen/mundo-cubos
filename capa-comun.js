@@ -1,4 +1,4 @@
-/* capa-comun.js — pieza compartida por todos los mundos.
+/* capa-comun.js â pieza compartida por todos los mundos.
    1. Suelo del manto con la textura del atlas + niebla/horizonte arreglados.
    2. Pantalla completa al tocar Jugar y bloqueo de orientacion en Android.
    3. Selector de capa de control: ?ctrl=lib (libreria) y ?ctrl=propio (la nuestra).
@@ -57,6 +57,18 @@
     return tex;
   }
 
+  /* altura del terreno solido en una columna, para saber que malla es suelo de verdad */
+  function terrenoEn(x, z) {
+    var w = window.__w;
+    if (!w || typeof w.get !== 'function') return null;
+    var sy = w.SY || 48, cx = Math.round(x), cz = Math.round(z);
+    for (var y = sy - 1; y >= 0; y--) {
+      var t = w.get(cx, y, cz);
+      if (t === 1 || t === 2 || t === 3 || t === 12 || t === 13) return y;
+    }
+    return null;
+  }
+
   function arreglarSuelo() {
     var A = window.__samAvatar;
     if (!A || !A.escena || !window.THREE) return false;
@@ -77,6 +89,17 @@
       if (hex !== 0x308cce && hex !== 0x35507a && hex !== 0x3d6fb0) return;
       if (n === 4) { o.visible = false; tocadas++; return; }
       if (o.__mcSuelo) return;
+
+      /* Solo se texturiza y se deja ver el manto que hace de suelo: lo que esta por
+         encima del terreno (losas flotando) no se pinta, se oculta. */
+      try {
+        o.updateWorldMatrix(true, false);
+        var cajaMundo = new window.THREE.Box3().setFromObject(o);
+        var cx = (cajaMundo.min.x + cajaMundo.max.x) / 2, cz = (cajaMundo.min.z + cajaMundo.max.z) / 2;
+        var terr = terrenoEn(cx, cz);
+        if (terr !== null && cajaMundo.min.y > terr + 1.6) { o.visible = false; tocadas++; return; }
+        if (terr !== null && cajaMundo.max.y < terr - 2.5) { return; }
+      } catch (e) {}
 
       o.geometry.computeBoundingBox();
       var caja = o.geometry.boundingBox;
@@ -139,7 +162,7 @@
     d = document.createElement('div');
     d.id = 'mcGira';
     d.style.cssText = 'position:fixed;inset:0;z-index:99998;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#10161ddd;color:#fff;font:800 20px system-ui,sans-serif;text-align:center;padding:24px';
-    d.innerHTML = '<div style="font-size:52px">📱↻</div><div>Gira el teléfono para jugar en horizontal</div>';
+    d.innerHTML = '<div style="font-size:52px">ð±â»</div><div>Gira el telÃ©fono para jugar en horizontal</div>';
     document.body.appendChild(d);
     return d;
   }
@@ -234,7 +257,7 @@
 
     var salto = document.createElement('button');
     salto.id = 'mcLibSalto';
-    salto.textContent = '⤒';
+    salto.textContent = 'â¤';
     salto.style.cssText = 'position:fixed;right:22px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 66px);width:86px;height:86px;border-radius:50%;border:3px solid #fff8;background:#0007;color:#fff;font:900 34px system-ui;z-index:8;touch-action:none;display:none';
     salto.addEventListener('touchstart', function (e) {
       e.preventDefault();
