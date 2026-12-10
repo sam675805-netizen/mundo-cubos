@@ -145,7 +145,8 @@
     else { armando = false; estado('Listo. Ya puedes caminar lo que armaste.', false); }
   }
 
-  var panel = null, campo = null, linea = null, msg = null;
+  var bloque = null, campo = null, linea = null, msg = null, panelPropio = null;
+
   function estado(t, mal) { if (!msg) return; msg.textContent = t; msg.style.color = mal ? '#ffb4b4' : '#bff5c0'; }
 
   function guardar(frase) {
@@ -157,76 +158,154 @@
     return u.toString();
   }
 
-  function abrir() {
-    if (panel) { panel.style.display = panel.style.display === 'none' ? 'block' : 'none'; return; }
-    panel = document.createElement('div');
-    panel.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:30;width:min(92vw,420px);background:#14181cf2;border:2px solid #ffffff33;border-radius:14px;padding:12px;font:600 14px system-ui;color:#fff;box-shadow:0 10px 30px #0008';
+  /* Un solo bloque: el campo de la frase. Va arriba del panel de materiales. */
+  function crearBloque() {
+    if (bloque) return bloque;
+    var caja = document.createElement('div');
+    caja.id = 'mcFrase';
+    caja.style.cssText = 'padding:8px 12px 6px;border-bottom:1px solid rgba(255,255,255,.10)';
     var t = document.createElement('div');
-    t.textContent = 'Armar un mundo con una frase';
-    t.style.cssText = 'font:800 15px system-ui;margin-bottom:8px';
-    panel.appendChild(t);
+    t.textContent = 'Crea tu mundo con una frase';
+    t.style.cssText = 'font:800 14px system-ui;margin-bottom:6px';
+    caja.appendChild(t);
+
     campo = document.createElement('textarea');
-    campo.value = (function () { try { return localStorage.getItem('mc_frase') || ''; } catch (e) { return ''; } })();
-    campo.placeholder = 'tres pinos a la izquierda y una casa al centro';
-    campo.style.cssText = 'width:100%;height:64px;border-radius:10px;border:1px solid #ffffff33;background:#0d1114;color:#fff;font:600 14px system-ui;padding:8px;resize:none';
-    panel.appendChild(campo);
+    campo.value = '';
+    campo.placeholder = 'Ejemplo: tres pinos a la izquierda y una casa al centro';
+    campo.style.cssText = 'width:100%;height:54px;box-sizing:border-box;border-radius:10px;border:1px solid #ffffff33;background:#0d1114;color:#fff;font:600 14px system-ui;padding:8px;resize:none';
+    caja.appendChild(campo);
+
     var fila = document.createElement('div');
     fila.style.cssText = 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap';
     function boton(txt, fn) {
       var b = document.createElement('button');
+      b.type = 'button';
       b.textContent = txt;
-      b.style.cssText = 'flex:1 1 auto;padding:10px 12px;border-radius:10px;border:0;background:#2f7fd0;color:#fff;font:800 13px system-ui';
+      b.style.cssText = 'flex:1 1 auto;padding:10px 12px;border-radius:10px;border:0;background:#2f7fd0;color:#fff;font:800 13px system-ui;touch-action:manipulation';
       b.onclick = fn; fila.appendChild(b); return b;
     }
     boton('Armar', function () {
       var frase = (campo.value || '').trim();
-      if (!frase) { estado('Escribe una frase.', true); return; }
-      var r = leer(frase);
-      linea.textContent = r.items.map(function (x) { return x.n > 1 ? x.n + ' ' + x.clave : x.clave; }).join(', ') + (r.items.length ? '' : '');
-      estado(r.avisos.length ? r.avisos.join(' ') : 'Armando ' + r.items.length + ' pieza(s)...', r.avisos.length > 0 && !r.items.length);
+      if (!frase) {
+        try { campo.focus(); } catch (e) {}
+        estado('Escribe tu frase arriba. Ejemplo: tres pinos a la izquierda y una casa al centro.', false);
+        if (msg) msg.style.color = '#ffe9a8';
+        return;
+      }
       guardar(frase);
+      var w = window.__w;
+      if (!w || !w.setBlock) {
+        estado('Abriendo tu mundo con esa frase...', false);
+        location.href = '?w=plano&f=' + encodeURIComponent(frase);
+        return;
+      }
+      var r = leer(frase);
+      linea.textContent = r.items.map(function (x) { return x.n > 1 ? x.n + ' ' + x.clave : x.clave; }).join(', ');
+      estado(r.avisos.length ? r.avisos.join(' ') : 'Armando ' + r.items.length + ' pieza(s)...', r.avisos.length > 0 && !r.items.length);
       armar(r.items);
     });
     boton('Guardar', function () { guardar((campo.value || '').trim()); estado('Guardado en este telefono.', false); });
     boton('Compartir', function () {
       var frase = (campo.value || '').trim();
-      if (!frase) { estado('Escribe una frase primero.', true); return; }
+      if (!frase) { try { campo.focus(); } catch (e) {} estado('Escribe tu frase para compartirla.', false); if (msg) msg.style.color = '#ffe9a8'; return; }
       var u = enlace(frase);
       var wa = 'https://wa.me/?text=' + encodeURIComponent('Mira el mundo que arme en Mundo Cubos: ' + u);
       try { window.open(wa, '_blank'); } catch (e) {}
       estado('Enlace de ' + u.length + ' caracteres.', false);
     });
-    panel.appendChild(fila);
+    caja.appendChild(fila);
     linea = document.createElement('div');
     linea.style.cssText = 'margin-top:8px;font:700 12px system-ui;color:#ffe9a8;min-height:14px';
-    panel.appendChild(linea);
+    caja.appendChild(linea);
     msg = document.createElement('div');
-    msg.style.cssText = 'margin-top:6px;font:600 12px system-ui;color:#bff5c0;min-height:14px';
-    panel.appendChild(msg);
-    document.body.appendChild(panel);
+    msg.style.cssText = 'margin-top:4px;font:600 12px system-ui;color:#bff5c0;min-height:14px';
+    caja.appendChild(msg);
+    bloque = caja;
+    return caja;
   }
 
-  function botonFlotante() {
-    if (document.getElementById('mcArmar')) return;
+  /* La puerta: el panel de materiales con el campo de la frase arriba. */
+  function abrir() {
+    var mb = window.__menuBiblioteca;
+    if (mb && typeof mb.abrir === 'function') {
+      try { mb.abrir(); } catch (e) {}
+      var mp = document.getElementById('mbPanel');
+      if (mp) {
+        var bl = crearBloque();
+        if (bl.parentNode !== mp) mp.insertBefore(bl, mp.children[1] || null);
+        return;
+      }
+    }
+    if (!panelPropio) {
+      panelPropio = document.createElement('div');
+      panelPropio.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:10vh;z-index:70;width:min(92vw,420px);max-height:80vh;overflow:auto;background:#14181cf2;border:2px solid #ffffff33;border-radius:14px;padding:8px;font:600 14px system-ui;color:#fff;box-shadow:0 10px 30px #0008';
+      panelPropio.appendChild(crearBloque());
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.textContent = '\u2715';
+      x.setAttribute('aria-label', 'Cerrar');
+      x.style.cssText = 'position:absolute;top:6px;right:8px;width:32px;height:32px;border-radius:9px;border:0;background:#ffffff1f;color:#fff;font:800 16px system-ui;line-height:1';
+      x.onclick = function (e) { e.preventDefault(); e.stopPropagation(); cerrar(); };
+      panelPropio.appendChild(x);
+      document.body.appendChild(panelPropio);
+      document.addEventListener('pointerdown', fuera, true);
+    }
+    panelPropio.style.display = 'block';
+  }
+  function cerrar() { if (panelPropio) panelPropio.style.display = 'none'; }
+  function fuera(e) {
+    if (!panelPropio || panelPropio.style.display === 'none') return;
+    if (panelPropio.contains(e.target)) return;
+    cerrar();
+  }
+
+  /* El cuadro "+" en la lista de mundos, junto a los demas mundos. */
+  function cuadroCrear() {
+    if (document.getElementById('w_crear')) return true;
+    var ws = document.getElementById('wsel');
+    if (!ws) return false;
+    var grid = ws.querySelector('div[style*="grid-template-columns"]') || ws;
     var b = document.createElement('button');
-    b.id = 'mcArmar';
-    b.textContent = 'Armar';
-    b.setAttribute('aria-label', 'Armar un mundo con una frase');
-    b.style.cssText = 'position:fixed;right:10px;bottom:190px;z-index:29;padding:10px 12px;border-radius:12px;border:2px solid #ffffff44;background:#2f7fd0;color:#fff;font:800 13px system-ui;touch-action:manipulation';
-    b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); abrir(); };
-    document.body.appendChild(b);
+    b.id = 'w_crear';
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Crea tu mundo');
+    b.style.cssText = 'position:relative;padding:0;border:4px dashed #8fb7d8;border-radius:10px;overflow:hidden;touch-action:manipulation;background:linear-gradient(180deg,#2a3a4a,#1a2430);height:96px;width:100%;text-align:left;color:#fff';
+    var mas = document.createElement('div');
+    mas.textContent = '+';
+    mas.style.cssText = 'position:absolute;top:6px;right:10px;font:900 30px system-ui;line-height:1;opacity:.9';
+    b.appendChild(mas);
+    var cap = document.createElement('div');
+    cap.style.cssText = 'position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';
+    cap.textContent = 'Crea tu mundo';
+    var sub = document.createElement('div');
+    sub.style.cssText = 'font:600 11px system-ui;opacity:.92;margin-top:2px';
+    sub.textContent = 'Con una frase y tus materiales';
+    cap.appendChild(sub);
+    b.appendChild(cap);
+    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); abrir(); });
+    grid.appendChild(b);
+    return true;
   }
 
   function inicio() {
     var n = 0;
     var iv = setInterval(function () {
-      if (window.__ready === 1 && window.__w && window.__w.setBlock) {
-        clearInterval(iv); botonFlotante();
-        var f = new URLSearchParams(location.search).get('f');
-        if (f) { setTimeout(function () { var r = leer(f); armar(r.items); }, 1200); }
-      }
-      if (++n > 600) clearInterval(iv);
-    }, 200);
+      var ws = document.getElementById('wsel');
+      var visible = ws && getComputedStyle(ws).display !== 'none' && ws.getBoundingClientRect().height > 20;
+      if (visible && !document.getElementById('w_crear')) cuadroCrear();
+      if (++n > 400) clearInterval(iv);
+    }, 500);
+    var f = new URLSearchParams(location.search).get('f');
+    if (f) {
+      var m = 0;
+      var iv2 = setInterval(function () {
+        if (window.__ready === 1 && window.__w && window.__w.setBlock) {
+          clearInterval(iv2);
+          setTimeout(function () { var r = leer(f); armar(r.items); }, 1200);
+        }
+        if (++m > 600) clearInterval(iv2);
+      }, 200);
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inicio); else inicio();
 })();
