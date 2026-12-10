@@ -40,7 +40,7 @@ var B={AIRE:0,PASTO:1,TIERRA:2,PIEDRA:3,TRONCO:4,HOJAS:5,ARENA:6,LADRILLO:7,CRIS
  LUZ:29,PUERTA:30};
 
 /* --- herramientas propias del mundo (ids fuera del rango del motor y de MCX) --- */
-var ID_REACTOR=910,ID_CANON=911,ID_GARFIO=912;
+var ID_REACTOR=910,ID_CANON=911,ID_GARFIO=912,ID_ESCANER=913;
 
 /* ------------------------------- registro --------------------------------- */
 M.nombres=M.nombres||{};M.cielo=M.cielo||{};M.noche=M.noche||{};M.clima=M.clima||{};
@@ -106,6 +106,15 @@ var ICO_CANON=icono(function(g){
  g.fillStyle='#2a3340';g.fillRect(10,20,5,7);
  g.fillStyle='#3f4d5e';g.fillRect(9,25,7,3);
  g.strokeStyle='#4de1ff';g.lineWidth=1.2;g.beginPath();g.moveTo(5,18);g.lineTo(2,18);g.stroke();
+});
+var ICO_ESCANER=icono(function(g){
+ /* pantalla de escáner con ondas y un nodo marcado */
+ g.fillStyle='#0d2a33';g.fillRect(5,6,22,20);
+ g.strokeStyle='#4de1ff';g.lineWidth=2;g.strokeRect(5,6,22,20);
+ g.strokeStyle='#9df3ff';g.lineWidth=1;
+ for(var r=4;r<=9;r+=3){g.beginPath();g.arc(16,17,r,Math.PI*1.15,Math.PI*1.85);g.stroke()}
+ g.fillStyle='#ffd36b';g.beginPath();g.arc(19,14,2.2,0,6.3);g.fill();
+ g.strokeStyle='#4de1ff';g.beginPath();g.moveTo(16,26);g.lineTo(16,30);g.stroke();
 });
 var ICO_GARFIO=icono(function(g){
  /* electroimán en U con chispa */
@@ -598,24 +607,25 @@ if(typeof document!=='undefined'){
 var TIPOS=[
  {id:ID_REACTOR,n:'Reactor de bolsillo',ico:ICO_REACTOR,avg:[.35,.85,1]},
  {id:ID_CANON,  n:'Cañón de plasma',    ico:ICO_CANON,  avg:[.55,.95,.65]},
- {id:ID_GARFIO, n:'Garfio magnético',   ico:ICO_GARFIO, avg:[.82,.86,.92]}];
+ {id:ID_GARFIO, n:'Garfio magnético',   ico:ICO_GARFIO, avg:[.82,.86,.92]},
+ {id:ID_ESCANER,n:'Escáner de red',     ico:ICO_ESCANER,avg:[.55,.9,1]}];
 
 function registrarTipos(){
  var T=null;
  try{ if(typeof TYPES!=='undefined'&&TYPES)T=TYPES }catch(e){}
  if(!T){try{T=win.__w&&win.__w.TYPES}catch(e){}}
  if(!T)return false;
- if(T[ID_REACTOR]&&T[ID_CANON]&&T[ID_GARFIO])return true;
+ if(T[ID_REACTOR]&&T[ID_CANON]&&T[ID_GARFIO]&&T[ID_ESCANER])return true;
  for(var i=0;i<TIPOS.length;i++){
   var d=TIPOS[i];
   T[d.id]={n:d.n,hard:0,snd:'stone',tiles:[0,0,0,0,0,0],icon:0,icono:d.ico,avg:d.avg,
    noBloque:true,barra:true,sinBarra:true,opaque:false};
  }
- try{T.length=Math.max(T.length,ID_GARFIO+1)}catch(e){}
+ try{T.length=Math.max(T.length,ID_ESCANER+1)}catch(e){}
  return true;
 }
 /* barra del mundo: sus tres herramientas y dos bloques de la ciudad */
-var BARRA_FUT=[ID_REACTOR,ID_CANON,ID_GARFIO,B.NEON,B.TINT];
+var BARRA_FUT=[ID_REACTOR,ID_CANON,ID_GARFIO,ID_ESCANER];
 (function esperarTipos(n){
  if(registrarTipos()){try{M.barra.futurista=BARRA_FUT.slice()}catch(e){}return}
  if(n>900)return;
@@ -640,11 +650,14 @@ function montarHud(){
  if(hudEl||typeof document==='undefined')return;
  var st=document.createElement('style');
  st.textContent='#futHud{position:fixed;left:50%;transform:translateX(-50%);'+
-  'bottom:calc(max(6px,env(safe-area-inset-bottom)) + 56px);z-index:6;display:none;'+
+  'bottom:calc(max(6px,env(safe-area-inset-bottom)) + 130px);z-index:6;display:none;'+
   'gap:6px;padding:4px 8px;background:#05010fcc;border:2px solid #4de1ff66;border-radius:12px;'+
   'font:800 12px system-ui,sans-serif;color:#e9f7ff;pointer-events:none;white-space:nowrap;'+
   'text-shadow:0 1px 2px #000}'+
-  '#futHud b{color:#4de1ff}#futHud span{margin-right:9px}';
+  '#futHud b{color:#4de1ff}#futHud span{margin-right:9px}'+
+  '#status{right:auto!important;left:8px!important;top:auto!important;'+
+  'bottom:calc(max(6px,env(safe-area-inset-bottom)) + 200px)!important;'+
+  'max-width:44vw;font-size:12px!important}';
  document.head.appendChild(st);
  hudEl=document.createElement('div');hudEl.id='futHud';
  document.body.appendChild(hudEl);
@@ -690,7 +703,7 @@ function crearAros(){
   AROS.push({i:i,x:a[0],y:a[1],z:a[2],m:m,ok:false});
  }
 }
-function esHerramienta(id){return id===ID_REACTOR||id===ID_CANON||id===ID_GARFIO}
+function esHerramienta(id){return id===ID_REACTOR||id===ID_CANON||id===ID_GARFIO||id===ID_ESCANER}
 
 /* -------------------------------- sonido ---------------------------------- */
 var AC=null;
@@ -744,7 +757,17 @@ function buscarManoMotor(){
 }
 function piezaVM(id){
  var g=new THREE.Group();
- if(id===ID_REACTOR){
+ if(id===ID_ESCANER){
+  var pn=new THREE.Mesh(new THREE.BoxGeometry(.16,.12,.03),
+   new THREE.MeshBasicMaterial({color:0x0d2a33}));
+  pn.position.set(0,.02,-.22);g.add(pn);
+  var on=new THREE.Mesh(new THREE.TorusGeometry(.045,.012,6,12),
+   new THREE.MeshBasicMaterial({color:0x9df3ff}));
+  on.position.set(0,.03,-.22);g.add(on);
+  var cuerpo2=new THREE.Mesh(new THREE.BoxGeometry(.09,.14,.09),
+   new THREE.MeshLambertMaterial({color:0x123a46,emissive:0x0a2630}));
+  cuerpo2.position.set(0,-.12,-.14);g.add(cuerpo2);
+ }else if(id===ID_REACTOR){
   var aro=new THREE.Mesh(new THREE.TorusGeometry(.11,.028,8,16),
    new THREE.MeshBasicMaterial({color:0x4de1ff}));
   aro.position.set(0,.02,-.2);g.add(aro);
@@ -776,9 +799,9 @@ function piezaVM(id){
    new THREE.MeshBasicMaterial({color:0xffd36b}));
   chispa.position.set(0,-.02,-.36);g.add(chispa);
  }
- g.position.set(.27,-.36,-.85);
+ g.position.set(.16,-.27,-1.0);
  g.rotation.set(.08,-.45,.10);
- g.scale.set(.8,.8,.8);
+ g.scale.set(.6,.6,.6);
  g.visible=false;
  return g;
 }
@@ -802,6 +825,180 @@ function pasoMano(){
   var id=TIPOS[i].id,g=manoFut[id];
   if(g)g.visible=(id===sel);
  }
+}
+
+/* ========================= personajes del mundo =========================== */
+/* La ciudad tiene sus propios personajes. Los bots genéricos del motor
+   (Mateo, Valeria, Santiago...) no aparecen aquí: se apagan y se sacan de la
+   lista de jugadores. Los de este mundo son:
+     · 3 vigías holográficos: flotan en la plaza, el maglev y la subestación y
+       dicen cuál es el nodo que falta más cerca.
+     · 1 dron de reparto: da vueltas sobre la avenida y canta el avance.
+     · 5 centinelas: los drones hostiles de arriba. */
+var PERSONAJES=[],ultimoApagon=0,ultimoBarrido=0;
+var NOMBRES_MOTOR=['Mateo','Valeria','Santiago','Camila','Emilio','Renata','Leo','Sofía'];
+function topeSuelo(x,z){
+ try{for(var y=44;y>1;y--){if(W.get(x,y,z))return y}}catch(e){}
+ return 16;
+}
+function crearVigia(x,z,nombre){
+ var hb=topeSuelo(x,z),g=new THREE.Group();
+ var mat=new THREE.MeshBasicMaterial({color:0x4de1ff,transparent:true,opacity:.4});
+ var cuerpo=new THREE.Mesh(new THREE.BoxGeometry(.38,.72,.24),mat);cuerpo.position.y=.48;g.add(cuerpo);
+ var cabeza=new THREE.Mesh(new THREE.BoxGeometry(.24,.24,.24),mat);cabeza.position.y=1.0;g.add(cabeza);
+ var halo=new THREE.Mesh(new THREE.TorusGeometry(.34,.03,6,16),
+  new THREE.MeshBasicMaterial({color:0x9df3ff,transparent:true,opacity:.7}));
+ halo.rotation.x=Math.PI/2;halo.position.y=1.26;g.add(halo);
+ g.position.set(x+.5,hb+1,z+.5);
+ g.scale.set(.85,.85,.85);
+ escena.add(g);
+ PERSONAJES.push({tipo:'vigia',g:g,x:x+.5,z:z+.5,base:hb+1,n:nombre,cd:0,halo:halo});
+}
+function crearDronAmigo(){
+ var g=new THREE.Group();
+ g.add(new THREE.Mesh(new THREE.BoxGeometry(.9,.34,.9),
+  new THREE.MeshLambertMaterial({color:0x2b3340,emissive:0x101820})));
+ var ojo=new THREE.Mesh(new THREE.SphereGeometry(.16,8,8),new THREE.MeshBasicMaterial({color:0x5cf08a}));
+ ojo.position.set(0,0,.5);g.add(ojo);
+ for(var k=0;k<4;k++){
+  var bra=new THREE.Mesh(new THREE.BoxGeometry(.7,.06,.12),
+   new THREE.MeshLambertMaterial({color:0x3c4757,emissive:0x0a1018}));
+  bra.position.set(Math.cos(k*Math.PI/2)*.6,.14,Math.sin(k*Math.PI/2)*.6);
+  bra.rotation.y=-k*Math.PI/2;g.add(bra);
+ }
+ escena.add(g);
+ PERSONAJES.push({tipo:'dron',g:g,x:LX,z:LZ+26,base:20,n:'Tilín',cd:0,ang:0,ojo:ojo});
+}
+function crearPersonajes(){
+ crearVigia(174,184,'Vigía de la plaza');
+ crearVigia(148,256,'Vigía del maglev');
+ crearVigia(42,174,'Vigía de la subestación');
+ crearDronAmigo();
+}
+function nodoPendienteCerca(x,z){
+ var best=null,bd=1e9;
+ for(var i=0;i<NODOS.length;i++){
+  var n=NODOS[i];if(n.on)continue;
+  var d=Math.hypot(n.x-x,n.z-z);
+  if(d<bd){bd=d;best=n}
+ }
+ return best;
+}
+function pasoPersonajes(dt){
+ for(var i=0;i<PERSONAJES.length;i++){
+  var p=PERSONAJES[i];
+  if(p.cd>0)p.cd-=dt;
+  if(p.tipo==='vigia'){
+   p.g.position.y=p.base+Math.sin(reloj*1.2+i)*0.16;
+   p.g.rotation.y+=dt*0.6;
+   if(p.halo)p.halo.rotation.z+=dt*1.4;
+   if(p.cd<=0&&Math.hypot(W.me.x-p.x,W.me.z-p.z)<7){
+    p.cd=26;
+    var n=nodoPendienteCerca(p.x,p.z);
+    tip(n?(p.n+': falta '+n.n+'. Enciéndelo con el reactor.'):(p.n+': la red está completa.'));
+    beep(660,.1,'sine',.05);
+   }
+  }else if(p.tipo==='dron'){
+   p.ang+=dt*0.35;
+   p.g.position.set(LX+Math.cos(p.ang)*15,p.base+Math.sin(reloj*1.6)*0.5,LZ+26+Math.sin(p.ang)*15);
+   p.g.rotation.y=-p.ang;
+   if(p.cd<=0&&Math.hypot(W.me.x-p.g.position.x,W.me.z-p.g.position.z)<9){
+    p.cd=30;
+    tip('Tilín, dron de reparto: la red va '+RED+'/6 y los aros '+AROS_OK+'/6.');
+    beep(520,.08,'triangle',.05);
+   }
+  }
+ }
+}
+/* fuera los bots genéricos del motor y el botón Construir heredado */
+var obsLista=null;
+function vigilarLista(){
+ try{
+  var pl=document.getElementById('plist');
+  if(!pl||obsLista)return;
+  obsLista=new MutationObserver(function(){filtrarLista()});
+  obsLista.observe(pl,{childList:true,subtree:true,characterData:true});
+  filtrarLista();
+ }catch(e){}
+}
+function filtrarLista(){
+ try{
+  var pl=document.getElementById('plist');if(!pl)return;
+  var vivos=0;
+  for(var k=0;k<pl.children.length;k++){
+   var tx=pl.children[k].textContent||'';
+   var esBot=false;
+   for(var m2=0;m2<NOMBRES_MOTOR.length;m2++){
+    if(tx.indexOf(NOMBRES_MOTOR[m2])>=0){esBot=true;break}
+   }
+   if(esBot)pl.children[k].style.display='none';
+   else if(k>0)vivos++;
+  }
+  /* la cabecera cuenta a los bots del motor: se corrige al número real */
+  var cab=pl.children[0];
+  if(cab&&cab.textContent&&cab.textContent.indexOf('jugando')>=0){
+   var t2=cab.textContent.replace(/(\d+)\s*jugando/,(vivos)+" jugando");
+   if(t2!==cab.textContent)cab.textContent=t2;
+  }
+ }catch(e){}
+}
+function apagarHeredado(){
+ try{
+  var b=W.bots||[];
+  for(var i=0;i<b.length;i++){
+   var o=b[i];
+   if(o.g){
+    o.g.visible=false;o.g.position.set(-600,-80,-600);
+    /* la etiqueta con el nombre va como sprite dentro del grupo: fuera también */
+    if(!o.__futSinEtiqueta){
+     o.__futSinEtiqueta=1;
+     var quitar=[];
+     o.g.traverse(function(h){if(h&&h.isSprite)quitar.push(h)});
+     for(var q2=0;q2<quitar.length;q2++){try{o.g.remove(quitar[q2])}catch(e){}}
+    }
+   }
+   o.x=-600;o.z=-600;o.y=-80;
+  }
+  /* las etiquetas con nombre del motor (jugadores y bots) se dibujan con un
+     lienzo de 256x64: se apagan todas menos la mía */
+  if(reloj-ultimoBarrido>.5){
+   ultimoBarrido=reloj;
+   var esc2=(W.camera&&W.camera.parent)?W.camera.parent:null;
+   if(esc2){
+    var v3=new THREE.Vector3();
+    esc2.traverse(function(h){
+     if(!h||!h.isSprite||h.__futEtiqueta)return;
+     var im=h.material&&h.material.map&&h.material.map.image;
+     if(!im||im.width!==256||im.height!==64)return;
+     h.__futEtiqueta=1;
+     try{h.getWorldPosition(v3)}catch(e){return}
+     if(Math.hypot(v3.x-W.me.x,v3.z-W.me.z)>3)h.visible=false;
+    });
+   }
+  }
+ }catch(e){}
+ try{var bb=document.getElementById('bBuild');if(bb&&bb.style.display!=='none')bb.style.display='none'}catch(e){}
+ /* el combate con bots del motor pinta su nombre y su barra en el aire:
+   en esta ciudad no hay bots, así que esas etiquetas también se apagan */
+ try{
+  var etq=document.querySelectorAll('.mcg-barra,.mcg-ko');
+  for(var e1=0;e1<etq.length;e1++){
+   var tx1=etq[e1].textContent||'';
+   for(var e2=0;e2<NOMBRES_MOTOR.length;e2++){
+    if(tx1.indexOf(NOMBRES_MOTOR[e2])>=0){etq[e1].style.display='none';break}
+   }
+  }
+ }catch(e){}
+ vigilarLista();filtrarLista();
+}
+/* ---------------------------- escáner de red ------------------------------ */
+function escanear(){
+ var me=W.me,n=nodoPendienteCerca(me.x,me.z);
+ if(!n){tip('Escáner: los 6 nodos están encendidos, la red está completa');beep(990,.14,'sine',.07);return}
+ var dx=n.x-me.x,dz=n.z-me.z,d=Math.hypot(dx,dz);
+ var rumbo=(Math.abs(dx)>Math.abs(dz))?(dx>0?'este':'oeste'):(dz>0?'sur':'norte');
+ beep(880,.08,'sine',.06);setTimeout(function(){beep(1180,.1,'sine',.05)},90);
+ tip('Escáner: '+n.n+' a '+Math.round(d)+' bloques al '+rumbo);
 }
 
 /* --------------------------------- bucle ---------------------------------- */
@@ -835,6 +1032,9 @@ function paso(t){
   }
  }
  pasoBalas(dt);
+ pasoPersonajes(dt);
+ if(dronBalas<DRON_TOPE)dronBalas=Math.min(DRON_TOPE,dronBalas+dt/DRON_REC);
+ if(reloj-ultimoApagon>.08){ultimoApagon=reloj;apagarHeredado()}
  /* aros del circuito */
  for(var k=0;k<AROS.length;k++){
   var a=AROS[k];if(a.ok)continue;
@@ -943,6 +1143,7 @@ function accion(cx,cy){
  if(id===ID_REACTOR)usarReactor(cx,cy);
  else if(id===ID_CANON)dispararPlasma();
  else if(id===ID_GARFIO)lanzarGarfio(cx,cy);
+ else if(id===ID_ESCANER)escanear();
 }
 var tAp=null;
 function engancharToques(){
@@ -993,12 +1194,13 @@ function arrancar(){
  montarHud();
  for(var i=0;i<SENT_TOTAL;i++)SENT.push(crearCentinela(i));
  crearAros();
+ crearPersonajes();
+ apagarHeredado();
+ montarDron();
  listo=true;ultimo=performance.now();
  pintarHud();engancharToques();
  win.requestAnimationFrame(paso);
- /* el pueblo trae su propia flota de drones: en esta ciudad no va */
- var quitarDrones=function(){try{if(win.CUBOS_DRONES&&win.CUBOS_DRONES.parar)win.CUBOS_DRONES.parar()}catch(e){}};
- quitarDrones();setTimeout(quitarDrones,2500);setTimeout(quitarDrones,6000);
+ /* los drones del motor se quedan: aquí vuelan con MUNDO_DRON */
  setTimeout(function(){
   tip('Ciudad futurista · enciende los 6 nodos de energía con el reactor');
   beep(520,.12,'sine',.08);
@@ -1010,6 +1212,101 @@ if(typeof document!=='undefined'){
  setTimeout(arrancar,1200);
 }
 
+/* ====================== el dron del motor (MUNDO_DRON) ==================== */
+/* El motor monta un dron por mundo y le pregunta a este objeto qué hay que
+   hacer. Todo es opcional: lo que no exista, el dron se calla. La misión de
+   esta ciudad es encender los 6 nodos; el destino es el nodo que falta más
+   cerca, y los centinelas son los peligros. */
+function nodoPendienteDesde(x,z){
+ var best=null,bd=1e9;
+ for(var i=0;i<NODOS.length;i++){
+  var n=NODOS[i];if(n.on)continue;
+  var d=Math.hypot(x-n.x,z-n.z);
+  if(d<bd){bd=d;best=n}
+ }
+ return best;
+}
+function dronMision(){
+ var me=(W&&W.me)?W.me:{x:LX,z:LZ};
+ var fin=RED>=6,falta=fin?null:nodoPendienteDesde(me.x,me.z);
+ var aviso;
+ if(fin)aviso=(AROS_OK<AROS.length)?('Red completa · faltan los aros '+AROS_OK+'/'+AROS.length):'Ciudad en línea: red y aros completos';
+ else if(falta)aviso='Falta '+falta.n+' · red '+RED+'/6';
+ else aviso='Red '+RED+'/6';
+ return {
+  aviso:aviso,
+  destino:fin?{x:LX,z:LZ,nombre:'La aguja'}:{x:falta.x,z:falta.z,nombre:falta.n},
+  hechos:RED,total:6,fin:fin
+ };
+}
+function dronPeligros(){
+ var me=(W&&W.me)?W.me:{x:LX,z:LZ},out=[];
+ for(var i=0;i<SENT.length;i++){
+  var s=SENT[i];if(!s.vivo)continue;
+  out.push({tipo:'centinela',id:s.i,x:s.x,z:s.z,
+   dist:+Math.hypot(s.x-me.x,s.z-me.z).toFixed(1),hp:s.hp,meAtaca:true});
+ }
+ return out;
+}
+function dronEnemigos(){
+ var out=[];
+ for(var i=0;i<SENT.length;i++){
+  var s=SENT[i];
+  out.push({x:s.x,y:s.yy,z:s.z,hp:s.hp,vivo:!!s.vivo,nombre:'Centinela '+(s.i+1)});
+ }
+ return out;
+}
+function dronObjetivos(){
+ var out=[];
+ for(var i=0;i<NODOS.length;i++){
+  var n=NODOS[i];if(n.on)continue;
+  out.push({x:n.x,y:n.y,z:n.z,nombre:n.n});
+ }
+ return out;
+}
+function dronFase(){
+ if(RED>=6)return 'victoria';
+ return 'red';
+}
+function dronJugador(){
+ var me=(W&&W.me)?W.me:{x:LX,y:PLZ,z:LZ,yaw:0};
+ return {x:me.x,y:me.y,z:me.z,yaw:me.yaw||0};
+}
+function dronDisparar(id){
+ var s=null,i;
+ if(typeof id==='number')s=SENT[id]||null;
+ else if(typeof id==='string'){
+  var m3=/(\d+)\s*$/.exec(id);
+  if(m3)s=SENT[(+m3[1])-1]||null;
+ }
+ if(!s){
+  for(i=0;i<SENT.length;i++)if(SENT[i].vivo){s=SENT[i];break}
+ }
+ if(!s||!s.vivo)return false;
+ if(dronBalas<1){beep(200,.07,'sawtooth',.04);return false}
+ dronBalas-=1;
+ s.hp--;s.flash=.12;
+ try{s.ojo.material.color.setHex(0xffffff)}catch(e){}
+ beep(760,.07,'square',.05);
+ if(s.hp<=0)derribar(s);
+ return true;
+}
+/* munición del dron: 40 disparos y recarga de 1 cada 1,2 s, para que no
+   gane la pelea solo */
+var DRON_TOPE=40,DRON_REC=1.2,dronBalas=DRON_TOPE;
+function dronMunicion(){return Math.floor(dronBalas)}
+function montarDron(){
+ win.MUNDO_DRON={
+  mision:dronMision,
+  peligros:dronPeligros,
+  enemigos:dronEnemigos,
+  objetivos:dronObjetivos,
+  fase:dronFase,
+  jugador:dronJugador,
+  disparar:dronDisparar,
+  municion:dronMunicion
+ };
+}
 /* ------------------------------ pruebas ---------------------------------- */
 win.__fut={
  version:VER,mundo:'futurista',
@@ -1022,6 +1319,8 @@ win.__fut={
    arosDef:AROS.map(function(a){return {x:a.x,y:a.y,z:a.z,ok:a.ok}}),
    barra:(M.barra&&M.barra.futurista)||null,
    herramientas:TIPOS.map(function(t){return {id:t.id,n:t.n,icono:!!t.ico}}),
+   personajes:PERSONAJES.map(function(p){return p.tipo+':'+p.n}),
+   botsMotor:(W&&W.bots)?W.bots.length:-1,
    escena:!!escena};
  },
  encender:function(i){if(NODOS[i]&&!NODOS[i].on)encenderNodo(NODOS[i])},
