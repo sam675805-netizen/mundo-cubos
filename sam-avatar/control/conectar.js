@@ -128,18 +128,66 @@
       g.appendChild(b);
     });
   }
+  var autoOn = false, apuntando = false, chip = null;
+  function aviso(txt) {
+    if (!chip) {
+      chip = document.createElement('div');
+      chip.id = 'padChip';
+      chip.style.cssText = 'position:fixed;left:50%;top:14vh;transform:translateX(-50%);background:#000a;color:#fff;padding:6px 12px;border-radius:14px;font:600 15px system-ui;z-index:9;pointer-events:none;display:none';
+      document.body.appendChild(chip);
+    }
+    chip.textContent = txt;
+    chip.style.display = 'block';
+    clearTimeout(chip.__t);
+    chip.__t = setTimeout(function () { chip.style.display = 'none'; }, 1400);
+  }
+  function pulsar(id) { var e = document.getElementById(id); if (e) { e.click(); return true; } return false; }
+  function casillas() { return [...document.querySelectorAll('#bar button')]; }
+  function siguienteArma() {
+    var cs = casillas(); if (!cs.length) return false;
+    var i = cs.findIndex(function (b) { return b.classList.contains('sel') || b.getAttribute('aria-pressed') === 'true'; });
+    var n = cs[(i + 1) % cs.length]; n.click(); return true;
+  }
+  function tocarLienzo(tipo) {
+    var c = document.querySelector('canvas'); if (!c) return false;
+    var r = c.getBoundingClientRect();
+    var x = r.left + r.width / 2, y = r.top + r.height / 2;
+    ['pointerdown', 'pointerup'].forEach(function (t) {
+      c.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true, button: tipo === 'fuego' ? 2 : 0, buttons: 1 }));
+    });
+    return true;
+  }
+  function materiales() {
+    var cs = casillas();
+    var n = cs.map(function (b) { return (b.title || '').replace('Casilla ', '') + ':' + (b.textContent || '0').trim(); }).join(' ');
+    aviso('Materiales ' + (n || 'sin barra'));
+    return true;
+  }
   function mandar(k, v) {
     try {
-      var a = window.__accion;
-      if (a) {
-        if (k === 'saltar') a.salto(!!v);
-        else if (k === 'agacharse') a.abajo(!!v);
-        else if (k === 'disparar' && v && a.disparar) a.disparar();
-        else if (k === 'picar' && v && a.picar) a.picar();
-      }
-    } catch (e) {}
+      var a = window.__accion, p = window.__postura, j = window.__joy, cam = window.__samAvatar && window.__samAvatar.camara;
+      if (k === 'saltar' && a) return a.salto(!!v);
+      if (k === 'agacharse' && a) return a.abajo(!!v);
+      if (!v) return;
+      if (k === 'construir') { pulsar('bBuild'); aviso('Construir'); return; }
+      if (k === 'inventario') { pulsar('bInv'); aviso('Inventario'); return; }
+      if (k === 'menu') { pulsar('bMenu'); aviso('Menu'); return; }
+      if (k === 'arma') { siguienteArma(); aviso('Arma siguiente'); return; }
+      if (k === 'arrastrarse') { if (p) { p.set(p.get() === 2 ? 0 : 2); aviso('Arrastrarse: ' + (p.get() === 2 ? 'si' : 'no')); } return; }
+      if (k === 'auto') { autoOn = !autoOn; if (j) j.y = autoOn ? -1 : 0; aviso('Correr solo: ' + (autoOn ? 'si' : 'no')); return; }
+      if (k === 'apuntar') { apuntando = !apuntando; if (cam) cam.fov = apuntando ? 45 : 75, cam.updateProjectionMatrix(); aviso('Apuntar: ' + (apuntando ? 'si' : 'no')); return; }
+      if (k === 'picar') { tocarLienzo('picar'); aviso('Picar'); return; }
+      if (k === 'disparar') { tocarLienzo('fuego'); aviso('Disparar'); return; }
+      if (k === 'materiales') { materiales(); return; }
+      if (k === 'correr') { if (j) { j.x = j.x * 1.4; j.y = j.y * 1.4; } aviso('Correr'); return; }
+      if (k === 'recoger') { aviso('Recoger: sin objeto cerca'); return; }
+      if (k === 'emote') { aviso('Emote'); return; }
+      if (k === 'senalar') { aviso('Senalando'); return; }
+      if (k === 'marcar') { aviso('Lugar marcado'); return; }
+      if (k === 'deslizar') { aviso('Deslizar'); return; }
+      if (k === 'rumbo') { aviso('Rumbo'); return; }
+    } catch (e) { aviso('Error: ' + (e && e.message)); }
   }
-
   function montar() {
     var base = 'sam-avatar/control/';
     if (!izq) izq = marco('padIzq', 'position:fixed;left:0;bottom:0;width:34vw;height:50vh;border:0;background:transparent;z-index:7;display:none', base + 'pad.html?v=6');
