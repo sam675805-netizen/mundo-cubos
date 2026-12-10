@@ -1,4 +1,4 @@
-/* capa-comun.js â pieza compartida por todos los mundos.
+/* capa-comun.js — pieza compartida por todos los mundos.
    1. Suelo del manto con la textura del atlas + niebla/horizonte arreglados.
    2. Pantalla completa al tocar Jugar y bloqueo de orientacion en Android.
    3. Selector de capa de control: ?ctrl=lib (libreria) y ?ctrl=propio (la nuestra).
@@ -162,7 +162,7 @@
     d = document.createElement('div');
     d.id = 'mcGira';
     d.style.cssText = 'position:fixed;inset:0;z-index:99998;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#10161ddd;color:#fff;font:800 20px system-ui,sans-serif;text-align:center;padding:24px';
-    d.innerHTML = '<div style="font-size:52px">ð±â»</div><div>Gira el telÃ©fono para jugar en horizontal</div>';
+    d.innerHTML = '<div style="font-size:52px">📱↻</div><div>Gira el teléfono para jugar en horizontal</div>';
     document.body.appendChild(d);
     return d;
   }
@@ -257,7 +257,7 @@
 
     var salto = document.createElement('button');
     salto.id = 'mcLibSalto';
-    salto.textContent = 'â¤';
+    salto.textContent = '⤒';
     salto.style.cssText = 'position:fixed;right:22px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 66px);width:86px;height:86px;border-radius:50%;border:3px solid #fff8;background:#0007;color:#fff;font:900 34px system-ui;z-index:8;touch-action:none;display:none';
     salto.addEventListener('touchstart', function (e) {
       e.preventDefault();
@@ -289,8 +289,8 @@
   function pintarCtrl(b) {
     if (!b) return;
     b.innerHTML = '<span style="font-size:8px;opacity:.75;line-height:1">Ctrl</span>' +
-      '<span style="font-size:10px;line-height:1.1">' + (CTRL === 'lib' ? 'librerÃ­a' : 'propio') + '</span>';
-    b.setAttribute('aria-label', 'Capa de control: ' + (CTRL === 'lib' ? 'librerÃ­a' : 'propio'));
+      '<span style="font-size:10px;line-height:1.1">' + (CTRL === 'lib' ? 'librería' : 'propio') + '</span>';
+    b.setAttribute('aria-label', 'Capa de control: ' + (CTRL === 'lib' ? 'librería' : 'propio'));
     b.style.background = CTRL === 'lib' ? '#6a3f8f' : '#2b4d7a';
   }
 
