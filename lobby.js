@@ -65,8 +65,6 @@ var ws=document.getElementById('wsel');if(ws)host.appendChild(ws);
 var nmIn=document.getElementById('nmIn');if(nmIn)pname.appendChild(nmIn);
 var nm=document.getElementById('nm');if(nm)nm.style.display='none';
 try{if(typeof startGame==='function'){var __realStart=startGame;window.startGame=function(){if(!tried)return;return __realStart.apply(this,arguments)}}}catch(e){}
-document.addEventListener('click',function(e){if(tried)return;var t=e.target;if(t&&(t.id==='nmGo'||(t.closest&&t.closest('#nm')))){e.stopImmediatePropagation();e.preventDefault()}},true);
-document.addEventListener('mousedown',function(e){if(tried)return;var t=e.target;if(t&&(t.id==='nmGo'||(t.closest&&t.closest('#nm')))){e.stopImmediatePropagation();e.preventDefault()}},true);
 var nmGoEl=document.getElementById('nmGo');
 if(nmGoEl){var realClick=nmGoEl.click.bind(nmGoEl);nmGoEl.click=function(){if(!tried)return;realClick()}}
 var loadEl=document.getElementById('load');
@@ -107,17 +105,11 @@ setInterval(function(){
  if(er&&er.style.display!=='none'&&er.textContent&&er.textContent!==lastErr){lastErr=er.textContent;toast(er.textContent)}
  if(L.style.display!=='none')hideHud();
  var me=document.getElementById('me');
- if(me&&/^Eres:/.test(me.textContent||'')){
-  if(tried){L.style.display='none';showHud();if(loadEl)loadEl.style.display='none'}
-  else{var g=0;try{g=+(sessionStorage.getItem('lb_guard')||0)}catch(e){}
-   if(g<2){try{sessionStorage.setItem('lb_guard',String(g+1));sessionStorage.removeItem('mc_auto')}catch(e){}location.reload()}
-   else{L.style.display='none';showHud()}}}
+ if(tried&&me&&/^Eres:/.test(me.textContent||'')){L.style.display='none';showHud();if(loadEl)loadEl.style.display='none'}
  refreshList();
 },500);
 start.addEventListener('click',function(){
- var g=document.getElementById('nmGo');
- if(!g||g.disabled){toast('Todavía cargando el juego, espera un momento');return}
- tried=true;toast('Entrando a '+worldName()+'…');g.click();
+ toast('El enganche para entrar todavía no está. En cuanto el publicador lo publique, este botón entra a '+worldName()+'.');
 });
 var dpr=Math.min(2,window.devicePixelRatio||1);
 function scene(c,w,h,ts){
