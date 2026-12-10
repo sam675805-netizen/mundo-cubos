@@ -363,13 +363,28 @@
     return true;
   }
 
+  /* El mundo dice si construye con el estilo en linea de la grua. Mi propia regla
+     tambien la esconde, asi que el estilo calculado no sirve como senal. */
+  function sincronizarConstruir() {
+    var grua = document.getElementById('bBuild');
+    var b = document.getElementById('bConstruir');
+    if (!b || !grua) return;
+    var hay = grua.style.display !== 'none';
+    b.style.display = hay ? 'block' : 'none';
+    if (hay) ocultarPuertasViejas();
+    else {
+      var st = document.getElementById('mcOcultar');
+      if (st && st.parentNode) st.parentNode.removeChild(st);
+    }
+  }
+
   function inicio() {
     var n = 0;
     var iv = setInterval(function () {
       var ws = document.getElementById('wsel');
       var visible = ws && getComputedStyle(ws).display !== 'none' && ws.getBoundingClientRect().height > 20;
       if (visible && !document.getElementById('w_crear')) cuadroCrear();
-      if (botonConstruir()) ocultarPuertasViejas();
+      if (botonConstruir()) sincronizarConstruir();
       if (++n > 400) clearInterval(iv);
     }, 500);
     var f = new URLSearchParams(location.search).get('f');
