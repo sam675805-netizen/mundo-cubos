@@ -416,6 +416,93 @@ function cubo(ctx,put,get,cx,cz){
    ========================================================================= */
 var RT={listo:false,grupo:null,medusas:[],peces:[],atrapadas:0,total:0,actx:null,avisoT:0,burb:null,
  chispazos:0,danio:0,bloqHasta:0,enfados:0,mermelada:0,cebos:0,atraidas:0};
+
+/* ================== v9: columna izquierda de paneles ======================
+   Regla del publicador (Sam, 9 dic 2026) para TODOS los mundos: el motor se
+   queda con el centro de la pantalla, el minimapa (arriba a la derecha), el
+   joystick (abajo a la izquierda), la barra de objetos y los corazones (abajo)
+   y la columna derecha de botones. Los paneles del mundo viven SOLO en la
+   columna izquierda, apilados, sin encimarse entre ellos ni con nada del motor.
+
+   Este bloque mide el motor en vivo (joystick, aviso de objetivo del motor al
+   16% de alto, tip al 22%, nombre y etiqueta de version) y coloca los paneles
+   de Bob en la franja libre de la izquierda. Se recalcula al crear, al girar o
+   cambiar de tamano y en el tick (cada 400 ms), asi que tambien aguanta el
+   notch y la barra del navegador. Ningun panel se come el toque: todos van con
+   pointer-events:none salvo los dos botones. */
+var COL={x:8,w:142,gap:6,top:0,bottom:0};
+var COL_PANELES=['bobHud','bobMisiones','bobAviso','bobMision'];
+var COL_BOTONES=['bobPedir','bobEntregar'];
+
+function colRectVisible(e){
+ if(!e)return null;
+ var cs;try{cs=getComputedStyle(e)}catch(x){return null}
+ if(!cs||cs.display==='none'||cs.visibility==='hidden'||+cs.opacity===0)return null;
+ var r;try{r=e.getBoundingClientRect()}catch(x){return null}
+ if(!r||r.width<2||r.height<2)return null;
+ return r;
+}
+function colMedir(){
+ var W=window.innerWidth||360,H=window.innerHeight||800;
+ var x=COL.x,w=Math.min(COL.w,Math.max(110,Math.round(W*0.42)));
+ if(x+w>W-116)w=Math.max(96,W-116-x);      /* nunca llegar al minimapa (100 px + margen) */
+ /* arriba: debajo del aviso de objetivo del motor (top 16%) y del tip (22%) */
+ var arriba=Math.round(H*0.22)+50;
+ var abajo=H-8;
+ var st=colRectVisible(document.getElementById('stick'));
+ if(st&&st.top>arriba)abajo=Math.min(abajo,st.top-8);
+ var arribaIzq=['verTag','hud','tip'];
+ for(var i=0;i<arribaIzq.length;i++){
+  var r=colRectVisible(document.getElementById(arribaIzq[i]));
+  if(!r)continue;
+  if(r.right>x&&r.left<x+w&&r.bottom>arriba-2)arriba=r.bottom+6;
+ }
+ if(abajo-arriba<150)abajo=Math.min(H-6,arriba+150);
+ return {x:x,w:w,top:arriba,bottom:abajo};
+}
+function colEstilo(el,w){
+ el.style.position='fixed';el.style.left=COL.x+'px';el.style.right='auto';
+ el.style.width=w+'px';el.style.maxWidth=w+'px';el.style.transform='none';
+ el.style.margin='0';el.style.boxSizing='border-box';
+}
+function colocarPaneles(){
+ if(typeof document==='undefined')return;
+ var c=colMedir(),i,el,r;
+ COL.x=c.x;COL.w=c.w;COL.top=c.top;COL.bottom=c.bottom;
+ /* botones: pegados al fondo de la columna, de abajo hacia arriba */
+ var b=c.bottom,btop=c.top;
+ for(i=COL_BOTONES.length-1;i>=0;i--){
+  el=document.getElementById(COL_BOTONES[i]);if(!el)continue;
+  colEstilo(el,c.w);el.style.top='0px';
+  r=colRectVisible(el);
+  if(!r)continue;
+  b=Math.max(btop,b-r.height);
+  el.style.top=b+'px';
+  b=Math.max(btop,b-COL.gap);
+ }
+ var techoBotones=b;                      /* lo que queda libre para los paneles */
+ /* paneles: de arriba hacia abajo, apilados */
+ var y=c.top,alt=[],total=0;
+ for(i=0;i<COL_PANELES.length;i++){
+  el=document.getElementById(COL_PANELES[i]);if(!el)continue;
+  colEstilo(el,c.w);el.style.top='0px';
+  r=colRectVisible(el);
+  if(!r)continue;
+  alt.push({el:el,h:r.height});
+  total+=r.height+COL.gap;
+ }
+ if(alt.length&&y+total>techoBotones-4)y=Math.max(4,techoBotones-4-total);
+ for(i=0;i<alt.length;i++){
+  alt[i].el.style.top=y+'px';
+  y+=alt[i].h+COL.gap;
+ }
+}
+var colT=0;
+function colocarSi(){                 /* version barata para el tick */
+ var n=performance.now();
+ if(n-colT<400)return;
+ colT=n;colocarPaneles();
+}
 /* Medusas: tres tamaños. El aro de la red mide 0.10 de radio; una chica (0.34)
    cabe de sobra, la grande (0.78) no entra y cuesta. El color cambia con el
    tamaño para distinguirlas de lejos. */
@@ -537,9 +624,13 @@ function plancton(n){
 function aviso(txt,ms){
  var el=document.getElementById('bobAviso');
  if(!el)return;
- el.textContent=txt;el.style.opacity='1';
- clearTimeout(RT.avisoT);
- RT.avisoT=setTimeout(function(){el.style.opacity='0'},ms||2200);
+ el.textContent=txt;el.style.display='block';el.style.opacity='1';
+ colocarPaneles();
+ clearTimeout(RT.avisoT);clearTimeout(RT.avisoO);
+ RT.avisoT=setTimeout(function(){
+  el.style.opacity='0';
+  RT.avisoO=setTimeout(function(){el.style.display='none';colocarPaneles()},380);
+ },ms||2200);
 }
 function pitido(freq,dur){
  try{
@@ -687,19 +778,23 @@ function vivaMasCerca(radio){
 
 function crearHud(){
  if(document.getElementById('bobHud'))return;
- var css='position:fixed;z-index:6;font-family:system-ui,sans-serif;';
+ /* v9: los paneles nacen sin coordenadas; colocarPaneles() las pone en la
+    columna izquierda (left/top los calcula el medidor, no el CSS). */
  var hud=document.createElement('div');hud.id='bobHud';
- hud.style.cssText=css+'left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 74px);'+
-  'background:#0a2b4acc;color:#fff;padding:6px 14px;border-radius:14px;font-weight:800;font-size:14px;'+
-  'border:2px solid #7fe3ff88;display:none;pointer-events:none;text-shadow:0 1px 2px #000';
+ hud.style.cssText='position:fixed;z-index:6;font-family:system-ui,sans-serif;'+
+  'background:#0a2b4acc;color:#fff;padding:6px 8px;border-radius:12px;font-weight:800;font-size:11px;'+
+  'line-height:1.42;border:2px solid #7fe3ff88;display:none;pointer-events:none;'+
+  'text-shadow:0 1px 2px #000;text-align:left;overflow:hidden';
  document.body.appendChild(hud);
  /* Sin boton "RED" en pantalla: Sam quiere cargar la red en la mano y atrapar
     con ella. La unica forma de lanzar la red es tenerla elegida en la barra. */
  var av=document.createElement('div');av.id='bobAviso';
- av.style.cssText=css+'left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 300px);'+
-  'background:#0a2b4add;color:#fff;padding:10px 16px;border-radius:14px;font-weight:800;font-size:14px;'+
-  'max-width:80vw;text-align:center;opacity:0;transition:opacity .4s;pointer-events:none;border:2px solid #7fe3ff66';
+ av.style.cssText='position:fixed;z-index:6;font-family:system-ui,sans-serif;'+
+  'background:#0a2b4add;color:#fff;padding:7px 8px;border-radius:12px;font-weight:800;font-size:11px;'+
+  'line-height:1.4;text-align:left;opacity:0;transition:opacity .35s;pointer-events:none;'+
+  'border:2px solid #7fe3ff66;display:none';
  document.body.appendChild(av);
+ colocarPaneles();
 }
 
 function arrancar(){
@@ -710,6 +805,13 @@ function arrancar(){
  var scene=W.camera.parent;
  if(!scene||typeof THREE==='undefined'){setTimeout(arrancar,300);return}
  RT.listo=true;
+ /* v9: la columna izquierda se recalcula al girar, al cambiar de tamano y cada
+    poco por si el motor mueve el joystick o aparece la barra del navegador */
+ try{
+  window.addEventListener('resize',colocarPaneles);
+  window.addEventListener('orientationchange',function(){setTimeout(colocarPaneles,260)});
+  setInterval(colocarPaneles,1500);
+ }catch(e){}
  /* barridos del mundo entero al entrar: las ediciones retenidas del canal
     (agua incluida) llegan al conectar, unos segundos despues de arrancar */
  [1500,4000,9000,16000,30000].forEach(function(ms){setTimeout(function(){try{secarTodo(window.__w)}catch(e){}},ms)});
@@ -863,6 +965,7 @@ function tick(dt,t){
  var jugando=nm&&getComputedStyle(nm).display==='none';
  var hud=document.getElementById('bobHud');
  if(hud)hud.style.display=jugando?'block':'none';
+ colocarSi();
 
  // aire: traje de buceo (sin esto el motor ahoga a los 15 s bajo el agua)
  if(me&&typeof me.air==='number'&&me.air<4)me.air=10;
@@ -1379,11 +1482,11 @@ function v2Init(){
  for(i=0;i<pos.length;i++)crearMoneda(pos[i][0]+0.5,14.6,pos[i][1]+0.5);
  crearAlgas();
 
- // botón de pedir
+ // botón de pedir (v9: vive en la columna izquierda, encima del joystick)
  var b=document.createElement('button');b.id='bobPedir';
- b.style.cssText='position:fixed;z-index:6;right:18px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 300px);'+
-  'height:52px;padding:0 16px;border-radius:16px;border:3px solid #fff8;background:#ffd23f;color:#3a2400;'+
-  'font:800 13px system-ui;display:none;align-items:center;gap:6px;touch-action:manipulation;box-shadow:0 2px 10px #0006';
+ b.style.cssText='position:fixed;z-index:6;display:none;align-items:center;justify-content:center;gap:4px;'+
+  'height:40px;padding:0 8px;border-radius:14px;border:3px solid #fff8;background:#ffd23f;color:#3a2400;'+
+  'font:800 12px system-ui;touch-action:manipulation;box-shadow:0 2px 10px #0006;white-space:nowrap;overflow:hidden';
  b.innerHTML='<span style="font-size:18px">&#127828;</span>Pedir (2 &#129689;)';
  b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();pedirBurger()});
  document.body.appendChild(b);
@@ -1408,8 +1511,8 @@ function completarMision(id,txt){
  RT.mis[id]=true;
  aviso(txt,6000);
  var b=document.getElementById('bobMision');
- if(b){b.innerHTML=imgIcono(ICONO_CHECK,16)+' '+txt;b.style.display='block';clearTimeout(RT.misT);
-  RT.misT=setTimeout(function(){b.style.display='none'},6500)}
+ if(b){b.innerHTML=imgIcono(ICONO_CHECK,15)+' '+txt;b.style.display='block';colocarPaneles();clearTimeout(RT.misT);
+  RT.misT=setTimeout(function(){b.style.display='none';colocarPaneles()},6500)}
  pitido(880,0.18);setTimeout(function(){pitido(1180,0.18)},150);setTimeout(function(){pitido(1560,0.3)},300);
  pintarHud();pintarMisiones();
 }
@@ -1418,25 +1521,30 @@ function pintarMisiones(){
  var tot=(RT.total||0),hecho=(RT.mis||{});
  var l1=imgIcono(hecho.medusas?ICONO_CHECK:ICONO_NO,13)+' Atrapa las '+(tot?tot+' ':'')+'medusas';
  var l2=imgIcono(hecho.burger?ICONO_CHECK:ICONO_NO,13)+' Lleva la cangreburger a la mesa del Crustáceo';
- el.innerHTML=l1+'<br>'+l2;
+ el.innerHTML='<div style="margin:0 0 3px">'+l1+'</div><div>'+l2+'</div>';
+ colocarSi();
 }
 function crearUiMisiones(){
  if(document.getElementById('bobMisiones'))return;
+ /* v9: lista de objetivos y aviso de mision, en la columna izquierda */
  var p=document.createElement('div');p.id='bobMisiones';
- p.style.cssText='position:fixed;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 190px);z-index:6;background:rgba(8,40,64,.78);color:#eaf7ff;'+
-  'font:600 11.5px/1.45 system-ui,sans-serif;padding:7px 9px;border-radius:10px;max-width:172px;pointer-events:none;text-align:left';
+ p.style.cssText='position:fixed;z-index:6;background:rgba(8,40,64,.82);color:#eaf7ff;'+
+  'font:700 11px/1.42 system-ui,sans-serif;padding:6px 8px;border-radius:12px;'+
+  'pointer-events:none;text-align:left;border:2px solid #7fe3ff44';
  document.body.appendChild(p);
  var b=document.createElement('div');b.id='bobMision';
- b.style.cssText='position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:70;display:none;'+
-  'background:rgba(255,214,10,.96);color:#123;font:800 16px/1.35 system-ui,sans-serif;padding:14px 18px;'+
-  'border-radius:14px;text-align:center;max-width:300px;box-shadow:0 6px 20px rgba(0,0,0,.4)';
+ b.style.cssText='position:fixed;z-index:6;display:none;'+
+  'background:rgba(255,214,10,.96);color:#123;font:800 11.5px/1.4 system-ui,sans-serif;padding:8px;'+
+  'border-radius:12px;text-align:left;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none';
  document.body.appendChild(b);
  var e=document.createElement('div');e.id='bobEntregar';e.textContent='Entregar la cangreburger';
- e.style.cssText='position:fixed;right:14px;bottom:230px;z-index:60;display:none;background:#ffd60a;color:#123;'+
-  'font:800 15px/1 system-ui,sans-serif;padding:14px 16px;border-radius:26px;box-shadow:0 3px 10px rgba(0,0,0,.35);'+
+ e.style.cssText='position:fixed;z-index:6;display:none;background:#ffd60a;color:#123;'+
+  'font:800 12px/1.25 system-ui,sans-serif;padding:9px 8px;border-radius:14px;border:3px solid #fff8;'+
+  'box-shadow:0 3px 10px rgba(0,0,0,.35);text-align:center;'+
   'touch-action:manipulation;user-select:none;-webkit-user-select:none';
  e.addEventListener('pointerdown',function(ev){ev.preventDefault();entregarBurger()});
  document.body.appendChild(e);
+ colocarPaneles();
 }
 function crearPuntoEntrega(){
  if(RT.aroEntrega||typeof THREE==='undefined')return;
@@ -1522,6 +1630,7 @@ function v2Tick(dt,t){
   var cerca=jugando&&Math.hypot(me.x-160.5,me.z-166)<7;
   RT.btnPedir.style.display=cerca?'flex':'none';
  }
+ colocarSi();
 }
 
 var _tickV1=tick;
@@ -1529,11 +1638,18 @@ tick=function(dt,t){_tickV1(dt,t);v2Tick(dt,t)};
 pintarHud=function(){
  var h=document.getElementById('bobHud');if(!h)return;
  var atr=(RT.atrapadas||0),tot=(RT.total||0),mon=(RT.monedas||0),bur=(RT.burgers||0);
- h.innerHTML=imgIcono(ICONO_MEDUSA,15)+'Medusas '+atr+'/'+tot+
-  ' &nbsp;'+imgIcono(ICONO_MERMELADA,15)+'Mermelada '+(RT.mermelada||0)+
-  ' &nbsp;'+imgIcono(ICONO_MONEDA,14)+mon+
-  ' &nbsp;'+imgIcono(ICONO_BURGER,15)+bur+
-  ' &nbsp;'+imgIcono(ICONO_CHECK,14)+misionesHechas()+'/2';
+ /* v9: una linea por dato, valor a la derecha: cabe en la columna izquierda
+    sin envolverse raro y se lee de un vistazo */
+ var fila=function(icono,txt,val){
+  return '<div style="display:flex;align-items:center;gap:4px;white-space:nowrap;margin-bottom:2px">'+
+   imgIcono(icono,14)+'<span>'+txt+'</span><b style="margin-left:auto">'+val+'</b></div>';
+ };
+ h.innerHTML=fila(ICONO_MEDUSA,'Medusas',atr+'/'+tot)+
+  fila(ICONO_MERMELADA,'Mermelada',(RT.mermelada||0))+
+  '<div style="display:flex;align-items:center;gap:4px;white-space:nowrap">'+
+   imgIcono(ICONO_MONEDA,13)+'<b>'+mon+'</b>'+imgIcono(ICONO_BURGER,14)+'<b>'+bur+'</b>'+
+   imgIcono(ICONO_CHECK,13)+'<b>'+misionesHechas()+'/2</b></div>';
+ colocarSi();
 };
 
 /* ------------------------- barra de la mano (Bob) -------------------------- */
