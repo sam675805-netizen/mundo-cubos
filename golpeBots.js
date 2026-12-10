@@ -19,6 +19,40 @@
 
   var ANCHO = 76, ALTO = 10, LEJOS = 30, CAIDA_MS = 2500, ALTO_CABEZA = 2.2;
 
+  // Zonas de la pantalla donde hay controles: las barras de los personajes se ocultan
+  // si caen encima, para que no tapen la palanca, el salto, la barra de objetos ni los botones.
+  var ZONAS_IDS = ['stick', 'bJump', 'hearts', 'bar', 'hud', 'bPos', 'bTex', 'recBtn', 'ambQ', 'status', 'mm', 'tip',
+    'bDron', 'bAcc', 'bVistaSam', 'mcSalir', 'bChat', 'bConstruir', 'bMenu', 'bMenuBib', 'mcArmar', 'cross'];
+  var zonasCache = null, zonasHasta = 0;
+  function zonas() {
+    if (zonasCache && Date.now() < zonasHasta) return zonasCache;
+    var out = [], i, e, cs, r;
+    for (i = 0; i < ZONAS_IDS.length; i++) {
+      e = document.getElementById(ZONAS_IDS[i]);
+      if (!e) continue;
+      cs = getComputedStyle(e);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      r = e.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+      out.push({ x: r.left - 8, y: r.top - 8, x2: r.right + 8, y2: r.bottom + 8 });
+    }
+    var mcdr = document.querySelectorAll('.mcdr-btn');
+    for (i = 0; i < mcdr.length; i++) {
+      r = mcdr[i].getBoundingClientRect();
+      if (r.width >= 4) out.push({ x: r.left - 8, y: r.top - 8, x2: r.right + 8, y2: r.bottom + 8 });
+    }
+    // franjas reservadas: columna de botones a la derecha y borde inferior
+    out.push({ x: innerWidth - 64, y: 0, x2: innerWidth, y2: innerHeight });
+    out.push({ x: 0, y: innerHeight - 52, x2: innerWidth, y2: innerHeight });
+    zonasCache = out; zonasHasta = Date.now() + 800;
+    return out;
+  }
+  function enZona(sx, sy) {
+    var z = zonas();
+    for (var i = 0; i < z.length; i++) if (sx > z[i].x && sx < z[i].x2 && sy > z[i].y && sy < z[i].y2) return true;
+    return false;
+  }
+
   var CSS = [
     '.mcg-barra{position:fixed;z-index:8;transform:translate(-50%,-50%);pointer-events:none;width:' + ANCHO + 'px;display:none}',
     '.mcg-barra .nombre{font:800 12px system-ui;color:#fff;text-shadow:1px 1px 0 #000,-1px 1px 0 #000;text-align:center;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -88,6 +122,12 @@
       // se queda dentro de la pantalla aunque la cabeza salga del cuadro
       sx = Math.max(ANCHO / 2 + 4, Math.min(innerWidth - ANCHO / 2 - 4, sx));
       sy = Math.max(50, Math.min(innerHeight - 14, sy));
+      // si la barra cae sobre un control, se oculta en vez de encimarse
+      if (enZona(sx, sy)) {
+        f.caja.style.display = 'none';
+        f.ko.style.display = 'none';
+        return;
+      }
 
       if (caido) {
         f.caja.style.display = 'none';
@@ -146,5 +186,6 @@
     };
   }
 
-  window.CUBOS_GOLPE = { version: 2, montar: montar };
+  window.CUBOS_GOLPE = { version: 3, montar: montar };
 })();
+
