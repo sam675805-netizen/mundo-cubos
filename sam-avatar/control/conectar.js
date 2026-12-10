@@ -269,11 +269,8 @@
       if (x.indexOf('INICIAR') === 0 || x === 'JUGAR' || t.id === 'nmGo') setTimeout(function () { montar(); }, 500);
     }, true);
 
-    var t2 = setInterval(function () { if (enJuego()) { montar(); clearInterval(t2); } }, 700);
-    setTimeout(function () {
-      clearInterval(t2);
-      if (!document.getElementById('padIzq') && document.querySelector('canvas')) montar();
-    }, 20000);
+    // Solo se monta con el toque real en INICIAR/JUGAR. Sin sondeos por tiempo
+    // ni respaldo: el lobby lo elige el jugador y no se fuerza nada.
   }
   window.__arrancarPad = arrancar;
   try {
