@@ -2890,7 +2890,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=288;
+const VER=289;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2999,8 +2999,8 @@ function pintarCola(){const ws=$('wsel');ws.innerHTML='';
  const rr=document.createElement('div');rr.style.cssText='display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;width:100%;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch';
  CAR.forEach(k=>{const c=tarjeta(k,96,'150px');c.style.flex='0 0 150px';c.style.scrollSnapAlign='start';const esD=DESTACADOS.indexOf(k)>=0;const tg=document.createElement('div');tg.textContent=esD?'Destacado':'Nuevo';tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:'+(esD?'#c2410c':'#d9a300')+';color:#fff;font:800 10px system-ui';c.appendChild(tg);rr.appendChild(c)});
  const rrWrap=document.createElement('div');rrWrap.style.cssText='position:relative;width:100%';const arrCss='position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:34px;height:56px;border-radius:10px;border:0;background:#000a;color:#fff;font:800 26px system-ui;display:none;align-items:center;justify-content:center';const arrIzq=document.createElement('button');arrIzq.textContent='\u2039';arrIzq.setAttribute('aria-label','Anterior');arrIzq.style.cssText=arrCss+';left:-6px';const arrDer=document.createElement('button');arrDer.textContent='\u203a';arrDer.setAttribute('aria-label','Siguiente');arrDer.style.cssText=arrCss+';right:-6px';arrIzq.onclick=()=>{rr.scrollBy({left:-320,behavior:'smooth'})};arrDer.onclick=()=>{rr.scrollBy({left:320,behavior:'smooth'})};function arrUpd(){const sobra=rr.scrollWidth-rr.clientWidth>8;arrIzq.style.display=(sobra&&rr.scrollLeft>4)?'flex':'none';arrDer.style.display=(sobra&&rr.scrollLeft<rr.scrollWidth-rr.clientWidth-4)?'flex':'none'}rr.addEventListener('scroll',arrUpd);addEventListener('resize',arrUpd);setTimeout(arrUpd,400);rrWrap.appendChild(rr);rrWrap.appendChild(arrIzq);rrWrap.appendChild(arrDer);ws.appendChild(rrWrap);
- const ORDEN=['islas','desierto','nieve','flotantes'].filter(k=>CAR.indexOf(k)<0);
- LANZAMIENTO.forEach(k=>{if(WORLDS[k]&&CAR.indexOf(k)<0&&ORDEN.indexOf(k)<0)ORDEN.push(k)});
+ const ORDEN=['islas','desierto','nieve','flotantes'].filter(k=>WORLDS[k]);
+ LANZAMIENTO.forEach(k=>{if(WORLDS[k]&&ORDEN.indexOf(k)<0)ORDEN.push(k)});
  const gr2=document.createElement('div');gr2.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
  for(const k of ORDEN){if(!WORLDS[k])continue;try{gr2.appendChild(tarjeta(k,96,'100%'))}catch(e){}}
  const PROX=[];
