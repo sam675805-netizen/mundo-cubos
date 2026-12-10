@@ -4,6 +4,11 @@
   // hace exactamente lo que el boton viejo del juego (clic en #nmGo).
   window.__entrarAlMundo = function () {
     try {
+      if (typeof window.__startGame === 'function') {
+        window.__startGame();
+        try { window.__enMundo = true; window.dispatchEvent(new CustomEvent('mundo:iniciado')); } catch (e) {}
+        return true;
+      }
       if (typeof window.__entrarMundo === 'function') return window.__entrarMundo();
       var g = document.getElementById('nmGo');
       if (g && !g.disabled) { g.click(); return true; }
