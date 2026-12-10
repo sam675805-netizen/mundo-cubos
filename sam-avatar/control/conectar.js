@@ -152,7 +152,7 @@
     if (!img) {
       img = document.createElement('img');
       img.id = 'padLienzo';
-      img.src = '/mundo-cubos/pad-controles.png?v=1';
+      img.src = '/mundo-cubos/pad-controles-v3.png?v=1';
       img.style.cssText = 'position:fixed;left:0;bottom:0;width:100%;height:auto;pointer-events:none;z-index:6;user-select:none;-webkit-user-select:none';
       img.addEventListener('load', colocar);
       document.body.appendChild(img);
