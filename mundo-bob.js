@@ -93,7 +93,7 @@ M.gen.bob=function(ctx){
   for(x=x0-1;x<=x0+w;x++)for(z=z0-1;z<=z0+d;z++){
    if(x<1||z<1||x>=SX-1||z>=SZ-1)continue;
    for(y=0;y<=pad;y++)put(x,y,z,y<pad?B.TIERRA:piso);
-   for(y=pad+1;y<SY;y++)put(x,y,z,B.AGUA);
+   for(y=pad+1;y<SY;y++)put(x,y,z,0);   /* bolsa de aire: la ciudad se camina */
    HM[z*SX+x]=pad;
   }
   RECTS.push([x0-1,z0-1,x0+w,z0+d]);
@@ -693,14 +693,379 @@ function tick(dt,t){
  }
 }
 
+/* ================== v2: personajes, monedas, cangreburguer, ambiente ================== */
+function matB(c,op){return new THREE.MeshBasicMaterial({color:c,fog:true,transparent:(op!=null),opacity:(op==null?1:op)})}
+function caja(w,h,d,c,op){return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),matB(c,op))}
+function esf(r,c,op){return new THREE.Mesh(new THREE.SphereGeometry(r,12,10),matB(c,op))}
+
+/* ---- Patricio: cuerpo de estrella rosa ---- */
+function figPatricio(){
+ var g=new THREE.Group(),i;
+ var s=new THREE.Shape(),R=1.0,r=0.46;
+ for(i=0;i<10;i++){var a=-Math.PI/2+i*Math.PI/5,rr=(i%2===0)?R:r,x=Math.cos(a)*rr,y=Math.sin(a)*rr;
+  if(i===0)s.moveTo(x,y);else s.lineTo(x,y)}
+ s.closePath();
+ var geo=new THREE.ExtrudeGeometry(s,{depth:0.44,bevelEnabled:false});geo.translate(0,0,-0.22);
+ g.add(new THREE.Mesh(geo,matB(0xff9ec4)));
+ var pant=caja(0.62,0.52,0.5,0x54c96a);pant.position.set(0,-0.6,0);g.add(pant);
+ [-0.19,0.19].forEach(function(dx){
+  var o=caja(0.22,0.25,0.1,0xffffff);o.position.set(dx,0.18,0.25);g.add(o);
+  var p=caja(0.1,0.12,0.06,0x111111);p.position.set(dx,0.16,0.31);g.add(p);
+ });
+ var b=caja(0.32,0.06,0.06,0x8a2b4a);b.position.set(0,-0.12,0.25);g.add(b);
+ g.userData.alto=2.4;
+ return g;
+}
+
+/* ---- Calamardo: cabeza grande, nariz larga, camisa café ---- */
+function figCalamardo(){
+ var g=new THREE.Group();
+ var t=0x9ad9c6;
+ var cuerpo=caja(0.86,0.95,0.62,t);cuerpo.position.y=0.62;g.add(cuerpo);
+ var camisa=caja(0.94,0.52,0.68,0xa9713f);camisa.position.y=0.5;g.add(camisa);
+ var cabeza=caja(0.9,0.95,0.66,t);cabeza.position.y=1.62;g.add(cabeza);
+ var nariz=caja(0.26,0.26,0.95,t);nariz.position.set(0,1.6,0.72);g.add(nariz);
+ [-0.24,0.24].forEach(function(dx){
+  var o=caja(0.26,0.3,0.1,0xffffff);o.position.set(dx,1.82,0.34);g.add(o);
+  var p=caja(0.1,0.13,0.06,0x111111);p.position.set(dx,1.8,0.4);g.add(p);
+  var cj=caja(0.3,0.07,0.08,0x6b3b1f);cj.position.set(dx,2.0,0.34);g.add(cj);
+ });
+ var boca=caja(0.4,0.07,0.06,0x4a2334);boca.position.set(0,1.34,0.34);g.add(boca);
+ var brazo1=caja(0.2,0.75,0.2,t);brazo1.position.set(-0.55,0.7,0);g.add(brazo1);
+ var brazo2=brazo1.clone();brazo2.position.x=0.55;g.add(brazo2);
+ g.userData.alto=2.6;g.userData.brazos=[brazo1,brazo2];
+ return g;
+}
+
+/* ---- Don Cangrejo: rojo, pinzas, ojos en palitos, pantalón azul ---- */
+function figCangrejo(){
+ var g=new THREE.Group(),R=0xe23b3b;
+ var cuerpo=caja(1.0,0.95,0.7,R);cuerpo.position.y=0.95;g.add(cuerpo);
+ var pant=caja(1.02,0.5,0.72,0x2f6fd0);pant.position.y=0.4;g.add(pant);
+ [-0.26,0.26].forEach(function(dx){
+  var pal=caja(0.14,0.34,0.14,R);pal.position.set(dx,1.6,0.1);g.add(pal);
+  var o=esf(0.19,0xffffff);o.position.set(dx,1.84,0.12);g.add(o);
+  var p=caja(0.1,0.12,0.06,0x111111);p.position.set(dx,1.85,0.28);g.add(p);
+ });
+ var boca=caja(0.46,0.1,0.08,0x7a1414);boca.position.set(0,0.78,0.36);g.add(boca);
+ [-1,1].forEach(function(s){
+  var br=caja(0.18,0.6,0.18,R);br.position.set(s*0.62,0.95,0.1);g.add(br);
+  var pz=esf(0.3,R);pz.position.set(s*0.72,0.58,0.14);pz.scale.set(1,0.8,1);g.add(pz);
+  var hue=caja(0.16,0.24,0.16,R);hue.position.set(s*0.72,0.36,0.14);g.add(hue);
+ });
+ var pinza=caja(0.5,0.4,0.4,R);pinza.position.set(0.0,0.0,0);g.userData.pinza=pinza;
+ g.userData.alto=2.3;
+ return g;
+}
+
+/* ---- Arenita: traje de buceo con casco y flor ---- */
+function figArenita(){
+ var g=new THREE.Group();
+ var traje=0xdfe7ee;
+ var cuerpo=caja(0.8,1.0,0.6,traje);cuerpo.position.y=0.85;g.add(cuerpo);
+ var pierna1=caja(0.3,0.6,0.32,traje);pierna1.position.set(-0.2,0.3,0);g.add(pierna1);
+ var pierna2=pierna1.clone();pierna2.position.x=0.2;g.add(pierna2);
+ var casco=esf(0.62,0xc9d6e2,0.42);casco.position.y=1.75;g.add(casco);
+ var cara=esf(0.42,0xc98b5a);cara.position.y=1.72;g.add(cara);
+ [-0.15,0.15].forEach(function(dx){
+  var o=caja(0.16,0.18,0.08,0xffffff);o.position.set(dx,1.78,0.34);g.add(o);
+  var p=caja(0.08,0.09,0.05,0x111111);p.position.set(dx,1.77,0.39);g.add(p);
+ });
+ var oreja1=esf(0.15,0xc98b5a);oreja1.position.set(-0.44,1.95,0);g.add(oreja1);
+ var oreja2=oreja1.clone();oreja2.position.x=0.44;g.add(oreja2);
+ var flor=esf(0.13,0xba5fc8);flor.position.set(0.3,2.12,0.16);g.add(flor);
+ var brazo1=caja(0.2,0.7,0.2,traje);brazo1.position.set(-0.5,0.95,0);g.add(brazo1);
+ var brazo2=brazo1.clone();brazo2.position.x=0.5;g.add(brazo2);
+ g.userData.alto=2.5;g.userData.brazos=[brazo1,brazo2];
+ return g;
+}
+
+/* ---- burbuja de diálogo ---- */
+function burbujaTexto(){
+ var cv=document.createElement('canvas');cv.width=512;cv.height=160;
+ var tex=new THREE.CanvasTexture(cv);
+ var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,fog:false}));
+ sp.scale.set(3.4,1.06,1);sp.visible=false;sp.renderOrder=9;
+ return {sp:sp,cv:cv,tex:tex,texto:''};
+}
+function pintarBurbuja(bb,txt){
+ if(bb.texto===txt)return;bb.texto=txt;
+ var cv=bb.cv,g=cv.getContext('2d');
+ g.clearRect(0,0,cv.width,cv.height);
+ g.fillStyle='#fffdf2';g.strokeStyle='#2b2b2b';g.lineWidth=7;
+ var r=26,w=cv.width-10,h=cv.height-30;
+ g.beginPath();
+ g.moveTo(10+r,10);g.lineTo(10+w-r,10);g.quadraticCurveTo(10+w,10,10+w,10+r);
+ g.lineTo(10+w,10+h-r);g.quadraticCurveTo(10+w,10+h,10+w-r,10+h);
+ g.lineTo(cv.width/2+18,10+h);g.lineTo(cv.width/2,10+h+24);g.lineTo(cv.width/2-18,10+h);
+ g.lineTo(10+r,10+h);g.quadraticCurveTo(10,10+h,10,10+h-r);
+ g.lineTo(10,10+r);g.quadraticCurveTo(10,10,10+r,10);
+ g.closePath();g.fill();g.stroke();
+ g.fillStyle='#1b2733';g.font='bold 34px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
+ var lineas=txt.split('\n');
+ for(var i=0;i<lineas.length;i++)g.fillText(lineas[i],cv.width/2,54+i*40);
+ bb.tex.needsUpdate=true;
+}
+
+/* ---- personaje con patrulla, saludo y frases ---- */
+function crearPersonaje(cfg){
+ var g;
+ if(cfg.tipo==='patricio')g=figPatricio();
+ else if(cfg.tipo==='calamardo')g=figCalamardo();
+ else if(cfg.tipo==='cangrejo')g=figCangrejo();
+ else g=figArenita();
+ g.position.set(cfg.x,14,cfg.z);
+ RT.grupo.add(g);
+ var bb=burbujaTexto();RT.grupo.add(bb.sp);
+ var p={g:g,bb:bb,cfg:cfg,x:cfg.x,z:cfg.z,tx:cfg.x,tz:cfg.z,espera:Math.random()*2,
+  fase:Math.random()*6.28,dijo:0,frase:-1,alto:g.userData.alto||2.4,
+  brazoL:(g.userData.brazos||[])[0],brazoR:(g.userData.brazos||[])[1]};
+ RT.personajes.push(p);
+ return p;
+}
+
+function tickPersonajes(dt,t){
+ var W=window.__w,me=W.me;
+ for(var i=0;i<RT.personajes.length;i++){
+  var p=RT.personajes[i],cfg=p.cfg,g=p.g;
+  var d=Math.hypot(me.x-p.x,me.z-p.z);
+  var cerca=d<cfg.radioSaludo;
+  if(cerca){
+   // se queda mirando al jugador y habla
+   var ang=Math.atan2(me.x-p.x,me.z-p.z);
+   g.rotation.y+=((ang-g.rotation.y+Math.PI*3)%(Math.PI*2)-Math.PI)*Math.min(1,dt*4);
+   if(t-p.dijo>cfg.cadaFrase){
+    p.dijo=t;p.frase=(p.frase+1)%cfg.frases.length;
+    pintarBurbuja(p.bb,cfg.frases[p.frase]);
+    p.bb.sp.visible=true;
+    aviso(cfg.nombre+': '+cfg.frases[p.frase].replace('\n',' '),3400);
+    pitido(520+Math.random()*120,0.08);
+   }
+   g.position.y=14+Math.sin(t*2.2+p.fase)*0.05;
+  }else{
+   p.bb.sp.visible=false;
+   // patrulla: va a un punto al azar dentro de su zona
+   if(p.espera>0){p.espera-=dt}
+   else{
+    var dx=p.tx-p.x,dz=p.tz-p.z,dd=Math.hypot(dx,dz);
+    if(dd<0.35){p.espera=0.25+Math.random()*1.1;
+     var a=Math.random()*6.283,r=1.7+Math.random()*cfg.rango;
+     p.tx=cfg.x+Math.cos(a)*r;p.tz=cfg.z+Math.sin(a)*r;}
+    else{
+     var v=cfg.vel*dt;
+     p.x+=dx/dd*v;p.z+=dz/dd*v;
+     g.position.x=p.x;g.position.z=p.z;
+     var ang2=Math.atan2(dx,dz);
+     g.rotation.y+=((ang2-g.rotation.y+Math.PI*3)%(Math.PI*2)-Math.PI)*Math.min(1,dt*6);
+     g.position.y=14+Math.abs(Math.sin(t*7+p.fase))*0.09;
+     if(p.brazoL)p.brazoL.rotation.x=Math.sin(t*7+p.fase)*0.5;
+     if(p.brazoR)p.brazoR.rotation.x=-Math.sin(t*7+p.fase)*0.5;
+    }
+   }
+  }
+  var yb=g.position.y+p.alto+1.05;
+  p.bb.sp.position.set(g.position.x,yb,g.position.z);
+ }
+}
+
+/* ---- monedas ---- */
+function crearMoneda(x,y,z){
+ var m=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.34,0.09,14),matB(0xffd23f));
+ m.rotation.x=Math.PI/2;m.position.set(x,y,z);
+ var borde=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.06,6,14),matB(0xe0a020));
+ borde.position.set(x,y,z);
+ var g=new THREE.Group();g.add(m);g.add(borde);
+ RT.grupo.add(g);
+ RT.monedas3.push({g:g,x:x,y:y,z:z,viva:true,fase:Math.random()*6.28});
+}
+function tickMonedas(dt,t){
+ var me=window.__w.me;
+ for(var i=0;i<RT.monedas3.length;i++){
+  var c=RT.monedas3[i];if(!c.viva)continue;
+  c.g.rotation.y=t*2.6+c.fase;
+  c.g.position.y=c.y+Math.sin(t*2+c.fase)*0.14;
+  if(Math.hypot(me.x-c.x,me.z-c.z)<2.0&&Math.abs(me.y-c.y)<3){
+   c.viva=false;RT.grupo.remove(c.g);RT.monedas++;
+   pintarHud();pitido(1180,0.09);setTimeout(function(){pitido(1560,0.07)},70);
+  }
+ }
+}
+function recogerCercana(){
+ var me=window.__w.me,mejor=null,md=1e9;
+ for(var i=0;i<RT.monedas3.length;i++){var c=RT.monedas3[i];if(!c.viva)continue;
+  var d=Math.hypot(me.x-c.x,me.z-c.z);if(d<md){md=d;mejor=c}}
+ if(mejor&&md<3.2){mejor.viva=false;RT.grupo.remove(mejor.g);RT.monedas++;pintarHud();pitido(1180,0.09);return true}
+ return false;
+}
+
+/* ---- algas que se mueven ---- */
+function texturaAlga(){
+ var cv=document.createElement('canvas');cv.width=64;cv.height=128;
+ var g=cv.getContext('2d');
+ g.clearRect(0,0,64,128);
+ for(var i=0;i<5;i++){
+  var x=8+i*11+((i*37)%7);
+  var grd=g.createLinearGradient(0,128,0,0);
+  grd.addColorStop(0,'#1d6b3a');grd.addColorStop(0.5,'#3fa457');grd.addColorStop(1,'#79d06a');
+  g.strokeStyle=grd;g.lineWidth=7;g.lineCap='round';
+  g.beginPath();g.moveTo(x,128);
+  g.quadraticCurveTo(x+10,90,x+4,58);
+  g.quadraticCurveTo(x-2,34,x+8,6);
+  g.stroke();
+ }
+ var t=new THREE.CanvasTexture(cv);t.magFilter=THREE.LinearFilter;return t;
+}
+function crearAlgas(){
+ var tex=texturaAlga();
+ var mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,fog:true,alphaTest:0.2,opacity:0.92});
+ var geo=new THREE.PlaneGeometry(1.15,2.5);
+ var puntos=[[144,220],[145,221],[157,224],[176,226],[184,222],[190,214],[122,196],[124,206],
+  [176,186],[180,184],[146,168],[174,170],[192,182],[204,180],[96,146],[100,144],
+  [118,152],[122,150],[84,156],[90,158]];
+ for(var i=0;i<puntos.length;i++){
+  var m=new THREE.Mesh(geo,mat);
+  m.position.set(puntos[i][0]+0.5,14+1.15,puntos[i][1]+0.5);
+  m.rotation.y=Math.random()*3.14;
+  RT.grupo.add(m);
+  RT.algas.push({m:m,fase:Math.random()*6.28,base:m.rotation.y});
+ }
+}
+function tickAlgas(t){
+ for(var i=0;i<RT.algas.length;i++){
+  var a=RT.algas[i];
+  a.m.rotation.z=Math.sin(t*1.1+a.fase)*0.16;
+  a.m.rotation.y=a.base+Math.sin(t*0.6+a.fase)*0.18;
+ }
+}
+
+/* ---- sonido de fondo ---- */
+function audioMar(){
+ if(RT.audio)return;
+ try{
+  var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  var ac=new AC();RT.audio=ac;
+  var ma=ac.createGain();ma.gain.value=0.0;ma.connect(ac.destination);RT.audioGain=ma;
+  var o1=ac.createOscillator();o1.type='sine';o1.frequency.value=54;
+  var o2=ac.createOscillator();o2.type='sine';o2.frequency.value=81;
+  var g2=ac.createGain();g2.gain.value=0.45;
+  o1.connect(ma);o2.connect(g2);g2.connect(ma);o1.start();o2.start();
+  var lfo=ac.createOscillator();lfo.type='sine';lfo.frequency.value=0.09;
+  var lg=ac.createGain();lg.gain.value=0.012;lfo.connect(lg);lg.connect(ma.gain);lfo.start();
+  var bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=420;bp.Q.value=0.8;
+  var ng=ac.createGain();ng.gain.value=0.0;bp.connect(ng);ng.connect(ac.destination);
+  var buf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=buf.getChannelData(0);
+  for(var i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*0.5;
+  var src=ac.createBufferSource();src.buffer=buf;src.loop=true;src.connect(bp);src.start();
+  RT.audioRuido=ng;
+  try{ma.gain.setTargetAtTime(0.05,ac.currentTime,2.0)}catch(e){ma.gain.value=0.05}
+  RT.audioT=0;
+ }catch(e){RT.audio=null}
+}
+function tickAudio(dt,t){
+ if(!RT.audio||!RT.audioRuido)return;
+ RT.audioT=(RT.audioT||0)+dt;
+ if(RT.audioT>1.4+Math.random()*3){
+  RT.audioT=0;
+  try{RT.audioRuido.gain.setTargetAtTime(0.02+Math.random()*0.03,RT.audio.currentTime,0.25);
+   setTimeout(function(){try{RT.audioRuido.gain.setTargetAtTime(0.0,RT.audio.currentTime,0.4)}catch(e){}},420);
+  }catch(e){}
+ }
+}
+
+/* ---- pedir cangreburguer ---- */
+function pedirBurger(){
+ var W=window.__w,me=W.me;
+ var d=Math.hypot(me.x-160.5,me.z-166);
+ if(d>7){aviso('Acércate al mostrador del Crustáceo para pedir');pitido(180,0.1);return false}
+ if(RT.monedas<2){aviso('Te faltan monedas: necesitas 2 🪙 (llevas '+RT.monedas+')');pitido(200,0.14);return false}
+ RT.monedas-=2;RT.burgers++;
+ pintarHud();pitido(700,0.1);setTimeout(function(){pitido(1000,0.12)},110);
+ aviso('Don Cangrejo: ¡Aquí tienes tu cangreburguer! ('+RT.burgers+')',3200);
+ var kr=RT.personajes[2];
+ if(kr){pintarBurbuja(kr.bb,'¡Marchando una\ncangreburguer!');kr.bb.sp.visible=true;kr.dijo=performance.now()/1000}
+ return true;
+}
+
+function v2Init(){
+ if(RT.v2)return;RT.v2=true;
+ var i;
+ RT.personajes=[];RT.monedas3=[];RT.algas=[];
+ RT.monedas=0;RT.burgers=0;
+
+ crearPersonaje({tipo:'patricio',nombre:'Patricio',x:133,z:201,rango:4.5,vel:1.15,
+  radioSaludo:6,cadaFrase:5.5,frases:['¿Vamos a atrapar\nmedusas?','Estoy en mi roca,\n¿o no?','¡Es el mejor día\ndel fondo del mar!']});
+ crearPersonaje({tipo:'calamardo',nombre:'Calamardo',x:178,z:216,rango:4,vel:1.0,
+  radioSaludo:6,cadaFrase:6,frases:['Baja la voz,\npor favor','Yo no pedí\nesta fiesta','¿Puedo volver\na mi casa?']});
+ crearPersonaje({tipo:'cangrejo',nombre:'Don Cangrejo',x:160,z:167,rango:3.2,vel:0.9,
+  radioSaludo:6.5,cadaFrase:5,frases:['¡Dinero! ¡Dinero!','¿Ya pagaste?','Una cangreburguer\npor 2 monedas']});
+ crearPersonaje({tipo:'arenita',nombre:'Arenita',x:112,z:150,rango:3.5,vel:1.1,
+  radioSaludo:6,cadaFrase:5.5,frases:['¡Las medusas son\nfascinantes!','Necesito mi\ntraje de buceo','¡Hola, Bob!']});
+
+ var pos=[[160,246],[160,240],[160,234],[160,228],[160,222],[160,216],[160,210],[160,204],
+  [160,198],[160,192],[160,186],[156,232],[164,226],[156,220],[164,214],
+  [152,214],[148,218],[168,216],[176,212],[182,208],[186,204],[186,198],[190,192],[194,186]];
+ for(i=0;i<pos.length;i++)crearMoneda(pos[i][0]+0.5,14.6,pos[i][1]+0.5);
+ crearAlgas();
+
+ // botón de pedir
+ var b=document.createElement('button');b.id='bobPedir';
+ b.style.cssText='position:fixed;z-index:6;right:18px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 300px);'+
+  'height:52px;padding:0 16px;border-radius:16px;border:3px solid #fff8;background:#ffd23f;color:#3a2400;'+
+  'font:800 13px system-ui;display:none;align-items:center;gap:6px;touch-action:manipulation;box-shadow:0 2px 10px #0006';
+ b.innerHTML='<span style="font-size:18px">&#127828;</span>Pedir (2 &#129689;)';
+ b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();pedirBurger()});
+ document.body.appendChild(b);
+ RT.btnPedir=b;
+
+ // audio: se arranca con el primer toque (el navegador lo exige)
+ function primerToque(){audioMar();document.removeEventListener('pointerdown',primerToque);document.removeEventListener('keydown',primerToque)}
+ document.addEventListener('pointerdown',primerToque);document.addEventListener('keydown',primerToque);
+
+ // niebla un poco más cerrada: se siente el agua
+ try{var sc=window.__w.camera.parent;if(sc&&sc.fog){sc.fog.color.setHex(0x1b6fa8);if(sc.fog.far>0&&sc.fog.far<400)sc.fog.far=Math.min(sc.fog.far,170)}}catch(e){}
+
+ pintarHud();
+}
+
+function v2Tick(dt,t){
+ if(!RT.listo||mundoActual()!=='bob')return;
+ if(!RT.v2)v2Init();
+ /* la ciudad es una bolsa de aire: no dejamos que el motor meta agua en ella */
+ try{var W0=window.__w;if(W0&&W0.flowQ&&W0.flowQ.length)W0.flowQ.length=0}catch(e){}
+ /* movimiento suave: aceleracion y frenado con inercia */
+ try{tickPersonajes(dt,t)}catch(e){}
+ try{tickMonedas(dt,t)}catch(e){}
+ try{tickAlgas(t)}catch(e){}
+ try{tickAudio(dt,t)}catch(e){}
+ var W=window.__w,me=W.me;
+ var nm=document.getElementById('nm');
+ var jugando=nm&&getComputedStyle(nm).display==='none';
+ if(RT.btnPedir){
+  var cerca=jugando&&Math.hypot(me.x-160.5,me.z-166)<7;
+  RT.btnPedir.style.display=cerca?'flex':'none';
+ }
+}
+
+var _tickV1=tick;
+tick=function(dt,t){_tickV1(dt,t);v2Tick(dt,t)};
+pintarHud=function(){
+ var h=document.getElementById('bobHud');if(!h)return;
+ h.textContent='🕸 Medusas '+RT.atrapadas+'/'+RT.total+'   🪙 '+RT.monedas+'   🍔 '+RT.burgers;
+};
+
 /* ---------------------------- registro y arranque ------------------------- */
 window.__bob={
- version:'1.0',mundo:'bob',huella:function(){return HU},
+ version:'2.0',mundo:'bob',huella:function(){return HU},
  atrapadas:function(){return RT.atrapadas},
  total:function(){return RT.total},
  medusas:function(){return RT.medusas.filter(function(m){return m.viva}).map(function(m){
   return [+m.g.position.x.toFixed(2),+m.g.position.y.toFixed(2),+m.g.position.z.toFixed(2)]})},
  red:function(){return atrapar()},
+ recoger:function(){return recogerCercana()},
+ pedir:function(){return pedirBurger()},
+ monedas:function(){return RT.monedas},
+ burgers:function(){return RT.burgers},
+ personajes:function(){return (RT.personajes||[]).map(function(p){return {n:p.cfg.nombre,x:+p.g.position.x.toFixed(2),y:+p.g.position.y.toFixed(2),z:+p.g.position.z.toFixed(2),burbuja:p.bb.sp.visible,frase:p.bb.texto}})},
  hud:function(){return {atrapadas:RT.atrapadas,total:RT.total,listo:RT.listo,
   hudVisible:(function(){var h=document.getElementById('bobHud');return !!(h&&h.style.display==='block')})()}}
 };
