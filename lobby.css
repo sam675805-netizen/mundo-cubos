@@ -47,8 +47,8 @@
 #lbMode{display:flex;align-items:center;justify-content:space-between;gap:.6vh;padding:0 1vh;
   background:linear-gradient(90deg,rgba(60,90,170,.95),rgba(40,60,130,.95));
   border:.18vh solid rgba(160,200,255,.55);border-radius:.5vh;box-shadow:0 .4vh 1.2vh #0007}
-#lbMode .t1{font-weight:900;font-size:2.4vh;letter-spacing:.02em;text-shadow:0 .2vh .3vh #000a}
-#lbMode .t2{font-weight:700;font-size:1.85vh;opacity:.95;display:flex;align-items:center;gap:.4vh}
+#lbMode .t1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;font-size:2.2vh;letter-spacing:.02em;text-shadow:0 .2vh .3vh #000a}
+#lbMode .t2{font-weight:700;font-size:1.85vh;opacity:.95;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:19vh}
 #lbMode .side svg{width:1.9vh;height:1.9vh;color:#cfe0ff}
 #lbMode .side{width:3vh;height:3vh;border-radius:.4vh;background:#1b2b52;border:.14vh solid #8fb6ff;
   display:flex;align-items:center;justify-content:center;font-size:1.8vh}
