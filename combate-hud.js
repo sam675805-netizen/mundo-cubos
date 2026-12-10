@@ -27,11 +27,11 @@
 
   /* posiciones de la foto de Sam, en % del ancho y del alto; tamano en px */
   var BOTONES = [
-    { id: 'emotes',  x: 65.5, y: 36.0, s: 24, accion: null, nota: 'sin accion: emotes no existe' },
-    { id: 'spray',   x: 73.5, y: 36.0, s: 24, accion: null, nota: 'sin accion: spray no existe' },
-    { id: 'apuntar', x: 80.5, y: 37.0, s: 26, accion: 'fntDisparo', nota: 'dispara' },
-    { id: 'correr',  x: 87.5, y: 45.0, s: 24, accion: null, nota: 'sin accion: correr no existe' },
-    { id: 'agachar', x: 94.5, y: 56.0, s: 24, accion: 'fntAgachar', nota: 'agacharse' },
+    { id: 'emotes',  x: 80.5, y: 34.0, s: 23, accion: null, nota: 'sin accion: emotes no existe' },
+    { id: 'spray',   x: 88.5, y: 32.0, s: 23, accion: null, nota: 'sin accion: spray no existe' },
+    { id: 'apuntar', x: 84.0, y: 44.0, s: 35, accion: 'fntDisparo', nota: 'dispara' },
+    { id: 'correr',  x: 90.5, y: 58.0, s: 32, accion: null, nota: 'sin accion: correr no existe' },
+    { id: 'agachar', x: 93.5, y: 70.0, s: 26, accion: 'fntAgachar', nota: 'agacharse' },
     { id: 'saltar',  x: 90.0, y: 78.0, s: 29, accion: 'bJump', nota: 'salta' },
     { id: 'pin',     x: 77.0, y: 23.7, s: 30, accion: 'mm', nota: 'abre el mapa para marcar' },
     { id: 'auto',    x: 87.0, y: 28.3, s: 30, accion: null, nota: 'sin accion: AUTO no existe' },
