@@ -11,17 +11,18 @@ if(window.__AMBIENTE)return;
 var A=window.__AMBIENTE={v:2,estado:'esperando',calidad:'media'};
 
 /* ================= 0. ENCENDIDO POR MUNDO (bandera ?amb=) =================
-   Sin bandera no se hace NADA: ni atlas, ni cielo, ni nubes, ni chip. El
-   ambiente solo se enciende en los mundos que nombra la bandera.
+   Sin bandera se enciende en todos los mundos de MUNDOS_SIN_BANDERA.
+   ?amb=0 lo apaga en el mundo que sea; ?amb=mundo1,mundo2 enciende esos.
    ?amb=1  o  ?amb=principal   -> solo el principal
    ?amb=principal,fortnite     -> esos dos
    ========================================================================= */
-var MUNDOS_SIN_BANDERA=['principal']; /* el publicador pone aqui los mundos que van sin bandera; vacio = apagado */
+var MUNDOS_SIN_BANDERA=['pueblo', 'principal', 'plano', 'flotantes', 'nieve', 'desierto', 'islas', 'mario', 'bob', 'mario2', 'futurista', 're', 'montanas', 'inframundo', 'fortnite', 'dragonball', 'pocoyo', 'harry', 'panales', 'backyardigans']; /* el publicador pone aqui los mundos que van sin bandera; vacio = apagado */
 var MUNDOS=[];
 (function(){
   var q='';
   try{q=String((new URLSearchParams(location.search).get('amb')||'')).trim().toLowerCase()}catch(e){}
-  if(!q||q==='0'||q==='no'||q==='off'){MUNDOS=MUNDOS_SIN_BANDERA.slice();return}
+  if(q==='0'||q==='no'||q==='off')return;
+  if(!q){MUNDOS=MUNDOS_SIN_BANDERA.slice();return}
   var lista=q.split(',');
   for(var i=0;i<lista.length;i++){
     var n=lista[i].trim();if(!n)continue;
