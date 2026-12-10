@@ -85,7 +85,7 @@
       if (pedido) return; pedido = true;
       try {
         var s = document.createElement('script');
-        s.src = 'armador-ui.js?v=1';
+        s.src = 'armador-ui.js?v=2';
         s.defer = true;
         s.onerror = function () {};
         document.head.appendChild(s);
@@ -96,3 +96,4 @@
     document.addEventListener('keydown', pedir, { once: true });
   } catch (e) {}
 })();
+
