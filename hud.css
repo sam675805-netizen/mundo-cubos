@@ -1,0 +1,80 @@
+/* Reacomodo de controles en telefono (Mundo Cubos).
+   Una sola columna de botones a la derecha, con separacion fija.
+   Nada se encima: ni los botones entre si, ni con la palanca, el salto,
+   la barra de objetos, el mapa ni las barras de los personajes. */
+
+/* --- columna unica a la derecha --- */
+#bDron, #bAcc, #bVistaSam, #mcSalir, #bChat, #bMenuBib, #bMenu {
+  position: fixed !important;
+  right: 8px !important;
+  left: auto !important;
+  bottom: auto !important;
+  width: 48px !important;
+  height: 48px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(255,255,255,.28) !important;
+  background: rgba(18,22,30,.78) !important;
+  color: #fff !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font: 800 15px system-ui, -apple-system, Segoe UI, Roboto, sans-serif !important;
+  line-height: 1 !important;
+  z-index: 40 !important;
+}
+#bDron      { top: 110px !important; }
+#bAcc       { top: 166px !important; }
+#bVistaSam  { top: 222px !important; }
+#mcSalir    { top: 278px !important; }
+#bChat      { top: 334px !important; }
+#bMenuBib   { top: 390px !important; }
+#bMenu      { top: 446px !important; }
+
+/* --- el boton suelto de armar ya no existe dentro del juego --- */
+#mcArmar { display: none !important; }
+
+/* --- mapa: a la izquierda, fuera de la columna --- */
+#mm {
+  left: 8px !important;
+  right: auto !important;
+  top: 230px !important;
+  bottom: auto !important;
+}
+
+/* --- arriba a la izquierda: no invade los botones de postura --- */
+#hud {
+  width: 118px !important;
+  max-width: 118px !important;
+  overflow: hidden !important;
+}
+
+/* --- abajo: palanca, salto, corazones y barra de objetos sin encimarse --- */
+#stick {
+  left: 12px !important;
+  bottom: 84px !important;
+  width: 110px !important;
+  height: 110px !important;
+  top: auto !important;
+}
+#bJump {
+  right: 8px !important;
+  left: auto !important;
+  bottom: 72px !important;
+  top: auto !important;
+}
+#hearts {
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  bottom: 60px !important;
+  top: auto !important;
+}
+#bar {
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  bottom: 8px !important;
+  top: auto !important;
+  width: min(94vw, 340px) !important;
+}
