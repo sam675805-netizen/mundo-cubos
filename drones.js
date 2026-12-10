@@ -347,7 +347,8 @@
     try {
       var d = document.createElement('div');
       d.textContent = txt;
-      d.style.cssText = 'position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:9;background:#000b;color:#fff;padding:8px 12px;border-radius:10px;font:800 13px system-ui,sans-serif';
+      d.className = 'mc-aviso';
+      d.style.cssText = 'position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:9;background:#000b;color:#fff;padding:8px 12px;border-radius:10px;font:800 13px system-ui,sans-serif;max-width:82vw;text-align:center;box-sizing:border-box;pointer-events:none';
       document.body.appendChild(d);
       setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1800);
     } catch (e) { }
@@ -777,3 +778,4 @@
     else setTimeout(intentar, 300);
   })();
 })();
+
