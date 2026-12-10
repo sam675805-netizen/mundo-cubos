@@ -4,6 +4,14 @@
    mundos.js ni index.html. Genera una pista de carreras, karts manejables,
    bots que corren y una carrera de 3 vueltas con cronómetro.
    Todo el terreno es determinista (semilla fija, sin Math.random).
+   v15 (9 dic 2026): el panel de resultados ("¡META!") queda por encima de
+                    todo (z-index 200) y mientras esta abierto se apagan los
+                    controles del motor y del mundo (joystick, A, B, item,
+                    Bajarte, HUD, minimapa, Drones, grabar): antes el joystick
+                    y los botones A/B se dibujaban encima y se comian el toque
+                    de "Salir" y "Correr otra vez". El boton "Bajarte" pasa a
+                    la columna izquierda, debajo de Drones, para no pisar el
+                    aviso "Objetivo a N m" que sale centrado arriba.
    v14 (9 dic 2026): expone window.MUNDO_DRON para el dron del motor:
                     mision, peligros (caparazones en vuelo), enemigos,
                     objetivos, fase y jugador. Solo lectura: son datos que
@@ -692,9 +700,20 @@ function inyectarCss(){
  st.textContent='body.mk-conduciendo #hearts,body.mk-conduciendo #cross,'+
   'body.mk-conduciendo #bFly,body.mk-conduciendo #bInv,body.mk-conduciendo #bJump,'+
   'body.mk-conduciendo #bDown,body.mk-conduciendo #stick,body.mk-conduciendo #bMic,'+
-  'body.mk-conduciendo #hud,body.mk-conduciendo #bSet,body.mk-conduciendo #bBuild{display:none!important}'+
+  'body.mk-conduciendo #hud,body.mk-conduciendo #status,body.mk-conduciendo #bSet,body.mk-conduciendo #bBuild{display:none!important}'+
  'body.mk-conduciendo #wsel{pointer-events:none!important}'+
  'body.mk-conduciendo #nm{display:none!important}'+
+ /* Panel de resultados abierto: se apagan los controles del motor y del mundo
+    (joystick, A, B, item, Bajarte, HUD, minimapa, Drones, grabar, salir) para
+    que no se dibujen ni se coman el toque de "Correr otra vez" / "Salir". */
+ 'body.mk-meta #mkCtl,body.mk-meta #mkHud,body.mk-meta #mkSubir,'+
+ 'body.mk-meta #stick,body.mk-meta #bar,body.mk-meta .pbtn,'+
+ 'body.mk-meta #bJump,body.mk-meta #bFly,body.mk-meta #bInv,body.mk-meta #bMic,body.mk-meta #bDown,'+
+ 'body.mk-meta #bBuild,body.mk-meta #bSet,body.mk-meta #bChat,body.mk-meta #mcSalir,'+
+ 'body.mk-meta #mm,body.mk-meta #wpHud,body.mk-meta #hearts,body.mk-meta #status,'+
+ 'body.mk-meta #recBtn,body.mk-meta #liftUI,'+
+ 'body.mk-meta .mcdr-btn,body.mk-meta .mcdr-panel,body.mk-meta .mcdr-capa,'+
+ 'body.mk-meta .mcdr-volver,body.mk-meta .mcdr-soltar,body.mk-meta .mcdr-recoger{display:none!important}'+
  '@media (max-width:520px){body.mk-conduciendo #mkHud>div:first-child{width:100%!important;justify-content:flex-end!important;padding-right:8px!important;box-sizing:border-box!important}'+
  'body.mk-conduciendo #mkVuelta,body.mk-conduciendo #mkTiempo,body.mk-conduciendo #mkPos{font-size:12px!important;padding:2px 6px!important}}'+
  '@media (max-width:520px){#bar{top:calc(max(8px,env(safe-area-inset-top)) + 122px)!important;bottom:auto!important}}'+
@@ -745,7 +764,7 @@ function audioTurbo(){
 function audioOff(){try{if(ganM&&ac)ganM.gain.setTargetAtTime(0.0001,ac.currentTime,0.05)}catch(e){}}
 
 /* --------------------------------- HUD ------------------------------------ */
-var hud=null,ctl=null,msgEl=null,btnSubir=null;
+var hud=null,ctl=null,msgEl=null,btnSubir=null,btnBajarte=null;
 function crearHud(){
  if(hud)return;
  hud=document.createElement('div');hud.id='mkHud';
@@ -822,14 +841,34 @@ function crearControles(){
   if(!karts[0]||!karts[0].item){grande('Coge un item en las cajas ?',900);return}
   usarItem()});
  ctl.appendChild(it);
- var sal=document.createElement('button');sal.textContent='Bajarte';
- sal.style.cssText='position:absolute;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 74px);padding:8px 16px;border:3px solid #fff;border-radius:10px;background:#0009;color:#fff;font:800 14px system-ui;pointer-events:auto';
+ var sal=document.createElement('button');sal.id='mkBajarte';sal.textContent='Bajarte';
+ sal.style.cssText='position:absolute;left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 58px);padding:8px 16px;border:3px solid #fff;border-radius:10px;background:#0009;color:#fff;font:800 14px system-ui;pointer-events:auto;white-space:nowrap';
  sal.addEventListener('click',function(e){e.stopPropagation();bajar()});
- ctl.appendChild(sal);
+ ctl.appendChild(sal);btnBajarte=sal;
  document.body.appendChild(ctl);
+ colocarBajarte();
+ if(!win.__mkResize){win.__mkResize=1;win.addEventListener('resize',function(){colocarBajarte()})}
 }
+/* "Bajarte" vive en la columna izquierda, debajo del boton Drones y de la
+   etiqueta de version: asi no pisa el aviso "Objetivo a N m" del dron, que
+   sale centrado arriba, ni la barra de huecos. Se coloca midiendo lo que hay
+   encima para que siga libre aunque cambie el tamano del texto. */
+function colocarBajarte(){
+ if(!btnBajarte)return;
+ try{
+  var y=0,r;
+  var dr=document.querySelector('.mcdr-btn');
+  if(dr&&getComputedStyle(dr).display!=='none'){r=dr.getBoundingClientRect();if(r.width>0&&r.bottom>y)y=r.bottom}
+  var vt=document.getElementById('verTag');
+  if(vt&&getComputedStyle(vt).display!=='none'){r=vt.getBoundingClientRect();if(r.width>0&&r.bottom>y)y=r.bottom}
+  btnBajarte.style.top=Math.round(y+8)+'px';
+ }catch(e){}
+}
+
+var _tBaj=0;
 function actualizarHud(ahora){
  if(!hud||estado!=='kart')return;
+ if(!(ahora-_tBaj<800)){_tBaj=ahora;colocarBajarte()}
  var p=karts[0];
  var v=Math.min(VUELTAS,vueltaDe(p)+1);
  var el=hud.querySelector('#mkVuelta');
@@ -901,7 +940,7 @@ function montar(){
  inp.acel=inp.freno=inp.izq=inp.der=0;inp.giro=0;
  try{W.me.fly=false;W.me.vy=0;var tp=document.getElementById('tip');if(tp)tp.style.opacity=0}catch(e){}
  hud.style.display='block';ctl.style.display='block';
- inyectarCss();document.body.classList.add('mk-conduciendo');
+ inyectarCss();document.body.classList.remove('mk-meta');document.body.classList.add('mk-conduciendo');
  if(btnSubir)btnSubir.style.display='none';
  var p=karts[0];
  W.me.x=p.x;W.me.y=TY+1;W.me.z=p.z;W.me.yaw=p.yaw;
@@ -915,6 +954,7 @@ function bajar(){
  inp.acel=inp.freno=inp.izq=inp.der=0;inp.giro=0;
  if(hud)hud.style.display='none';
  if(ctl)ctl.style.display='none';
+ try{document.body.classList.remove('mk-meta')}catch(e){}
  document.body.classList.remove('mk-conduciendo');
  var p=karts[0];
  W.me.x=p.x+2;W.me.z=p.z+2;W.me.y=TY+1;W.me.vy=0;
@@ -924,6 +964,16 @@ function bajar(){
  audioOff();
 }
 var metaEl=null;
+function zPanelModal(){
+ try{
+  var p=document.createElement('div');p.className='panel-modal';
+  p.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;pointer-events:none';
+  document.body.appendChild(p);
+  var z=parseInt(getComputedStyle(p).zIndex,10)||0;
+  if(p.parentNode)p.parentNode.removeChild(p);
+  return z;
+ }catch(e){return 0}
+}
 function mostrarMeta(){
  try{
   if(metaEl&&metaEl.parentNode)metaEl.parentNode.removeChild(metaEl);
@@ -934,20 +984,30 @@ function mostrarMeta(){
     '<span style="width:26px;font:900 16px system-ui;color:'+(k.place===1?'#ffd400':'#fff')+'">'+k.place+'º</span>'+
     '<span style="flex:1;font:800 15px system-ui;color:'+(yo?'#ffe066':'#fff')+'">'+k.nombre+'</span>'+
     '<span style="font:700 13px system-ui;color:#dfe8f2">'+(k.fin?fmt(k.fin):'en pista')+'</span>'+
-    '<span style="width:78px;text-align:right;font:700 11px system-ui;color:#9fb3c8">'+(k.bestLap?fmt(k.bestLap):'—')+'</span></div>';
+    '<span style="width:86px;text-align:right;font:700 11px system-ui;color:#9fb3c8">'+(k.bestLap?fmt(k.bestLap):'—')+'</span></div>';
   }
   metaEl=document.createElement('div');metaEl.id='mkMeta';
-  metaEl.style.cssText='position:fixed;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;background:#00000099;padding:16px;font-family:system-ui,-apple-system,sans-serif';
-  metaEl.innerHTML='<div style="width:100%;max-width:430px;background:#1b1b1f;border:4px solid #fff;border-radius:14px;padding:14px;box-shadow:0 10px 30px #000a">'+
+  /* El panel lleva la clase .panel-modal: la regla raiz de index.html la pone
+     en z-index 9999, por encima del joystick y de A/B. Si esa regla todavia no
+     esta publicada, el z-index de reserva (200) se aplica al montarlo. */
+  metaEl.className='panel-modal';
+  metaEl.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#00000099;padding:16px;font-family:system-ui,-apple-system,sans-serif';
+  /* mientras el panel esta abierto se apagan los controles (joystick, A, B,
+     item, Bajarte) y el resto de botones/HUD del motor y del mundo */
+  try{document.body.classList.add('mk-meta')}catch(e){}
+  metaEl.innerHTML='<div style="width:100%;max-width:430px;max-height:94vh;overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;background:#1b1b1f;border:4px solid #fff;border-radius:14px;padding:14px;box-shadow:0 10px 30px #000a">'+
    '<div style="text-align:center;font:900 26px system-ui;color:#ffd400;text-shadow:0 3px 0 #000">¡META!</div>'+
    '<div style="text-align:center;font:800 15px system-ui;color:#fff;margin:2px 0 8px">Quedaste '+karts[0].place+'º de '+karts.length+' · '+fmt((st.tFin||0)-st.t0)+'</div>'+
-   '<div style="display:flex;gap:6px;padding:0 8px"><span style="flex:1;font:800 10px system-ui;color:#8fa3b8">PILOTO</span><span style="font:800 10px system-ui;color:#8fa3b8">TIEMPO</span><span style="width:78px;text-align:right;font:800 10px system-ui;color:#8fa3b8">MEJOR VUELTA</span></div>'+
+   '<div style="display:flex;gap:6px;padding:0 8px"><span style="flex:1;white-space:nowrap;font:800 10px system-ui;color:#8fa3b8">PILOTO</span><span style="white-space:nowrap;font:800 10px system-ui;color:#8fa3b8">TIEMPO</span><span style="width:86px;white-space:nowrap;text-align:right;font:800 10px system-ui;color:#8fa3b8">MEJOR VUELTA</span></div>'+
    rows+
    '<div style="display:flex;gap:8px;margin-top:12px">'+
    '<button id="mkOtra" style="flex:1;padding:14px;border:0;border-radius:10px;background:#1f9a3f;color:#fff;font:900 16px system-ui;touch-action:manipulation">Correr otra vez</button>'+
    '<button id="mkSalir2" style="flex:0 0 104px;padding:14px;border:0;border-radius:10px;background:#b32d2d;color:#fff;font:900 16px system-ui;touch-action:manipulation">Salir</button></div>'+
    '</div>';
   document.body.appendChild(metaEl);
+  /* z-index de reserva: solo si la regla raiz de .panel-modal no esta en la
+     pagina (si esta, manda ella con 9999 y no se toca nada en linea). */
+  if(zPanelModal()<9000){try{metaEl.style.zIndex='200'}catch(e){}}
   metaEl.querySelector('#mkOtra').addEventListener('click',function(e){e.stopPropagation();reiniciar()});
   metaEl.querySelector('#mkSalir2').addEventListener('click',function(e){e.stopPropagation();bajar()});
  }catch(e){}
@@ -964,6 +1024,8 @@ function reiniciar(){
   inp.acel=inp.freno=inp.izq=inp.der=0;inp.giro=0;
   if(hud)hud.style.display='block';
   if(ctl)ctl.style.display='block';
+  try{document.body.classList.remove('mk-meta')}catch(e){}
+  colocarBajarte();
   document.body.classList.add('mk-conduciendo');
   if(btnSubir)btnSubir.style.display='none';
   var p=karts[0];
