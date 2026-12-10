@@ -546,6 +546,14 @@ M.gen.re=function(ctx){
   put(170,PAD+3,z-1,B.LINTERNA);
   LUCES.push({x:170.5,y:PAD+2.4,z:z-0.5,tipo:'farol'});
   LETREROS.push({t:'SALIDA',sub:'PORTON DE CUARENTENA',x:160.5,y:PAD+7.4,z:z-0.06,w:10,h:2.2,rot:Math.PI});
+  // tierra de nadie al sur del muro: el minimapa no debe salir como una losa
+  // blanca vacia. Suelo variado, arboles muertos y escombros.
+  for(var zz=299;zz<SZ;zz++)for(var xx=0;xx<SX;xx++){
+   var hh=lvl(xx,zz);
+   put(xx,hh,zz,vn(xx/7,zz/7,sd+21)>0.5?B.TIERRA:B.PIEDRA);
+   if(vn(xx/9+3,zz/9+7,sd+23)>0.66){put(xx,hh+1,zz,B.MADERAOSC);if(vn(xx/3,zz/3,sd+27)>0.55)put(xx,hh+2,zz,B.MADERAOSC)}
+   else if(vn(xx/5+9,zz/5+1,sd+29)>0.8)put(xx,hh+1,zz,B.PIEDRA);
+  }
  })();
  M.spawn.re=[LUG.spawn[0],LUG.spawn[1]];
  M.yaGenerado.re=true;
@@ -748,7 +756,18 @@ function arrancar(){
   try{document.addEventListener(ev,despertar,true)}catch(e){}
  });
 
+ instalarGanchos();
  try{juegoArrancar()}catch(e){}
+
+ // El juego no corre hasta que el jugador sale del menu del mundo: antes,
+ // los infectados llegaban a matarlo mientras elegia mundo.
+ try{
+  var m0=W.me;m0.hp=20;m0.dead=false;m0.peak=m0.y;m0.vx=0;m0.vy=0;m0.vz=0;
+  if(window.drawHearts)drawHearts();
+  var dn0=document.getElementById('death');if(dn0)dn0.style.display='none';
+  if(J.hud)J.hud.style.display='none';if(J.btn)J.btn.style.display='none';
+  if(J.msg)J.msg.style.opacity=0;J.avisoT=0;
+ }catch(e){}
 
  var t0=performance.now();
  function paso(t){
@@ -825,7 +844,94 @@ function tick(dt,t){
   if(RT.tThunder>RT.thunderT){RT.tThunder=0;RT.thunderT=34+Math.random()*70;sonarTrueno()}
  }
 
- try{juegoTick(dt,t)}catch(e){}
+ try{
+  var nmEl=document.getElementById('nm');
+  var enMenu=!!(nmEl&&getComputedStyle(nmEl).display!=='none');
+  if(enMenu)pausaMenu();
+  else{
+   if(!J.enPartida){J.enPartida=true;empezarPartida()}
+   juegoTick(dt,t);
+  }
+ }catch(e){}
+}
+
+/* ------------------- partida: entrada, pausa y congelado ------------------
+   El motor deja correr el mundo detras del menu de mundos y, al morir, su
+   propia pantalla reaparece a los 2,2 s. Aqui se manda el ritmo: el juego no
+   empieza hasta que el menu se cierra, la muerte congela de verdad al jugador
+   y el reintento deja todo limpio.
+   ------------------------------------------------------------------------ */
+function pausaMenu(){
+ J.enPartida=false;
+ if(J.hud)J.hud.style.display='none';
+ if(J.btn)J.btn.style.display='none';
+ if(J.msg)J.msg.style.opacity=0;
+ if(J.over)J.over.style.display='none';
+ var dn=document.getElementById('death');if(dn)dn.style.display='none';
+}
+function empezarPartida(){
+ var W=window.__w;if(!W||!W.me)return;
+ if(!J.on)try{juegoArrancar()}catch(e){}
+ if(J.hud)J.hud.style.display='';
+ if(J.btn)J.btn.style.display='';
+ reiniciar(true);
+ aviso('Encuentra los 3 fusibles y devuelve la corriente al portón',4.5);
+}
+function congelar(){
+ var W=window.__w,me=W&&W.me;if(!me)return;
+ me.vx=0;me.vz=0;me.vy=0;
+ if(J.estado==='perdido')me.hp=0;
+ if(J.muertePos){me.x=J.muertePos.x;me.y=J.muertePos.y;me.z=J.muertePos.z}
+ me.peak=me.y;
+ var dn=document.getElementById('death');if(dn&&dn.style.display!=='none')dn.style.display='none';
+}
+function ocupadoCam(x,y,z){
+ try{var W=window.__w;if(!W)return false;var t=W.get(Math.floor(x),Math.floor(y),Math.floor(z));return !(t===0)}catch(e){return false}
+}
+/* La camara no puede quedarse dentro de un bloque: puertas, tablones, tejados
+   y techos bajos tapaban media pantalla. Se corrige justo antes de cada
+   render (ver instalarGanchos), en primera y en tercera persona. */
+function arreglarCamara(cam){
+ var W=window.__w;if(!W)return;
+ cam=cam||W.camera;var me=W.me;if(!cam||!me)return;
+ var p=cam.position;
+ if(!ocupadoCam(p.x,p.y,p.z))return;
+ var hx=me.x,hy=me.y+1.62,hz=me.z;
+ if(W.camView===0){
+  // 1) techo bajo o tejado justo encima: bajar el ojo al hueco libre
+  var y=Math.floor(p.y)-0.03,k=0;
+  while(ocupadoCam(hx,y,hz)&&k<6&&y>me.y+0.5){y-=0.25;k++}
+  if(!ocupadoCam(hx,y,hz)&&y>=me.y+0.5){cam.position.set(hx,y,hz);return}
+  // 2) bloque de paso (puerta, tablon, hoja): salir por delante o por detras
+  var d=new THREE.Vector3(0,0,-1);
+  try{d.applyQuaternion(cam.quaternion)}catch(e){}
+  var L=Math.hypot(d.x,d.z)||1,s2;
+  for(k=1;k<=9;k++){
+   s2=k*0.13;
+   if(!ocupadoCam(p.x+d.x/L*s2,p.y,p.z+d.z/L*s2)){cam.position.set(p.x+d.x/L*s2,p.y,p.z+d.z/L*s2);return}
+   if(!ocupadoCam(p.x-d.x/L*s2,p.y,p.z-d.z/L*s2)){cam.position.set(p.x-d.x/L*s2,p.y,p.z-d.z/L*s2);return}
+  }
+  cam.position.set(hx,Math.max(me.y+0.5,y),hz);
+ }else{
+  var t;
+  for(t=0.9;t>=0.1;t-=0.1){
+   var x=hx+(p.x-hx)*t,yy=hy+(p.y-hy)*t,z=hz+(p.z-hz)*t;
+   if(!ocupadoCam(x,yy,z)){cam.position.set(x,yy,z);break}
+  }
+ }
+}
+function instalarGanchos(){
+ if(window.__reGanchos)return;window.__reGanchos=true;window.__reCamFix=0;
+ try{
+  if(typeof THREE!=='undefined'&&THREE.Object3D&&!THREE.Object3D.prototype.updateMatrixWorld.__reCam){
+   var UM=THREE.Object3D.prototype.updateMatrixWorld;
+   var U2=function(force){
+    if(this.isCamera){try{window.__reCamFix++;arreglarCamara(this)}catch(e){}}
+    return UM.apply(this,arguments);
+   };
+   U2.__reCam=true;THREE.Object3D.prototype.updateMatrixWorld=U2;
+  }
+ }catch(e){}
 }
 
 /* ================================= JUEGO ==================================
@@ -844,7 +950,7 @@ function tick(dt,t){
 var J={on:false,estado:'juego',fus:0,balas:16,hierbas:2,luz:false,muertes:0,
  t:0,chequeo:0,tic:0,avisoT:0,cajaOk:false,bichos:[],proxSpawn:0,ultimoUso:0,llave:false,manoSel:-1,mano:null,ruido:-99,nid:0,
  hud:null,btn:null,msg:null,over:null,items:[],caja:null,interact:null,
- notas:0,vida:20};
+ notas:0,vida:20,enPartida:false,muertePos:null,gracia:0};
 
 var ITEM={cuchillo:40,pistola:41,linterna:42,hierba:43,llave:44,vacio:45};
 // Barra propia del mundo, declarada para el motor y aplicada aqui mismo.
@@ -903,9 +1009,9 @@ function pitido(f,d,v,tipo){
 function crearHUD(){
  if(J.hud)return;
  var d=document.createElement('div');d.id='reHud';
- d.style.cssText='position:fixed;left:8px;top:218px;z-index:7;font:800 12px/16px system-ui,sans-serif;'+
+ d.style.cssText='position:fixed;left:8px;top:218px;z-index:7;font:800 12px/17px system-ui,sans-serif;'+
   'color:#e9e4da;background:rgba(9,11,16,.86);border:2px solid #4a2222;border-radius:9px;'+
-  'padding:7px 9px;max-width:198px;pointer-events:none;text-shadow:1px 1px 0 #000';
+  'padding:7px 9px;max-width:216px;pointer-events:none;text-shadow:1px 1px 0 #000;white-space:nowrap';
  document.body.appendChild(d);J.hud=d;
 
  var b=document.createElement('button');b.id='reBtn';
@@ -949,8 +1055,8 @@ function actualizarHUD(){
  var ob=J.cajaOk?'Sal del área por el portón':'Devuelve la corriente al portón';
  var v='<div style="color:#d8b48a;font-size:10px;letter-spacing:1px">RESIDENT EVIL</div>'+
   '<div style="color:#e8c07a;font-size:11px;line-height:14px;margin:1px 0 4px">'+ob+'</div>'+
-  '<div>Fusibles '+J.fus+'/3 &nbsp;·&nbsp; Balas '+J.balas+'</div>'+
-  '<div>Hierbas '+J.hierbas+' &nbsp;·&nbsp; Infectados '+J.bichos.length+'</div>'+
+  '<div style="white-space:nowrap">Fusibles '+J.fus+'/3 &nbsp;·&nbsp; Balas '+J.balas+'</div>'+
+  '<div style="white-space:nowrap">Hierbas '+J.hierbas+' &nbsp;·&nbsp; Infectados '+J.bichos.length+'</div>'+
   '<div style="font-size:11px;color:#c9a07a">Abatidos '+J.muertes+'</div>'+
   (J.llave?'<div style="color:#e0cc7a">Llave de la caja: sí</div>':'' )+
   '<div style="margin-top:4px">VIDA '+hp+'/20'+(J.luz?' &nbsp;<span style="color:#cfe0ff">linterna</span>':'')+'</div>'+
@@ -1562,19 +1668,20 @@ function poblar(){
  if(!me)return;
  if(J.t-J.proxSpawn<3)return;
  J.proxSpawn=J.t;
- // zombis comunes, repartidos por calles y mansion
+ // zombis comunes, repartidos por calles y mansion (con margen al entrar)
  if(c.zombi<5){
+  var minD=J.t<J.gracia?24:15;
   var cand=null;
   for(i=0;i<ZOMBIS_POS.length;i++){
    var p=ZOMBIS_POS[i];
-   if(sitioLibre(p[0],p[1],15)){cand=p;break}
+   if(sitioLibre(p[0],p[1],minD)){cand=p;break}
   }
   if(!cand){
    for(i=0;i<30;i++){
-    var a=Math.random()*6.283,r=18+Math.random()*24;
+    var a=Math.random()*6.283,r=(J.t<J.gracia?26:18)+Math.random()*24;
     var x=Math.round(me.x+Math.cos(a)*r),z=Math.round(me.z+Math.sin(a)*r);
     if(x<40||x>280||z<115||z>294)continue;
-    if(sitioLibre(x,z,15)){cand=[x,z];break}
+    if(sitioLibre(x,z,minD)){cand=[x,z];break}
    }
   }
   if(cand)crearBicho('zombi',cand[0],cand[1]);
@@ -1616,7 +1723,10 @@ function terminar(titulo,texto,boton){
 }
 function ganar(){
  if(J.estado!=='juego')return;
+ var W=window.__w,me=W&&W.me;
+ if(me){J.muertePos={x:me.x,y:me.y,z:me.z};me.vx=0;me.vy=0;me.vz=0;me.dead=false;}
  J.estado='ganado';
+ var dn=document.getElementById('death');if(dn)dn.style.display='none';
  J.over.querySelector('#reOverT').style.color='#8fe0a0';
  terminar('ESCAPASTE',
   'Saliste de la zona en cuarentena en '+cronometro()+'.<br>Infectados abatidos: '+J.muertes+
@@ -1625,17 +1735,24 @@ function ganar(){
 }
 function perder(){
  if(J.estado!=='juego')return;
+ var W=window.__w,me=W&&W.me;
+ if(me){J.muertePos={x:me.x,y:me.y,z:me.z};me.vx=0;me.vy=0;me.vz=0;me.hp=0;me.dead=false;me.peak=me.y;}
  J.estado='perdido';
+ var dn=document.getElementById('death');if(dn)dn.style.display='none';
  J.over.querySelector('#reOverT').style.color='#e05a4a';
- terminar('HAS MUERTO','La cuarentena te atrapó.<br>Infectados abatidos: '+J.muertes+
+ terminar('HAS MUERTO','Los infectados te alcanzaron.<br>Infectados abatidos: '+J.muertes+
   '.<br>Fusibles: '+J.fus+'/3.','Reintentar');
  pitido(120,.7,.3,'ruido');
 }
-function reiniciar(){
+function reiniciar(silencioso){
  var W=window.__w,me=W.me,i,x,y;
  J.estado='juego';J.fus=0;J.balas=16;J.hierbas=2;J.muertes=0;J.luz=false;
- J.t=0;J.cajaOk=false;J.proxSpawn=0;J.ultimoUso=0;
+ J.t=0;J.cajaOk=false;J.proxSpawn=0;J.ultimoUso=0;J.chequeo=0;J.tic=0;J.avisoT=0;
+ J.muertePos=null;J.interact=null;J.ruido=-99;J.llave=false;J.gracia=8;
+ J.manoSel=-1;SUP.aviso={};
+ DRON.balas=12;DRON.ultimo=0;DRON.recT=0;DRON.tiros=0;DRON.aciertos=0;
  if(J.over)J.over.style.display='none';
+ var dn0=document.getElementById('death');if(dn0)dn0.style.display='none';
  for(x=PUERTA.x0;x<=PUERTA.x1;x++)for(y=PUERTA.y0;y<=PUERTA.y1;y++){
   try{W.setBlock(x,y,PUERTA.z,25)}catch(e){}
  }
@@ -1643,15 +1760,15 @@ function reiniciar(){
  for(i=0;i<FUSIBLES.length;i++){FUSIBLES[i].tomado=false;mostrar(FUSIBLES[i].obj)}
  for(i=0;i<MUNICION.length;i++){MUNICION[i].tomado=false;mostrar(MUNICION[i].obj)}
  NOTA.tomado=false;mostrar(NOTA.obj);
- LLAVE.tomado=false;mostrar(LLAVE.obj);J.llave=false;
- limpiarBichos();J.ruido=-99;
+ LLAVE.tomado=false;mostrar(LLAVE.obj);
+ limpiarBichos();
  try{
   me.x=LUG.spawn[0]+.5;me.y=PAD+1.2;me.z=LUG.spawn[1]+.5;
   me.yaw=0;me.pitch=0.03;me.vx=0;me.vy=0;me.vz=0;
-  me.dead=false;me.hp=19;me.peak=me.y;
+  me.dead=false;me.hp=20;me.peak=me.y;
+  if(window.drawHearts)drawHearts();
  }catch(e){}
- var dn=document.getElementById('death');if(dn)dn.style.display='none';
- aviso('Otra vez: 3 fusibles y a la calle',4);
+ if(!silencioso)aviso('Otra vez: 3 fusibles y a la calle',4);
 }
 
 /* ------------------------- noche fija de este mundo ---------------------
@@ -1698,7 +1815,8 @@ function juegoTick(dt,t){
  var W=window.__w;
  if(!W||!J.on||mundoActual()!=='re')return;
  var me=W.me;if(!me)return;
- if(J.estado==='juego')J.t+=dt;
+ if(J.estado!=='juego'){congelar();actualizarHUD();return}
+ J.t+=dt;
  try{if(W.uLight)W.uLight.value=J.luz?0.9:0.5}catch(e){}
  J.interact=J.estado==='juego'?buscarInteract():null;
  actualizarBoton();actualizarHUD();pintarMano();
@@ -1710,10 +1828,8 @@ function juegoTick(dt,t){
  J.tic+=dt;
  if(J.tic>1){J.tic=0;taparAjeno();ocultarManoMotor();if(J.mano&&window.__w)colocarMano(window.__w.camera,J.mano)}
  if(J.avisoT>0){J.avisoT-=dt;if(J.avisoT<=0&&J.msg)J.msg.style.opacity=0}
- if(J.estado==='juego'){
-  if(me.dead)perder();
-  else if(J.cajaOk&&me.z>=SALIDA_Z)ganar();
- }
+ if(me.dead)perder();
+ else if(J.cajaOk&&me.z>=SALIDA_Z)ganar();
 }
 
 
