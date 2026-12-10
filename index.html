@@ -52,7 +52,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 </style>
 </head>
 <body><script src="thumbs.js?v=101"></script>
-<script src="mundos.js?v=26"></script>
+<script src="mundos.js?v=26"></script><script>(function(){try{var M=window.MUNDOS;if(!M||!M.ponerLetreros)return;var o=M.ponerLetreros;M.ponerLetreros=function(){try{var k=new URLSearchParams(location.search).get('w')||'principal';var e=M.escena&&M.escena[k];if(k!=='principal'&&(!e||!e.letreros))return false}catch(x){}return o.apply(this,arguments)}}catch(e){}})();</script>
 <script src="barras.js?v=5"></script>
 <script src="pelicula.js?v=1"></script>
 <script src="pueblo-cine.js?v=19"></script>
@@ -951,7 +951,7 @@ const me={id:Math.random().toString(36).slice(2,10),
  name:ANI[(Math.random()*ANI.length)|0]+' '+ADJ[(Math.random()*ADJ.length)|0],
  hue:Math.floor(Math.random()*360),
  x:0,y:0,z:0,vx:0,vy:0,vz:0,yaw:0,pitch:0,ground:false,fly:false,slot:0,hot:[16,17,18,30,27,1,2,3,4],dur:[60,50,50,0,0,0,0,0,0],k:0,swim:false};
-;window.__aplicarBarra=function(){try{const B=(window.MUNDOS&&window.MUNDOS.barra&&window.MUNDOS.barra[WORLD])||null;if(!B)return;if(window.__barRef===B)return;window.__barRef=B;for(let i=0;i<9;i++){const t=B[i]|0;me.hot[i]=t;me.dur[i]=(t&&TYPES[t]&&TYPES[t].dur)||0}}catch(e){}};
+;window.__aplicarBarra=function(){try{const B=(window.MUNDOS&&window.MUNDOS.barra&&window.MUNDOS.barra[WORLD])||null;if(!B){if(window.__barRef!==0){window.__barRef=0;for(let i=0;i<9;i++){me.hot[i]=0;me.dur[i]=0}}return;}if(window.__barRef===B)return;window.__barRef=B;for(let i=0;i<9;i++){const t=B[i]|0;me.hot[i]=t;me.dur[i]=(t&&TYPES[t]&&TYPES[t].dur)||0}}catch(e){}};
 function colTop(x,z){for(let y=SY-2;y>=0;y--){const t=world[idx(x,y,z)];if(t!==0&&t!==WATER&&isSolidT(t)&&!(TYPES[t]&&!TYPES[t].opaque&&t===5&&false))return y}return -1}
 function pickSpawn(){let tries=0,sx,sz,gy=-1;
  do{const R=tries<120?4:(tries<200?12:60);sx=Math.max(3,Math.min(SX-4,Math.floor(spawnC[0]-R+Math.random()*2*R)));sz=Math.max(3,Math.min(SZ-4,Math.floor(spawnC[1]-R+Math.random()*2*R)));tries++;gy=colTop(sx,sz);
@@ -1295,7 +1295,7 @@ function addPeer(id,d){
  g.position.set(p.x,p.y,p.z);peers.set(id,p);return p;
 }
 // --- jugadores virtuales autonomos (con nombre y etiqueta como cualquier jugador) ---
-const bots=[];const BOTNAMES=['Mateo','Valeria','Santiago','Camila','Emilio','Renata','Leo','Sofía'];
+const bots=[];const __BOTSCFG=(window.MUNDOS&&window.MUNDOS.bots&&window.MUNDOS.bots[WORLD])||{n:0};const BOTNAMES=(__BOTSCFG.nombres&&__BOTSCFG.nombres.length)?__BOTSCFG.nombres:['Mateo','Valeria','Santiago','Camila','Emilio','Renata','Leo','Sofía'];
 function botPlace(p){const a=Math.random()*6.283,r=6+Math.random()*10;
  const x=Math.max(4,Math.min(SX-5,Math.floor(me.x+Math.cos(a)*r))),z=Math.max(4,Math.min(SZ-5,Math.floor(me.z+Math.sin(a)*r)));
  const tp=topAt(x,z);p.x=x+.5;p.z=z+.5;p.y=(tp?tp.y:14)+1;p.tx=0;p.tz=0;p.wait=.5+Math.random()*1.5;
@@ -1432,7 +1432,7 @@ function botDecide(p){
  const bad=p.bad||(p.bad={});const fails=p.fails||0;const prev=p.lastType;
  const hm=botHome(p);const dpJ=Math.hypot(me.x-p.x,me.z-p.z);
  const pers=ctx.caracter;
- const w={mine:0.42,place:0.3,follow:0.2,talk:0.08,look:0.05};
+ const w={mine:0.42,place:0.3,follow:0.2,talk:0.08,look:0.05};{const __BC=(window.MUNDOS&&window.MUNDOS.bots&&window.MUNDOS.bots[WORLD])||{n:0};if(__BC.mina===0)w.mine=0;if(__BC.construye===0)w.place=0;}
  if(pers==='trabajador'){w.mine+=0.25;w.place+=0.2}
  if(pers==='charlatan'){w.talk+=0.3;w.follow+=0.1}
  if(pers==='curioso'){w.follow+=0.25;w.mine+=0.05}
@@ -1550,7 +1550,7 @@ function botNearest(p){
 function updateBots(dt){
  if(!nameOK){return}
  if(!amHost()){if(bots.length){for(const b of bots)try{scene.remove(b.g)}catch(e){}bots.length=0}return}
- if(!bots.length){try{if(document.getElementById('nm').style.display==='none')spawnBots(3)}catch(e){}return}
+ if(!bots.length){try{const __BN=(window.MUNDOS&&window.MUNDOS.bots&&window.MUNDOS.bots[WORLD])||{n:0};const __nn=__BN.n|0;if(__nn>0&&document.getElementById('nm').style.display==='none')spawnBots(__nn)}catch(e){}return}
  botWorkTick();
  for(const p of bots){
   if((Math.hypot(p.x-me.x,p.z-me.z)>42||solidBox(p.x,p.y+.1,p.z,.45))&&performance.now()-(p.rescT||0)>1000){p.rescT=performance.now();botHomePlace(p)}
@@ -2890,7 +2890,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=322;
+const VER=323;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;top:44px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';try{const _stb=document.createElement('style');_stb.id='barraFix';_stb.textContent='@media (max-width:520px){html:not(.mkMundo) #bar{top:auto!important;bottom:max(6px,env(safe-area-inset-bottom))!important}}';document.head.appendChild(_stb)}catch(e){}document.body.appendChild(d);d.style.setProperty('display','block','important');try{(function(){var g=function(){var e=document.getElementById('verTag');if(!e)return;if(getComputedStyle(e).display==='none'){e.style.setProperty('display','block','important')}};var t=document.getElementById('verTag');if(t){try{new MutationObserver(g).observe(t,{attributes:true,attributeFilter:['style']})}catch(e){}}[0,300,1200,3000,6000].forEach(function(ms){setTimeout(g,ms)})})();}catch(e){}
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
