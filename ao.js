@@ -17,8 +17,9 @@
 (function () {
   'use strict';
   var Q = new URLSearchParams(location.search);
+  var MUNDOS_SIN_BANDERA_AO = ['pueblo','principal','plano','flotantes','nieve','desierto','islas','mario','bob','mario2','futurista','re','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans'];
   var ON = Q.get('ao');
-  if (ON === null) ON = 'principal';
+  if (ON === null) ON = MUNDOS_SIN_BANDERA_AO.join(',');
   ON = String(ON).trim().toLowerCase();
   if (!ON || ON === '0' || ON === 'off' || ON === 'no') return;
   var MUNDO_AO = 'principal';
