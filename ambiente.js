@@ -625,8 +625,8 @@ function arrancar(){
 
   /* 2. materiales: atlas nuevo + luces de antorcha en el shader */
   try{
-    inyectarLuces(matO);
-    if(matW)inyectarLuces(matW);
+    if(String(W.WORLD||'')!=='bob')inyectarLuces(matO);
+    if(matW&&String(W.WORLD||'')!=='bob')inyectarLuces(matW);
     var guardado=null;
     try{guardado=localStorage.getItem('mc_ambiente_calidad')}catch(e){}
     nivel=CFG[guardado]?guardado:'media';
