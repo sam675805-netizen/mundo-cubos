@@ -785,7 +785,8 @@ function arrancar(){
 
  crearHud();pintarHud();
  try{if(W.setWeather)W.setWeather('clear')}catch(e){}
- RT.t0=performance.now();
+ RT.t0=performance.now();RT.municion=24;
+ instalarMundoDron();
  aviso('Siete esferas del dragón. Encuéntralas y pide un deseo.',4200);
 
  var t0=performance.now();
@@ -854,6 +855,106 @@ function activarJefe(){
  aviso('¡Algo enorme se ha despertado y te persigue!',4200);
  pitido(120,0.5,'sawtooth');
  var jb=document.getElementById('dbJefe');if(jb)jb.style.display='block';
+}
+
+/* ------------------------ contrato del dron (motor) ----------------------- */
+/* El motor pregunta por window.MUNDO_DRON; aqui va lo que este mundo sabe.
+   Todas las funciones son opcionales: el dron llama a las que existen. */
+function esferaCercana(){
+ var W=W_(),me=W&&W.me,mejor=null,dm=1e9,i,b,d;
+ if(!me)return null;
+ for(i=0;i<RT.balas.length;i++){
+  b=RT.balas[i];if(b.cogida)continue;
+  d=Math.hypot(b.x-me.x,b.z-me.z);
+  if(d<dm){dm=d;mejor={x:b.x,z:b.z,d:d,n:b.n,lugar:b.lugar}}
+ }
+ return mejor;
+}
+function disparoDron(id){
+ var W=W_(),me=W&&W.me,d,k,e;
+ if(!me||RT.fin)return false;
+ if((RT.municion||0)<1)return false;
+ if(id==='jefe'){
+  if(!RT.jefe||!RT.jefe.vivo||!RT.jefeActivo)return false;
+  d=Math.hypot(RT.jefe.x-me.x,RT.jefe.z-me.z);
+  if(d>34)return false;
+  RT.municion-=1;RT.jefe.hp-=10;golpearJefe();return true;
+ }
+ k=parseInt((''+id).replace(/[^0-9]/g,''),10);
+ if(isNaN(k)||!RT.enemigos[k])return false;
+ e=RT.enemigos[k];
+ if(!e.vivo)return false;
+ d=Math.hypot(e.x-me.x,e.z-me.z);
+ if(d>34)return false;
+ RT.municion-=1;e.hp-=10;golpearEnemigo(e);return true;
+}
+function instalarMundoDron(){
+ try{
+  win.MUNDO_DRON={
+   mision:function(){
+    var ob=esferaCercana(),aviso,destino=null;
+    if(RT.fin==='victoria')aviso='Ya has pedido tu deseo';
+    else if(RT.fin==='derrota')aviso='Has caido: vuelve a empezar';
+    else if(RT.jefeActivo)aviso='El jefe te persigue';
+    else if(ob){aviso='Esfera de '+ob.n+(ob.n===1?' estrella':' estrellas')+' a '+Math.round(ob.d)+' m';destino={x:ob.x,z:ob.z,nombre:ob.lugar||('Esfera '+ob.n)}}
+    else aviso='Busca las siete esferas';
+    if(!destino&&RT.jefeActivo&&RT.jefe)destino={x:RT.jefe.x,z:RT.jefe.z,nombre:'El jefe'};
+    return {aviso:aviso,destino:destino,hechos:RT.esferas,total:RT.balas.length,fin:RT.fin||null};
+   },
+   peligros:function(){
+    var W=W_(),me=W&&W.me,out=[],i,e,d;
+    if(!me)return out;
+    for(i=0;i<RT.enemigos.length;i++){
+     e=RT.enemigos[i];if(!e.vivo)continue;
+     d=Math.hypot(e.x-me.x,e.z-me.z);
+     out.push({id:'e'+i,tipo:'saibaman',x:+e.x.toFixed(1),z:+e.z.toFixed(1),dist:+d.toFixed(1),hp:e.hp,meAtaca:d<14});
+    }
+    if(RT.jefe&&RT.jefe.vivo&&RT.jefeActivo){
+     d=Math.hypot(RT.jefe.x-me.x,RT.jefe.z-me.z);
+     out.push({id:'jefe',tipo:'jefe',x:+RT.jefe.x.toFixed(1),z:+RT.jefe.z.toFixed(1),dist:+d.toFixed(1),hp:RT.jefe.hp,meAtaca:true});
+    }
+    out.sort(function(a,b){return ((b.meAtaca?1:0)-(a.meAtaca?1:0))||(a.dist-b.dist)});
+    return out;
+   },
+   enemigos:function(){
+    var out=[],i,e;
+    for(i=0;i<RT.enemigos.length;i++){
+     e=RT.enemigos[i];
+     out.push({x:+e.x.toFixed(1),y:+(e.y||0).toFixed(1),z:+e.z.toFixed(1),hp:e.hp,vivo:!!e.vivo,nombre:'Saibaman'});
+    }
+    if(RT.jefe)out.push({x:+RT.jefe.x.toFixed(1),y:+(RT.jefe.y||0).toFixed(1),z:+RT.jefe.z.toFixed(1),hp:RT.jefe.hp,vivo:!!(RT.jefe.vivo&&RT.jefeActivo),nombre:'Jefe'});
+    return out;
+   },
+   objetivos:function(){
+    var out=[],i,b;
+    for(i=0;i<RT.balas.length;i++){
+     b=RT.balas[i];if(b.cogida)continue;
+     out.push({x:+b.x.toFixed(1),y:+(b.y||0).toFixed(1),z:+b.z.toFixed(1),nombre:'Esfera de '+b.n+(b.n===1?' estrella':' estrellas')});
+    }
+    if(RT.jefeActivo&&RT.jefe&&RT.jefe.vivo)out.push({x:+RT.jefe.x.toFixed(1),y:+(RT.jefe.y||0).toFixed(1),z:+RT.jefe.z.toFixed(1),nombre:'Jefe'});
+    return out;
+   },
+   fase:function(){
+    if(RT.fin)return RT.fin;
+    if(RT.jefeActivo)return 'jefe';
+    if(RT.esferas>0)return 'busqueda';
+    return 'inicio';
+   },
+   jugador:function(){
+    var W=W_(),me=W&&W.me;
+    if(!me)return null;
+    return {x:+me.x.toFixed(1),y:+me.y.toFixed(1),z:+me.z.toFixed(1),yaw:+(me.yaw||0).toFixed(2)};
+   },
+   disparar:disparoDron,
+   municion:function(){return Math.round(RT.municion||0)},
+   oficios:{
+    recreativo:{hace:'vuela en circulo sobre la isla y saluda'},
+    vigilancia:{hace:'avisa de rivales y marca la esfera o el jefe',peligro:12},
+    entrega:{hace:'te lleva un senzu cuando vas corto de vida'},
+    tripulado:{hace:'te subes y ves desde arriba; dispara si hay jefe',defiende:true}
+   }
+  };
+ }catch(e){}
 }
 
 /* --------------- sprites de otros modulos: fuera de este mundo ------------- */
@@ -1012,6 +1113,7 @@ function tick(dt,t){
  calmarBots();silenciarChatBots();arreglarAire();
  RT.tOculto=(RT.tOculto||0)+dt;
  if(RT.tOculto>1.5){RT.tOculto=0;ocultarSpritesAjenos()}
+ if(!RT.fin)RT.municion=Math.min(24,(RT.municion||0)+dt*0.4);
  var nm=document.getElementById('nm');
  RT.jugando=!!(nm&&getComputedStyle(nm).display==='none');
  var h=hudEl('dbHud');if(h)h.style.display=RT.jugando?'block':'none';
