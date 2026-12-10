@@ -787,6 +787,7 @@ function arrancar(){
  try{if(W.setWeather)W.setWeather('clear')}catch(e){}
  RT.t0=performance.now();RT.municion=24;
  instalarMundoDron();
+ setTimeout(arreglarCielo,600);setTimeout(arreglarCielo,2500);
  aviso('Siete esferas del dragón. Encuéntralas y pide un deseo.',4200);
 
  var t0=performance.now();
@@ -954,6 +955,41 @@ function instalarMundoDron(){
     tripulado:{hace:'te subes y ves desde arriba; dispara si hay jefe',defiende:true}
    }
   };
+ }catch(e){}
+}
+
+/* --------------------- el sol y la luna: discos, no cuadros --------------- */
+function discoCielo(color){
+ var cv=document.createElement('canvas');cv.width=128;cv.height=128;
+ var g=cv.getContext('2d');
+ var gr=g.createRadialGradient(64,64,8,64,64,62);
+ gr.addColorStop(0,color);gr.addColorStop(0.74,color);gr.addColorStop(1,'rgba(255,255,255,0)');
+ g.fillStyle=gr;g.beginPath();g.arc(64,64,62,0,6.29);g.fill();
+ var t=new THREE.CanvasTexture(cv);t.magFilter=THREE.LinearFilter;return t;
+}
+function arreglarCielo(){
+ try{
+  if(RT.cieloOk)return;
+  var W=W_(),sc=W&&W.camera&&W.camera.parent;
+  if(!sc)return;
+  var sol=null,luna=null;
+  sc.traverse(function(o){
+   if(!o||!o.isMesh||!o.geometry||!o.geometry.parameters)return;
+   if(o.geometry.type!=='PlaneGeometry')return;
+   if(!o.material||!o.material.color)return;
+   var w=o.geometry.parameters.width;
+   if(w===36)sol=o;else if(w===26)luna=o;
+  });
+  /* las nubes del motor son cajas blancas planas: en este mundo no van */
+  sc.traverse(function(o){
+   if(!o||!o.isMesh||!o.geometry||!o.geometry.parameters)return;
+   if(o.geometry.type!=='BoxGeometry')return;
+   var h=o.geometry.parameters.height,d=o.geometry.parameters.depth;
+   if(h===2.2&&d>=9)o.visible=false;
+  });
+  if(sol){sol.material.map=discoCielo('#fff2a0');sol.material.color.setHex(0xffffff);sol.material.transparent=true;sol.material.needsUpdate=true}
+  if(luna){luna.material.map=discoCielo('#e8ecff');luna.material.color.setHex(0xffffff);luna.material.transparent=true;luna.material.needsUpdate=true}
+  RT.cieloOk=true;
  }catch(e){}
 }
 
