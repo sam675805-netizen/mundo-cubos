@@ -4,6 +4,11 @@
    mundos.js ni index.html. Genera una pista de carreras, karts manejables,
    bots que corren y una carrera de 3 vueltas con cronómetro.
    Todo el terreno es determinista (semilla fija, sin Math.random).
+   v5 (9 dic 2026): arreglo del kart que no se veia al entrar al mundo.
+   1) Los karts se colocan tambien mientras se camina (antes solo se pintaban
+      durante la carrera, asi que no habia ningun rival a la vista).
+   2) El boton "Subir al kart" esta siempre visible y dice la distancia.
+   3) Se aparece detras de la parrilla, mirando a los 5 rivales.
    ============================================================================ */
 (function(){
 'use strict';
@@ -315,7 +320,7 @@ function generarPista(ctx,id){
   }
  }
 
- M.spawn[id]=[Math.round(P.m[P.N-6].x),Math.round(P.m[P.N-6].z)];
+ M.spawn[id]=[Math.round(P.m[P.N-40].x),Math.round(P.m[P.N-40].z)];
  M.lugares[id]={meta:[Math.round(P.m[0].x),Math.round(P.m[0].z)],tribunas:stands};
  if(ctx.wonders){
   ctx.wonders.push(['Línea de meta',Math.round(P.m[0].x),Math.round(P.m[0].z)]);
@@ -909,7 +914,9 @@ function reiniciar(){
 function pasoLibre(){
  if(!btnSubir||!W||!PISTA||estado==='kart')return;
  var p=karts[0],d=Math.hypot(W.me.x-p.x,W.me.z-p.z);
- btnSubir.style.display=d<6?'block':'none';
+ btnSubir.style.display='block';
+ var txt=d<6?'\uD83C\uDFCE  Subir al kart':'\uD83C\uDFCE  Subir al kart \u00b7 a '+Math.round(d)+' m';
+ if(btnSubir.textContent!==txt)btnSubir.textContent=txt;
 }
 
 /* --------------------------- decoración 3D -------------------------------- */
@@ -955,6 +962,7 @@ function crearEscenaMario(){
   karts[i].flamas=crearFlamas(karts[i]);
  }
  colocarKarts();
+ animarKarts(0);
  // cajas de objetos: cubos giratorios sobre la pista
  var paso=Math.max(1,Math.floor(PISTA.N/9));
  for(var si=Math.floor(PISTA.N*0.10);si<PISTA.N*0.94;si+=paso){
@@ -1034,7 +1042,7 @@ function crearEscenaMario(){
  btnSubir=document.createElement('button');
  btnSubir.id='mkSubir';
  btnSubir.textContent='🏎  Subir al kart';
- btnSubir.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 210px);z-index:7;display:none;padding:14px 22px;border:4px solid #fff;border-radius:14px;background:#d42a2a;color:#fff;font:900 17px system-ui;box-shadow:0 4px 0 #7a1010;touch-action:manipulation';
+ btnSubir.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 104px);z-index:7;display:none;padding:14px 22px;border:4px solid #fff;border-radius:14px;background:#d42a2a;color:#fff;font:900 17px system-ui;box-shadow:0 4px 0 #7a1010;touch-action:manipulation';
  btnSubir.addEventListener('click',function(e){e.preventDefault();montar()});
  document.body.appendChild(btnSubir);
 }
@@ -1123,7 +1131,7 @@ function instalarTeclado(){
 function paso(dt){
  if(!W||!esMario(W.WORLD))return;
  st.reloj=(st.reloj||0)+dt*1000;
- if(estado!=='kart'){pasoLibre();animarCajas(dt);return}
+ if(estado!=='kart'){pasoLibre();animarKarts(dt);animarCajas(dt);return}
  var ahora=performance.now(),m=apiMundo(),p=karts[0];
  if(st.fase==='cuenta'){
   var falta=st.tCuenta-ahora;
@@ -1446,7 +1454,7 @@ function arrancar(){
  }catch(e){try{console.warn('[mario] arranque',e)}catch(_){}}
  return true;
 }
-win.MARIO={version:'2.0',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
+win.MARIO={version:'2.1',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
  usar:usarItem,orden:function(){return posiciones().map(function(k){return {n:k.nombre,pos:k.place,fin:k.fin,best:k.bestLap,vuelta:k.vuelta}})},
  luces:function(){return luces.map(function(m){return m.material.color.getHex()})},
  item:function(){return karts[0]?karts[0].item:null},
