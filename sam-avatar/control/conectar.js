@@ -126,7 +126,8 @@
       b.dataset.accion = k;
       b.setAttribute('aria-label', k);
       var et = it[4] || '';
-      b.style.cssText = 'position:fixed;left:' + (fx * 100) + 'vw;top:' + (fy * 100) + 'vh;transform:translate(-50%,-50%);width:' + (sz * 100) + 'vw;height:' + (sz * 100) + 'vw;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box';
+      b.style.cssText = 'position:fixed;left:0;top:0;transform:translate(-50%,-50%);width:' + (sz * 100) + 'vw;height:' + (sz * 100) + 'vw;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box';
+      b.dataset.fx = fx; b.dataset.fy = fy; b.dataset.sz = sz;
       b.innerHTML = '<svg viewBox="0 0 24 24" width="56%" height="56%" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (it[5] || ICO[k] || '') + '</svg>';
       if (et) {
         var lb = document.createElement('span');
@@ -139,6 +140,48 @@
       b.addEventListener('pointercancel', function () { b.style.borderColor = 'rgba(255,255,255,.55)'; b.style.background = 'transparent'; mandar(k, 0); });
       g.appendChild(b);
     });
+    colocar();
+  }
+  // Coloca cada boton contra el area VISIBLE de verdad (visualViewport), no
+  // contra el lienzo ni contra vh, que en telefono se mete debajo de la barra
+  // del navegador y saca el boton cortado. Se recalcula al girar o cambiar.
+  function areaVisible() {
+    var vv = window.visualViewport;
+    var w = vv ? vv.width : window.innerWidth;
+    var h = vv ? vv.height : window.innerHeight;
+    var ox = vv ? vv.offsetLeft : 0;
+    var oy = vv ? vv.offsetTop : 0;
+    return { x: ox, y: oy, w: w, h: h };
+  }
+  function colocar() {
+    var a = areaVisible();
+    var bs = document.querySelectorAll('#padDer button');
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i];
+      var fx = parseFloat(b.dataset.fx), fy = parseFloat(b.dataset.fy), sz = parseFloat(b.dataset.sz);
+      if (isNaN(fx) || isNaN(fy) || isNaN(sz)) continue;
+      var d = sz * a.w;                 // diametro real en pixeles
+      var r = d / 2;
+      var cx = a.x + fx * a.w;
+      var cy = a.y + fy * a.h;
+      var minX = a.x + r + 2, maxX = a.x + a.w - r - 2;
+      var minY = a.y + r + 2, maxY = a.y + a.h - r - 2;
+      cx = Math.min(Math.max(cx, minX), maxX);
+      cy = Math.min(Math.max(cy, minY), maxY);
+      b.style.width = d + 'px';
+      b.style.height = d + 'px';
+      b.style.left = cx + 'px';
+      b.style.top = cy + 'px';
+    }
+  }
+  window.__colocarPad = colocar;
+  function reenganchar() {
+    window.addEventListener('resize', colocar);
+    window.addEventListener('orientationchange', function () { setTimeout(colocar, 120); });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', colocar);
+      window.visualViewport.addEventListener('scroll', colocar);
+    }
   }
   var autoOn = false, apuntando = false, chip = null;
   function aviso(txt) {
@@ -229,23 +272,6 @@
 
   window.__montarPad = function () { montar(); };
 
-  function botonIniciar() {
-    var bs = document.querySelectorAll('button,a,div[role=button]');
-    for (var i = 0; i < bs.length; i++) {
-      var t = (bs[i].textContent || '').trim().toUpperCase();
-      if (t === 'INICIAR' || t === 'JUGAR' || t.indexOf('INICIAR') === 0) {
-        var r = bs[i].getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) return bs[i];
-      }
-    }
-    return null;
-  }
-  function enJuego() {
-    if (botonIniciar()) return false;
-    var g = document.getElementById('nmGo');
-    if (g) { var r = g.getBoundingClientRect(); if (r.width > 0 && r.height > 0) return false; }
-    return true;
-  }
   function arrancar() {
     if (window.__padArrancado) return;
     window.__padArrancado = true;
@@ -261,13 +287,12 @@
     gear.setAttribute('aria-label', 'Editar control');
     gear.style.display = 'none';
     document.body.appendChild(gear);
+    reenganchar();
 
-    document.addEventListener('click', function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('button,a,div[role=button]') : null;
-      if (!t) return;
-      var x = (t.textContent || '').trim().toUpperCase();
-      if (x.indexOf('INICIAR') === 0 || x === 'JUGAR' || t.id === 'nmGo') setTimeout(function () { montar(); }, 500);
-    }, true);
+    // Monta SOLO cuando el juego avisa que entro al mundo: el index dispara
+    // 'mundo:iniciado' y deja window.__enMundo = true. Sin toques ni sondeos.
+    window.addEventListener('mundo:iniciado', function () { montar(); });
+    if (window.__enMundo === true) montar();
 
     // Solo se monta con el toque real en INICIAR/JUGAR. Sin sondeos por tiempo
     // ni respaldo: el lobby lo elige el jugador y no se fuerza nada.
