@@ -40,7 +40,7 @@ var bottom=mk('div',null,L);bottom.id='lbBottom';box(bottom,P.bottom);
  mk('div','it tap',bottom,'<s>'+ic(o[0])+'</s>'+o[1]).setAttribute('data-p',o[1]);});
 var mode=mk('div',null,L,'<div><div class="t1">MUNDO CUBOS</div><div class="t2"><span id="lbMundo">Mundo</span></div></div><div class="side tap">'+ic('list')+'</div>');
 mode.id='lbMode';box(mode,P.mode);
-var slot=mk('div',null,L,'');slot.id='lbSlot';box(slot,P.slot);slot.style.display='none';
+var slot=mk('div',null,L,'1<small>MUNDO</small>');slot.id='lbSlot';box(slot,P.slot);slot.classList.add('tap');
 var start=mk('div',null,L,'INICIAR');start.id='lbStart';box(start,P.start);
 var gear=mk('div',null,L,ic('gear'));gear.id='lbGear';gear.style.cssText='position:absolute;width:6vh;height:6vh;left:'+P.mode.l+'%;top:70%';
 gear.style.display='none';
@@ -64,6 +64,7 @@ pv.id='lbPanel3';
 var ws=document.getElementById('wsel');if(ws)host.appendChild(ws);
 var nmIn=document.getElementById('nmIn');if(nmIn)pname.appendChild(nmIn);
 var nm=document.getElementById('nm');if(nm)nm.style.display='none';
+try{if(typeof startGame==='function'){var __realStart=startGame;window.startGame=function(){if(!tried)return;return __realStart.apply(this,arguments)}}}catch(e){}
 var nmGoEl=document.getElementById('nmGo');
 if(nmGoEl){var realClick=nmGoEl.click.bind(nmGoEl);nmGoEl.click=function(){if(!tried)return;realClick()}}
 var loadEl=document.getElementById('load');
@@ -80,6 +81,7 @@ function openInfo(k){closeP();document.getElementById('lbPvT').textContent=k;
  document.getElementById('lbPvB').textContent=PAN[k]||'';pv.style.display='block'}
 pv.querySelector('.volver').addEventListener('click',closeP);
 mode.addEventListener('click',function(){closeP();panel.style.display='block'});
+slot.addEventListener('click',function(){closeP();panel.style.display='block'});
 prof.addEventListener('click',function(){closeP();pname.style.display='block'});
 L.addEventListener('click',function(e){
  var p=e.target.closest('[data-p]');if(p){openInfo(p.getAttribute('data-p'));return}
