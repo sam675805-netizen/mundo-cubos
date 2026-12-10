@@ -237,11 +237,78 @@
     aviso('Materiales ' + (n || 'sin barra'));
     return true;
   }
+  // ---------- Disparo ----------
+  var balas = [], rafBalas = null, tiroTimer = null, cadencia = 160, audioCtx = null;
+  function sonidoDisparo() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      var t = audioCtx.currentTime;
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'square';
+      o.frequency.setValueAtTime(680, t);
+      o.frequency.exponentialRampToValueAtTime(120, t + 0.09);
+      g.gain.setValueAtTime(0.08, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.13);
+    } catch (e) {}
+  }
+  function dispararUno() {
+    var T = window.__THREE__, av = window.__samAvatar;
+    if (!T || !av || !av.camara || !av.escena) return false;
+    var cam = av.camara;
+    var dir = new T.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).normalize();
+    var p = cam.position.clone().addScaledVector(dir, 0.7);
+    var bala = new T.Mesh(new T.SphereGeometry(0.07, 8, 8), new T.MeshBasicMaterial({ color: 0xffe066 }));
+    bala.position.copy(p);
+    av.escena.add(bala);
+    var fog = new T.Mesh(new T.SphereGeometry(0.17, 6, 6), new T.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.8 }));
+    fog.position.copy(p);
+    av.escena.add(fog);
+    balas.push({ m: bala, l: fog, d: dir, v: 26, t: 0 });
+    sonidoDisparo();
+    return true;
+  }
+  function animarBalas() {
+    rafBalas = null;
+    var av = window.__samAvatar;
+    for (var i = balas.length - 1; i >= 0; i--) {
+      var b = balas[i];
+      b.m.position.addScaledVector(b.d, b.v * 0.016);
+      b.t += 0.016;
+      if (b.t < 0.2) b.l.scale.setScalar(1 + b.t * 4); else b.l.material.opacity = Math.max(0, 0.8 - (b.t - 0.2) * 1.2);
+      if (b.t > 1.2 || !av || !av.escena) {
+        try {
+          av.escena.remove(b.m); av.escena.remove(b.l);
+          b.m.geometry.dispose(); b.m.material.dispose();
+          b.l.geometry.dispose(); b.l.material.dispose();
+        } catch (e) {}
+        balas.splice(i, 1);
+      }
+    }
+    if (balas.length) rafBalas = requestAnimationFrame(animarBalas);
+  }
+  function fuego(on) {
+    if (on) {
+      if (!dispararUno()) { aviso('Disparar: sin juego'); return; }
+      if (!rafBalas) rafBalas = requestAnimationFrame(animarBalas);
+      clearInterval(tiroTimer);
+      tiroTimer = setInterval(function () { if (!dispararUno()) { clearInterval(tiroTimer); tiroTimer = null; } }, cadencia);
+    } else {
+      clearInterval(tiroTimer); tiroTimer = null;
+    }
+  }
+  window.__fuego = fuego;
+
   function mandar(k, v) {
     try {
       var a = window.__accion, p = window.__postura, j = window.__joy, cam = window.__samAvatar && window.__samAvatar.camara;
       if (k === 'saltar' && a) return a.salto(!!v);
       if (k === 'agacharse' && a) return a.abajo(!!v);
+      if (k === 'disparar') { fuego(!!v); return; }
       if (!v) return;
       if (k === 'construir') { pulsar('bBuild'); aviso('Construir'); return; }
       if (k === 'inventario') { pulsar('bInv'); aviso('Inventario'); return; }
@@ -251,7 +318,6 @@
       if (k === 'auto') { autoOn = !autoOn; if (j) j.y = autoOn ? -1 : 0; aviso('Correr solo: ' + (autoOn ? 'si' : 'no')); return; }
       if (k === 'apuntar') { apuntando = !apuntando; if (cam) cam.fov = apuntando ? 45 : 75, cam.updateProjectionMatrix(); aviso('Apuntar: ' + (apuntando ? 'si' : 'no')); return; }
       if (k === 'picar') { var ok = window.__juego && window.__juego.minar(); aviso(ok ? 'Pique: bloque roto' : 'Picar: nada delante'); return; }
-      if (k === 'disparar') { var ok2 = window.__juego && window.__juego.poner(); aviso(ok2 ? 'Disparo: bloque puesto' : 'Disparar: nada delante'); return; }
       if (k === 'materiales') { materiales(); return; }
       if (k === 'correr') { var ok3 = window.__juego && window.__juego.empujar(0.35); aviso(ok3 ? 'Corriendo' : 'Correr: sin juego'); return; }
       if (k === 'recoger') { var ok5 = window.__juego && window.__juego.minar(); aviso(ok5 ? 'Recogido' : 'Recoger: nada cerca'); return; }
