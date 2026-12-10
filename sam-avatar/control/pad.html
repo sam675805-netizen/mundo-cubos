@@ -1,1 +1,26 @@
-
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Control</title>
+<link rel="stylesheet" href="controller.css">
+<style>
+html,body{background:transparent !important;height:100%;margin:0}
+#pad{position:fixed;inset:0}
+</style>
+</head>
+<body>
+<div id="pad"></div>
+<script type="module">
+import { createPad } from './pad-local.js';
+import { layouts } from './layouts.js';
+const L = layouts.simple({ movement: 'stick', buttons: ['SALTAR', 'VOLAR', 'ABAJO'], orientation: 'any' });
+const pad = createPad(document.getElementById('pad'), L.controls);
+window.__pad = pad;
+pad.onInput((s) => {
+  try { parent.postMessage({ tipo: 'pad', sticks: s.sticks, buttons: s.buttons }, '*'); } catch (e) {}
+});
+</script>
+</body>
+</html>
