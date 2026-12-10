@@ -186,7 +186,19 @@
       if (k === 'recoger') { var ok5 = window.__juego && window.__juego.minar(); aviso(ok5 ? 'Recogido' : 'Recoger: nada cerca'); return; }
       if (k === 'emote') { aviso('Emote'); return; }
       if (k === 'senalar') { aviso('Senalando'); return; }
-      if (k === 'marcar') { aviso('Lugar marcado'); return; }
+      if (k === 'marcar') {
+        try {
+          var T = window.__THREE__, jp = window.__juego && window.__juego.pos(), esc = window.__samAvatar && window.__samAvatar.escena;
+          if (T && jp && esc) {
+            var m = new T.Mesh(new T.ConeGeometry(0.6, 1.6, 12), new T.MeshBasicMaterial({ color: 0xffd23f }));
+            m.position.set(jp.x, jp.y + 2.6, jp.z);
+            m.rotation.x = Math.PI;
+            esc.add(m);
+            aviso('Lugar marcado en ' + Math.round(jp.x) + ',' + Math.round(jp.z));
+          } else aviso('Marcar: sin escena');
+        } catch (e) { aviso('Marcar: ' + e.message); }
+        return;
+      }
       if (k === 'deslizar') { var ok4 = window.__juego && window.__juego.empujar(0.9); aviso(ok4 ? 'Deslizandose' : 'Deslizar: sin juego'); return; }
       if (k === 'rumbo') { var p2 = window.__juego && window.__juego.pos(); aviso(p2 ? 'Rumbo: ' + Math.round(((p2.yaw * 180 / Math.PI) % 360 + 360) % 360) + ' grados' : 'Rumbo: sin juego'); return; }
     } catch (e) { aviso('Error: ' + (e && e.message)); }
