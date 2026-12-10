@@ -2928,7 +2928,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=424;window.__VER=416;
+const VER=425;window.__VER=416;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;top:44px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';try{const _stb=document.createElement('style');_stb.id='barraFix';_stb.textContent='@media (max-width:520px){html:not(.mkMundo) #bar{top:auto!important;bottom:max(6px,env(safe-area-inset-bottom))!important}}';document.head.appendChild(_stb)}catch(e){}try{console.log('Mundo Cubos v'+VER)}catch(e){}d.style.setProperty('display','block','important');try{(function(){var g=function(){var e=document.getElementById('verTag');if(!e)return;if(getComputedStyle(e).display==='none'){e.style.setProperty('display','block','important')}};var t=document.getElementById('verTag');if(t){try{new MutationObserver(g).observe(t,{attributes:true,attributeFilter:['style']})}catch(e){}}[0,300,1200,3000,6000].forEach(function(ms){setTimeout(g,ms)})})();}catch(e){}
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 196px);z-index:60;display:none;background:rgba(18,22,28,.93);color:#fff;font:700 12px system-ui,sans-serif;padding:9px 14px;border-radius:20px;border:2px solid rgba(255,255,255,.55);box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:auto;cursor:pointer;touch-action:manipulation;white-space:nowrap;max-width:92vw';nu.textContent='Hay versión nueva · tocar para recargar';nu.setAttribute('role','button');nu.setAttribute('aria-label','Hay versión nueva. Tocar para recargar.');nu.addEventListener('click',function(){try{go(String(Date.now()))}catch(e){location.reload()}});document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -3316,7 +3316,7 @@ try{
 }catch(e){}
 </script>
 <script src="edificios.js?v=36"></script>
-<script>MundoEdificios.auto()</script><script src="ambiente.js?v=7"></script><script src="texturas-selector.js?v=1"></script><script src="texturas-biblioteca.js?v=1"></script><script src="texturas-panel.js?v=1"></script><script src="biblioteca.js?v=2"></script>
+<script>MundoEdificios.auto()</script><script src="ambiente.js?v=8"></script><script src="texturas-selector.js?v=1"></script><script src="texturas-biblioteca.js?v=1"></script><script src="texturas-panel.js?v=1"></script><script src="biblioteca.js?v=2"></script>
 <script>
 (function(){
   function init(){
