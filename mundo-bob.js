@@ -544,8 +544,7 @@ function atrapar(){
  mejor.viva=false;RT.grupo.remove(mejor.g);RT.atrapadas++;
  pintarHud();pitido(880,0.16);setTimeout(function(){pitido(1320,0.12)},90);
  if(RT.atrapadas>=RT.total){
-  aviso('¡Atrapaste las '+RT.total+' medusas! Cangreburguer gratis en el Crustáceo',6000);
-  pitido(660,0.2);setTimeout(function(){pitido(990,0.2)},180);setTimeout(function(){pitido(1320,0.3)},360);
+  completarMision('medusas','¡Misión cumplida! Atrapaste las '+RT.total+' medusas');
  }else aviso('¡Medusa atrapada! '+RT.atrapadas+' de '+RT.total);
  return true;
 }
@@ -824,14 +823,87 @@ function crearPersonaje(cfg){
  return p;
 }
 
+function puntoLibre(x,z){
+ var W=window.__w;if(!W||!W.get)return false;
+ return W.get(Math.floor(x),13,Math.floor(z))!==0&&W.get(Math.floor(x),14,Math.floor(z))===0&&W.get(Math.floor(x),15,Math.floor(z))===0;
+}
+function lineaLibre(a,b){
+ var n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/0.5),i,f;
+ for(i=1;i<n;i++){f=i/n;if(!puntoLibre(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f))return false}
+ return true;
+}
+function construirRuta(home,seed){
+ var cands=[],i,a,r,x,z;
+ var CENTRO=[160,205];
+ for(i=0;i<200;i++){
+  a=(i*2.399+seed*0.7)%6.283;r=4+((i*7+seed*13)%13);
+  x=home[0]+Math.cos(a)*r;z=home[1]+Math.sin(a)*r;
+  if(puntoLibre(x,z))cands.push([+x.toFixed(1),+z.toFixed(1)]);
+ }
+ for(i=0;i<120;i++){
+  x=156+((i*5+seed)%9);z=186+((i*11+seed*3)%46);
+  if(puntoLibre(x,z))cands.push([x,z]);
+ }
+ for(var f=0.3;f<=1.001;f+=0.14){
+  x=home[0]+(CENTRO[0]-home[0])*f;z=home[1]+(CENTRO[1]-home[1])*f;
+  if(puntoLibre(x,z))cands.push([+x.toFixed(1),+z.toFixed(1)]);
+ }
+ if(puntoLibre(CENTRO[0],CENTRO[1]))cands.push(CENTRO.slice());
+ var ruta=[home.slice()],cur=home.slice(),k;
+ function repetido(c){
+  for(var q=0;q<ruta.length;q++)if(Math.hypot(ruta[q][0]-c[0],ruta[q][1]-c[1])<6)return true;
+  return false;
+ }
+ for(k=0;k<7;k++){
+  var opts=[];
+  for(i=0;i<cands.length;i++){
+   var c=cands[i],d=Math.hypot(c[0]-cur[0],c[1]-cur[1]);
+   if(d<8||d>16)continue;
+   if(repetido(c))continue;
+   if(!lineaLibre(cur,c))continue;
+   opts.push(c);
+  }
+  if(!opts.length)break;
+  var pick=opts[(seed*3+k*5)%opts.length];
+  ruta.push(pick);cur=pick;
+ }
+ var ult=ruta[ruta.length-1];
+ if(Math.hypot(ult[0]-CENTRO[0],ult[1]-CENTRO[1])>10){
+  var cerca=null,cd=1e9;
+  for(i=0;i<cands.length;i++){
+   var cc=cands[i],ddc=Math.hypot(cc[0]-ult[0],cc[1]-ult[1]);
+   if(ddc<8||ddc>16)continue;if(!lineaLibre(ult,cc))continue;
+   var alC=Math.hypot(cc[0]-CENTRO[0],cc[1]-CENTRO[1]);
+   if(alC<cd){cd=alC;cerca=cc}
+  }
+  if(cerca&&cd<Math.hypot(ult[0]-CENTRO[0],ult[1]-CENTRO[1]))ruta.push(cerca);
+ }
+ if(ruta.length>2)ruta.push(home.slice());
+ return ruta;
+}
+
+function cercaDeJugador(p){
+ var me=window.__w.me;
+ return Math.hypot(me.x-p.x,me.z-p.z)<p.cfg.radioSaludo;
+}
 function tickPersonajes(dt,t){
- var W=window.__w,me=W.me;
- for(var i=0;i<RT.personajes.length;i++){
+ var W=window.__w,me=W.me,i,j;
+ var enc=RT.encuentro;
+ if(enc&&t>enc.hasta){var q0=RT.personajes[enc.quien];if(q0)q0.bb.sp.visible=false;RT.encuentro=null;enc=null}
+ for(i=0;i<RT.personajes.length;i++){
   var p=RT.personajes[i],cfg=p.cfg,g=p.g;
+  var enCharla=false;
+  if(enc&&(enc.a===i||enc.b===i))enCharla=true;
   var d=Math.hypot(me.x-p.x,me.z-p.z);
   var cerca=d<cfg.radioSaludo;
-  if(cerca){
-   // se queda mirando al jugador y habla
+  if(enCharla){
+   var otro=RT.personajes[enc.a===i?enc.b:enc.a];
+   if(otro){
+    var ang0=Math.atan2(otro.x-p.x,otro.z-p.z);
+    g.rotation.y+=((ang0-g.rotation.y+Math.PI*3)%(Math.PI*2)-Math.PI)*Math.min(1,dt*5);
+   }
+   g.position.y=14+Math.sin(t*2.2+p.fase)*0.05;
+  }else if(cerca){
    var ang=Math.atan2(me.x-p.x,me.z-p.z);
    g.rotation.y+=((ang-g.rotation.y+Math.PI*3)%(Math.PI*2)-Math.PI)*Math.min(1,dt*4);
    if(t-p.dijo>cfg.cadaFrase){
@@ -844,13 +916,13 @@ function tickPersonajes(dt,t){
    g.position.y=14+Math.sin(t*2.2+p.fase)*0.05;
   }else{
    p.bb.sp.visible=false;
-   // patrulla: va a un punto al azar dentro de su zona
    if(p.espera>0){p.espera-=dt}
    else{
-    var dx=p.tx-p.x,dz=p.tz-p.z,dd=Math.hypot(dx,dz);
-    if(dd<0.35){p.espera=0.25+Math.random()*1.1;
-     var a=Math.random()*6.283,r=1.7+Math.random()*cfg.rango;
-     p.tx=cfg.x+Math.cos(a)*r;p.tz=cfg.z+Math.sin(a)*r;}
+    var ruta=p.ruta||[[cfg.x,cfg.z]];
+    if(p.rIdx===undefined)p.rIdx=0;
+    var dest=ruta[p.rIdx%ruta.length];
+    var dx=dest[0]-p.x,dz=dest[1]-p.z,dd=Math.hypot(dx,dz);
+    if(dd<0.45){p.rIdx=(p.rIdx+1)%ruta.length;p.espera=0.3+Math.random()*1.2}
     else{
      var v=cfg.vel*dt;
      p.x+=dx/dd*v;p.z+=dz/dd*v;
@@ -866,18 +938,29 @@ function tickPersonajes(dt,t){
   var yb=g.position.y+p.alto+1.05;
   p.bb.sp.position.set(g.position.x,yb,g.position.z);
  }
+ if(!RT.encuentro){
+  for(i=0;i<RT.personajes.length;i++)for(j=i+1;j<RT.personajes.length;j++){
+   var a=RT.personajes[i],b=RT.personajes[j];
+   if(cercaDeJugador(a)||cercaDeJugador(b))continue;
+   var dd2=Math.hypot(a.x-b.x,a.z-b.z);
+   var key=i+'|'+j,ult=RT.parCharla[key]||-99;
+   if(dd2<5&&t-ult>20){
+    RT.parCharla[key]=t;
+    var quien=(RT.nCharlas%2===0)?i:j;
+    var q=RT.personajes[quien];
+    var sal=q.cfg.saludos||['¡Hola!','¿Cómo va todo?'];
+    var f=sal[RT.nCharlas%sal.length];
+    pintarBurbuja(q.bb,f);q.bb.sp.visible=true;
+    aviso(q.cfg.nombre+': '+f.replace('\n',' '),3600);
+    pitido(620+Math.random()*90,0.07);
+    RT.encuentro={a:i,b:j,quien:quien,hasta:t+3.8};
+    RT.nCharlas++;
+    break;
+   }
+  }
+ }
 }
 
-/* ---- monedas ---- */
-function crearMoneda(x,y,z){
- var m=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.34,0.09,14),matB(0xffd23f));
- m.rotation.x=Math.PI/2;m.position.set(x,y,z);
- var borde=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.06,6,14),matB(0xe0a020));
- borde.position.set(x,y,z);
- var g=new THREE.Group();g.add(m);g.add(borde);
- RT.grupo.add(g);
- RT.monedas3.push({g:g,x:x,y:y,z:z,viva:true,fase:Math.random()*6.28});
-}
 function tickMonedas(dt,t){
  var me=window.__w.me;
  for(var i=0;i<RT.monedas3.length;i++){
@@ -991,6 +1074,8 @@ function v2Init(){
  var i;
  RT.personajes=[];RT.monedas3=[];RT.algas=[];
  RT.monedas=0;RT.burgers=0;
+ RT.mis={medusas:false,burger:false};RT.parCharla={};RT.nCharlas=0;RT.encuentro=null;RT.misT=0;
+ try{crearUiMisiones();crearPuntoEntrega()}catch(e){}
 
  crearPersonaje({tipo:'patricio',nombre:'Patricio',x:133,z:201,rango:4.5,vel:1.15,
   radioSaludo:6,cadaFrase:5.5,frases:['¿Vamos a atrapar\nmedusas?','Estoy en mi roca,\n¿o no?','¡Es el mejor día\ndel fondo del mar!']});
@@ -1000,6 +1085,18 @@ function v2Init(){
   radioSaludo:6.5,cadaFrase:5,frases:['¡Dinero! ¡Dinero!','¿Ya pagaste?','Una cangreburguer\npor 2 monedas']});
  crearPersonaje({tipo:'arenita',nombre:'Arenita',x:112,z:150,rango:3.5,vel:1.1,
   radioSaludo:6,cadaFrase:5.5,frases:['¡Las medusas son\nfascinantes!','Necesito mi\ntraje de buceo','¡Hola, Bob!']});
+ /* v4: rutas propias por el pueblo y saludos al cruzarse */
+ var SALUDOS=[['¡Hola, vecino!','¿Viste las medusas?','¡Qué buen día!'],
+              ['Baja la voz, por favor','Otro día en el fondo del mar','Yo no pedí esta fiesta'],
+              ['¡Dinero! ¡Dinero!','¿Ya pagaste?','¡Marchando otra!'],
+              ['¡La ciencia es genial!','Esto hay que medirlo','¡Hola, terrícola!']];
+ for(i=0;i<RT.personajes.length;i++){
+  var pp=RT.personajes[i];
+  pp.cfg.saludos=SALUDOS[i]||['¡Hola!'];
+  pp.ruta=construirRuta([pp.cfg.x,pp.cfg.z],3+i*4);
+  pp.rIdx=0;
+ }
+ pintarMisiones();
 
  var pos=[[160,246],[160,240],[160,234],[160,228],[160,222],[160,216],[160,210],[160,204],
   [160,198],[160,192],[160,186],[156,232],[164,226],[156,220],[164,214],
@@ -1028,68 +1125,81 @@ function v2Init(){
 }
 
 
-/* ===== v3: movimiento con inercia (agua y tierra) y flotar con el toque ===== */
-var MV={vx:0,vz:0,px:null,pz:null,arriba:false,abajo:false,btn:null};
-var TAU={agua:0.30,tierra:0.12};       // constante de tiempo: mas grande = mas inercia
-function suavizarMovimiento(dt){
- var W=window.__w;if(!W||!W.me||!W.solidBox)return;
- var me=W.me;if(me.fly){MV.px=null;MV.vx=0;MV.vz=0;return}
- if(MV.px===null||MV.pz===null){MV.px=me.x;MV.pz=me.z;return}
- var dx=me.x-MV.px,dz=me.z-MV.pz;MV.px=me.x;MV.pz=me.z;
- if(!(dt>0))return;
- var ax=dx/dt,az=dz/dt;                       // velocidad que aplico el motor este frame
- if(Math.abs(dx)>3||Math.abs(dz)>3||Math.abs(ax)>20||Math.abs(az)>20){MV.vx=me.vx;MV.vz=me.vz;return} // teletransporte: sin inercia
- var tau=me.swim?TAU.agua:TAU.tierra;
- var k=1-Math.exp(-dt/tau);
- MV.vx+=(ax-MV.vx)*k;MV.vz+=(az-MV.vz)*k;
- var ex=(MV.vx-ax)*dt,ez=(MV.vz-az)*dt;       // correccion: arranque suave y frenada con inercia
- if(Math.abs(ex)<1e-4)ex=0;
- if(Math.abs(ez)<1e-4)ez=0;
- var TOPE=0.45;if(ex>TOPE)ex=TOPE;else if(ex<-TOPE)ex=-TOPE;if(ez>TOPE)ez=TOPE;else if(ez<-TOPE)ez=-TOPE;
- if(ex){var nx=me.x+ex;if(!W.solidBox(nx,me.y,me.z,0.29))me.x=nx;else MV.vx=ax}
- if(ez){var nz=me.z+ez;if(!W.solidBox(me.x,me.y,nz,0.29))me.z=nz;else MV.vz=az}
+/* ===== v4: misiones y vida en el pueblo ===== */
+var PUNTO_ENTREGA=[168.5,176];
+function misionesHechas(){var n=0;if(!RT.mis)return 0;if(RT.mis.medusas)n++;if(RT.mis.burger)n++;return n}
+function completarMision(id,txt){
+ if(!RT.mis||RT.mis[id])return;
+ RT.mis[id]=true;
+ aviso(txt,6000);
+ var b=document.getElementById('bobMision');
+ if(b){b.textContent='✅ '+txt;b.style.display='block';clearTimeout(RT.misT);
+  RT.misT=setTimeout(function(){b.style.display='none'},6500)}
+ pitido(880,0.18);setTimeout(function(){pitido(1180,0.18)},150);setTimeout(function(){pitido(1560,0.3)},300);
+ pintarHud();pintarMisiones();
 }
-function flotarTick(dt){
- var W=window.__w;if(!W||!W.me||!W.solidBox)return;
- var me=W.me;if(me.fly||!me.swim){mostrarBotonesFlotar(false);return}
- mostrarBotonesFlotar(true);
- var empuje=(MV.arriba?2.4:0)-(MV.abajo?2.4:0);
- var dy=(empuje+3.0)*dt;                       // 3.0 compensa el hundimiento del motor: quedas a flote
- if(!dy)return;
- if(!W.solidBox(me.x,me.y+dy,me.z,0.29))me.y+=dy;
+function pintarMisiones(){
+ var el=document.getElementById('bobMisiones');if(!el)return;
+ var tot=(RT.total||0),hecho=(RT.mis||{});
+ var l1=(hecho.medusas?'✅':'⬜')+' Atrapa las '+(tot?tot+' ':'')+'medusas';
+ var l2=(hecho.burger?'✅':'⬜')+' Lleva la cangreburger a la mesa del Crustáceo';
+ el.innerHTML=l1+'<br>'+l2;
 }
-function mostrarBotonesFlotar(v){
- if(!MV.btn){return}
- MV.btn.style.display=v?'flex':'none';
- if(!v){MV.arriba=false;MV.abajo=false}
+function crearUiMisiones(){
+ if(document.getElementById('bobMisiones'))return;
+ var p=document.createElement('div');p.id='bobMisiones';
+ p.style.cssText='position:fixed;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 190px);z-index:6;background:rgba(8,40,64,.78);color:#eaf7ff;'+
+  'font:600 11.5px/1.45 system-ui,sans-serif;padding:7px 9px;border-radius:10px;max-width:172px;pointer-events:none;text-align:left';
+ document.body.appendChild(p);
+ var b=document.createElement('div');b.id='bobMision';
+ b.style.cssText='position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:70;display:none;'+
+  'background:rgba(255,214,10,.96);color:#123;font:800 16px/1.35 system-ui,sans-serif;padding:14px 18px;'+
+  'border-radius:14px;text-align:center;max-width:300px;box-shadow:0 6px 20px rgba(0,0,0,.4)';
+ document.body.appendChild(b);
+ var e=document.createElement('div');e.id='bobEntregar';e.textContent='Entregar 🍔';
+ e.style.cssText='position:fixed;right:14px;bottom:230px;z-index:60;display:none;background:#ffd60a;color:#123;'+
+  'font:800 15px/1 system-ui,sans-serif;padding:14px 16px;border-radius:26px;box-shadow:0 3px 10px rgba(0,0,0,.35);'+
+  'touch-action:manipulation;user-select:none;-webkit-user-select:none';
+ e.addEventListener('pointerdown',function(ev){ev.preventDefault();entregarBurger()});
+ document.body.appendChild(e);
 }
-function crearBotonesFlotar(){
- if(MV.btn||typeof document==='undefined')return;
- var d=document.createElement('div');
- d.id='bobFlotar';
- d.style.cssText='position:fixed;left:14px;bottom:150px;display:none;flex-direction:column;gap:10px;z-index:60';
- [['▲',-1],['▼',1]].forEach(function(par){
-  var b=document.createElement('div');
-  b.textContent=par[0];
-  b.style.cssText='width:46px;height:46px;border-radius:23px;background:rgba(255,255,255,.92);color:#0b4a6f;'+
-   'font:700 20px/46px system-ui,sans-serif;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.35);'+
-   'touch-action:manipulation;user-select:none;-webkit-user-select:none;pointer-events:auto';
-  var on=function(e){e.preventDefault();if(par[1]<0)MV.arriba=true;else MV.abajo=true;b.style.background='#7fd4ff'};
-  var off=function(e){if(e&&e.preventDefault)e.preventDefault();if(par[1]<0)MV.arriba=false;else MV.abajo=false;b.style.background='rgba(255,255,255,.92)'};
-  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);
-  b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off);
-  d.appendChild(b);
- });
- document.body.appendChild(d);MV.btn=d;
+function crearPuntoEntrega(){
+ if(RT.aroEntrega||typeof THREE==='undefined')return;
+ var an=new THREE.Mesh(new THREE.RingGeometry(0.85,1.15,24),
+  new THREE.MeshBasicMaterial({color:0xffd60a,transparent:true,opacity:.8,side:THREE.DoubleSide,fog:true}));
+ an.rotation.x=-Math.PI/2;an.position.set(PUNTO_ENTREGA[0],14.06,PUNTO_ENTREGA[1]);
+ RT.grupo.add(an);RT.aroEntrega=an;
+}
+function entregarBurger(){
+ var W=window.__w,me=W.me;
+ if(!RT.mis)return false;
+ if(RT.mis.burger){aviso('La cangreburger ya se entregó');return false}
+ if(RT.burgers<1){aviso('Primero pide una cangreburger en el mostrador');pitido(200,0.12);return false}
+ if(Math.hypot(me.x-PUNTO_ENTREGA[0],me.z-PUNTO_ENTREGA[1])>3.2){aviso('Lleva la cangreburger al aro amarillo del Crustáceo');return false}
+ RT.burgers--;pintarHud();
+ completarMision('burger','¡Misión cumplida! Entregaste la cangreburger en el Crustáceo');
+ return true;
+}
+function tickMisiones(t){
+ var W=window.__w;if(!W||!W.me)return;
+ var me=W.me;
+ var btn=document.getElementById('bobEntregar');
+ if(btn){
+  var cerca=Math.hypot(me.x-PUNTO_ENTREGA[0],me.z-PUNTO_ENTREGA[1])<3.2&&RT.burgers>0&&!RT.mis.burger;
+  btn.style.display=cerca?'block':'none';
+ }
+ if(RT.aroEntrega){
+  RT.aroEntrega.rotation.z=(t*0.6)%6.283;
+  RT.aroEntrega.material.opacity=RT.mis.burger?0.22:(0.55+0.3*Math.sin(t*3));
+ }
+ if(RT.mis&&!RT.mis.medusas&&RT.total&&RT.atrapadas>=RT.total)
+  completarMision('medusas','¡Misión cumplida! Atrapaste las '+RT.total+' medusas');
 }
 
 function v2Tick(dt,t){
  if(!RT.listo||mundoActual()!=='bob')return;
  if(!RT.v2)v2Init();
- try{if(!MV.btn)crearBotonesFlotar()}catch(e){}
- /* movimiento suave: aceleracion y frenado con inercia, y flotar en el agua */
- try{suavizarMovimiento(dt)}catch(e){}
- try{flotarTick(dt)}catch(e){}
+ try{tickMisiones(t)}catch(e){}
  /* la ciudad es una bolsa de aire: no dejamos que el motor meta agua en ella */
  try{var W0=window.__w;if(W0&&W0.flowQ&&W0.flowQ.length)W0.flowQ.length=0}catch(e){}
  /* movimiento suave: aceleracion y frenado con inercia */
@@ -1110,12 +1220,19 @@ var _tickV1=tick;
 tick=function(dt,t){_tickV1(dt,t);v2Tick(dt,t)};
 pintarHud=function(){
  var h=document.getElementById('bobHud');if(!h)return;
- h.textContent='🕸 Medusas '+RT.atrapadas+'/'+RT.total+'   🪙 '+RT.monedas+'   🍔 '+RT.burgers;
+ var atr=(RT.atrapadas||0),tot=(RT.total||0),mon=(RT.monedas||0),bur=(RT.burgers||0);
+ h.textContent='🕸 Medusas '+atr+'/'+tot+'   🪙 '+mon+'   🍔 '+bur+'   ✅ '+misionesHechas()+'/2';
 };
 
 /* ---------------------------- registro y arranque ------------------------- */
 window.__bob={
- mov:function(){var m=window.__w.me;return {vx:+m.vx.toFixed(3),vz:+m.vz.toFixed(3),vy:+m.vy.toFixed(3),agua:!!m.swim,inercia:[+MV.vx.toFixed(3),+MV.vz.toFixed(3)],botones:!!(MV.btn&&MV.btn.style.display!=='none')}},
+ juntar:function(i,j){var a=RT.personajes[i],b=RT.personajes[j];if(!a||!b)return false;a.x=b.x+2;a.z=b.z+0.5;a.g.position.x=a.x;a.g.position.z=a.z;return true},
+ darMonedas:function(n){RT.monedas+=(n||1);pintarHud();return RT.monedas},
+ medusasPos:function(){return RT.medusas.filter(function(m){return m.viva}).map(function(m){return [+m.g.position.x.toFixed(1),+m.g.position.y.toFixed(1),+m.g.position.z.toFixed(1)]})},
+ misiones:function(){return {medusas:!!(RT.mis&&RT.mis.medusas),burger:!!(RT.mis&&RT.mis.burger),hechas:misionesHechas()}},
+ entregar:function(){return entregarBurger()},
+ charlas:function(){return RT.nCharlas||0},
+ rutas:function(){return RT.personajes.map(function(p){return {n:p.cfg.nombre,ruta:p.ruta,puntos:(p.ruta||[]).length}})},
  version:'2.0',mundo:'bob',huella:function(){return HU},
  atrapadas:function(){return RT.atrapadas},
  total:function(){return RT.total},
