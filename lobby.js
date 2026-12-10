@@ -60,7 +60,9 @@ var nm=document.getElementById('nm');if(nm)nm.style.display='none';
 var loadEl=document.getElementById('load');
 var T=null;function toast(t){toastEl.textContent=t;toastEl.style.display='block';clearTimeout(T);T=setTimeout(function(){toastEl.style.display='none'},2600)}
 function nameOf(){var v='';try{v=(nmIn&&nmIn.value.trim())||localStorage.getItem('mc_name')||''}catch(e){}return v||'Jugador'}
-function worldName(){try{if(typeof WORLD!=='undefined'&&typeof WORLDS!=='undefined')return WORLDS[WORLD]||WORLD}catch(e){}return 'Mundo'}
+function worldKey(){var k='';try{k=(new URL(location.href)).searchParams.get('w')||''}catch(e){}if(!k){try{k=localStorage.getItem('mc_world')||''}catch(e){}}return k||'principal'}
+function worldName(){var k=worldKey();try{var b=document.getElementById('w_'+k);if(b){var t=(b.textContent||'').replace(/\s+/g,' ').trim();if(t)return t}}catch(e){}
+ var N={principal:'Mundo principal',plano:'Mundo plano (construir)',islas:'Mundo de islas (aventura)',desierto:'Desierto',nieve:'Mundo nevado',flotantes:'Islas flotantes',pueblo:'Pueblo de Cubos'};return N[k]||k}
 function closeP(){panel.style.display='none';pname.style.display='none'}
 var pst='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;width:min(88vw,560px);max-height:80vh;overflow:auto;display:none;background:linear-gradient(180deg,#131c2e,#0a1120);border:.24vh solid #f5c211;border-radius:1vh;box-shadow:0 1vh 3vh #000c;padding:1.6vh';
 panel.style.cssText=pst;pname.style.cssText=pst;
@@ -77,13 +79,17 @@ function refreshList(){
  var m=document.getElementById('lbMundo');if(m)m.textContent=worldName();
  var cm=document.getElementById('lbChatM');if(cm)cm.textContent='bienvenido, '+n;
 }
-var lastErr='',tried=false;
+var lastErr='',tried=false,hudHidden=[];
+function hideHud(){var k=document.body.children;for(var i=0;i<k.length;i++){var e=k[i];if(!e||e.nodeType!==1)continue;if(e.id==='lobby'||e.id==='nm'||e.id==='load')continue;
+ var cs=getComputedStyle(e);if(cs.position==='fixed'&&(parseInt(cs.zIndex||'0',10)>=20)){if(e.style.display!=='none'){hudHidden.push([e,e.style.display]);e.style.display='none'}}}}
+function showHud(){hudHidden.forEach(function(p){p[0].style.display=p[1]||''});hudHidden=[]}
 setInterval(function(){
  var g=document.getElementById('nmGo');if(g)start.classList.toggle('off',!!g.disabled);
  var er=document.getElementById('nmErr');
  if(er&&er.style.display!=='none'&&er.textContent&&er.textContent!==lastErr){lastErr=er.textContent;toast(er.textContent)}
+ if(L.style.display!=='none')hideHud();
  var me=document.getElementById('me');
- if(tried&&me&&/^Eres:/.test(me.textContent||'')){L.style.display='none';if(loadEl)loadEl.style.display='none'}
+ if(tried&&me&&/^Eres:/.test(me.textContent||'')){L.style.display='none';showHud();if(loadEl)loadEl.style.display='none'}
  refreshList();
 },500);
 start.addEventListener('click',function(){
