@@ -417,6 +417,8 @@
     boton.textContent = '🛩 Drones';
     boton.addEventListener('click', function () { panel.style.display = panel.style.display === 'block' ? 'none' : 'block'; pintarPanel(); });
     document.body.appendChild(boton);
+    var _colBtn = function () { try { var m = document.getElementById('bMenu'); if (!m) return; var r = m.getBoundingClientRect(); if (r.width < 1) return; boton.style.top = Math.round(r.bottom + 8) + 'px'; boton.style.bottom = 'auto'; boton.style.right = Math.round(innerWidth - r.right) + 'px'; } catch (e) {} };
+    _colBtn(); addEventListener('resize', _colBtn); setInterval(_colBtn, 1200);
 
     panel = document.createElement('div');
     panel.className = 'mcdr-panel';
