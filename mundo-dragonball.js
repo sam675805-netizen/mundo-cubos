@@ -770,6 +770,7 @@ function arrancar(){
  try{if(scene.fog){scene.fog.near=75;scene.fog.far=215}}catch(e){}
  RT.grupo=new THREE.Group();scene.add(RT.grupo);
  limpiarAjenos();setTimeout(limpiarAjenos,1200);setTimeout(limpiarAjenos,4000);setTimeout(limpiarAjenos,9000);
+ engancharHudMotor();[200,800,2000,5000].forEach(function(ms){setTimeout(ocultarHudMotor,ms)});
  setTimeout(ponerCarteles,200);
 
  /* las siete esferas */
@@ -1113,6 +1114,41 @@ function arreglarAire(){
  }catch(e){}
 }
 
+/* ------------- HUD del motor que sobra en un mundo de un jugador -----------
+   La placa "Eres: …", el panel de jugadores ("1 jugador / Sam (tú)") y el
+   distintivo de conexión son interfaz del multijugador del motor: en este
+   mundo no pinta nada. Se ocultan sólo esos tres, con un MutationObserver
+   sobre el documento (para que no haya ni un fotograma en que se vean) y
+   otra vez en cada fotograma. Al salir del mundo se desconecta el observer
+   y los tres vuelven a como estaban. */
+var AJ_HUD={obs:null};
+function hudMotorEls(){
+ var a=[],ids=['me','plist','status'];
+ for(var i=0;i<ids.length;i++){var el=document.getElementById(ids[i]);if(el)a.push(el)}
+ return a;
+}
+function ocultarHudMotor(){
+ try{
+  var a=hudMotorEls();
+  for(var i=0;i<a.length;i++)if(a[i].style.display!=='none')a[i].style.display='none';
+ }catch(e){}
+}
+function engancharHudMotor(){
+ try{
+  ocultarHudMotor();
+  if(AJ_HUD.obs||typeof MutationObserver==='undefined')return;
+  AJ_HUD.obs=new MutationObserver(function(){ocultarHudMotor()});
+  AJ_HUD.obs.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});
+ }catch(e){}
+}
+function soltarHudMotor(){
+ try{if(AJ_HUD.obs){AJ_HUD.obs.disconnect();AJ_HUD.obs=null}}catch(e){}
+ try{
+  var a=hudMotorEls();
+  for(var i=0;i<a.length;i++)a[i].style.display='';
+ }catch(e){}
+}
+
 /* ------------------- silenciar el chat de los bots del motor -------------- */
 function esNombreBot(txt){
  var W=W_();
@@ -1227,7 +1263,8 @@ function protegerMundo(W,dt){
 }
 
 function tick(dt,t){
- var W=W_();if(!W||mundoActual()!=='dragonball')return;
+ var W=W_();if(!W||mundoActual()!=='dragonball'){soltarHudMotor();return}
+ ocultarHudMotor();
  var me=W.me;if(!me)return;
  protegerMundo(W,dt);
  calmarBots();silenciarChatBots();arreglarAire();
@@ -1885,6 +1922,8 @@ win.__dragonball={
  dañoPrueba:function(n){daño(n,'prueba');return RT.fin},
  darRegalo:function(k){for(var i=0;i<RT.aliados.length;i++)if(RT.aliados[i].k===k){darRegalo(RT.aliados[i]);return true}return false},
  reiniciar:function(){reiniciar()},
+ tiempoPrueba:function(s){RT.tiempo=(s==null?0:+s);return RT.tiempo},
+ hudMotor:function(){return hudMotorEls().map(function(e){return e.id+':'+e.style.display})},
  jugando:function(){return !!RT.jugando},
  protegidos:function(){return PROT?PROT.size:0},
  reparados:function(){return PROT_REP},
