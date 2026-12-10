@@ -96,7 +96,7 @@
     if (!g) {
       g = document.createElement('div');
       g.id = 'padDer';
-      g.style.cssText = 'position:fixed;right:0.6vw;bottom:1vh;display:grid;grid-template-columns:repeat(7,9vh);grid-auto-rows:9vh;gap:1vh 0.6vh;pointer-events:none;z-index:7';
+      g.style.cssText = 'position:fixed;right:0.6vw;bottom:12vh;display:grid;grid-template-columns:repeat(7,9vh);grid-auto-rows:9vh;gap:1vh 0.6vh;pointer-events:none;z-index:7';
       document.body.appendChild(g);
     }
     g.innerHTML = '';
