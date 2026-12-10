@@ -2707,7 +2707,7 @@ function toolIcon(t,g){const k=TYPES[t].tool;const P=[];for(let i=0;i<16;i++)P.p
  const col={b:'#9a6a2c',d:'#5a3a15',g:'#b8bcc4',w:'#e6e9ee',s:'#80868f'};
  const O=P.map(r=>r.slice());for(let y=0;y<16;y++)for(let x=0;x<16;x++){if(P[y][x])continue;let n=false;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<16&&yy<16&&P[yy][xx])n=true}if(n)O[y][x]='k'}
  col.k='#1c1c1c';for(let y=0;y<16;y++)for(let x=0;x<16;x++){const c=O[y][x];if(c){g.fillStyle=col[c];g.fillRect(x,y,1,1)}}}
-function icon(t){const c=document.createElement('canvas');c.width=c.height=TS;const g=c.getContext('2d');g.imageSmoothingEnabled=false;const TI=TYPES[t]||{};if(typeof TI.icono==='string'&&TI.icono.slice(0,5)==='data:'){const im=new Image();im.onload=function(){try{g.clearRect(0,0,TS,TS);g.drawImage(im,0,0,TS,TS)}catch(e){}};im.src=TI.icono;return c}if(TI.tool){toolIcon(t,g);return c}const ti=TYPES[t].icon;
+function icon(t){const c=document.createElement('canvas');c.width=c.height=TS;const g=c.getContext('2d');g.imageSmoothingEnabled=false;const TI=TYPES[t]||{};if(typeof TI.icono==='string'&&TI.icono.slice(0,5)==='data:'){const im=new Image();im.onload=function(){try{g.clearRect(0,0,TS,TS);g.drawImage(im,0,0,TS,TS)}catch(e){}};im.src=TI.icono;return c}if(TI.tool){toolIcon(t,g);return c}const TI2=TYPES[t]||{};const ti=TI2.icon;if(ti==null)return c;
  g.drawImage(atlasCv,(ti%AT)*TS,Math.floor(ti/AT)*TS,TS,TS,0,0,TS,TS);
  if(t===1){g.globalAlpha=1;g.drawImage(atlasCv,(T.GS%AT)*TS,Math.floor(T.GS/AT)*TS,TS,TS,0,0,TS,TS);g.drawImage(atlasCv,0,0,TS,5,0,0,TS,5)}
  return c}
@@ -2883,7 +2883,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=339;
+const VER=340;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;top:44px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';try{const _stb=document.createElement('style');_stb.id='barraFix';_stb.textContent='@media (max-width:520px){html:not(.mkMundo) #bar{top:auto!important;bottom:max(6px,env(safe-area-inset-bottom))!important}}';document.head.appendChild(_stb)}catch(e){}try{console.log('Mundo Cubos v'+VER)}catch(e){}d.style.setProperty('display','block','important');try{(function(){var g=function(){var e=document.getElementById('verTag');if(!e)return;if(getComputedStyle(e).display==='none'){e.style.setProperty('display','block','important')}};var t=document.getElementById('verTag');if(t){try{new MutationObserver(g).observe(t,{attributes:true,attributeFilter:['style']})}catch(e){}}[0,300,1200,3000,6000].forEach(function(ms){setTimeout(g,ms)})})();}catch(e){}
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:0;right:0;top:0;z-index:40;display:none;background:rgba(196,122,26,.92);color:#fff;font:700 11px sans-serif;line-height:20px;text-align:center;pointer-events:none;padding-top:env(safe-area-inset-top)';nu.innerHTML='<span>Versión nueva. Se actualiza sola al salir del mundo.</span>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
