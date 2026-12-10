@@ -4,6 +4,10 @@
    mundos.js ni index.html. Genera una pista de carreras, karts manejables,
    bots que corren y una carrera de 3 vueltas con cronómetro.
    Todo el terreno es determinista (semilla fija, sin Math.random).
+   v10 (9 dic 2026): la pista del desierto (mario2) deja de ser una copia de
+                    Mario: arena, dunas, cactus, piedras, valla de adobe, arco
+                    de arena con viga de oro, gradas de adobe mas bajas y
+                    carteles propios (COPA DESIERTO).
    v9 (9 dic 2026): el boton Drones solo sube mientras conduces; al caminar
                     se queda donde estaba (arriba tapaba el panel de "Eres:").
    v8 (9 dic 2026): la barra sigue visible conduciendo y la camara no se
@@ -57,8 +61,8 @@ M.semillas.mario2=4477;
 M.mobs.mario={suelo:[],pasivos:[],hostiles:[],aldeano:{k:'villager',n:'Aldeano',t:0xffffff}};
 M.mobs.mario2={suelo:[],pasivos:[],hostiles:[],aldeano:{k:'villager',n:'Aldeano',t:0xffffff}};
 function pistaCfg(id){
- if(id==='mario2')return {ctrl:CTRL2,road:B.ARENA,k1:B.TERRACOTA,k2:B.ORO,tronco:B.MADERAOSC,dens:0.995};
- return {ctrl:CTRL,road:B.HORMIGON,k1:B.NIEVE,k2:B.LADRILLO,tronco:B.TRONCO,dens:0.982};
+ if(id==='mario2')return {ctrl:CTRL2,road:B.ARENA,k1:B.TERRACOTA,k2:B.ORO,tronco:B.MADERAOSC,dens:0.995,desierto:true};
+ return {ctrl:CTRL,road:B.HORMIGON,k1:B.NIEVE,k2:B.LADRILLO,tronco:B.TRONCO,dens:0.982,desierto:false};
 }
 function esMario(w){return w==='mario'||w==='mario2'}
 // portada del menu para la segunda pista (el motor usa window.PORTADAS)
@@ -166,6 +170,7 @@ var PISTA=null;   // {m,N,largo,dist,near} de la última generación
 /* --------------------------- generación del mundo ------------------------- */
 function generarPista(ctx,id){
  var cfg=pistaCfg(id);
+ var DES=!!cfg.desierto;   // mario2: pista del desierto, terreno y decorado propios
  CTRL=cfg.ctrl;ROAD=cfg.road;K1=cfg.k1;K2=cfg.k2;
  var sd=M.semilla?M.semilla(id):M.semillas[id];
  var P=muestrear(),CP=campoPista(P);
@@ -183,7 +188,7 @@ function generarPista(ctx,id){
  world.fill(0);
  for(var z=0;z<SZ;z++)for(var x=0;x<SX;x++){
   var d=dist(x,z);
-  var base=9+Math.round(4*vn(x/46,z/46,sd)+2*vn(x/17,z/17,sd+1));
+  var base=DES?(9+Math.round(5*vn(x/62,z/41,sd)+2*vn(x/19,z/19,sd+1))):(9+Math.round(4*vn(x/46,z/46,sd)+2*vn(x/17,z/17,sd+1)));
   var h;
   if(d<RH+KERB+0.4)h=TY;
   else if(d<RH+KERB+7)h=Math.round(TY+(base-TY)*smt((d-(RH+KERB+0.4))/6.6));
@@ -192,8 +197,8 @@ function generarPista(ctx,id){
   heightMap[z*SX+x]=h;
   for(var y=0;y<=h;y++){
    var t=B.PIEDRA;
-   if(y===h)t=B.PASTO;
-   else if(y>=h-3)t=B.TIERRA;
+   if(y===h)t=DES?B.ARENA:B.PASTO;
+   else if(y>=h-3)t=DES?B.TERRACOTA:B.TIERRA;
    world[idx(x,y,z)]=t;
   }
  }
@@ -205,20 +210,20 @@ function generarPista(ctx,id){
   var si=cerca(x,z);
   var y0=TY;
   heightMap[z*SX+x]=y0;
-  var sup=B.PASTO;
+  var sup=DES?B.ARENA:B.PASTO;
   if(d<RH)sup=ROAD;
   else if(d<RH+KERB){
    var par=si>=0?Math.floor(si/2)%2:0;
    sup=par?K1:K2;
-  }else if(d<WALL-0.5)sup=B.PASTO;
+  }else if(d<WALL-0.5)sup=DES?B.ARENA:B.PASTO;
   // suelo y aire limpio arriba
   for(y=0;y<y0;y++)world[idx(x,y,z)]=(y>=y0-3)?B.TIERRA:B.PIEDRA;
   world[idx(x,y0,z)]=sup;
   for(y=y0+1;y<Math.min(SY,y0+16);y++)world[idx(x,y,z)]=0;
   if(d>=WALL-0.5&&d<WALL+0.6){
    // valla: muro bajo de piedra con poste de madera cada 6 bloques
-   world[idx(x,y0+1,z)]=B.SBRICK;
-   if(si>=0&&si%6===0)world[idx(x,y0+2,z)]=B.TABLON;
+   world[idx(x,y0+1,z)]=DES?B.TERRACOTA:B.SBRICK;
+   if(si>=0&&si%(DES?5:6)===0)world[idx(x,y0+2,z)]=DES?B.MADERAOSC:B.TABLON;
   }
  }
 
@@ -237,7 +242,7 @@ function generarPista(ctx,id){
   var pm=P.m[1];
   for(var lado=-1;lado<=1;lado+=2){
    var px=Math.round(pm.x+pm.nx*(RH+1.4)*lado),pz=Math.round(pm.z+pm.nz*(RH+1.4)*lado);
-   for(var y=TY+1;y<=TY+6;y++)set(px,y,pz,B.LADRILLO);
+   for(var y=TY+1;y<=TY+6;y++)set(px,y,pz,DES?B.ARENA:B.LADRILLO);
   }
   var a=Math.round(pm.x+pm.nx*(RH+1.4)),b=Math.round(pm.x-pm.nx*(RH+1.4));
   var az=Math.round(pm.z+pm.nz*(RH+1.4)),bz=Math.round(pm.z-pm.nz*(RH+1.4));
@@ -245,7 +250,7 @@ function generarPista(ctx,id){
   for(var i2=0;i2<=pasos;i2++){
    var f2=i2/pasos,xx=Math.round(a+(b-a)*f2),zz=Math.round(az+(bz-az)*f2);
    set(xx,TY+6,zz,(i2%2)?K1:ROAD);
-   set(xx,TY+7,zz,B.LADRILLO);
+   set(xx,TY+7,zz,DES?B.ORO:B.LADRILLO);
   }
  })();
 
@@ -271,11 +276,11 @@ function generarPista(ctx,id){
    for(i=-mitad;i<=mitad;i++){
     px=Math.round(bx+ox*f+pm.tx*i);pz=Math.round(bz+oz*f+pm.tz*i);
     if(dist(px,pz)<WALL+1.3)continue;
-    for(var y2=TY+1;y2<yy;y2++)set(px,y2,pz,B.HORMIGON);
-    set(px,yy,pz,B.LANA);
+    for(var y2=TY+1;y2<yy;y2++)set(px,y2,pz,DES?B.TERRACOTA:B.HORMIGON);
+    set(px,yy,pz,DES?B.ARENA:B.LANA);
     var rr=sh(px*3+1,pz*7+5,sd+9);
     if(rr>0.35){
-     var col=rr>0.92?B.NEON:(rr>0.8?B.ORO:(rr>0.64?B.NIEVE:(rr>0.5?B.TERRACOTA:B.LADRILLO)));
+     var col=DES?(rr>0.9?B.ORO:(rr>0.7?B.MADERAOSC:(rr>0.45?B.TERRACOTA:B.ARENA))):(rr>0.92?B.NEON:(rr>0.8?B.ORO:(rr>0.64?B.NIEVE:(rr>0.5?B.TERRACOTA:B.LADRILLO))));
      set(px,yy+1,pz,col);
     }
    }
@@ -285,23 +290,44 @@ function generarPista(ctx,id){
   for(i=-mitad;i<=mitad;i++){
    px=Math.round(bx+ox*(filas+0.6)+pm.tx*i);pz=Math.round(bz+oz*(filas+0.6)+pm.tz*i);
    if(dist(px,pz)<WALL+1.3)continue;
-   set(px,yt,pz,B.LANA);set(px,yt+1,pz,(i%3===0)?B.NIEVE:B.LANA);
+   set(px,yt,pz,DES?B.TERRACOTA:B.LANA);set(px,yt+1,pz,DES?B.MADERAOSC:((i%3===0)?B.NIEVE:B.LANA));
   }
   return [Math.round(bx+ox*2),Math.round(bz+oz*2)];
  }
 
  var stands=[];
- stands.push(tribuna(6,22,4));
- stands.push(tribuna(Math.floor(P.N*0.34),18,4));
- stands.push(tribuna(Math.floor(P.N*0.68),18,4));
+ if(DES){
+  // gradas de adobe: mas bajas, mas cortas y en otro sitio que las de Mario
+  stands.push(tribuna(14,16,3));
+  stands.push(tribuna(Math.floor(P.N*0.45),14,3));
+  stands.push(tribuna(Math.floor(P.N*0.80),20,3));
+ }else{
+  stands.push(tribuna(6,22,4));
+  stands.push(tribuna(Math.floor(P.N*0.34),18,4));
+  stands.push(tribuna(Math.floor(P.N*0.68),18,4));
+ }
 
  // árboles fuera del circuito
  for(z=3;z<SZ-3;z++)for(x=3;x<SX-3;x++){
   d=dist(x,z);
   if(d<WALL+4)continue;
   var hh=heightMap[z*SX+x];
-  if(get(x,hh,z)!==B.PASTO)continue;
+  if(get(x,hh,z)!==(DES?B.ARENA:B.PASTO))continue;
   var q2=sh(x*5+3,z*11+7,sd+31);
+  if(DES){
+   // desierto despejado: algun cactus suelto y alguna piedra, nada de bosque
+   if(q2<0.965)continue;
+   if(q2<0.99){
+    var rp=1+Math.floor(sh(x*3+1,z*7+2,sd+61)*2);
+    for(var py2=1;py2<=rp;py2++)set(x,hh+py2,z,B.PIEDRA);
+    continue;
+   }
+   var calto=2+Math.floor(sh(x,z,sd+41)*3);
+   for(var cy=1;cy<=calto;cy++)set(x,hh+cy,z,B.HOJAS);
+   if(sh(x+7,z,sd+51)>0.6){set(x+1,hh+2,z,B.HOJAS)}
+   if(sh(x,z+7,sd+53)>0.6){set(x-1,hh+1,z,B.HOJAS)}
+   continue;
+  }
   if(q2<cfg.dens)continue;
   var alto2=4+Math.floor(sh(x,z,sd+41)*3),y2;
   for(y2=1;y2<=alto2;y2++)set(x,hh+y2,z,cfg.tronco);
@@ -319,11 +345,11 @@ function generarPista(ctx,id){
   if(mi%34===0){
    var sx2=Math.round(pm2.x+pm2.nx*(WALL-0.3)),sz2=Math.round(pm2.z+pm2.nz*(WALL-0.3));
    var gy=heightMap[sz2*SX+sx2];
-   set(sx2,gy+1,sz2,K1);set(sx2,gy+2,sz2,B.LADRILLO);set(sx2+1,gy+2,sz2,B.LADRILLO);
-   set(sx2-1,gy+2,sz2,B.LADRILLO);set(sx2,gy+2,sz2+1,B.LADRILLO);
+   set(sx2,gy+1,sz2,DES?B.PIEDRA:K1);set(sx2,gy+2,sz2,DES?B.ARENA:B.LADRILLO);set(sx2+1,gy+2,sz2,DES?B.ARENA:B.LADRILLO);
+   set(sx2-1,gy+2,sz2,DES?B.ARENA:B.LADRILLO);set(sx2,gy+2,sz2+1,DES?B.ARENA:B.LADRILLO);
   }else{
    var cx2=Math.round(pm2.x+pm2.nx*(RH+KERB+0.9)),cz2=Math.round(pm2.z+pm2.nz*(RH+KERB+0.9));
-   set(cx2,TY+1,cz2,B.TERRACOTA);
+   set(cx2,TY+1,cz2,DES?B.MADERAOSC:B.TERRACOTA);
   }
  }
 
@@ -943,10 +969,10 @@ function arcoPista(si,txt){
  g.rotation.y=pm.ang;
  var ancho=WALL*2+1.6;
  for(var sgn=-1;sgn<=1;sgn+=2){
-  var post=new THREE.Mesh(new THREE.BoxGeometry(0.95,5.4,0.95),matCol(B.LADRILLO));
+  var post=new THREE.Mesh(new THREE.BoxGeometry(0.95,5.4,0.95),matCol(MUNDO2?B.ARENA:B.LADRILLO));
   post.position.set(sgn*ancho/2,2.7,0);g.add(post);
  }
- var viga=new THREE.Mesh(new THREE.BoxGeometry(ancho+1.1,1.0,1.0),matCol(B.LADRILLO));
+ var viga=new THREE.Mesh(new THREE.BoxGeometry(ancho+1.1,1.0,1.0),matCol(MUNDO2?B.ORO:B.LADRILLO));
  viga.position.y=5.6;g.add(viga);
  var cart=new THREE.Mesh(new THREE.PlaneGeometry(ancho-0.6,2.1),
   new THREE.MeshBasicMaterial({map:texturaTexto(txt,'#1b3a8a','#ffe066'),side:THREE.DoubleSide}));
@@ -954,8 +980,10 @@ function arcoPista(si,txt){
  escena.add(g);decor.push(cart);
  return g;
 }
+var MUNDO2=false;   // true en la pista del desierto
 function crearEscenaMario(){
  escena=W.camera.parent;
+ MUNDO2=!!(W&&W.WORLD==='mario2');
  var defs=[
   {n:'Tú',color:0xd42a2a,casco:0xd42a2a,off:0,skill:1,bot:false},
   {n:'Luigi',color:0x2fa84f,casco:0x2fa84f,off:-1.5,skill:0.90,bot:true},
@@ -1000,13 +1028,13 @@ function crearEscenaMario(){
  for(var bi=Math.floor(PISTA.N*0.12);bi<PISTA.N;bi+=Math.floor(PISTA.N/5)){
   var pb=PISTA.m[bi];
   var mb=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),
-   new THREE.MeshBasicMaterial({map:texturaTexto('?','#ffb300','#fff8d0',128,128,96)}));
+   new THREE.MeshBasicMaterial({map:(MUNDO2?texturaTexto('?','#b06a2a','#ffe9b0',128,128,96):texturaTexto('?','#ffb300','#fff8d0',128,128,96))}));
   mb.position.set(pb.x,TY+4.2,pb.z);escena.add(mb);decor.push(mb);
   var mb2=mb.clone();mb2.position.set(pb.x+pb.nx*2.4,TY+4.2,pb.z+pb.nz*2.4);escena.add(mb2);decor.push(mb2);
   var mb3=mb.clone();mb3.position.set(pb.x-pb.nx*2.4,TY+4.2,pb.z-pb.nz*2.4);escena.add(mb3);decor.push(mb3);
  }
  // vallas de publicidad alrededor del circuito
- var carteles=['MARIO KART','CHAMPINON CUP','SUPER SETA','VUELTA RAPIDA','TURBO','META'];
+ var carteles=MUNDO2?['COPA DESIERTO','DUNAS','TURBO ARENA','ARENA','OASIS','META']:['MARIO KART','CHAMPINON CUP','SUPER SETA','VUELTA RAPIDA','TURBO','META'];
  var centro={x:0,z:0};
  for(var ci=0;ci<PISTA.N;ci++){centro.x+=PISTA.m[ci].x;centro.z+=PISTA.m[ci].z}
  centro.x/=PISTA.N;centro.z/=PISTA.N;
@@ -1019,16 +1047,16 @@ function crearEscenaMario(){
  }
  // cartel grande sobre el arco de meta
  var pm=PISTA.m[1];
- cartel('MARIO KART',11,2.2,pm.x,TY+8.4,pm.z,Math.atan2(-pm.nx,-pm.nz));
+ cartel(MUNDO2?'COPA DESIERTO':'MARIO KART',11,2.2,pm.x,TY+8.4,pm.z,Math.atan2(-pm.nx,-pm.nz));
  // semaforo de salida y ambiente de pista
  crearLuces();
- arcoPista(Math.floor(PISTA.N*0.34),'CHAMPIÑÓN CUP');
- arcoPista(Math.floor(PISTA.N*0.68),'VUELTA RÁPIDA');
+ arcoPista(Math.floor(PISTA.N*0.34),MUNDO2?'DUNAS DEL SUR':'CHAMPIÑÓN CUP');
+ arcoPista(Math.floor(PISTA.N*0.68),MUNDO2?'TURBO DE ARENA':'VUELTA RÁPIDA');
  for(var ni=0;ni<10;ni++){
   var pn=PISTA.m[Math.floor(PISTA.N*(ni/10)+PISTA.N*0.03)];
   var onx=pn.x-centro.x,onz=pn.z-centro.z,onl=Math.hypot(onx,onz)||1;onx/=onl;onz/=onl;
   for(var cap=0;cap<3;cap++){
-   var neu=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,0.42,8),matCol(cap===1?0xd42a2a:0x1c1c1c));
+   var neu=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,0.42,8),matCol(MUNDO2?(cap===1?0xd9a24a:0x7a5a2a):(cap===1?0xd42a2a:0x1c1c1c)));
    neu.position.set(pn.x+onx*(WALL+1.1),TY+0.21+cap*0.42,pn.z+onz*(WALL+1.1));
    escena.add(neu);
   }
@@ -1049,9 +1077,9 @@ function crearEscenaMario(){
   if(mx<10||mz<10||mx>SX-10||mz>SZ-10)continue;
   if(distPista(mx,mz)<52)continue;
   var h=16+((mi*53)%14);
-  var mon=new THREE.Mesh(new THREE.ConeGeometry(13+((mi*29)%7),h,5),matCol(mi%2?0x2f7a3f:0x3d8a4a));
+  var mon=new THREE.Mesh(new THREE.ConeGeometry(13+((mi*29)%7),h,5),matCol(MUNDO2?(mi%2?0xc79a52:0xdcb96a):(mi%2?0x2f7a3f:0x3d8a4a)));
   mon.position.set(mx,TY+h/2-1,mz);escena.add(mon);
-  var pico=new THREE.Mesh(new THREE.ConeGeometry(4.2,h*0.28,5),matCol(0xf2f7ff));
+  var pico=new THREE.Mesh(new THREE.ConeGeometry(4.2,h*0.28,5),matCol(MUNDO2?0x9a7642:0xf2f7ff));
   pico.position.set(mx,TY+h-1-h*0.14,mz);escena.add(pico);
  }
  // botón para subirse
@@ -1577,7 +1605,7 @@ function marcaMundoMario(){
  setInterval(function(){manoFuera();marcaMundoMario()},300);
 })();
 
-win.MARIO={version:'2.5',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
+win.MARIO={version:'2.6',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
  usar:usarItem,orden:function(){return posiciones().map(function(k){return {n:k.nombre,pos:k.place,fin:k.fin,best:k.bestLap,vuelta:k.vuelta}})},
  luces:function(){return luces.map(function(m){return m.material.color.getHex()})},
  item:function(){return karts[0]?karts[0].item:null},
