@@ -24,6 +24,12 @@ B.flotantes=[16,17,18,4,8,11,5,22,27];
 B.pueblo=[16,17,18,7,19,11,8,27,9];
 B.futurista=[16,17,18,26,21,20,24,8,27];
 B.re=[16,17,18,30,28,7,19,11,27];
+/* Qué mundos reciben los animales del motor (vacas, cerdos, ovejas y los
+   aldeanos de la aldea). Por defecto NINGUNO: un mundo sin entrada aquí no
+   recibe nada del motor. Se declara a propósito. */
+M.mobsMotor=M.mobsMotor||{};
+M.mobsMotor.principal=1;M.mobsMotor.plano=1;M.mobsMotor.islas=1;M.mobsMotor.desierto=1;
+M.mobsMotor.nieve=1;M.mobsMotor.flotantes=1;M.mobsMotor.pueblo=1;
 /* mundos que no son de construir: sin casillas de obra (la barra se oculta) */
 B.mario=[];
 B.mario2=[];
