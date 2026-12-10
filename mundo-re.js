@@ -33,6 +33,13 @@ var B={AIRE:0,PASTO:1,TIERRA:2,PIEDRA:3,TRONCO:4,HOJAS:5,ARENA:6,LADRILLO:7,CRIS
  LINTERNA:28,LUZ:29,PUERTA:30,PUERTAAB:31};
 
 M.nombres.re='Resident Evil';
+// Sin bichos del motor en este mundo: ni vacas, ni cerdos, ni ovejas, ni
+// aldeanos, ni zombis. El motor deja de poblar en cuanto el mundo aparece en
+// MUNDOS.mobs (index.html, updateMobs), así que esta entrada vacía es la que
+// apaga su fauna. La ambientación de terror no lleva animales de granja.
+M.mobs=M.mobs||{};
+M.mobs.re={suelo:[],pasivos:[],hostiles:[],
+ aldeano:{k:'villager',n:'Superviviente',t:0x8f9488}};
 M.cielo.re=0x1a2233;      // cielo de día: plomizo, nunca luminoso
 M.noche.re=0x05070c;      // noche casi negra
 M.clima.re='rain';
