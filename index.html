@@ -55,7 +55,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 #load{position:fixed;inset:0;z-index:10;background:linear-gradient(#79b8ff,#bfe3ff);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;color:#10335a}
 #load h1{margin:0;font-size:40px}
 </style>
-<style>#bVistaSam{left:284px!important;top:246px!important;right:auto!important;bottom:auto!important;width:62px!important;height:62px!important}</style></head>
+<style>#bVistaSam{left:284px!important;top:246px!important;right:auto!important;bottom:auto!important;width:62px!important;height:62px!important}#bMenuBib{left:308px!important;top:466px!important;right:auto!important;bottom:auto!important;width:44px!important;height:44px!important}</style></head>
 <body>
 <script src="thumbs.js?v=101"></script>
 <script src="mundos.js?v=26"></script><script>(function(){try{var M=window.MUNDOS;if(!M||!M.ponerLetreros)return;var o=M.ponerLetreros;M.ponerLetreros=function(){try{var k=new URLSearchParams(location.search).get('w')||'principal';var e=M.escena&&M.escena[k];if(k!=='principal'&&(!e||!e.letreros))return false}catch(x){}return o.apply(this,arguments)}}catch(e){}})();</script>
@@ -2924,7 +2924,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=406;
+const VER=407;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;top:44px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';try{const _stb=document.createElement('style');_stb.id='barraFix';_stb.textContent='@media (max-width:520px){html:not(.mkMundo) #bar{top:auto!important;bottom:max(6px,env(safe-area-inset-bottom))!important}}';document.head.appendChild(_stb)}catch(e){}try{console.log('Mundo Cubos v'+VER)}catch(e){}d.style.setProperty('display','block','important');try{(function(){var g=function(){var e=document.getElementById('verTag');if(!e)return;if(getComputedStyle(e).display==='none'){e.style.setProperty('display','block','important')}};var t=document.getElementById('verTag');if(t){try{new MutationObserver(g).observe(t,{attributes:true,attributeFilter:['style']})}catch(e){}}[0,300,1200,3000,6000].forEach(function(ms){setTimeout(g,ms)})})();}catch(e){}
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:0;right:0;top:0;z-index:40;display:none;background:rgba(196,122,26,.92);color:#fff;font:700 11px sans-serif;line-height:20px;text-align:center;pointer-events:none;padding-top:env(safe-area-inset-top)';nu.innerHTML='<span style="font:800 14px sans-serif">Hay una versión nueva · TOCA AQUÍ PARA ACTUALIZAR</span>';nu.style.pointerEvents='auto';nu.style.cursor='pointer';nu.style.lineHeight='36px';nu.style.background='rgba(190,50,20,.97)';nu.addEventListener('click',function(){try{go(nu.dataset.v||String(Date.now()))}catch(e){}});document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
