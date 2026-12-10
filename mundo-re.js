@@ -1759,20 +1759,36 @@ function limpiarCharlaObra(){
   return n;
  }catch(e){return 0}
 }
-function puntoPatrulla(b){
- var W=window.__w,me=W.me,i,x,z;
- for(i=0;i<12;i++){
-  var a=Math.random()*6.283,r=7+Math.random()*9;
+var BOT_MIN=10;      // un superviviente no se pega al jugador
+function sitioBueno(x,z,me,minJ){
+ if(x<45||x>275||z<118||z>292)return false;
+ if(!(solido(x,PAD,z)&&libre(x,PAD+1,z)&&libre(x,PAD+2,z)))return false;
+ if(me&&minJ&&Math.hypot(x-me.x,z-me.z)<minJ)return false;
+ return true;
+}
+function puntoPatrulla(b,me){
+ var i,x,z,minJ=BOT_MIN;
+ for(i=0;i<16;i++){
+  var a=Math.random()*6.283,r=8+Math.random()*9;
   x=Math.round(b.x+Math.cos(a)*r);z=Math.round(b.z+Math.sin(a)*r);
-  if(x<45||x>275||z<118||z>292)continue;
-  if(!(solido(x,PAD,z)&&libre(x,PAD+1,z)&&libre(x,PAD+2,z)))continue;
+  if(!sitioBueno(x,z,me,minJ))continue;
+  return [x+.5,z+.5];
+ }
+ return null;
+}
+function sitioLejos(me,minD,maxD){
+ var i,x,z;
+ for(i=0;i<60;i++){
+  var a=Math.random()*6.283,r=minD+Math.random()*(maxD-minD);
+  x=Math.round(me.x+Math.cos(a)*r);z=Math.round(me.z+Math.sin(a)*r);
+  if(!sitioBueno(x,z,null,0))continue;
   return [x+.5,z+.5];
  }
  return null;
 }
 function arreglarBots(){
- var W=window.__w,bs=W&&W.bots,i,b;
- if(!bs||!bs.length)return;
+ var W=window.__w,bs=W&&W.bots,i,b,me=W&&W.me;
+ if(!bs||!bs.length||!me)return;
  var ahora=performance.now();
  for(i=0;i<bs.length;i++){
   b=bs[i];
@@ -1781,6 +1797,10 @@ function arreglarBots(){
    try{b.name=b.reNom}catch(e){}
    b.hp=20;b.hpMax=20;
    b.obra=null;
+   try{b.g.scale.setScalar(0.92)}catch(e){}
+   // lejos del punto donde aparece el jugador, para que no se lo coma la camara
+   var lejos=sitioLejos(me,18,30);
+   if(lejos){b.x=lejos[0];b.z=lejos[1];b.y=PAD+1;try{b.g.position.set(b.x,b.y,b.z)}catch(e){}b.job=null}
    try{
     var ch=b.g.children,k;
     for(k=0;k<ch.length;k++){
@@ -1795,9 +1815,15 @@ function arreglarBots(){
   // sin oficio de obra: se les quita el trabajo de picar o poner
   if(b.job&&(b.job.type==='mine'||b.job.type==='place'))b.job=null;
   b.obra=null;
+  // ni se acercan a estorbar: si el destino esta cerca del jugador, se cambia
+  if(b.job&&b.job.x!=null&&Math.hypot(b.job.x-me.x,b.job.z-me.z)<BOT_MIN)b.job=null;
+  if(Math.hypot(b.x-me.x,b.z-me.z)<BOT_MIN-2){
+   var ux2=b.x-me.x,uz2=b.z-me.z,L2=Math.hypot(ux2,uz2)||1;
+   b.job={type:'follow',x:b.x+ux2/L2*9,z:b.z+uz2/L2*9,until:ahora+1500,porque:'apartarse'};
+  }
   // y en vez de quedarse plantados, patrullan la calle
   if(!b.job){
-   var pt=puntoPatrulla(b);
+   var pt=puntoPatrulla(b,me);
    if(pt)b.job={type:'follow',x:pt[0],z:pt[1],until:ahora+2600,porque:'patrullar'};
   }
   // huyen del Nemesis
