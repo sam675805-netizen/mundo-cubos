@@ -435,12 +435,7 @@ function crearHud(){
   'display:none;touch-action:manipulation;pointer-events:auto;box-shadow:0 4px 16px #0008';
  tir.textContent='TIRARSE';
  document.body.appendChild(tir);
- var sal=document.createElement('button');sal.id='fntSalir';
- sal.style.cssText='position:fixed;z-index:9;right:10px;top:calc(max(8px,env(safe-area-inset-top)) + 54px);'+
-  'width:44px;height:44px;border-radius:50%;border:2px solid #ffffff88;background:#0b1a2e55;color:#fff;'+
-  'font:800 20px system-ui;display:none;touch-action:manipulation;pointer-events:auto;line-height:1';
- sal.innerHTML='&#10005;';
- document.body.appendChild(sal);
+ /* la salida al menú vive en la raíz (icono global): aquí no se dibuja ✕ */
  /* hotbar de 6 abajo al centro, con el bote de basura al final */
  var bar=document.createElement('div');bar.id='fntBar';
  bar.style.cssText='position:fixed;left:38px;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 230px);z-index:8;'+
@@ -860,7 +855,7 @@ function actualizarGuia(){
 }
 
 function mostrarBotones(on){
- ['fntDisparo','fntConstruir','fntCoger','fntRecargar','fntAgachar','fntSalir'].forEach(function(id){
+ ['fntDisparo','fntConstruir','fntCoger','fntRecargar','fntAgachar'].forEach(function(id){
   var e=document.getElementById(id);if(e)e.style.display=on?'flex':'none'});
  var h=document.getElementById('fntHud');if(h)h.style.display=on?'block':'none';
  var b=document.getElementById('fntBar');if(b)b.style.display=on?'flex':'none';
@@ -885,7 +880,7 @@ function limpiarHud(){
  if(GUIA){try{escena.remove(GUIA)}catch(e){}GUIA=null}
  MINGRID=null;MARKS=[];MAPA.ab=false;MAPA.sel=-1;
  var ids=['fntHud','fntBar','fntMat','fntVeh','fntMiniC','fntConta','fntBruj','fntObj','fntVit','fntVitT','fntMapa','fntDisparo','fntConstruir','fntCoger',
-  'fntRecargar','fntAgachar','fntTirar','fntSalir','fntFin'];
+  'fntRecargar','fntAgachar','fntTirar','fntFin'];
  for(var i=0;i<ids.length;i++){var e=document.getElementById(ids[i]);if(e&&e.parentNode)e.parentNode.removeChild(e)}
  var m=document.getElementById('fntMsg');if(m&&m.parentNode)m.parentNode.removeChild(m);
 }
@@ -1607,7 +1602,7 @@ function pantallaFin(gano){
  d.appendChild(sal);
  document.body.appendChild(d);
  var h=document.getElementById('fntHud');if(h)h.style.display='none';
- var ids=['fntPico','fntPared','fntDisparo','fntAbrir','fntTirar','fntSalir'];
+ var ids=['fntPico','fntPared','fntDisparo','fntAbrir','fntTirar'];
  for(var i=0;i<ids.length;i++){var e=document.getElementById(ids[i]);if(e)e.style.display='none'}
 }
 function victoria(){if(fase!=='suelo')return;fase='victoria';pitido(1046,.25);pantallaFin(true)}
@@ -1790,7 +1785,7 @@ function enlazarBotones(){
  on('fntDisparo',disparar);on('fntConstruir',construir);
  on('fntCoger',function(){if(VEHACT)salirVehiculo();else{var v=vehCerca();if(v)entrarVehiculo(v);else if(cofreCerca())abrirCofre();else coger()}});
  on('fntRecargar',recargar);
- on('fntTirar',tirarse);on('fntSalir',salir);
+ on('fntTirar',tirarse);
  /* teclado: 1-5 huecos, 6 pico, E coger, G soltar, R recargar, B construir, F usar */
  if(!win.__fntTeclas){
   win.__fntTeclas=1;
@@ -1829,7 +1824,7 @@ function iniciar(){
  }
  return true;
 }
-function salir(){
+function salir(irAlMenu){
  fase='fuera';RT.listo=false;RT.bloqueado=true;quitarCabina();quitarAutobus();
  limpiarHud();limpiarVehiculos();
  try{if(win.__w&&win.__w.camera&&RT.fov0!=null){win.__w.camera.fov=RT.fov0;win.__w.camera.updateProjectionMatrix()}}catch(e){}
@@ -1841,6 +1836,14 @@ function salir(){
  if(win.__w){
   try{win.__w.me.fly=false;win.__w.me.vy=0;win.__w.setCamView(0)}catch(e){}
  }
+ /* salir del mundo deja al jugador en el MENÚ de mundos, no en el mundo del
+    motor: se recarga la misma página sin la parte ?w=... . El nombre de
+    usuario vive en localStorage, así que no se pierde. */
+ if(irAlMenu===false)return true;
+ try{
+  var ruta=(win.location&&win.location.pathname)||'';
+  if(ruta){RT.yendoMenu=1;win.location.href=ruta}
+ }catch(e){try{console.warn('fortnite: no pude volver al menú',e&&e.message)}catch(e2){}}
  return true;
 }
 
@@ -1946,7 +1949,7 @@ win.FORTNITE={
    cofres:cofres.length,cofresAbiertos:(function(){var n=0,i;for(i=0;i<cofres.length;i++)if(cofres[i].abierto)n++;return n})(),
    jugador:{x:+(win.__w?win.__w.me.x:0).toFixed(1),y:+(win.__w?win.__w.me.y:0).toFixed(1),z:+(win.__w?win.__w.me.z:0).toFixed(1)}};
  },
- iniciar:iniciar,salir:salir,reiniciar:reiniciarPartida,
+ iniciar:iniciar,salir:function(irAlMenu){return salir(irAlMenu)},reiniciar:reiniciarPartida,
  fpsReset:function(){RT.frames=0;RT.seg=0;RT.tiros=0;return 1},
  tiros:function(){return RT.tiros||0},
  armaManoObj:function(){return GUN},
@@ -2138,10 +2141,10 @@ function medirTodo(){
  r.derrota={pantalla:!!document.getElementById('fntFin'),texto:(document.getElementById('fntFin')||{}).textContent||''};
 
  /* 12. salida limpia */
- salir();
+ salir(false);
  r.salida={hudQueda:!!document.getElementById('fntHud'),finQueda:!!document.getElementById('fntFin'),
   barraQueda:!!document.getElementById('fntBar'),fase:fase,
-  botonesQuedan:['fntDisparo','fntConstruir','fntCoger','fntRecargar','fntAgachar','fntTirar','fntSalir'].filter(function(id){return !!document.getElementById(id)})};
+  botonesQuedan:['fntDisparo','fntConstruir','fntCoger','fntRecargar','fntAgachar','fntTirar'].filter(function(id){return !!document.getElementById(id)})};
  r.ms=Date.now()-t0;
  RT.rapido=false;
  return r;
