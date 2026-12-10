@@ -1,5 +1,16 @@
 // Puente entre el control y el juego: stick a la izquierda, 19 botones a la derecha.
 (function () {
+  // Nombre publico para que el lobby enganche INICIAR sin trucos:
+  // hace exactamente lo que el boton viejo del juego (clic en #nmGo).
+  window.__entrarAlMundo = function () {
+    try {
+      if (typeof window.__entrarMundo === 'function') return window.__entrarMundo();
+      var g = document.getElementById('nmGo');
+      if (g && !g.disabled) { g.click(); return true; }
+    } catch (e) {}
+    return false;
+  };
+
   if (window.__montarPad) return;
   var CLAVE = 'mundo-cubos:hud';
   function leer() { try { return localStorage.getItem(CLAVE) || 'fuera'; } catch (e) { return 'fuera'; } }
