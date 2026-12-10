@@ -102,3 +102,26 @@
 #lbPanel3 .volver{margin-top:2vh;background:linear-gradient(180deg,#ffd83a,#f2a800);color:#2b1a00;
  font-weight:900;font-size:2.2vh;padding:1.2vh;border-radius:.8vh;border:.2vh solid #fff2b8}
 #lbPanel3 .x{position:absolute;right:1.2vh;top:1vh;font-weight:900;font-size:2.2vh;opacity:.8}
+
+/* --- vertical: se apila sin encimarse --- */
+@media (orientation:portrait){
+ #lbLogo{left:auto !important;right:3% !important;top:5.4% !important;font-size:2.4vh !important;max-width:52vh !important}
+ #lbProf{left:4% !important;top:1% !important}
+ #lbBars{left:4% !important;top:16% !important;width:56% !important}
+ #lbBars .bar{height:6.2vh;margin-bottom:1.3vh}
+ #lbBars .bar span{font-size:2.1vh}
+ #lbBars .bar svg{width:2.6vh;height:2.6vh}
+ #lbList{left:auto !important;right:2% !important;top:15% !important;width:34% !important;height:36% !important}
+ #lbList .pl span{max-width:16vh}
+ #lbChat{left:4% !important;top:auto !important;bottom:23% !important;width:92% !important;height:5vh !important}
+ #lbChat div:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #lbBottom{left:4% !important;top:auto !important;bottom:15.6% !important;width:92% !important;height:6.6vh !important}
+ #lbBottom .it{font-size:1.75vh;gap:0;padding:0 .2vh;letter-spacing:0}
+ #lbBottom .it svg{display:none}
+ #lbMode{left:4% !important;top:auto !important;bottom:9.6% !important;width:92% !important;height:5.4vh !important}
+ #lbMode .t1{font-size:2.2vh}
+ #lbMode .t2{font-size:1.9vh;max-width:70vh}
+ #lbSlot{left:4% !important;top:auto !important;bottom:1.6% !important;width:20% !important;height:7vh !important}
+ #lbStart{left:26% !important;top:auto !important;bottom:1.6% !important;width:70% !important;height:7vh !important;font-size:3.4vh}
+ #lbPanel,#lbPanel2,#lbPanel3{width:92vw !important;max-height:74vh !important}
+}
