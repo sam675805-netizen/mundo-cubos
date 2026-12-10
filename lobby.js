@@ -108,9 +108,27 @@ setInterval(function(){
  if(tried&&me&&/^Eres:/.test(me.textContent||'')){L.style.display='none';showHud();if(loadEl)loadEl.style.display='none'}
  refreshList();
 },500);
-start.addEventListener('click',function(){
- toast('El enganche para entrar todavía no está. En cuanto el publicador lo publique, este botón entra a '+worldName()+'.');
-});
+function entrarAlJuego(){
+ var g=document.getElementById('nmGo');
+ try{if(g){g.click();g.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))}}catch(e){}
+ setTimeout(function(){
+  var me=document.getElementById('me');
+  if(me&&/^Eres:/.test(me.textContent||'')){listo();return}
+  try{if(typeof window.startGame==='function')window.startGame()}catch(e){}
+  setTimeout(function(){
+   var m2=document.getElementById('me');
+   if(m2&&/^Eres:/.test(m2.textContent||'')){listo();return}
+   volverAlaEntradaVieja();
+  },2000);
+ },2200);
+}
+function listo(){L.style.display='none';showHud();if(loadEl)loadEl.style.display='none'}
+function volverAlaEntradaVieja(){
+ L.style.display='none';showHud();
+ try{var nm0=document.getElementById('nm');if(nm0){var wsn=document.getElementById('wsel');if(wsn&&wsn.parentNode!==nm0)nm0.appendChild(wsn);
+  var inn=document.getElementById('nmIn');if(inn&&inn.parentNode!==nm0)nm0.appendChild(inn);nm0.style.display='flex'}}catch(e){}
+}
+start.addEventListener('click',function(){tried=true;toast('Entrando a '+worldName()+'…');entrarAlJuego()});
 var dpr=Math.min(2,window.devicePixelRatio||1);
 function scene(c,w,h,ts){
  var bob=Math.sin((ts||0)/1000)*h*.004;
