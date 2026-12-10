@@ -20,7 +20,7 @@ try{
   css+='#bTex{top:330px!important}';
   css+='#recBtn{top:330px!important}';
  }
- css+='body.menuOpen #ambQ{display:none!important}';
+ css+='body.menuOpen #ambQ,body.menuOpen #bDron{display:none!important}';
  var s=document.createElement('style');
  s.id='ctlFix';
  s.textContent=css;
