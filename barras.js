@@ -34,4 +34,6 @@ M.mobsMotor.nieve=1;M.mobsMotor.flotantes=1;M.mobsMotor.pueblo=1;
 B.mario=[];
 B.mario2=[];
 B.bob=[];
+/* fortnite: sin casillas de obra del motor, su HUD manda */
+B.fortnite=[];
 })();
