@@ -773,7 +773,7 @@ function crearControles(){
  /* volante compacto abajo a la derecha: aro, raya y centro, semitransparente.
     Antes era un rectangulo grande a la izquierda que parecia un minimapa. */
  var pad=document.createElement('div');pad.id='mkPad';
- pad.style.cssText='position:absolute;right:14px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 6px);width:150px;height:150px;border-radius:50%;border:4px solid rgba(255,255,255,.6);background:rgba(0,0,0,.3);pointer-events:auto;touch-action:none;box-sizing:border-box';
+ pad.style.cssText='position:absolute;left:10px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 6px);width:150px;height:150px;border-radius:50%;border:4px solid rgba(255,255,255,.6);background:rgba(0,0,0,.3);pointer-events:auto;touch-action:none;box-sizing:border-box';
  var aro=document.createElement('div');aro.id='mkAro';
  aro.style.cssText='position:absolute;inset:11px;border-radius:50%;border:10px solid rgba(240,240,240,.7);box-sizing:border-box';
  var raya=document.createElement('div');raya.id='mkRaya';
@@ -795,10 +795,10 @@ function crearControles(){
  var soltarPad=function(e){if(e&&ptrPad!==null&&e.pointerId!==ptrPad)return;ptrPad=null;inp.giro=0;knob.style.transform='translateX(0)';raya.style.transform='rotate(0deg)'};
  pad.addEventListener('pointerup',soltarPad);pad.addEventListener('pointercancel',soltarPad);
  ctl.appendChild(pad);
- mk('mkA','A','left:14px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 6px);width:96px;height:96px;background:#1f9a3f');
- mk('mkB','B','left:122px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 10px);width:74px;height:74px;background:#b32d2d;font-size:26px');
+ mk('mkA','A','right:14px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 6px);width:96px;height:96px;background:#1f9a3f');
+ mk('mkB','B','right:122px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 10px);width:74px;height:74px;background:#b32d2d;font-size:26px');
  var it=document.createElement('button');it.id='mkItem';it.textContent='';
- it.style.cssText='position:absolute;left:30px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 118px);width:66px;height:66px;border:4px solid #fff;border-radius:50%;background:#0009;color:#fff;font:900 32px system-ui;pointer-events:auto;display:block;opacity:.45;touch-action:none';
+ it.style.cssText='position:absolute;right:30px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 112px);width:66px;height:66px;border:4px solid #fff;border-radius:50%;background:#0009;color:#fff;font:900 32px system-ui;pointer-events:auto;display:block;opacity:.45;touch-action:none';
  it.addEventListener('pointerdown',function(e){e.preventDefault();e.stopPropagation();
   if(!karts[0]||!karts[0].item){grande('Coge un item en las cajas ?',900);return}
   usarItem()});
@@ -1605,7 +1605,7 @@ function marcaMundoMario(){
  setInterval(function(){manoFuera();marcaMundoMario()},300);
 })();
 
-win.MARIO={version:'2.6',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
+win.MARIO={version:'2.6a',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
  usar:usarItem,orden:function(){return posiciones().map(function(k){return {n:k.nombre,pos:k.place,fin:k.fin,best:k.bestLap,vuelta:k.vuelta}})},
  luces:function(){return luces.map(function(m){return m.material.color.getHex()})},
  item:function(){return karts[0]?karts[0].item:null},
