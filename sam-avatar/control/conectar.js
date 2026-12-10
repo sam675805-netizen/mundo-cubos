@@ -213,6 +213,34 @@
       window.visualViewport.addEventListener('scroll', colocar);
     }
   }
+  // Cuadricula de referencia: 16 columnas x 9 filas sobre toda la pantalla.
+  // Apagada por defecto; se enciende con la tecla G o con window.__cuadricula().
+  function cuadricula(on) {
+    var g = document.getElementById('padGrid');
+    if (!g) {
+      g = document.createElement('div');
+      g.id = 'padGrid';
+      g.style.cssText = 'position:fixed;inset:0;z-index:8;pointer-events:none;display:none';
+      var h = '';
+      for (var c = 1; c < 16; c++) h += '<div style="position:absolute;left:' + (c * 100 / 16) + '%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.14)"></div>';
+      for (var r = 1; r < 9; r++) h += '<div style="position:absolute;top:' + (r * 100 / 9) + '%;left:0;right:0;height:1px;background:rgba(255,255,255,.14)"></div>';
+      for (var c2 = 0; c2 < 16; c2++) h += '<div style="position:absolute;left:' + ((c2 + 0.5) * 100 / 16) + '%;top:2px;transform:translateX(-50%);font:600 10px system-ui;color:rgba(255,255,255,.5)">' + String.fromCharCode(65 + c2) + '</div>';
+      for (var r2 = 0; r2 < 9; r2++) h += '<div style="position:absolute;top:' + ((r2 + 0.5) * 100 / 9) + '%;left:3px;transform:translateY(-50%);font:600 10px system-ui;color:rgba(255,255,255,.5)">' + (r2 + 1) + '</div>';
+      g.innerHTML = h;
+      document.body.appendChild(g);
+    }
+    g.style.display = on ? 'block' : 'none';
+    return !!on;
+  }
+  window.__cuadricula = cuadricula;
+  try {
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'g' || e.key === 'G') {
+        var g = document.getElementById('padGrid');
+        cuadricula(!g || g.style.display === 'none');
+      }
+    });
+  } catch (e) {}
   // Panel de armas dibujado, arriba a la derecha. Sustituye a la foto pegada.
   var ICO_ARMA = {
     rifle: '<path d="M2 10h13l3-3h4v3h-3l-2 3h-4l-1 4H8l1-4H5l-2 3H1z"/><path d="M9 10V8h4v2"/>',
