@@ -146,21 +146,6 @@
     ['arrastrarse', 0.7719, 0.9097, 0.0563],
     ['agacharse', 0.8938, 0.9097, 0.0563]
   ];
-  // Capa visual aprobada por Sam: una sola imagen 1600x720 encima del canvas.
-  function lienzo() {
-    var img = document.getElementById('padLienzo');
-    if (!img) {
-      img = document.createElement('img');
-      img.id = 'padLienzo';
-      img.src = '/mundo-cubos/pad-controles-v4.png?v=1';
-      img.style.cssText = 'position:fixed;left:0;bottom:0;width:100%;height:auto;pointer-events:none;z-index:6;user-select:none;-webkit-user-select:none';
-      img.addEventListener('load', colocar);
-      document.body.appendChild(img);
-    }
-    img.style.display = 'block';
-  }
-  window.__lienzo = lienzo;
-
   function rejilla() {
     var g = document.getElementById('padDer');
     if (!g) {
@@ -176,13 +161,11 @@
       b.type = 'button';
       b.dataset.accion = k;
       b.setAttribute('aria-label', k);
-      var et = it[4] || '';
-      b.style.cssText = 'position:fixed;left:0;top:0;transform:translate(-50%,-50%);width:0;height:0;border-radius:50%;border:0;background:transparent;color:#fff;padding:0;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box;box-shadow:none';
+      b.style.cssText = 'position:fixed;left:0;top:0;transform:translate(-50%,-50%);width:0;height:0;border-radius:50%;border:0;background-color:transparent;background-image:url(/mundo-cubos/pad-controles-v3.png?v=1);background-repeat:no-repeat;color:#fff;padding:0;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box';
       b.dataset.fx = fx; b.dataset.fy = fy; b.dataset.sz = sz;
-      b.innerHTML = ''; // la capa visual es la lamina aprobada; aqui solo se toca
-      b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.style.borderColor = 'rgba(255,255,255,.55)'; b.style.background = 'rgba(255,255,255,.22)'; mandar(k, 1); });
-      b.addEventListener('pointerup', function (e) { e.preventDefault(); b.style.borderColor = 'rgba(255,255,255,.20)'; b.style.background = 'rgba(8,12,18,.18)'; mandar(k, 0); });
-      b.addEventListener('pointercancel', function () { b.style.borderColor = 'rgba(255,255,255,.20)'; b.style.background = 'rgba(8,12,18,.18)'; mandar(k, 0); });
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); b.style.filter = 'brightness(1.6)'; mandar(k, 1); });
+      b.addEventListener('pointerup', function (e) { e.preventDefault(); b.style.filter = ''; mandar(k, 0); });
+      b.addEventListener('pointercancel', function () { b.style.filter = ''; mandar(k, 0); });
       g.appendChild(b);
     });
     colocar();
@@ -199,31 +182,21 @@
     return { x: ox, y: oy, w: w, h: h };
   }
   function colocar() {
-    var a = areaVisible();
-    var img = document.getElementById('padLienzo');
-    var caja = null;
-    if (img && img.complete && img.naturalWidth) {
-      var ir = img.getBoundingClientRect();
-      if (ir.width > 0) caja = { x: ir.left, y: ir.top, w: ir.width, h: ir.height };
-    }
+    var W = window.innerWidth, H = window.innerHeight;
+    var w = W, h = W * 720 / 1600;          // lamina 1600x720, ancho completo
+    var bx = 0, by = H - h;                 // anclada abajo
     var bs = document.querySelectorAll('#padDer button');
     for (var i = 0; i < bs.length; i++) {
       var b = bs[i];
-      var fx = parseFloat(b.dataset.fx), fy = parseFloat(b.dataset.fy), sz = parseFloat(b.dataset.sz);
-      if (isNaN(fx) || isNaN(fy) || isNaN(sz)) continue;
-      var base = caja || a;
-      var d = sz * base.w;                 // diametro sobre el ancho de la caja
-      var r = d / 2;
-      var cx = base.x + fx * base.w;
-      var cy = base.y + fy * base.h;
-      var minX = a.x + r + 2, maxX = a.x + a.w - r - 2;
-      var minY = a.y + r + 2, maxY = a.y + a.h - r - 2;
-      cx = Math.min(Math.max(cx, minX), maxX);
-      cy = Math.min(Math.max(cy, minY), maxY);
+      var fx = parseFloat(b.dataset.fx), fy = parseFloat(b.dataset.fy);
+      if (isNaN(fx) || isNaN(fy)) continue;
+      var d = 91 * w / 1600;                // cuadro de 91 px de la lamina
       b.style.width = d + 'px';
       b.style.height = d + 'px';
-      b.style.left = cx + 'px';
-      b.style.top = cy + 'px';
+      b.style.left = (bx + fx * w) + 'px';
+      b.style.top = (by + fy * h) + 'px';
+      b.style.backgroundSize = w + 'px ' + h + 'px';
+      b.style.backgroundPosition = (-(fx * 1600 - 45.5) * w / 1600) + 'px ' + (-(fy * 720 - 45.5) * h / 720) + 'px';
     }
   }
   window.__colocarPad = colocar;
@@ -452,7 +425,6 @@
   function montar() {
     var base = 'sam-avatar/control/';
     if (!izq) izq = marco('padIzq', 'position:fixed;left:0;bottom:0;width:34vw;height:50vh;border:0;background:transparent;z-index:7;display:none;opacity:0', base + 'pad.html?v=6');
-    lienzo();
     rejilla();
     var viejo = document.getElementById('stick');
     if (viejo) viejo.style.display = 'none';
