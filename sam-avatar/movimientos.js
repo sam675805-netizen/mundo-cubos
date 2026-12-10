@@ -17,7 +17,8 @@
     { v: 'ANIM_CMU2', f: 'anim-cmu2.js' },
     { v: 'ANIM_CMU3', f: 'anim-cmu3.js' },
     { v: 'ANIM_CMU4', f: 'anim-cmu4.js' },
-    { v: 'ANIM_CMU_ESTADOS', f: 'anim-cmu-estados.js' }
+    { v: 'ANIM_CMU_ESTADOS', f: 'anim-cmu-estados.js' },
+    { v: 'ANIM_ACCAD_ARRESTRE', f: 'anim-arrastre.js' }
   ];
   var M = {
     listo: false, cargando: false, error: null,
@@ -209,7 +210,7 @@
 
   // El boton de postura (De pie / Agacha / Acosta) solo cambiaba la etiqueta.
   // Aqui se engancha para que cada postura ponga su clip CMU, con el apoyo por cuadro.
-  var CLIP_POST = { 0: 'CMU_Quieto_A', 1: 'CMU_Agachado_A', 2: 'CMU_Acostado_A' };
+  var CLIP_POST = { 0: 'CMU_Quieto_A', 1: 'CMU_Agachado_A', 2: 'ACCAD_Crawl_A' };
 
   function tiempoBajo(n) {
     if (M.tBajo && M.tBajo[n] !== undefined) return M.tBajo[n];
@@ -255,7 +256,7 @@
   M.tocar = tocar;
   M.parar = parar;
   M.lista = lista;
-  M.creditos = 'Datos de mocap.cs.cmu.edu. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.';
+  M.creditos = 'Arrastre: Motion capture data courtesy of the ACCAD Open Motion Project, Advanced Computing Center for the Arts and Design, The Ohio State University (CC BY 3.0). ' + 'Datos de mocap.cs.cmu.edu. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.';
 
 
   // ---------- Acciones del juego (definitivo) ----------
