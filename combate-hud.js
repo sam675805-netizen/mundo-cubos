@@ -27,25 +27,37 @@
 
   /* posiciones de la foto de Sam, en % del ancho y del alto; tamano en px */
   var BOTONES = [
-    { id: 'emotes',  x: 62.0, y: 36.0, s: 28, accion: null, nota: 'sin accion: emotes no existe' },
-    { id: 'spray',   x: 71.5, y: 33.5, s: 28, accion: null, nota: 'sin accion: spray no existe' },
-    { id: 'apuntar', x: 81.0, y: 36.5, s: 34, accion: 'fntDisparo', nota: 'dispara' },
-    { id: 'correr',  x: 88.0, y: 46.0, s: 30, accion: null, nota: 'sin accion: correr no existe' },
-    { id: 'agachar', x: 92.0, y: 58.0, s: 30, accion: 'fntAgachar', nota: 'agacharse' },
-    { id: 'saltar',  x: 89.0, y: 76.0, s: 36, accion: 'bJump', nota: 'salta' },
-    { id: 'pin',     x: 74.0, y: 27.0, s: 30, accion: 'mm', nota: 'abre el mapa para marcar' },
-    { id: 'auto',    x: 87.0, y: 24.5, s: 30, accion: null, nota: 'sin accion: AUTO no existe' },
-    { id: 'mochila', x: 33.0, y: 89.0, s: 32, accion: 'bMenuBib', nota: 'abre la biblioteca' },
-    { id: 'chat',    x: 94.5, y: 4.6, s: 26, accion: 'bChat', nota: 'chat' },
-    { id: 'pers',    x: 94.5, y: 9.8, s: 26, accion: 'bVistaSam', nota: 'vista' },
-    { id: 'menu',    x: 94.5, y: 15.0, s: 26, accion: 'bMenu', nota: 'menu' }
+    { id: 'emotes',  x: 65.5, y: 36.0, s: 24, accion: null, nota: 'sin accion: emotes no existe' },
+    { id: 'spray',   x: 73.5, y: 36.0, s: 24, accion: null, nota: 'sin accion: spray no existe' },
+    { id: 'apuntar', x: 80.5, y: 37.0, s: 26, accion: 'fntDisparo', nota: 'dispara' },
+    { id: 'correr',  x: 87.5, y: 45.0, s: 24, accion: null, nota: 'sin accion: correr no existe' },
+    { id: 'agachar', x: 94.5, y: 56.0, s: 24, accion: 'fntAgachar', nota: 'agacharse' },
+    { id: 'saltar',  x: 90.0, y: 78.0, s: 29, accion: 'bJump', nota: 'salta' },
+    { id: 'pin',     x: 77.0, y: 23.7, s: 30, accion: 'mm', nota: 'abre el mapa para marcar' },
+    { id: 'auto',    x: 87.0, y: 28.3, s: 30, accion: null, nota: 'sin accion: AUTO no existe' },
+    { id: 'mochila', x: 40.0, y: 89.0, s: 32, accion: 'bMenuBib', nota: 'abre la biblioteca' },
+    { id: 'chat',    x: 95.0, y: 4.4, s: 26, accion: 'bChat', nota: 'chat' },
+    { id: 'pers',    x: 95.0, y: 12.4, s: 26, accion: 'bVistaSam', nota: 'vista' },
+    { id: 'menu',    x: 95.0, y: 17.8, s: 26, accion: 'bMenu', nota: 'menu' }
   ];
-  var CASILLAS = [44.0, 51.0, 58.0, 65.0, 72.0];
+  var CASILLAS = [50.0, 58.3, 66.6, 74.9, 83.2];
 
   var CSS = '#fntDisparo,#fntAgachar,#fntRecargar,#fntCoger,#fntTirar,#fntBar,#fntMat,.mcdr-btn,#bChat,#bVistaSam,#bMenu,#bBuild,#bMenuBib{display:none !important}' +
     /* los de siempre que no estan en la foto (dron, acciones, salir, voz) se quedan, en una tira corta a la izquierda */
-    '#bDron,#bAcc,#mcSalir,#bVoice{position:fixed !important;left:8px !important;right:auto !important;width:40px !important;height:40px !important;font-size:9px !important;z-index:9 !important}' +
-    '#bDron{top:38% !important}#bAcc{top:calc(38% + 46px) !important}#mcSalir{top:calc(38% + 92px) !important}#bVoice{top:calc(38% + 138px) !important}';
+    '#bDron,#bAcc,#mcSalir,#bVoice,#bPos,#bTex,#ambQ,#bJump{position:fixed !important;left:8px !important;right:auto !important;width:40px !important;height:40px !important;font-size:9px !important;z-index:9 !important}' +
+    '#bPos{top:30% !important}#bTex{top:calc(30% + 46px) !important}#ambQ{top:calc(30% + 92px) !important}#bDron{top:calc(30% + 138px) !important}#bAcc{top:calc(30% + 184px) !important}#mcSalir{top:calc(30% + 230px) !important}#bVoice{top:calc(30% + 276px) !important}#bJump{display:none !important}';
+
+  function pulsar(id) {
+    var t = document.getElementById(id);
+    if (!t) return;
+    ['pointerdown', 'pointerup', 'click'].forEach(function (n) {
+      try {
+        var ev = (n === 'click') ? new MouseEvent('click', { bubbles: true, cancelable: true })
+          : new PointerEvent(n, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', isPrimary: true });
+        t.dispatchEvent(ev);
+      } catch (err) {}
+    });
+  }
 
   function svg(k, s) {
     return '<svg viewBox="0 0 24 24" width="' + Math.round(s * 0.62) + '" height="' + Math.round(s * 0.62) + '" aria-hidden="true">' + (ICONO[k] || '') + '</svg>';
@@ -65,8 +77,7 @@
     if (cfg.accion) {
       b.onclick = function (e) {
         e.preventDefault(); e.stopPropagation();
-        var t = document.getElementById(cfg.accion);
-        if (t) { try { t.click(); } catch (err) {} }
+        pulsar(cfg.accion);
       };
     }
     return b;
@@ -76,14 +87,13 @@
     var b = document.createElement('button');
     b.type = 'button';
     b.id = 'mcSlot' + (i + 1);
-    b.style.cssText = 'position:absolute;left:' + x + '%;top:89.5%;width:24px;height:24px;transform:translate(-50%,-50%);' +
+    b.style.cssText = 'position:absolute;left:' + x + '%;top:89.5%;width:28px;height:28px;transform:translate(-50%,-50%);' +
       'border-radius:6px;padding:0;display:flex;align-items:center;justify-content:center;' +
       'background:rgba(12,24,44,.6);border:2px solid rgba(255,255,255,.62);pointer-events:auto;touch-action:manipulation';
     b.innerHTML = '<span style="position:absolute;top:1px;left:3px;font:800 9px system-ui;color:#fff">' + (i + 1) + '</span>' + svg('arma', 30);
     b.onclick = function (e) {
       e.preventDefault(); e.stopPropagation();
-      var t = document.getElementById('fntS' + i);
-      if (t) { try { t.click(); } catch (err) {} }
+      pulsar('fntS' + i);
     };
     return b;
   }
@@ -96,12 +106,13 @@
       capa.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9';
       document.body.appendChild(capa);
     }
-    if (!document.getElementById('mcFntCss')) {
-      var st = document.createElement('style');
+    var st = document.getElementById('mcFntCss');
+    if (!st) {
+      st = document.createElement('style');
       st.id = 'mcFntCss';
-      st.textContent = CSS;
-      (document.head || document.documentElement).appendChild(st);
     }
+    if (st.textContent !== CSS) st.textContent = CSS;
+    (document.head || document.documentElement).appendChild(st);
     if (!document.getElementById('mcmochila')) {
       var m = circulo(BOTONES[8]);
       m.id = 'mcmochila';
