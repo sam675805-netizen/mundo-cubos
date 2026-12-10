@@ -141,6 +141,9 @@
     clearTimeout(chip.__t);
     chip.__t = setTimeout(function () { chip.style.display = 'none'; }, 1400);
   }
+  function ocultarChip() {
+    if (chip) { clearTimeout(chip.__t); chip.style.display = 'none'; }
+  }
   function pulsar(id) { var e = document.getElementById(id); if (e) { e.click(); return true; } return false; }
   function casillas() { return [...document.querySelectorAll('#bar button')]; }
   function siguienteArma() {
@@ -172,20 +175,20 @@
       if (k === 'construir') { pulsar('bBuild'); aviso('Construir'); return; }
       if (k === 'inventario') { pulsar('bInv'); aviso('Inventario'); return; }
       if (k === 'menu') { pulsar('bMenu'); aviso('Menu'); return; }
-      if (k === 'arma') { siguienteArma(); aviso('Arma siguiente'); return; }
+      if (k === 'arma') { if (window.__juego) { var n2 = window.__juego.slot((window.__juego.slotActual() + 1) % 9); aviso('Arma: casilla ' + (n2 + 1)); } else siguienteArma(); return; }
       if (k === 'arrastrarse') { if (p) { p.set(p.get() === 2 ? 0 : 2); aviso('Arrastrarse: ' + (p.get() === 2 ? 'si' : 'no')); } return; }
       if (k === 'auto') { autoOn = !autoOn; if (j) j.y = autoOn ? -1 : 0; aviso('Correr solo: ' + (autoOn ? 'si' : 'no')); return; }
       if (k === 'apuntar') { apuntando = !apuntando; if (cam) cam.fov = apuntando ? 45 : 75, cam.updateProjectionMatrix(); aviso('Apuntar: ' + (apuntando ? 'si' : 'no')); return; }
-      if (k === 'picar') { tocarLienzo('picar'); aviso('Picar'); return; }
-      if (k === 'disparar') { tocarLienzo('fuego'); aviso('Disparar'); return; }
+      if (k === 'picar') { var ok = window.__juego && window.__juego.minar(); aviso(ok ? 'Pique: bloque roto' : 'Picar: nada delante'); return; }
+      if (k === 'disparar') { var ok2 = window.__juego && window.__juego.poner(); aviso(ok2 ? 'Disparo: bloque puesto' : 'Disparar: nada delante'); return; }
       if (k === 'materiales') { materiales(); return; }
-      if (k === 'correr') { if (j) { j.x = j.x * 1.4; j.y = j.y * 1.4; } aviso('Correr'); return; }
-      if (k === 'recoger') { aviso('Recoger: sin objeto cerca'); return; }
+      if (k === 'correr') { var ok3 = window.__juego && window.__juego.empujar(0.35); aviso(ok3 ? 'Corriendo' : 'Correr: sin juego'); return; }
+      if (k === 'recoger') { var ok5 = window.__juego && window.__juego.minar(); aviso(ok5 ? 'Recogido' : 'Recoger: nada cerca'); return; }
       if (k === 'emote') { aviso('Emote'); return; }
       if (k === 'senalar') { aviso('Senalando'); return; }
       if (k === 'marcar') { aviso('Lugar marcado'); return; }
-      if (k === 'deslizar') { aviso('Deslizar'); return; }
-      if (k === 'rumbo') { aviso('Rumbo'); return; }
+      if (k === 'deslizar') { var ok4 = window.__juego && window.__juego.empujar(0.9); aviso(ok4 ? 'Deslizandose' : 'Deslizar: sin juego'); return; }
+      if (k === 'rumbo') { var p2 = window.__juego && window.__juego.pos(); aviso(p2 ? 'Rumbo: ' + Math.round(((p2.yaw * 180 / Math.PI) % 360 + 360) % 360) + ' grados' : 'Rumbo: sin juego'); return; }
     } catch (e) { aviso('Error: ' + (e && e.message)); }
   }
   function montar() {
