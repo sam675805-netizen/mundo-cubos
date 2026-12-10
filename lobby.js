@@ -75,7 +75,7 @@ function nameOf(){var v='';try{v=(nmIn&&nmIn.value.trim())||localStorage.getItem
 function worldKey(){var k='';try{k=(new URL(location.href)).searchParams.get('w')||''}catch(e){}if(!k){try{k=localStorage.getItem('mc_world')||''}catch(e){}}return k||'principal'}
 function worldName(){var k=worldKey();try{var b=document.getElementById('w_'+k);if(b){var cap=b.querySelector('div');var t=cap&&cap.firstChild?cap.firstChild.nodeValue:'';if(!t)t=b.textContent;t=(t||'').replace(/\s+/g,' ').trim();if(t)return t}}catch(e){}
  var N={principal:'Mundo principal',plano:'Mundo plano (construir)',islas:'Mundo de islas (aventura)',desierto:'Desierto',nieve:'Mundo nevado',flotantes:'Islas flotantes',pueblo:'Pueblo de Cubos'};return N[k]||k}
-function closeP(){panel.style.display='none';pname.style.display='none'}
+function closeP(){panel.style.display='none';pname.style.display='none';pv.style.display='none'}
 var pst='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;width:min(88vw,560px);max-height:80vh;overflow:auto;display:none;background:linear-gradient(180deg,#131c2e,#0a1120);border:.24vh solid #f5c211;border-radius:1vh;box-shadow:0 1vh 3vh #000c;padding:1.6vh';
 panel.style.cssText=pst;pname.style.cssText=pst;pv.style.cssText=pst+'text-align:center';
 [panel,pname,pv].forEach(function(p){p.querySelector('.x').addEventListener('click',closeP)});
