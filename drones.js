@@ -21,14 +21,14 @@
 
   if (window.CUBOS_DRONES && window.CUBOS_DRONES.cargado) return;
 
-  var VERSION = 1;
+  var VERSION = 2;
 
   // ------------------------------ ajustes ---------------------------------
   var MAX_DUENOS = 3;          // cuantos jugadores tienen flota completa
   var MAX_DRONES = 14;         // tope duro de drones en el aire
-  var ALTO_MIN = 16;           // nunca mas bajo que esto (el suelo del pueblo es 14)
-  var ALTO_MAX = 30;
-  var MARGEN_TECHO = 2.2;      // bloques por encima del techo mas alto de la ruta
+  var ALTO_MIN = 17;           // nunca mas bajo que esto (el suelo del pueblo es 14)
+  var ALTO_MAX = 46;   // el cine y la torre llegan alto: la ruta tiene que poder pasar por encima
+  var MARGEN_TECHO = 3.4;      // bloques por encima del techo mas alto de la ruta
   var VEL = 0.34;              // vueltas por minuto base
 
   var TIPOS = {
@@ -48,13 +48,16 @@
     '.mcdr-panel .nom{flex:1 1 auto}',
     '.mcdr-panel button{padding:9px 11px;font:800 13px system-ui,sans-serif;border:0;border-radius:8px;background:#2d6bbf;color:#fff;touch-action:manipulation}',
     '.mcdr-panel button.cerrar{background:#3a3f47}',
-    '.mcdr-panel .nota{color:#9fb0c4;font:600 11px system-ui,sans-serif;margin-top:8px;line-height:1.35}'
+    '.mcdr-panel .acciones button{flex:1 1 0;min-width:0;font-size:12px;padding:9px 4px;white-space:nowrap}',
+    '.mcdr-panel .nota{color:#9fb0c4;font:600 11px system-ui,sans-serif;margin-top:8px;line-height:1.35}',
+    '.mcdr-volver{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 148px);z-index:9;padding:12px 18px;font:800 14px system-ui,sans-serif;border:0;border-radius:12px;background:#b3261e;color:#fff;box-shadow:0 3px 0 #0007;touch-action:manipulation}'
   ].join('');
 
   // ---------------------------- acceso al juego ----------------------------
   var api = null, W = null, scene = null, raiz = null;
   var drones = [], dueños = [], panel = null, boton = null, montado = false;
   var t0 = 0, choques = 0, marcasPintadas = 0, ultimoError = null;
+  var paquetes = [], entregas = 0, recogidos = 0, vista = null, botonVolver = null, gancho = false;
 
   function datos() {
     if (api && api.datos) return api.datos();
@@ -94,6 +97,15 @@
   function color(hex) { return '#' + ('000000' + hex.toString(16)).slice(-6); }
   function caja(w, h, d, col, x, y, z) {
     var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: col }));
+    m.position.set(x || 0, y || 0, z || 0);
+    return m;
+  }
+
+  // Caja con una cara de cada tono: sin luces, esto es lo que hace que se vea el volumen.
+  function cajaCara(w, h, d, cols, x, y, z) {
+    var mats = [], i;
+    for (i = 0; i < 6; i++) mats.push(new THREE.MeshBasicMaterial({ color: cols[i] || cols[0] }));
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats);
     m.position.set(x || 0, y || 0, z || 0);
     return m;
   }
@@ -191,6 +203,12 @@
     return Math.min(ALTO_MAX, Math.max(ALTO_MIN, alto + MARGEN_TECHO));
   }
 
+  // sube la ruta hasta que quede libre de verdad (replanificar, no solo esquivar)
+  function replanificar(d) {
+    var alto = alturaDeRuta(d.centro[0], d.centro[1], d.radio);
+    d.alto = Math.min(ALTO_MAX, Math.max(d.alto, alto + 2.2, d.y + 2.2));
+  }
+
   // ------------------------------- flota ----------------------------------
   function crear() {
     var sc = escena();
@@ -211,7 +229,8 @@
             id: 'DRN-' + (drones.length + 1), tipo: tipo, cfg: cfg, dueno: o, g: g,
             fase: (drones.length * 1.7) % 6.283, radio: radio,
             alto: alturaDeRuta(o.obj.x, o.obj.z, radio) + cfg.alto,
-            centro: [o.obj.x, o.obj.z], x: o.obj.x, y: 0, z: o.obj.z,
+            centro: [o.obj.x, o.obj.z], x: o.obj.x,
+            y: alturaDeRuta(o.obj.x, o.obj.z, radio) + cfg.alto, z: o.obj.z,
             choques: 0, vueltas: 0, llamado: 0
           });
         } catch (e) { ultimoError = 'dron ' + tipo + ': ' + e.message; }
@@ -231,7 +250,21 @@
       var o = d.dueno.obj;
       if (o && typeof o.x === 'number') { d.centro[0] = o.x; d.centro[1] = o.z; }
 
-      if (d.llamado > 0) {
+      if (d.destino) {
+        var tg = d.destino, dx = tg.x - d.x, dz = tg.z - d.z, dd = Math.sqrt(dx * dx + dz * dz);
+        if (dd > 1.2) {
+          var av = Math.min(dd, dt * 9);
+          d.x += dx / dd * av; d.z += dz / dd * av;
+          var despeje = techoEn(Math.floor(d.x), Math.floor(d.z)) + 3;
+          if (d.y < despeje) d.y = Math.min(despeje, d.y + dt * 9);
+        } else if (d.y > tg.alto + 0.8) {
+          d.y -= Math.min(d.y - (tg.alto + 0.8), dt * 6);
+        } else {
+          soltarPaquete(d);
+          d.destino = null;
+          d.alto = Math.max(d.alto, alturaDeRuta(d.centro[0], d.centro[1], d.radio));
+        }
+      } else if (d.llamado > 0) {
         // el dron viene a quedarse delante del jugador
         d.llamado -= dt;
         var me = yo();
@@ -257,7 +290,8 @@
         d.choques++; choques++;
         var libre = Math.floor(d.y) + 1, guardia = 0;
         while ((bloque(Math.floor(d.x), libre, Math.floor(d.z)) || bloque(Math.floor(d.x), libre + 1, Math.floor(d.z))) && guardia < 24) { libre++; guardia++; }
-        d.y = libre + 0.6; d.alto = Math.max(d.alto, d.y);
+        d.y = libre + 0.6;
+        replanificar(d);
       }
 
       d.g.position.set(d.x, d.y, d.z);
@@ -267,6 +301,55 @@
       var rots = d.g.userData.rotores || [], k;
       for (k = 0; k < rots.length; k++) rots[k].rotation.y += rots[k].userData.vel * dt * 30;
     }
+    moverPaquetes(dt);
+  }
+
+  // ------------------------------ paquetes --------------------------------
+  function soltarPaquete(d) {
+    var sc = escena(); if (!sc) return;
+    var m = cajaCara(1.3, 1.0, 1.3, [0xd9822b, 0xc4761f, 0xe09a4a, 0x8f5210, 0xdd8a34, 0xc97a22], 0, 0, 0);
+    m.add(cajaCara(1.44, 0.14, 1.44, [0xc9781f, 0xbb6f1a, 0xf3d9a8, 0x9a5510, 0xd18a2e, 0xbb6f1a], 0, 0.57, 0));
+    m.add(caja(0.3, 0.08, 1.46, 0xf7e7bd, 0, 0.66, 0));
+    m.add(caja(1.46, 0.08, 0.3, 0xf7e7bd, 0, 0.66, 0));
+    m.add(caja(0.56, 0.4, 0.03, 0xfffaf0, 0, 0.05, 0.66));
+    m.position.set(d.x, d.y - 0.9, d.z);
+    sc.add(m);
+    paquetes.push({ m: m, x: d.x, y: d.y - 0.9, z: d.z, vy: 0, quieto: false, dron: d.id });
+    entregas++;
+    aviso('Paquete soltado');
+  }
+
+  function moverPaquetes(dt) {
+    var me = yo(), i, p, suelo;
+    for (i = 0; i < paquetes.length; i++) {
+      p = paquetes[i];
+      if (!p.quieto) {
+        p.vy -= 18 * dt;
+        p.y += p.vy * dt;
+        suelo = techoEn(Math.floor(p.x), Math.floor(p.z)) + 0.52;
+        if (p.y <= suelo) { p.y = suelo; p.vy = 0; p.quieto = true; p.m.rotation.y = 0.4; }
+        p.m.position.set(p.x, p.y, p.z);
+      }
+      if (me && p.quieto) {
+        var d2 = Math.sqrt(Math.pow(me.x - p.x, 2) + Math.pow(me.y - p.y, 2) + Math.pow(me.z - p.z, 2));
+        if (d2 < 2.4) {
+          try { if (p.m.parent) p.m.parent.remove(p.m); } catch (e) { }
+          paquetes.splice(i, 1); i--;
+          recogidos++;
+          aviso('Paquete recogido');
+        }
+      }
+    }
+  }
+
+  function aviso(txt) {
+    try {
+      var d = document.createElement('div');
+      d.textContent = txt;
+      d.style.cssText = 'position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:9;background:#000b;color:#fff;padding:8px 12px;border-radius:10px;font:800 13px system-ui,sans-serif';
+      document.body.appendChild(d);
+      setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1800);
+    } catch (e) { }
   }
 
   // -------------------------------- mapa ----------------------------------
@@ -348,6 +431,7 @@
         + '<span class="nom">' + TIPOS[tipo].n + ' · ' + (mios ? ('alto ' + mios.y.toFixed(0)) : 'sin dron') + '</span>'
         + (mios ? '<button data-llamar="' + tipo + '">Llamar</button>' : '') + '</div>';
     }
+    html += '<div class="fila acciones"><button id="mcdrEntrega">Paquete a mi marca</button><button id="mcdrVista">Ver desde arriba</button></div>';
     html += '<div class="fila"><button id="mcdrMapa">Ver mapa</button><button class="cerrar" id="mcdrCerrar">Cerrar</button></div>';
     html += '<div class="nota">' + drones.length + ' drones en el aire, de ' + dueños.length + ' jugadores. '
       + 'Cada uno vuela por encima del techo mas alto de su ruta. Los simbolos del mapa son los mismos que en el mapa grande.</div>';
@@ -357,6 +441,88 @@
     var bm = panel.querySelector('#mcdrMapa'), bc = panel.querySelector('#mcdrCerrar');
     if (bm) bm.addEventListener('click', function () { var w = juego(); if (w && w.openMap) { try { w.openMap(); } catch (e) { } } });
     if (bc) bc.addEventListener('click', function () { panel.style.display = 'none'; });
+    var be = panel.querySelector('#mcdrEntrega'), bv = panel.querySelector('#mcdrVista');
+    if (be) be.addEventListener('click', function () { enviarEntrega(); });
+    if (bv) bv.addEventListener('click', function () { alternarVista(); });
+  }
+
+  // punto marcado en el mapa (el juego guarda w.marks)
+  function marcaActual() {
+    var w = juego(); if (!w) return null;
+    var ms = w.marks;
+    if (!ms || !ms.length) return null;
+    var m = ms[ms.length - 1], x = null, z = null;
+    if (m && typeof m === 'object') {
+      x = (typeof m.x === 'number') ? m.x : (m[0] !== undefined ? m[0] : null);
+      z = (typeof m.z === 'number') ? m.z : (m[1] !== undefined ? m[1] : null);
+    }
+    if (x === null || z === null) return null;
+    return { x: x, z: z };
+  }
+
+  function enviarEntrega() {
+    var m = marcaActual();
+    if (!m) { aviso('Primero marca un punto en el mapa'); return false; }
+    var i, d = null;
+    for (i = 0; i < drones.length; i++) if (drones[i].tipo === 'entrega' && drones[i].dueno.yo) { d = drones[i]; break; }
+    if (!d) { aviso('No hay dron de entrega tuyo'); return false; }
+    d.destino = { x: m.x, z: m.z, alto: techoEn(Math.floor(m.x), Math.floor(m.z)) };
+    d.llamado = 0;
+    aviso('Dron de entrega en camino');
+    return true;
+  }
+
+  // vista desde arriba: se pinta la camara en el dron justo antes de dibujar
+  function engancharRender() {
+    if (gancho) return;
+    try {
+      var w = juego(), cam = w && w.camera;
+      if (!cam || !cam.position || !cam.position.set) return;
+      var pos = cam.position, orig = pos.set;
+      pos.set = function (x, y, z) {
+        if (vista) return orig.call(pos, vista.x, Math.min(vista.y - 0.5, 27), vista.z);  // debajo de las nubes
+        return orig.call(pos, x, y, z);
+      };
+      gancho = true;
+    } catch (e) { ultimoError = 'vista: ' + e.message; }
+  }
+
+  // desde el aire: el jugador mira al dron que lo vigila (no hay teclas)
+  function mirarDesdeDron() {
+    var w = juego(), me = yo();
+    if (!vista || !me) return;
+    var dx = me.x - vista.x, dz = me.z - vista.z, dh = Math.sqrt(dx * dx + dz * dz) || 1;
+    me.yaw = Math.atan2(-dx, -dz);
+    me.pitch = -Math.atan2(vista.y - (me.y + 1.6), dh);
+  }
+
+  function alternarVista() {
+    var w = juego();
+    if (vista) { apagarVista(); return false; }
+    var i, d = null;
+    for (i = 0; i < drones.length; i++) if (drones[i].tipo === 'vigilancia' && drones[i].dueno.yo) { d = drones[i]; break; }
+    if (!d) { aviso('No hay dron de vigilancia tuyo'); return false; }
+    var me = yo() || { x: 0, y: 14, z: 0 };
+    vista = { dron: d, x: d.x, y: d.y, z: d.z, mx: me.x, my: me.y + 1, mz: me.z };
+    engancharRender();
+    mirarDesdeDron();
+    if (!botonVolver) {
+      botonVolver = document.createElement('button');
+      botonVolver.className = 'mcdr-volver';
+      botonVolver.textContent = '⬇ Volver al jugador';
+      botonVolver.addEventListener('click', function () { apagarVista(); });
+      document.body.appendChild(botonVolver);
+    }
+    if (panel) panel.style.display = 'none';
+    aviso('Vista desde el dron de vigilancia');
+    return true;
+  }
+
+  function apagarVista() {
+    vista = null;
+    if (botonVolver && botonVolver.parentNode) botonVolver.parentNode.removeChild(botonVolver);
+    botonVolver = null;
+    aviso('De vuelta al jugador');
   }
 
   function llamar(tipo) {
@@ -380,10 +546,15 @@
     }
     mover(dt, t0);
     pintarMapa();
+    if (vista) {
+      vista.x = vista.dron.x; vista.y = vista.dron.y; vista.z = vista.dron.z;
+      mirarDesdeDron();
+    }
   }
 
   function empezar() {
     if (!escena()) { setTimeout(empezar, 800); return; }
+    engancharRender();
     montarPanel();
     if (!drones.length) crear();
     if (!raf) { ultimo = 0; raf = requestAnimationFrame(paso); }
@@ -396,6 +567,9 @@
     if (boton && boton.parentNode) boton.parentNode.removeChild(boton);
     if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
     boton = null; panel = null;
+    apagarVista();
+    for (var j = 0; j < paquetes.length; j++) { try { if (paquetes[j].m.parent) paquetes[j].m.parent.remove(paquetes[j].m); } catch (e) { } }
+    paquetes = [];
   }
 
   function estado() {
@@ -404,6 +578,11 @@
       drones: drones.length,
       choques: choques,
       marcas: marcasPintadas,
+      paquetes: paquetes.length,
+      entregas: entregas,
+      recogidos: recogidos,
+      vista: !!vista,
+      marca: (function () { var m = marcaActual(); return m ? [+m.x.toFixed(1), +m.z.toFixed(1)] : null; })(),
       duenos: dueños.map(function (d) { return d.nombre + (d.yo ? ' (tu)' : ''); }),
       tipos: drones.reduce(function (a, d) { a[d.tipo] = (a[d.tipo] || 0) + 1; return a; }, {}),
       lista: drones.map(function (d) {
