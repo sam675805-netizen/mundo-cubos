@@ -815,7 +815,11 @@ function crearLoot(d,x,z){
  if(d.it&&d.it.tipo==='arma')col=parseInt(RAR[d.it.rareza].c.slice(1),16);
  else if(d.it&&d.it.tipo==='cura')col=0x6fd3a8;
  else if(d.tipo==='municion')col=0xd8b04a;
- var g=caja(.46,.3,.46,col);
+ var g=new THREE.Group();
+ var caj=caja(.72,.42,.72,col);g.add(caj);
+ var haz=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,4.2,8,1,true),
+  new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.5,side:THREE.DoubleSide,fog:true}));
+ haz.position.y=2.2;g.add(haz);
  g.position.set(x,y,z);
  try{G.add(g)}catch(e){}
  var o={tipo:d.tipo,it:d.it||null,am:d.am||null,n:d.n||0,x:x,z:z,y:y,g:g};
