@@ -95,6 +95,8 @@ M.gen.pocoyo=function(ctx){
  var W=ctx.world,HM=ctx.heightMap,IDX=ctx.idx;
  var sd=((M.semilla?M.semilla('pocoyo'):M.semillas.pocoyo)|0);
  var x,y,z,i,d,h,t;
+ var PLAT=new Uint8Array(SX*SZ);   /* 1 = altura fija (plataforma llana) */
+ var TOPMAT=new Uint8Array(SX*SZ); /* material de la cara de arriba de cada columna */
 
  function put(x,y,z,t){if(x<0||x>=SX||z<0||z>=SZ||y<0||y>=SY)return;W[IDX(x,y,z)]=t}
  function mirar(x,y,z){if(x<0||x>=SX||z<0||z>=SZ||y<0||y>=SY)return -1;return W[IDX(x,y,z)]}
@@ -128,7 +130,63 @@ M.gen.pocoyo=function(ctx){
    /* manchas de arena clara: el suelo no es un plano verde infinito */
    if(y===h&&n3>0.82&&d>LUG.colina.r)t=B.ARENA;
    put(x,y,z,t)}
+  TOPMAT[z*SX+x]=t;
  }
+
+ /* ---- 1b. escalones de un bloque: ninguna pared en el suelo ---- */
+ /* El motor sube un escalón de una casilla y solo uno: con dos bloques de
+    desnivel el jugador se traba. Se fijan primero las plataformas llanas del
+    mundo (las mismas que luego aplana cada construcción) y después se suaviza
+    el terreno para que ninguna columna quede a más de un bloque de su vecina:
+    lo que sube se rellena de tierra y lo que baja se recorta. */
+ var PLATS=[
+  [LUG.patio.x-8,LUG.patio.z-8,17,17,LUG.patio.h],
+  [LUG.casa.x-5,LUG.casa.z-4,11,9,LUG.casa.h],
+  [LUG.arbol.x-4,LUG.arbol.z-4,9,9,LUG.arbol.h],
+  [LUG.arenero.x-5,LUG.arenero.z-4,11,9,LUG.arenero.h],
+  [LUG.manta.x-5,LUG.manta.z-5,11,11,LUG.manta.h]
+ ];
+ /* la cima de la colina queda a la altura del borde de su meseta, que es la
+    que ya tiene el terreno de alrededor: así el llano de la bandera no queda
+    colgando sobre una pared */
+ var CX0=LUG.colina.x-3,CZ0=LUG.colina.z-3,chCima=999;
+ for(x=CX0-1;x<=CX0+7;x++)for(z=CZ0-1;z<=CZ0+7;z++){
+  var bordeC=(x===CX0-1||x===CX0+7||z===CZ0-1||z===CZ0+7);
+  if(bordeC&&HM[z*SX+x]<chCima)chCima=HM[z*SX+x];
+ }
+ if(!(chCima<999))chCima=LUG.colina.h;
+ PLATS.push([CX0,CZ0,7,7,chCima]);
+ LUG.colina.h=chCima;
+ function fijarPlataforma(x0,z0,w,dd,hh){
+  for(var xx=x0-1;xx<=x0+w;xx++)for(var zz=z0-1;zz<=z0+dd;zz++){
+   if(xx<1||zz<1||xx>=SX-1||zz>=SZ-1)continue;
+   PLAT[zz*SX+xx]=1;HM[zz*SX+xx]=hh;
+  }
+ }
+ for(i=0;i<PLATS.length;i++)fijarPlataforma(PLATS[i][0],PLATS[i][1],PLATS[i][2],PLATS[i][3],PLATS[i][4]);
+ var H0=HM.slice();
+ (function suavizar(){
+  var cola=[],enCola=new Uint8Array(SX*SZ),k,xx,zz,vuel=0;
+  function empujar(q){if(q<0||q>=SX*SZ||PLAT[q]||enCola[q])return;enCola[q]=1;cola.push(q)}
+  for(zz=1;zz<SZ-1;zz++)for(xx=1;xx<SX-1;xx++){k=zz*SX+xx;if(!PLAT[k])empujar(k)}
+  while(cola.length&&vuel<4000000){
+   k=cola.pop();enCola[k]=0;vuel++;
+   if(PLAT[k])continue;
+   var h0=HM[k],a1=HM[k-1],b1=HM[k+1],c1=HM[k-SX],d1=HM[k+SX];
+   var mx=Math.max(a1,b1,c1,d1),mn=Math.min(a1,b1,c1,d1);
+   var lo=mx-1,hi=mn+1,nh;
+   if(lo>hi)nh=(mx+mn)>>1;else nh=h0<lo?lo:(h0>hi?hi:h0);
+   if(nh!==h0){HM[k]=nh;empujar(k-1);empujar(k+1);empujar(k-SX);empujar(k+SX)}
+  }
+ })();
+ (function rellenar(){
+  function columna(xx,zz){
+   var hh2=HM[zz*SX+xx],sup=TOPMAT[zz*SX+xx]||B.PASTO,yy;
+   for(yy=0;yy<=hh2;yy++)put(xx,yy,zz,yy===hh2?sup:(yy>=hh2-3?B.TIERRA:B.PIEDRA));
+   for(yy=hh2+1;yy<Math.min(SY,hh2+16);yy++)put(xx,yy,zz,B.AIRE);
+  }
+  for(z=1;z<SZ-1;z++)for(x=1;x<SX-1;x++)if(HM[z*SX+x]!==H0[z*SX+x])columna(x,z);
+ })();
 
  /* ---- 2. caminos de adoquín que unen los sitios ---- */
  function camino(ax,az,bx,bz,mat){
@@ -263,10 +321,12 @@ M.gen.pocoyo=function(ctx){
   /* columpio: rama hacia el patio, dos cuerdas y el asiento */
   for(i=1;i<=4;i++)put(cx-i,hb+6,cz,B.MADERAOSC);
   put(cx-4,hb+5,cz-1,B.MADERAOSC);put(cx-4,hb+5,cz+1,B.MADERAOSC);
-  for(i=1;i<=3;i++){put(cx-4,hb+5-i,cz-1,B.MADERAOSC);put(cx-4,hb+5-i,cz+1,B.MADERAOSC)}
-  put(cx-5,hb+2,cz-1,B.TABLON);put(cx-4,hb+2,cz-1,B.TABLON);put(cx-3,hb+2,cz-1,B.TABLON);
-  put(cx-5,hb+2,cz,B.TABLON);put(cx-4,hb+2,cz,B.TABLON);put(cx-3,hb+2,cz,B.TABLON);
-  put(cx-5,hb+2,cz+1,B.TABLON);put(cx-4,hb+2,cz+1,B.TABLON);put(cx-3,hb+2,cz+1,B.TABLON);
+  for(i=1;i<=2;i++){put(cx-4,hb+5-i,cz-1,B.MADERAOSC);put(cx-4,hb+5-i,cz+1,B.MADERAOSC)}
+  /* el asiento cuelga a tres bloques del suelo: se pasa por debajo caminando,
+     no es un tropiezo a la altura del pecho */
+  put(cx-5,hb+3,cz-1,B.TABLON);put(cx-4,hb+3,cz-1,B.TABLON);put(cx-3,hb+3,cz-1,B.TABLON);
+  put(cx-5,hb+3,cz,B.TABLON);put(cx-4,hb+3,cz,B.TABLON);put(cx-3,hb+3,cz,B.TABLON);
+  put(cx-5,hb+3,cz+1,B.TABLON);put(cx-4,hb+3,cz+1,B.TABLON);put(cx-3,hb+3,cz+1,B.TABLON);
   /* banco de piedra bajo el árbol */
   for(i=-1;i<=1;i++)put(cx+2+i,hb+1,cz+3,B.MARMOL);
  })();
