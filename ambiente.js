@@ -236,20 +236,22 @@ function pChest(g,S,r){var f=F(g,S);
 }
 function pTorch(g,S,r){var f=F(g,S);
   g.clearRect(0,0,S,S);
-  f(7,7,2,9,'#7a5230');f(7,7,1,9,'#8f6338');f(8,7,1,9,'#5f3f22');
-  f(6.4,2.2,3.2,5,'#ff9a1e');
-  f(7,1.4,2,3.4,'#ffd24a');
-  f(7.4,1,1.2,1.8,'#fff3b0');
-  f(6.2,3.4,4,.8,'#ff7a10');
+  for(var y=0;y<16;y++)for(var x=0;x<16;x++){
+    if(x>=7&&x<=8&&y>=6){f(x,y,1,1,x===7?'#8f6338':'#5f3f22');continue}
+    if(x>=6&&x<=9&&y>=2&&y<=5){
+      var cen=(x>=7&&x<=8&&y>=3&&y<=4);
+      f(x,y,1,1,cen?'#fff3b0':(y<=3?'#ffd24a':'#ff9a1e'));continue}
+  }
 }
 function pLant(g,S,r){var f=F(g,S);
   g.clearRect(0,0,S,S);
-  f(6,0,4,1.2,'#5a5a62');
-  f(5.4,1.2,5.2,12.6,'#6a6a72');
-  f(6.4,2.2,3.2,10.6,'#ffe08a');
-  f(7.2,3.2,1.6,8.6,'#fff8d0');
-  f(5.4,13.8,5.2,1.4,'#5a5a62');
-  f(4.6,15,6.8,1,'#4a4a52');
+  for(var y=0;y<16;y++)for(var x=0;x<16;x++){
+    if(x>=2&&x<=13&&y>=1&&y<=14){
+      if(y===1||y===14||x===2||x===13){f(x,y,1,1,'#5a5a62');continue}
+      var m=(x>=5&&x<=10&&y>=5&&y<=10);
+      f(x,y,1,1,m?'#fffbe0':(y<=3?'#fff0b0':'#ffd76a'));continue}
+    if(x>=6&&x<=9&&y===0)f(x,y,1,1,'#5a5a62');
+  }
 }
 function pDoor(g,S,r,top){var f=F(g,S);
   f(0,0,16,16,'#6a4423');
@@ -261,9 +263,10 @@ function pDoor(g,S,r,top){var f=F(g,S);
 }
 function pDoorOpen(g,S,r){var f=F(g,S);
   g.clearRect(0,0,S,S);
-  f(0,0,3.4,16,'#a9712f');
-  f(0,0,1,16,'#6a4423');f(2.6,0,1,16,'#7a4d22');
-  f(0,6.4,3.4,1,'#8f5e26');
+  for(var y=0;y<16;y++)for(var x=0;x<=3;x++){
+    var e=(x===0||x===3);
+    f(x,y,1,1,e?'#6a4423':((y===6||y===7)?'#8f5e26':'#a9712f'));
+  }
 }
 function pEgg(g,S,r,c1,c2){var f=F(g,S);
   f(0,0,16,16,'#3a3a48');
