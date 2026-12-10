@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Prueba de fotogramas · Mundo Cubos</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#0b0e13;overflow:hidden;
+    font-family:system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
+  #juego{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
+  #caja{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(10px, env(safe-area-inset-bottom)) + 62px);
+    z-index:10;padding:6px 10px;border-radius:10px;text-align:center;
+    background:rgba(8,12,18,.82);border:1px solid rgba(255,255,255,.28);color:#fff;
+    font:800 12px/1.3 system-ui,sans-serif;pointer-events:none;max-width:230px}
+  #caja .g{font-size:20px;letter-spacing:.3px}
+  #caja .ch{font:600 10px/1.3 system-ui,sans-serif;opacity:.8;margin-top:1px}
+  #reiniciar{position:fixed;right:8px;top:8px;z-index:11;padding:9px 12px;border-radius:10px;
+    border:2px solid rgba(255,255,255,.5);background:rgba(8,12,18,.82);color:#fff;
+    font:800 12px system-ui,sans-serif;touch-action:manipulation}
+</style>
+</head>
+<body>
+<iframe id="juego" src="../index.html" allow="fullscreen"></iframe>
+
+<div id="caja">
+  <div class="g" id="fps">…</div>
+  <div class="ch" id="ms">midiendo</div>
+  <div class="ch" id="nota">Deja el juego quieto 10 s y mira el número.</div>
+</div>
+<button id="reiniciar" type="button">Reiniciar</button>
+
+<script>
+(function () {
+  'use strict';
+  // Mide lo que ve el teléfono: el ritmo real de fotogramas mientras el juego
+  // corre dentro del marco. No toca el juego: solo cuenta.
+  var muestras = [], MAX = 600, t0 = performance.now(), ultimo = t0;
+  var elFps = document.getElementById('fps');
+  var elMs = document.getElementById('ms');
+  var elNota = document.getElementById('nota');
+
+  function pct(v, p) { return v[Math.min(v.length - 1, Math.floor(v.length * p))]; }
+
+  function pintar() {
+    if (muestras.length < 20) return;
+    var v = muestras.slice().sort(function (a, b) { return a - b; });
+    var n = v.length;
+    var suma = v.reduce(function (a, b) { return a + b; }, 0);
+    var mediana = pct(v, 0.5), p95 = pct(v, 0.95);
+    var fps = 1000 / mediana;
+    elFps.textContent = fps.toFixed(1) + ' fps';
+    elMs.textContent = 'mediana ' + mediana.toFixed(0) + ' ms · p95 ' + p95.toFixed(0) +
+      ' ms · media ' + (suma / n).toFixed(0) + ' ms';
+  }
+
+  function paso(ahora) {
+    var dt = ahora - ultimo;
+    ultimo = ahora;
+    if (dt > 0 && dt < 2000) {
+      muestras.push(dt);
+      if (muestras.length > MAX) muestras.shift();
+    }
+    if (muestras.length % 15 === 0) pintar();
+    requestAnimationFrame(paso);
+  }
+  requestAnimationFrame(paso);
+
+  document.getElementById('reiniciar').addEventListener('click', function () {
+    muestras = [];
+    ultimo = performance.now();
+    elFps.textContent = '…';
+    elMs.textContent = 'midiendo otra vez';
+  });
+
+  setTimeout(function () {
+    if (muestras.length < 20) elNota.textContent = 'El juego aún está cargando.';
+  }, 12000);
+})();
+</script>
+</body>
+</html>
