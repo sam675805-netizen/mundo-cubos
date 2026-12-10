@@ -24,7 +24,7 @@
 #lbTopR .ic svg{width:2vh;height:2vh;color:#dfe7f5}
 #lbTopR .ic{width:3.6vh;height:3.6vh;border-radius:50%;background:rgba(8,14,26,.62);border:.14vh solid rgba(255,255,255,.22);
   display:flex;align-items:center;justify-content:center;font-size:1.9vh}
-#lbLogo{position:absolute;font-weight:900;font-style:italic;font-size:3.6vh;letter-spacing:.06em;
+#lbLogo{position:absolute;font-weight:900;font-style:italic;font-size:2.9vh;max-width:26vh;white-space:nowrap;overflow:hidden;letter-spacing:.06em;
   color:#fff;text-shadow:0 .3vh 0 #0009,.2vh 0 0 #f5c211}
 
 /* columna izquierda */
