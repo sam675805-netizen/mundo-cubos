@@ -59,7 +59,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 <script src="mundo-mario.js?v=11"></script>
 <script src="mundo-bob.js?v=7"></script>
 <script src="mundo-fortnite.js?v=2"></script>
-<script src="mundo-re.js?v=7"></script>
+<script src="mundo-re.js?v=7"></script><script src="mundo-dragonball.js?v=2"></script>
 <script src="mundo-futurista.js?v=2"></script>
 <script src="mundo-montanas.js?v=1"></script>
 <script src="mundo-inframundo.js?v=1"></script>
@@ -256,7 +256,7 @@ const EMIT={13:14,26:9,27:13,28:14,29:15};
 
 // ================= Mundo =================
 const SX=320,SZ=320,SY=48,CH=16,SEA=10;
-const WORLDS={principal:'Mundo principal',plano:'Mundo plano (construir)',islas:'Mundo de islas (aventura)'};
+const WORLDS={principal:'Mundo principal',plano:'Mundo plano (construir)',islas:'Mundo de islas (aventura)',dragonball:'Dragón Ball'};
 if(window.MUNDOS)Object.assign(WORLDS,MUNDOS.nombres);
 let WORLD='principal',CANAL='';try{const q=new URLSearchParams(location.search).get('w');if(q==='pueblo2'){WORLD='pueblo';CANAL='-pueblo2'}else{WORLD=q||localStorage.getItem('mc_world')||'principal'}}catch(e){} // ?w=pueblo2: mundo oculto de medicion (mismo pueblo, canal MQTT propio)
 if(!WORLDS[WORLD]){let k=((WORLD||'')+'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,24)||'desconocido';CANAL='-'+k;WORLD='principal'} // mundo inventado: cae al principal pero en su propio canal, nunca en el de Sam
@@ -2890,7 +2890,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=298;
+const VER=299;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;top:44px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -2940,11 +2940,11 @@ function startGame(){
  wait()}
 {let sv='';try{sv=localStorage.getItem('mc_name')||''}catch(e){}$('nmIn').value=sv;$('nmIn').placeholder=me.name}
 $('nmGo').addEventListener('click',startGame);$('nmIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
-const LANZAMIENTO=['pueblo','principal','plano','flotantes','nieve','desierto','islas','mario','bob','mario2','futurista','re','montanas','inframundo','fortnite'];
+const LANZAMIENTO=['pueblo','principal','plano','flotantes','nieve','desierto','islas','mario','bob','mario2','futurista','re','montanas','inframundo','fortnite','dragonball'];
 let __playMap={};
 function __playTot(){const tot={},cli={};LANZAMIENTO.forEach(k=>{tot[k]=0;cli[k]=0});Object.keys(__playMap).forEach(t=>{const p=t.split('/');const k=p[2];if(tot[k]===undefined)return;const v=__playMap[t];if(typeof v!=='number'||isNaN(v))return;tot[k]+=v;cli[k]++});return {tot:tot,cli:cli}}
 function pintarCola(){const ws=$('wsel');ws.innerHTML='';
- const LUGAR={principal:'Bosque, castillo y aldea',plano:'Construir libre',islas:'Aventura entre islas',desierto:'Dunas, oasis y aldea',nieve:'Nieve, hielo y osos',flotantes:'Islas en el cielo',pueblo:'Plaza, cine, restaurante y tienda',mario:'Circuito, karts y 3 vueltas',bob:'Fondo de Bikini, medusas y el Crustaceo',mario2:'Circuito del desierto, otro trazado',futurista:'Ciudad de neón, torres y maglev',re:'Mansión Spencer y calles oscuras',montanas:'Picos nevados, refugios y cima',inframundo:'Cavernas, lava y el trono',fortnite:'Isla, autobús, tormenta y #1'};
+ const LUGAR={principal:'Bosque, castillo y aldea',plano:'Construir libre',islas:'Aventura entre islas',desierto:'Dunas, oasis y aldea',nieve:'Nieve, hielo y osos',flotantes:'Islas en el cielo',pueblo:'Plaza, cine, restaurante y tienda',mario:'Circuito, karts y 3 vueltas',bob:'Fondo de Bikini, medusas y el Crustaceo',mario2:'Circuito del desierto, otro trazado',futurista:'Ciudad de neón, torres y maglev',re:'Mansión Spencer y calles oscuras',montanas:'Picos nevados, refugios y cima',inframundo:'Cavernas, lava y el trono',fortnite:'Isla, autobús, tormenta y #1',dragonball:'Islas, esferas, nube y Shenron'};
  const portada=(k)=>{try{
   const cv=document.createElement('canvas');cv.width=320;cv.height=150;const g=cv.getContext('2d');
   const ci=(window.MUNDOS&&MUNDOS.cielo&&MUNDOS.cielo[k])||null,no=(window.MUNDOS&&MUNDOS.noche&&MUNDOS.noche[k])||null;
@@ -2991,7 +2991,7 @@ function pintarCola(){const ws=$('wsel');ws.innerHTML='';
  window.__plays={local:LOC,compartido:SH.tot,clientes:SH.cli};
  const maxP=Math.max(0,...LANZAMIENTO.map(k=>PL[k]||0));
  const DESTACADOS=maxP>0?LANZAMIENTO.filter(k=>WORLDS[k]&&(PL[k]||0)===maxP):[];
- const FECHAS={'principal':'2026-12-09','plano':'2026-12-09','islas':'2026-12-09','desierto':'2026-12-09','nieve':'2026-12-09','flotantes':'2026-12-09','pueblo':'2026-12-09','mario':'2026-12-09','mario2':'2026-12-09','bob':'2026-12-09','re':'2026-12-09','futurista':'2026-12-09','montanas':'2026-12-09','inframundo':'2026-12-09','fortnite':'2026-12-09'};
+ const FECHAS={'principal':'2026-12-09','plano':'2026-12-09','islas':'2026-12-09','desierto':'2026-12-09','nieve':'2026-12-09','flotantes':'2026-12-09','pueblo':'2026-12-09','mario':'2026-12-09','mario2':'2026-12-09','bob':'2026-12-09','re':'2026-12-09','futurista':'2026-12-09','montanas':'2026-12-09','inframundo':'2026-12-09','fortnite':'2026-12-09','dragonball':'2026-12-09'};
  const DIAS_NUEVO=7;
  const esNuevo=(k)=>{const f=FECHAS[k];if(!f)return false;const t=Date.parse(f+'T00:00:00');return isFinite(t)&&(Date.now()-t)<DIAS_NUEVO*86400000};
  const CAR=[];
@@ -3002,7 +3002,7 @@ function pintarCola(){const ws=$('wsel');ws.innerHTML='';
  const rr=document.createElement('div');rr.style.cssText='display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;width:100%;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch';
  CAR.forEach(k=>{const c=tarjeta(k,96,'150px');c.style.flex='0 0 150px';c.style.scrollSnapAlign='start';const esD=DESTACADOS.indexOf(k)>=0;const tg=document.createElement('div');tg.textContent=esD?'Destacado':'Nuevo';tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:'+(esD?'#c2410c':'#d9a300')+';color:#fff;font:800 10px system-ui';c.appendChild(tg);rr.appendChild(c)});
  const rrWrap=document.createElement('div');rrWrap.style.cssText='position:relative;width:100%';const arrCss='position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:34px;height:56px;border-radius:10px;border:0;background:#000a;color:#fff;font:800 26px system-ui;display:none;align-items:center;justify-content:center';const arrIzq=document.createElement('button');arrIzq.textContent='\u2039';arrIzq.setAttribute('aria-label','Anterior');arrIzq.style.cssText=arrCss+';left:-6px';const arrDer=document.createElement('button');arrDer.textContent='\u203a';arrDer.setAttribute('aria-label','Siguiente');arrDer.style.cssText=arrCss+';right:-6px';arrIzq.onclick=()=>{rr.scrollBy({left:-320,behavior:'smooth'})};arrDer.onclick=()=>{rr.scrollBy({left:320,behavior:'smooth'})};function arrUpd(){const sobra=rr.scrollWidth-rr.clientWidth>8;arrIzq.style.display=(sobra&&rr.scrollLeft>4)?'flex':'none';arrDer.style.display=(sobra&&rr.scrollLeft<rr.scrollWidth-rr.clientWidth-4)?'flex':'none'}rr.addEventListener('scroll',arrUpd);addEventListener('resize',arrUpd);setTimeout(arrUpd,400);rrWrap.appendChild(rr);rrWrap.appendChild(arrIzq);rrWrap.appendChild(arrDer);ws.appendChild(rrWrap);
- const CATS=[['Mundos del motor',['principal','plano','islas','desierto','nieve','flotantes','pueblo']],['Mundos de juego',['mario','mario2','bob','re','futurista','montanas','inframundo','fortnite']]];
+ const CATS=[['Mundos del motor',['principal','plano','islas','desierto','nieve','flotantes','pueblo']],['Mundos de juego',['mario','mario2','bob','re','futurista','montanas','inframundo','fortnite','dragonball']]];
  const CATDE={};CATS.forEach(c=>c[1].forEach(k=>{CATDE[k]=c[0]}));
  const ORDEN=[];CATS.forEach(c=>c[1].forEach(k=>{if(WORLDS[k]&&ORDEN.indexOf(k)<0)ORDEN.push(k)}));LANZAMIENTO.forEach(k=>{if(WORLDS[k]&&ORDEN.indexOf(k)<0)ORDEN.push(k)});
  const gr2=document.createElement('div');gr2.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
