@@ -2,6 +2,8 @@
    Posiciones medidas en fracción de ancho y alto (captura 1600x720). */
 (function(){
 'use strict';
+try{window.__autoInicio=false}catch(e){}
+try{document.addEventListener('DOMContentLoaded',function(){if(!window.__triedLobby){try{window.__autoInicio=false}catch(e){}}})}catch(e){}
 if(document.getElementById('lobby'))return;
 var P={prof:{l:4.2,t:.6},bars:{l:3.6,t:29.4,w:12.9},bottom:{l:4.7,t:89.6,w:53.4,h:8.3},
  mode:{l:72.5,t:77.5,w:23.8,h:6.4},start:{l:78.4,t:84.7,w:16.6,h:12.5},slot:{l:73.4,t:84.7,w:4.7,h:12.5},
@@ -109,20 +111,22 @@ setInterval(function(){
  if(tried&&me&&/^Eres:/.test(me.textContent||'')){L.style.display='none';showHud();if(loadEl)loadEl.style.display='none'}
  refreshList();
 },500);
+function enMundo(){try{if(window.__enMundo===true)return true}catch(e){}
+ var me=document.getElementById('me');return !!(me&&/^Eres:/.test(me.textContent||''))}
+function esperarMundo(){var n=0;var iv=setInterval(function(){n++;if(enMundo()){clearInterval(iv);listo()}
+ else if(n>12){clearInterval(iv);if(!enMundo())volverAlaEntradaVieja()}},500)}
 function entrarAlJuego(){
+ try{window.__autoInicio=true}catch(e){}
+ var ok=false;
+ try{if(typeof window.__entrarAlMundo==='function')ok=!!window.__entrarAlMundo()}catch(e){ok=false}
+ if(ok){esperarMundo();return}
+ try{if(typeof window.__startGame==='function'){window.__startGame();ok=true}}catch(e){ok=false}
+ if(ok){esperarMundo();return}
  var g=document.getElementById('nmGo');
  try{if(g){g.click();g.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))}}catch(e){}
- setTimeout(function(){
-  var me=document.getElementById('me');
-  if(me&&/^Eres:/.test(me.textContent||'')){listo();return}
-  try{if(typeof window.startGame==='function')window.startGame()}catch(e){}
-  setTimeout(function(){
-   var m2=document.getElementById('me');
-   if(m2&&/^Eres:/.test(m2.textContent||'')){listo();return}
-   volverAlaEntradaVieja();
-  },2000);
- },2200);
+ setTimeout(function(){if(enMundo()){listo()}else{volverAlaEntradaVieja()}},2500);
 }
+try{document.addEventListener('mundo:iniciado',function(){if(tried)listo()})}catch(e){}
 function restoreNm(){try{var nm0=document.getElementById('nm');if(nm0){var wsn=document.getElementById('wsel');if(wsn&&wsn.parentNode!==nm0)nm0.appendChild(wsn);
   var inn=document.getElementById('nmIn');if(inn&&inn.parentNode!==nm0)nm0.appendChild(inn)}}catch(e){}}
 function listo(){L.style.display='none';document.body.classList.remove('lb-on');showHud();restoreNm();if(loadEl)loadEl.style.display='none'}
@@ -131,7 +135,7 @@ function volverAlaEntradaVieja(){
  try{var nm0=document.getElementById('nm');if(nm0){var wsn=document.getElementById('wsel');if(wsn&&wsn.parentNode!==nm0)nm0.appendChild(wsn);
   var inn=document.getElementById('nmIn');if(inn&&inn.parentNode!==nm0)nm0.appendChild(inn);nm0.style.display='flex'}}catch(e){}
 }
-start.addEventListener('click',function(){tried=true;toast('Entrando a '+worldName()+'…');entrarAlJuego()});
+start.addEventListener('click',function(){tried=true;window.__triedLobby=true;toast('Entrando a '+worldName()+'…');entrarAlJuego()});
 var dpr=Math.min(2,window.devicePixelRatio||1);
 function scene(c,w,h,ts){
  var bob=Math.sin((ts||0)/1000)*h*.004;
