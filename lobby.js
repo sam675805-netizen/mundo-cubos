@@ -200,7 +200,7 @@ function pet(c,w,h){
 }
 function avatar(c,w,h,bob){
  var port=h>w;
- var Hh=port?h*.30:h*.66,feet=port?h*.635+bob:h*.885+bob,cx=w*.5;
+ var Hh=port?h*.17:h*.66,feet=port?h*.71+bob:h*.885+bob,cx=w*.5;
  var headH=Hh*.175,torsoH=Hh*.30,legH=Hh*.395,hipGap=Hh*.025;
  var torsoW=Hh*.27,legW=torsoW*.42,armW=Hh*.085;
  var yHip=feet-legH,ySh=yHip-torsoH,yHead=ySh-headH;
