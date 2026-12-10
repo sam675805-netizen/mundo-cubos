@@ -75,3 +75,24 @@
   var n = 0, iv = setInterval(function () { if (meter() || ++n > 240) clearInterval(iv); }, 500);
   if (document.readyState !== 'loading') meter(); else document.addEventListener('DOMContentLoaded', meter);
 })();
+
+/* Armador de mundos por frase: se carga solo cuando el jugador toca la pantalla,
+   y si el archivo no esta, no pasa nada. */
+(function () {
+  try {
+    var pedido = false;
+    function pedir() {
+      if (pedido) return; pedido = true;
+      try {
+        var s = document.createElement('script');
+        s.src = 'armador-ui.js?v=1';
+        s.defer = true;
+        s.onerror = function () {};
+        document.head.appendChild(s);
+      } catch (e) {}
+    }
+    document.addEventListener('pointerdown', pedir, { once: true });
+    document.addEventListener('touchstart', pedir, { once: true });
+    document.addEventListener('keydown', pedir, { once: true });
+  } catch (e) {}
+})();
