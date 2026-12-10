@@ -54,7 +54,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 <body><script src="thumbs.js?v=101"></script>
 <script src="mundos.js?v=26"></script>
 <script src="pelicula.js?v=1"></script>
-<script src="pueblo-cine.js?v=18"></script>
+<script src="pueblo-cine.js?v=19"></script>
 <script src="mundo-mario.js?v=1"></script>
 <script src="mundo-bob.js?v=1"></script>
 <canvas id="gl"></canvas>
@@ -1292,6 +1292,55 @@ function botPlace(p){const a=Math.random()*6.283,r=6+Math.random()*10;
  const x=Math.max(4,Math.min(SX-5,Math.floor(me.x+Math.cos(a)*r))),z=Math.max(4,Math.min(SZ-5,Math.floor(me.z+Math.sin(a)*r)));
  const tp=topAt(x,z);p.x=x+.5;p.z=z+.5;p.y=(tp?tp.y:14)+1;p.tx=0;p.tz=0;p.wait=.5+Math.random()*1.5;
  if(p.g)p.g.position.set(p.x,p.y,p.z)}
+// --- casa propia de cada aldeano: punto fijo en la aldea, distinto por indice ---
+function botHome(p){
+ if(p._home)return p._home;
+ const vv=(typeof wonders!=='undefined')?wonders.find(w=>w[0]==='Aldea'):null;
+ const bx=vv?vv[1]:spawnC[0],bz=vv?vv[2]:spawnC[1];
+ const i=(p.bi===undefined?0:p.bi);
+ const a=i*2.0944+0.6;            // 120 grados por aldeano, fijo
+ const r=7+(i%2)*1.5;             // 7 o 8.5 bloques del centro de la aldea
+ const suelo=t=>t===1||t===2||t===3||t===12||t===13;
+ const vale=(xx,zz,estricto)=>{
+  if(xx<4||zz<4||xx>=SX-4||zz>=SZ-4)return 0;
+  const tp=topAt(xx,zz);if(!tp||tp.y<2||tp.y>20)return 0;
+  if(!suelo(get(xx,tp.y,zz)))return 0;
+  if(solidBox(xx+.5,tp.y+1,zz+.5,.5))return 0;
+  if(solidBox(xx+.5,tp.y+2,zz+.5,.5))return 0;
+  for(const q of bots){if(q===p||!q._home)continue;if(Math.hypot(xx-q._home.bx,zz-q._home.bz)<6)return 0}
+  let libres=0;
+  for(const e of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const tn=topAt(xx+e[0],zz+e[1]);if(!tn)continue;
+   if(!suelo(get(xx+e[0],tn.y,zz+e[1])))continue;
+   if(estricto&&tn.y!==tp.y)continue;
+   if(solidBox(xx+e[0]+.5,tn.y+1,zz+e[1]+.5,.5))continue;
+   libres++;
+  }
+  return libres>=2?libres:0;
+ };
+ const ix=bx+Math.cos(a)*r,iz=bz+Math.sin(a)*r;
+ let hx=Math.floor(ix),hz=Math.floor(iz),ok=false;
+ for(const estricto of [true,false]){
+  let mejor=-1e9;
+  for(let dx=-20;dx<=20;dx++)for(let dz=-20;dz<=20;dz++){
+   const xx=Math.floor(bx+dx),zz=Math.floor(bz+dz);
+   const libres=vale(xx,zz,estricto);if(!libres)continue;
+   const dd=Math.hypot(xx+.5-ix,zz+.5-iz);
+   const sc=libres*100-dd;
+   if(sc>mejor){mejor=sc;hx=xx;hz=zz;ok=true}
+  }
+  if(ok)break;
+ }
+ p._home={x:hx+.5,z:hz+.5,bx:hx,bz:hz,a:a};
+ return p._home;
+}
+function botHomePlace(p){
+ const h=botHome(p);const tp=topAt(h.bx,h.bz);
+ p.x=h.x;p.z=h.z;p.y=(tp?tp.y:14)+1;p.tx=0;p.tz=0;p.vy=0;
+ p.wait=0.4+Math.random()*0.8;p.job=null;
+ if(p.g)p.g.position.set(p.x,p.y,p.z);
+ return h;
+}
 const BOTLINES=['Voy a picar aqui.','Ya tengo madera.','Te sigo.','Aqui hay piedra.','Estoy minando, un momento.','Ya vuelvo.','Voy a poner una tabla.'];
 const BOTPERS=['trabajador','curioso','charlatan','prudente'];
 function botPersOf(p){if(!p.pers)p.pers=BOTPERS[(p.name.length+p.hue)%4];return p.pers}
@@ -1304,15 +1353,23 @@ function botContext(p){
 }
 const BOTOBRAS=[];
 function botObraNew(p,now){
- const a=Math.random()*6.283,rr=7+Math.random()*5;
- const x0=Math.floor(p.x+Math.cos(a)*rr),z0=Math.floor(p.z+Math.sin(a)*rr);
- if(x0<4||z0<4||x0+2>=SX-4||z0+2>=SZ-4)return null;
- const t0=topAt(x0+1,z0+1);if(!t0||t0.y<2||t0.t!==1)return null;
+ const hm=botHome(p);
+ let x0=0,z0=0,hallado=false;
+ for(let tr=0;tr<6&&!hallado;tr++){
+  const a=hm.a+tr*1.1+Math.random()*0.9,rr=6+(tr%3)*2+Math.random()*2;
+  x0=Math.floor(hm.bx+Math.cos(a)*rr);z0=Math.floor(hm.bz+Math.sin(a)*rr);
+  if(x0<4||z0<4||x0+2>=SX-4||z0+2>=SZ-4)continue;
+  const tt=topAt(x0+1,z0+1);if(!tt||tt.y<2||!(tt.t===1||tt.t===2||tt.t===3||tt.t===12||tt.t===13))continue;
+  if(typeof inBuilt==="function"&&inBuilt(x0+1,tt.y+1,z0+1))continue;
+  hallado=true;
+ }
+ if(!hallado)return null;
+ const t0=topAt(x0+1,z0+1);if(!t0||t0.y<2||!(t0.t===1||t0.t===2||t0.t===3||t0.t===12||t0.t===13))return null;
  if(typeof inBuilt==="function"&&inBuilt(x0+1,t0.y+1,z0+1))return null;
  const cells=[];
  for(let dx=0;dx<3;dx++)for(let dz=0;dz<3;dz++){
   if(dx!==0&&dx!==2&&dz!==0&&dz!==2)continue;
-  const tp=topAt(x0+dx,z0+dz);if(!tp||tp.y!==t0.y||tp.t!==1)return null;
+  const tp=topAt(x0+dx,z0+dz);if(!tp||tp.y!==t0.y||!(tp.t===1||tp.t===2||tp.t===3||tp.t===12||tp.t===13))return null;
   cells.push({x:x0+dx,y:tp.y+1,z:z0+dz});
  }
  const base=cells.slice();
@@ -1365,39 +1422,46 @@ function botLimpia(p,now){
 function botDecide(p){
  const ctx=botContext(p);const now=performance.now();
  const bad=p.bad||(p.bad={});const fails=p.fails||0;const prev=p.lastType;
+ const hm=botHome(p);const dpJ=Math.hypot(me.x-p.x,me.z-p.z);
  const pers=ctx.caracter;
- const w={mine:0.3,place:0.2,follow:0.25,talk:0.12,look:0.13};
+ const w={mine:0.42,place:0.3,follow:0.2,talk:0.08,look:0.05};
  if(pers==='trabajador'){w.mine+=0.25;w.place+=0.2}
  if(pers==='charlatan'){w.talk+=0.3;w.follow+=0.1}
  if(pers==='curioso'){w.follow+=0.25;w.mine+=0.05}
  if(pers==='prudente'){w.look+=0.22;w.mine=Math.max(0.05,w.mine-0.1)}
  if(ctx.veo.some(v=>v.indexOf('zombie')===0||v.indexOf('spider')===0))w.look+=0.2;
+ if(dpJ<=10)w.follow=0;            // solo sigue si de verdad esta lejos
  const pick=()=>{let total=0;for(const k in w)total+=Math.max(0,w[k]);let r=Math.random()*total;for(const k in w){r-=Math.max(0,w[k]);if(r<=0)return k}return 'look'};
  for(let t=0;t<8;t++){
   let type=pick();
+  if(type==='look'&&prev==='look')continue;
   if(type===prev&&fails>=1&&Math.random()<0.85)continue;
   if(type==='mine'||type==='place'){
-   const a=Math.random()*6.283,rr=4+Math.random()*7;
-   const x=Math.floor(p.x+Math.cos(a)*rr),z=Math.floor(p.z+Math.sin(a)*rr);
-   if(x<3||z<3||x>=SX-3||z>=SZ-3)continue;
-   const kk=Math.floor(x/3)+','+Math.floor(z/3);if(bad[kk]&&now<bad[kk])continue;
-   const tp=topAt(x,z);if(!tp||tp.y<2)continue;
-   const tt=get(x,tp.y,z);
-   if(type==='mine'){
-    if(!(tt===1||tt===2||tt===3||tt===7))continue;
-    if(typeof inBuilt==='function'&&inBuilt(x,tp.y,z))continue;
-    if(!p.obra||x<p.obra.x0||x>p.obra.x0+2||z<p.obra.z0||z>p.obra.z0+2)continue;
-    if(p.lastKey===x+','+tp.y+','+z)continue;
-    p.lastKey=x+','+tp.y+','+z;
-    return {type:'mine',x:x+.5,z:z+.5,bx:x,by:tp.y,bz:z,until:now+9000,porque:'bloque '+tt+' a '+rr.toFixed(0)+' bloques'};
+   for(let it=0;it<6;it++){
+    const a=hm.a+(Math.random()-0.5)*1.5,rr=2+it*1.1+Math.random()*1.5;
+    const x=Math.floor(hm.bx+Math.cos(a)*rr),z=Math.floor(hm.bz+Math.sin(a)*rr);
+    if(x<3||z<3||x>=SX-3||z>=SZ-3)continue;
+    const kk=x+','+z;if(bad[kk]&&now<bad[kk])continue;
+    const tp=topAt(x,z);if(!tp||tp.y<2)continue;
+    const tt=get(x,tp.y,z);
+    if(type==='mine'){
+     if(Math.hypot(x-p.x,z-p.z)<2.5)continue;                       // que camine, no picar a su lado
+     if(!(tt===1||tt===2||tt===3||tt===6||tt===7||tt===10))continue;
+     if(typeof inBuilt==='function'&&inBuilt(x,tp.y,z))continue;
+     if(p.lastKey===x+','+tp.y+','+z)continue;
+     p.lastKey=x+','+tp.y+','+z;
+     return {type:'mine',x:x+.5,z:z+.5,bx:x,by:tp.y,bz:z,until:now+9000,porque:'bloque '+tt+' a '+rr.toFixed(0)+' bloques'};
+    }
+    {const oc=botObraNext(p,now);if(!oc)continue;return {type:'place',x:oc.x+.5,z:oc.z+.5,bx:oc.x,by:oc.y,bz:oc.z,until:now+9000,porque:'construir '+p.obra.n+' '+oc.i+'/'+p.obra.cells.length};}
    }
-   {const oc=botObraNext(p,now);if(!oc)continue;return {type:'place',x:oc.x+.5,z:oc.z+.5,bx:oc.x,by:oc.y,bz:oc.z,until:now+9000,porque:'construir '+p.obra.n+' '+oc.i+'/'+p.obra.cells.length};}
+   continue;
   }
-  if(type==='follow'){const a=Math.random()*6.283,rr=2+Math.random()*2.5;return {type:'follow',x:me.x+Math.cos(a)*rr,z:me.z+Math.sin(a)*rr,until:now+6000,porque:'acercarse al jugador ('+ctx.jugador.haciendo+')'}}
+  if(type==='follow'){if(dpJ<=10)continue;const a=hm.a,rr=2.5+(p.bi%2)*1.2;return {type:'follow',x:me.x+Math.cos(a)*rr,z:me.z+Math.sin(a)*rr,until:now+6000,porque:'acercarse al jugador ('+ctx.jugador.haciendo+')'}}
   if(type==='talk')return {type:'talk',x:p.x,z:p.z,until:now+2500,porque:'hablar'};
   return {type:'look',x:p.x,z:p.z,until:now+3000+Math.random()*4000,porque:'mirar el entorno'};
  }
- return {type:'look',x:p.x,z:p.z,until:now+2500,porque:'sin nada que hacer'};
+ const dH=Math.hypot(p.x-hm.bx,p.z-hm.bz);
+ return dH>2.5?{type:'home',x:hm.x,z:hm.z,until:now+12000,porque:'volver a casa'}:{type:'look',x:p.x,z:p.z,until:now+2500,porque:'sin nada que hacer'};
 }
 function botStartJob(p){
  const j=botDecide(p);
@@ -1424,7 +1488,7 @@ function addBot(i){
  {const sp=nameSprite(BOTNAMES[i%BOTNAMES.length]);sp.position.set(0,2.35,0);g.add(sp)}
  scene.add(g);
  const p={id:'bot'+i,name:BOTNAMES[i%BOTNAMES.length],hue,g,headG,armL,armR,legL,legR,mats,x:0,y:0,z:0,yaw:0,pitch:0,ph:0,bot:true,tx:0,tz:0,wait:0,hp:20,hpMax:20,caido:false};
- bots.push(p);botPlace(p);return p}
+ p.bi=i;bots.push(p);botHomePlace(p);return p}
 function spawnBots(n){n=n||3;for(let i=bots.length;i<n;i++)addBot(i);return bots.map(b=>b.name)}
 const botPlaced=[];
 function botWork(p){
@@ -1481,7 +1545,7 @@ function updateBots(dt){
  if(!bots.length){try{if(document.getElementById('nm').style.display==='none')spawnBots(3)}catch(e){}return}
  botWorkTick();
  for(const p of bots){
-  if(Math.hypot(p.x-me.x,p.z-me.z)>42||solidBox(p.x,p.y+.1,p.z,.45))botPlace(p);
+  if((Math.hypot(p.x-me.x,p.z-me.z)>42||solidBox(p.x,p.y+.1,p.z,.45))&&performance.now()-(p.rescT||0)>1000){p.rescT=performance.now();botHomePlace(p)}
   if(p.wait>0){p.wait-=dt}
   if(!p.job||performance.now()>p.job.until){botStartJob(p)}
   const j=p.job;
@@ -1492,7 +1556,7 @@ function updateBots(dt){
     if(!j.done){
      j.done=true;
      try{
-      if(j.type==='mine'&&amHost()){const t=get(j.bx,j.by,j.bz);if(t===1||t===2||t===3||t===7){setBlock(j.bx,j.by,j.bz,0);pub(PFX+'/b/'+j.bx+'/'+j.by+'/'+j.bz,'0',true);if(!p.huecos)p.huecos=[];p.huecos.push({x:j.bx,y:j.by,z:j.bz,t:t,t0:performance.now()});p.ph+=2.2;p.fails=0}}
+      if(j.type==='mine'&&amHost()){const t=get(j.bx,j.by,j.bz);if(t===1||t===2||t===3||t===6||t===7||t===10){setBlock(j.bx,j.by,j.bz,0);pub(PFX+'/b/'+j.bx+'/'+j.by+'/'+j.bz,'0',true);if(!p.huecos)p.huecos=[];p.huecos.push({x:j.bx,y:j.by,z:j.bz,t:t,t0:performance.now()});p.ph+=2.2;p.fails=0}}
       else if(j.type==="tapar"&&amHost()){
       if(get(j.bx,14,j.bz)===0&&get(j.bx,13,j.bz)){
         let nb=0,mat=0;const vs=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -1509,15 +1573,15 @@ function updateBots(dt){
     p.job=null;p.wait=0.5+Math.random()*0.9;
    }else{
     const sp=2.1*dt,ux=dx/dd,uz=dz/dd;
-    const nx=p.x+ux*sp,nz=p.z+uz*sp;const ty=soporteFirme(Math.floor(nx),Math.floor(nz));const fy=(ty?ty.y:14)+1;
+    const nx=p.x+ux*sp,nz=p.z+uz*sp;const ty=soporteFirme(Math.floor(nx),Math.floor(nz),p.y+1.4);const fy=ty?ty.y+1:p.y;
     if(!solidBox(nx,p.y+.1,nz,.5)&&!solidBox(nx,p.y+1.1,nz,.5)&&Math.abs(fy-p.y)<1.3){
      p.x=nx;p.z=nz;p.y=fy;p.ph+=sp*2.4;p.yaw=Math.atan2(dx,dz);p.walked=(p.walked||0)+sp;
      if(p.walked>0.6)p.stuck=0;
     }else{
      p.stuck=(p.stuck||0)+dt;
      if(p.stuck>0.9){
-      p.bad=p.bad||{};p.bad[Math.floor(p.x/3)+','+Math.floor(p.z/3)]=performance.now()+15000;
-      p.fails=(p.fails||0)+1;p.job=null;p.wait=0.3;p.stuck=0;
+      p.bad=p.bad||{};p.bad[Math.floor(nx)+','+Math.floor(nz)]=performance.now()+2000;
+      p.fails=(p.fails||0)+1;p.job=null;p.wait=0.15;p.stuck=0;
      }else p.yaw+=1.6*dt;
     }
    }
@@ -2333,7 +2397,7 @@ function soporteFirme(x,z,yMax){
 }
 function botPiso(p,dt){
  const s=soporteFirme(Math.floor(p.x),Math.floor(p.z),p.y+1.4);
- if(!s){p.vy=(p.vy||0)-22*dt;p.y+=p.vy*dt;if(p.y<-8){p.vy=0;botPlace(p)}return}
+ if(!s){p.vy=(p.vy||0)-22*dt;p.y+=p.vy*dt;if(p.y<-8){p.vy=0;botHomePlace(p)}return}
  const suelo=s.y+1;
  if(p.y>suelo+0.05){p.vy=(p.vy||0)-22*dt;p.y+=p.vy*dt;if(p.y<=suelo){p.y=suelo;p.vy=0}}
  else {p.y=suelo;p.vy=0}
@@ -2394,7 +2458,7 @@ function hitBot(p,dano){
 }
 function botPeleaTick(p){
  if(p.caido&&performance.now()>(p.respawnT||0)){
-  p.caido=false;p.hp=p.hpMax||20;botPlace(p);if(p.g)p.g.visible=true;try{showTip(p.name+" volvio")}catch(e){}
+  p.caido=false;p.hp=p.hpMax||20;botHomePlace(p);if(p.g)p.g.visible=true;try{showTip(p.name+" volvio")}catch(e){}
  }
  const now2=performance.now();
  if(p.huecos&&p.huecos.length){
@@ -2817,7 +2881,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=254;
+const VER=255;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;bottom:4px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';document.body.appendChild(d);
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:40;display:none;background:#c47a1a;color:#fff;font:800 14px sans-serif;padding:8px 14px;border-radius:10px;border:3px solid #fff';nu.innerHTML='<span>Hay una versión nueva del juego</span> <button id="verBtn" style="margin-left:8px;font:800 14px sans-serif;padding:6px 12px;border-radius:8px;border:2px solid #fff;background:#2f8f4a;color:#fff">Actualizar</button>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -3165,7 +3229,8 @@ window.__w={fuenteInfo:()=>fuenteInfo(),fuenteGotas:()=>fuenteGotas(),botTrace:(
 <script src="bloques-extra.js?v=3"></script>
 <script src="elevador.js?v=2"></script>
 <script src="golpeBots.js?v=2"></script>
-<script src="vigilancia.js?v=2"></script>
+<script src="vigilancia.js?v=3"></script>
+<script src="drones.js?v=1"></script>
 <script>
 /* barra de vida sobre la cabeza de cada bot y de cada jugador (solo lee vida y posiciones) */
 try{
