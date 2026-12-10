@@ -33,13 +33,14 @@ var B={AIRE:0,PASTO:1,TIERRA:2,PIEDRA:3,TRONCO:4,HOJAS:5,ARENA:6,LADRILLO:7,CRIS
  LINTERNA:28,LUZ:29,PUERTA:30,PUERTAAB:31};
 
 M.nombres.re='Resident Evil';
-// Sin bichos del motor en este mundo: ni vacas, ni cerdos, ni ovejas, ni
-// aldeanos, ni zombis. El motor deja de poblar en cuanto el mundo aparece en
-// MUNDOS.mobs (index.html, updateMobs), así que esta entrada vacía es la que
-// apaga su fauna. La ambientación de terror no lleva animales de granja.
+// Ni un bicho del motor en este mundo: ni vacas, ni cerdos, ni ovejas, ni
+// aldeanos, ni zombis suyos. El motor deja de poblar en cuanto el mundo
+// aparece en MUNDOS.mobs (index.html, updateMobs), así que esta entrada vacía
+// es la que apaga su fauna; los enemigos los pone el módulo.
 M.mobs=M.mobs||{};
-M.mobs.re={suelo:[],pasivos:[],hostiles:[],
- aldeano:{k:'villager',n:'Superviviente',t:0x8f9488}};
+// Entrada vacia: su unico papel es apagar el poblamiento del motor. Los
+// enemigos de este mundo los pone el modulo (mas abajo, enemigos propios).
+M.mobs.re={};
 M.cielo.re=0x1a2233;      // cielo de día: plomizo, nunca luminoso
 M.noche.re=0x05070c;      // noche casi negra
 M.clima.re='rain';
@@ -833,11 +834,11 @@ function tick(dt,t){
        cuchillo, pistola, linterna y hierba curativa. Nada de pico, hacha ni
        pala del motor, y ninguna casilla decorativa.
      - Se puede perder: los infectados pegan y la vida llega a cero.
-   Nada de esto usa modelos nuevos de bicho: los infectados son los zombis que
-   ya trae el motor.
+   Los enemigos son propios: zombi, licker, cerbero y Nemesis, dibujados con
+   cajas en el módulo y movidos por actualizarBichos. Del motor no sale ni uno.
    ========================================================================= */
 var J={on:false,estado:'juego',fus:0,balas:16,hierbas:2,luz:false,muertes:0,
- t:0,chequeo:0,tic:0,avisoT:0,cajaOk:false,zombis:[],proxSpawn:0,ultimoUso:0,llave:false,manoSel:-1,mano:null,
+ t:0,chequeo:0,tic:0,avisoT:0,cajaOk:false,bichos:[],proxSpawn:0,ultimoUso:0,llave:false,manoSel:-1,mano:null,ruido:-99,
  hud:null,btn:null,msg:null,over:null,items:[],caja:null,interact:null,
  notas:0,vida:20};
 
@@ -945,7 +946,8 @@ function actualizarHUD(){
  var v='<div style="color:#d8b48a;font-size:10px;letter-spacing:1px">RESIDENT EVIL</div>'+
   '<div style="color:#e8c07a;font-size:11px;line-height:14px;margin:1px 0 4px">'+ob+'</div>'+
   '<div>Fusibles '+J.fus+'/3 &nbsp;·&nbsp; Balas '+J.balas+'</div>'+
-  '<div>Hierbas '+J.hierbas+' &nbsp;·&nbsp; Infectados '+J.muertes+'</div>'+
+  '<div>Hierbas '+J.hierbas+' &nbsp;·&nbsp; Infectados '+J.bichos.length+'</div>'+
+  '<div style="font-size:11px;color:#c9a07a">Abatidos '+J.muertes+'</div>'+
   (J.llave?'<div style="color:#e0cc7a">Llave de la caja: sí</div>':'' )+
   '<div style="margin-top:4px">VIDA '+hp+'/20'+(J.luz?' &nbsp;<span style="color:#cfe0ff">linterna</span>':'')+'</div>'+
   '<div style="height:6px;background:#2a2020;border-radius:3px;overflow:hidden;margin-top:2px">'+
@@ -1151,10 +1153,10 @@ function camDir(){
  try{W.camera.getWorldDirection(v)}catch(e){}
  return v;
 }
-function zombiApun(maxD,cosMin){
+function bichoApun(maxD,cosMin){
  var W=window.__w,o=W.camera.position,d=camDir(),i,mejor=null,mejorC=cosMin;
- for(i=0;i<J.zombis.length;i++){
-  var m=J.zombis[i];if(!m||m.hp<=0)continue;
+ for(i=0;i<J.bichos.length;i++){
+  var m=J.bichos[i];if(!m||m.hp<=0)continue;
   var vx=m.x-o.x,vy=(m.y+0.9)-o.y,vz=m.z-o.z,L=Math.sqrt(vx*vx+vy*vy+vz*vz);
   if(L<0.3||L>maxD)continue;
   var c=(vx*d.x+vy*d.y+vz*d.z)/L;
@@ -1165,42 +1167,38 @@ function zombiApun(maxD,cosMin){
  return mejor;
 }
 function herir(m,d){
- if(!m)return;
- if(m.reHp==null)m.reHp=m.hp;
- m.reHp-=d;m.hp=m.reHp;m.flash=.3;
+ if(!m||m.hp<=0)return 0;
+ var E=ENEM[m.tipo]||{},dmg=Math.max(1,Math.round(d-(E.armor||0)));
+ m.hp-=dmg;m.flash=.22;
  var W=window.__w,me=W.me;
  var dx=m.x-me.x,dz=m.z-me.z,l=Math.hypot(dx,dz)||1;
- m.kx=dx/l*6;m.kz=dz/l*6;m.vy=3.5;
- if(m.hp<=0)matar(m);
+ m.kx=dx/l*1.2;m.kz=dz/l*1.2;
+ if(m.hp<=0)matarBicho(m);
+ return dmg;
 }
-function matar(m){
- J.muertes++;
- var i=J.zombis.indexOf(m);if(i>=0)J.zombis.splice(i,1);
- pitido(90,.5,.22,'ruido');
- try{m.hp=-1;m.x+=600;m.z+=600}catch(e){}
-}
-function zombiCerca(maxD){
+function bichoCerca(maxD){
  var W=window.__w,me=W.me,i,mejor=null,mejorD=maxD;
- for(i=0;i<J.zombis.length;i++){
-  var m=J.zombis[i];if(!m||m.hp<=0)continue;
+ for(i=0;i<J.bichos.length;i++){
+  var m=J.bichos[i];if(!m||m.hp<=0)continue;
   var d=Math.hypot(m.x-me.x,m.z-me.z);
-  if(d<mejorD&&Math.abs(m.y-me.y)<2.2){mejorD=d;mejor=m}
+  if(d<mejorD&&Math.abs(m.y-me.y)<2.6){mejorD=d;mejor=m}
  }
  return mejor;
 }
 function cuchillo(){
- var m=zombiCerca(2.9);
+ var m=bichoApun(3.2,0.5)||bichoCerca(2.4);
  pitido(300,.08,.12,'ruido');
  if(!m){aviso('El cuchillo corta el aire');return 'aire'}
- herir(m,4);
- return 'golpe';
+ var d=herir(m,6);
+ return 'golpe:'+(m.hp>0?m.hp:0);
 }
 function pistola(){
  if(J.balas<=0){pitido(120,.06,.08);aviso('Sin balas. Usa el cuchillo');return 'sinbalas'}
  J.balas--;
+ J.ruido=J.t;
  pitido(1400,.16,.3,'ruido');pitido(220,.12,.18);
- var m=zombiApun(30,0.975);
- if(m){herir(m,9);return 'impacto'}
+ var m=bichoApun(34,0.972);
+ if(m){herir(m,12);return 'impacto'}
  aviso('Fallo');
  return 'fallo';
 }
@@ -1301,54 +1299,247 @@ function abrirPorton(){
  try{if(J.caja)J.caja.material.color.setHex(0x54ff6a)}catch(e){}
 }
 
-/* ------------------------------- infectados ----------------------------- */
-function spawnZombi(x,z){
- var W=window.__w;
- try{
-  if(!(solido(x,PAD,z)&&libre(x,PAD+1,z)&&libre(x,PAD+2,z)))return null;
-  W.spawnMob('zombie',x+0.5,PAD+1,z+0.5);
-  var m=W.mobs[W.mobs.length-1];
-  if(!m||m.kind!=='zombie')return null;
-  m.re=1;J.zombis.push(m);return m;
- }catch(e){return null}
+/* --------------------------- enemigos propios ---------------------------
+   Ni un solo bicho del motor: los zombis, lickers, cerberos y Nemesis se
+   dibujan aqui con cajas y se mueven con la logica de actualizarBichos.
+   ---------------------------------------------------------------------- */
+var ENEM={
+ zombi:{hp:24,vel:1.6,dmg:3,alc:1.7,esp:1.5,n:'Zombi'},
+ licker:{hp:18,vel:3.4,dmg:6,alc:7.0,esp:2.6,n:'Licker'},
+ cerbero:{hp:12,vel:5.2,dmg:4,alc:1.9,esp:1.2,n:'Cerbero'},
+ nemesis:{hp:130,vel:2.2,dmg:8,alc:2.6,esp:1.8,n:'Nemesis',armor:3}
+};
+var LICKER_POS=[[160,84],[160,56],[178,160]];
+var CERBERO_POS=[[146,238],[176,214],[160,282]];
+var NEMESIS_POS=[[160,118]];
+
+function cajaM(g,w,h,d,col,x,y,z,rx){
+ var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:col}));
+ m.position.set(x,y,z);if(rx)m.rotation.x=rx;g.add(m);return m;
 }
-function podar(){
- var W=window.__w,viv=[],i;
- for(i=0;i<J.zombis.length;i++){
-  var m=J.zombis[i];
-  if(!m||m.hp<=0||W.mobs.indexOf(m)<0)continue;
-  if(m.reHp==null)m.reHp=m.hp;
-  if(m.hp<m.reHp)m.hp=m.reHp;      // el motor los quema de dia: aqui no mueren solos
-  viv.push(m);
+function mallaBicho(tipo){
+ var g=new THREE.Group();
+ if(tipo==='zombi'){
+  cajaM(g,.52,.64,.3,0x6f8a63,0,.98,0);            // torso
+  cajaM(g,.3,.3,.3,0xc8c98a,0,1.45,0);             // cabeza
+  cajaM(g,.11,.11,.5,0x5d7454,-.33,1.16,-.22);     // brazos al frente
+  cajaM(g,.11,.11,.5,0x5d7454,.33,1.16,-.22);
+  cajaM(g,.15,.64,.15,0x44523f,-.14,.32,0);        // piernas
+  cajaM(g,.15,.64,.15,0x44523f,.14,.32,0);
+ }else if(tipo==='licker'){
+  cajaM(g,.72,.34,.44,0xa03a34,0,.62,0);           // cuerpo agachado
+  cajaM(g,.46,.3,.34,0xc25a4e,0,.86,-.22);         // cabeza ciega
+  cajaM(g,.34,.12,.26,0xe8a39a,0,1.04,-.24);       // cerebro al aire
+  cajaM(g,.1,.1,.6,0x8a2f2a,-.3,.62,-.04);         // brazos largos
+  cajaM(g,.1,.1,.6,0x8a2f2a,.3,.62,-.04);
+  cajaM(g,.1,.6,.1,0x8a2f2a,-.26,.3,-.2);
+  cajaM(g,.1,.6,.1,0x8a2f2a,.26,.3,-.2);
+  g.userData.lengua=cajaM(g,.07,.07,.9,0xff9a95,0,.82,-.62);
+ }else if(tipo==='cerbero'){
+  cajaM(g,.86,.34,.34,0x6b7076,0,.62,0);           // cuerpo
+  cajaM(g,.32,.3,.4,0x7c8288,0,.7,-.5);            // cabeza
+  cajaM(g,.1,.1,.1,0xff3b2a,-.1,.78,-.66);      // ojos rojos
+  cajaM(g,.1,.1,.1,0xff3b2a,.1,.78,-.66);
+  cajaM(g,.09,.42,.09,0x4a4f55,-.3,.22,-.28);      // patas
+  cajaM(g,.09,.42,.09,0x4a4f55,.3,.22,-.28);
+  cajaM(g,.09,.42,.09,0x4a4f55,-.3,.22,.3);
+  cajaM(g,.09,.42,.09,0x4a4f55,.3,.22,.3);
+  cajaM(g,.08,.08,.38,0x4a4f55,0,.66,.5);          // cola
+ }else if(tipo==='nemesis'){
+  cajaM(g,.34,.9,.26,0x40553a,-.18,.45,0);         // piernas
+  cajaM(g,.34,.9,.26,0x40553a,.18,.45,0);
+  cajaM(g,.8,.92,.44,0x4e6a46,0,1.4,0);            // tronco con gabardina
+  cajaM(g,.26,.92,.26,0x4e6a46,-.53,1.32,0);       // brazos
+  cajaM(g,.26,.92,.26,0x4e6a46,.53,1.32,0);
+  cajaM(g,.36,.34,.34,0x8a8a6e,0,2.02,0);          // cabeza
+  cajaM(g,.07,.07,.07,0xff2a1a,-.09,2.07,-.18);    // ojos
+  cajaM(g,.07,.07,.07,0xff2a1a,.09,2.07,-.18);
+  cajaM(g,.2,.2,.95,0x3a4238,.53,1.8,-.3);         // lanzacohetes
  }
- J.zombis=viv;
+ return g;
+}
+function escena(){
+ var W=window.__w;
+ try{return W.camera.parent}catch(e){return null}
+}
+function crearBicho(tipo,x,z){
+ var W=window.__w,E=ENEM[tipo],sc=escena();
+ if(!W||!E||!sc||typeof THREE==='undefined')return null;
+ var g=mallaBicho(tipo);
+ var y0=PAD+1;
+ g.position.set(x,y0,z);
+ sc.add(g);
+ var m={tipo:tipo,x:x,y:y0,z:z,hp:E.hp,hpMax:E.hp,atk:0.8,g:g,yaw:0,
+  estado:'suelo',flash:0,fase:Math.random()*6.28,tongue:0,kx:0,kz:0};
+ if(tipo==='licker'){m.estado='techo';m.y=PAD+4.2;g.position.y=m.y}
+ J.bichos.push(m);
+ return m;
+}
+function matarBicho(m){
+ J.muertes++;
+ var i=J.bichos.indexOf(m);if(i>=0)J.bichos.splice(i,1);
+ try{m.g.parent.remove(m.g)}catch(e){}
+ pitido(90,.4,.2,'ruido');
+}
+function limpiarBichos(){
+ var i,n=J.bichos.length;
+ for(i=0;i<J.bichos.length;i++){try{J.bichos[i].g.parent.remove(J.bichos[i].g)}catch(e){}}
+ J.bichos=[];return n;
+}
+function contarBichos(){
+ var c={zombi:0,licker:0,cerbero:0,nemesis:0},i;
+ for(i=0;i<J.bichos.length;i++){var t=J.bichos[i].tipo;if(c[t]!=null)c[t]++}
+ return c;
+}
+function pasoBicho(m,dx,dz,vel,dt){
+ var L=Math.hypot(dx,dz)||1,px=dx/L*vel*dt,pz=dz/L*vel*dt;
+ var nx=m.x+px,nz=m.z+pz,y=m.y;
+ var alto=(m.tipo==='nemesis')?3:2;
+ var libreA=function(x,z){
+  for(var k=0;k<alto;k++)if(solido(x,y+k,z))return false;
+  return true;
+ };
+ if(libreA(nx,nz)){m.x=nx;m.z=nz;return true}
+ if(libreA(nx,m.z)){m.x=nx;return true}
+ if(libreA(m.x,nz)){m.z=nz;return true}
+ return false;
+}
+function atacar(m,E,me,dist){
+ if(m.atk>0)return false;
+ if(dist>E.alc||Math.abs(me.y-m.y)>2.8)return false;
+ try{if(!window.__w.losClear(m.x,m.y+1,m.z,me.x,me.y+1,me.z))return false}catch(e){}
+ m.atk=E.esp;
+ try{window.__w.hurt(E.dmg)}catch(e){}
+ pitido(m.tipo==='nemesis'?80:m.tipo==='licker'?300:130,.18,.22,'ruido');
+ return true;
+}
+function actualizarBichos(dt){
+ var W=window.__w,me=W&&W.me;
+ if(!me||J.estado!=='juego'||!J.bichos.length)return;
+ var i,m,E,dx,dz,dist;
+ for(i=J.bichos.length-1;i>=0;i--){
+  m=J.bichos[i];E=ENEM[m.tipo];
+  dx=me.x-m.x;dz=me.z-m.z;dist=Math.hypot(dx,dz);
+  m.atk-=dt;m.flash=Math.max(0,m.flash-dt);m.tongue=Math.max(0,m.tongue-dt);
+  if(m.kx||m.kz){m.x+=m.kx*dt;m.z+=m.kz*dt;m.kx*=0.82;m.kz*=0.82;if(Math.abs(m.kx)<0.02)m.kx=0;if(Math.abs(m.kz)<0.02)m.kz=0}
+  if(m.tipo==='zombi'){
+   if(dist<30&&!me.dead){
+    m.yaw=Math.atan2(dx,dz);
+    pasoBicho(m,dx,dz,E.vel*(dist>14?0.7:1),dt);
+    atacar(m,E,me,dist);
+   }
+  }else if(m.tipo==='licker'){
+   var despierto=dist<16||(J.t-J.ruido)<6;
+   if(m.estado==='techo'){
+    m.y+=(PAD+4.2-m.y)*Math.min(1,dt*3);
+    if(despierto&&!me.dead){
+     m.yaw=Math.atan2(dx,dz);
+     pasoBicho(m,dx,dz,E.vel*1.25,dt);
+     if(dist<7.5)m.estado='suelo';
+    }
+   }else{
+    m.y+=(PAD+1-m.y)*Math.min(1,dt*6);
+    if(despierto&&!me.dead){
+     m.yaw=Math.atan2(dx,dz);
+     pasoBicho(m,dx,dz,E.vel,dt);
+     if(dist>13)m.estado='techo';
+    }
+   }
+   if(m.estado==='suelo'&&despierto&&atacar(m,E,me,dist)){m.tongue=.45}
+  }else if(m.tipo==='cerbero'){
+   if(dist<36&&!me.dead){
+    m.yaw=Math.atan2(dx,dz);
+    pasoBicho(m,dx,dz,E.vel*(dist<9?1.5:1),dt);
+    atacar(m,E,me,dist);
+   }
+  }else if(m.tipo==='nemesis'){
+   if(!me.dead){
+    m.yaw=Math.atan2(dx,dz);
+    pasoBicho(m,dx,dz,E.vel*(dist>10?1.25:1),dt);
+    atacar(m,E,me,dist);
+   }
+  }
+  m.fase+=dt*(m.tipo==='cerbero'?16:m.tipo==='licker'?9:6);
+  m.g.position.set(m.x,m.y+Math.abs(Math.sin(m.fase))*0.05,m.z);
+  m.g.rotation.y=m.yaw+Math.PI;   // las cajas miran a -z: giro medio vuelta
+  if(m.tipo==='licker'&&m.g.userData.lengua){
+   var L=m.g.userData.lengua;
+   L.visible=m.tongue>0;
+   if(L.visible)L.scale.z=1+6*(m.tongue/0.45);
+  }
+  try{
+   var j,cs=m.g.children;
+   for(j=0;j<cs.length;j++){
+    var mt=cs[j].material;if(!mt)continue;
+    if(!mt.userData.base)mt.userData.base=mt.color.getHex();
+    if(m.flash>0)mt.color.setHex(0xff4030);
+    else if(mt.color.getHex()===0xff4030)mt.color.setHex(mt.userData.base);
+   }
+  }catch(e){}
+ }
+}
+function sitioLibre(x,z,minD){
+ var W=window.__w,me=W.me;
+ if(Math.hypot(x-me.x,z-me.z)<(minD||14))return false;
+ if(!(solido(x,PAD,z)&&libre(x,PAD+1,z)&&libre(x,PAD+2,z)))return false;
+ return true;
+}
+function sinMobsMotor(){
+ var W=window.__w,n=0,i;
+ try{
+  if(!W||!W.mobs)return 0;
+  for(i=W.mobs.length-1;i>=0;i--){
+   try{W.mobs[i].g.parent.remove(W.mobs[i].g)}catch(e){}
+   W.mobs.splice(i,1);n++;
+  }
+ }catch(e){}
+ return n;
 }
 function poblar(){
- var W=window.__w,me=W.me,i;
- if(J.zombis.length>=8)return;
- if(J.t-J.proxSpawn<2.2)return;
+ var W=window.__w,me=W&&W.me,i,c=contarBichos();
+ if(!me)return;
+ if(J.t-J.proxSpawn<3)return;
  J.proxSpawn=J.t;
- var cand=null;
- for(i=0;i<ZOMBIS_POS.length;i++){
-  var p=ZOMBIS_POS[i];
-  if(Math.hypot(p[0]-me.x,p[1]-me.z)<15)continue;
-  var ocupado=false,k;
-  for(k=0;k<J.zombis.length;k++)if(Math.hypot(J.zombis[k].x-p[0],J.zombis[k].z-p[1])<6)ocupado=true;
-  if(ocupado)continue;
-  if(solido(p[0],PAD,p[1])&&libre(p[0],PAD+1,p[1])&&libre(p[0],PAD+2,p[1])){cand=p;break}
+ // zombis comunes, repartidos por calles y mansion
+ if(c.zombi<5){
+  var cand=null;
+  for(i=0;i<ZOMBIS_POS.length;i++){
+   var p=ZOMBIS_POS[i];
+   if(sitioLibre(p[0],p[1],15)){cand=p;break}
+  }
+  if(!cand){
+   for(i=0;i<30;i++){
+    var a=Math.random()*6.283,r=18+Math.random()*24;
+    var x=Math.round(me.x+Math.cos(a)*r),z=Math.round(me.z+Math.sin(a)*r);
+    if(x<40||x>280||z<115||z>294)continue;
+    if(sitioLibre(x,z,15)){cand=[x,z];break}
+   }
+  }
+  if(cand)crearBicho('zombi',cand[0],cand[1]);
  }
- if(!cand){
-  for(i=0;i<30;i++){
-   var a=Math.random()*6.283,r=18+Math.random()*26;
-   var x=Math.round(me.x+Math.cos(a)*r),z=Math.round(me.z+Math.sin(a)*r);
-   if(x<40||x>280||z<115||z>294)continue;
-   if(solido(x,PAD,z)&&libre(x,PAD+1,z)&&libre(x,PAD+2,z)){cand=[x,z];break}
+ // licker: dos como mucho, dentro de la mansion
+ if(c.licker<2&&Math.random()<0.6){
+  for(i=0;i<LICKER_POS.length;i++){
+   var q=LICKER_POS[i];
+   if(sitioLibre(q[0],q[1],12)){crearBicho('licker',q[0],q[1]);break}
   }
  }
- if(cand)spawnZombi(cand[0],cand[1]);
+ // cerbero: una jauria de tres
+ if(c.cerbero===0&&J.t>20&&Math.random()<0.5){
+  for(i=0;i<3;i++){
+   var q2=CERBERO_POS[i];
+   if(sitioLibre(q2[0],q2[1],12))crearBicho('cerbero',q2[0],q2[1]);
+  }
+ }
+ // Nemesis: uno, y sale cuando ya has tocado un fusible
+ if(c.nemesis===0&&J.fus>=1){
+  for(i=0;i<NEMESIS_POS.length;i++){
+   var q3=NEMESIS_POS[i];
+   if(sitioLibre(q3[0],q3[1],10)){crearBicho('nemesis',q3[0],q3[1]);aviso('Algo grande te sigue. No corre: no para.',5);break}
+  }
+ }
 }
 
-/* -------------------------------- finales ------------------------------- */
 function cronometro(){
  var s=Math.floor(J.t),m=Math.floor(s/60);
  s=s%60;
@@ -1391,8 +1582,7 @@ function reiniciar(){
  for(i=0;i<MUNICION.length;i++){MUNICION[i].tomado=false;mostrar(MUNICION[i].obj)}
  NOTA.tomado=false;mostrar(NOTA.obj);
  LLAVE.tomado=false;mostrar(LLAVE.obj);J.llave=false;
- for(i=0;i<J.zombis.length;i++){try{J.zombis[i].hp=-1;J.zombis[i].x+=600;J.zombis[i].z+=600}catch(e){}}
- J.zombis=[];
+ limpiarBichos();J.ruido=-99;
  try{
   me.x=LUG.spawn[0]+.5;me.y=PAD+1.2;me.z=LUG.spawn[1]+.5;
   me.yaw=0;me.pitch=0.03;me.vx=0;me.vy=0;me.vz=0;
@@ -1450,8 +1640,9 @@ function juegoTick(dt,t){
  try{if(W.uLight)W.uLight.value=J.luz?0.9:0.5}catch(e){}
  J.interact=J.estado==='juego'?buscarInteract():null;
  actualizarBoton();actualizarHUD();pintarMano();
+ actualizarBichos(dt);
  J.chequeo+=dt;
- if(J.chequeo>0.6){J.chequeo=0;podar();if(J.estado==='juego')poblar()}
+ if(J.chequeo>0.6){J.chequeo=0;sinMobsMotor();if(J.estado==='juego')poblar()}
  J.tic+=dt;
  if(J.tic>1){J.tic=0;taparAjeno();ocultarManoMotor();if(J.mano&&window.__w)colocarMano(window.__w.camera,J.mano)}
  if(J.avisoT>0){J.avisoT-=dt;if(J.avisoT<=0&&J.msg)J.msg.style.opacity=0}
@@ -1512,7 +1703,7 @@ window.__re={
  juego:function(){
   var W=window.__w,me=W&&W.me;
   return {estado:J.estado,on:J.on,fusibles:J.fus,balas:J.balas,hierbas:J.hierbas,
-   linterna:J.luz,muertes:J.muertes,zombis:J.zombis.length,t:+(+J.t.toFixed(1)),
+   linterna:J.luz,muertes:J.muertes,bichos:J.bichos.length,porTipo:contarBichos(),t:+(+J.t.toFixed(1)),
    vida:me?+me.hp.toFixed(1):null,caja:J.cajaOk,
    barra:me?me.hot.slice():[],slot:me?me.slot:null,
    interact:J.interact?J.interact.tipo:null,llave:J.llave,barraDeclarada:(M.barra.re||[]).map(function(b){return b.k}),
@@ -1520,14 +1711,16 @@ window.__re={
    noche:!!window.__reNoche,
    porton:function(){var i,c=0;for(i=154;i<=166;i++)if(window.__w.get(i,14,298)===0)c++;return c},
    fusiblesPos:FUSIBLES.map(function(f){return {x:f.x,y:f.y,z:f.z,n:f.n,tomado:!!f.tomado}}),
-   zombisDet:J.zombis.map(function(m){return {x:+m.x.toFixed(1),z:+m.z.toFixed(1),hp:m.hp}})}
+   bichosDet:J.bichos.map(function(m){return {tipo:m.tipo,x:+m.x.toFixed(1),y:+m.y.toFixed(1),z:+m.z.toFixed(1),hp:m.hp,estado:m.estado}})}
  },
  accion:function(){return accion()},
  reiniciar:function(){reiniciar();return J.estado},
- matarZombi:function(){if(J.zombis[0]){herir(J.zombis[0],99);return true}return false},
+ matarBicho:function(){if(J.bichos[0]){herir(J.bichos[0],999);return true}return false},
  herir:function(n){try{window.__w.hurt(n);return +window.__w.me.hp.toFixed(1)}catch(e){return null}},
- forzarZombi:function(x,z){var m=spawnZombi(x,z);return !!m},
- limpiarZombis:function(){var i,n=0;for(i=0;i<J.zombis.length;i++){try{J.zombis[i].hp=-1;J.zombis[i].x+=600}catch(e){}n++}J.zombis=[];return n}
+ forzarBicho:function(t,x,z){var m=crearBicho(t,x,z);return m?true:false},
+ limpiarBichos:limpiarBichos,
+ bichos:function(){return JSON.stringify(J.bichos.map(function(m){return {tipo:m.tipo,hp:m.hp,x:+m.x.toFixed(1),y:+m.y.toFixed(1),z:+m.z.toFixed(1),estado:m.estado}}))},
+ mobsMotor:function(){try{return window.__w.mobs.length}catch(e){return -1}}
 };
 
 /* miniatura de la tarjeta del menú (no hace falta tocar index.html) */
