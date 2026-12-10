@@ -16,13 +16,12 @@ var A=window.__AMBIENTE={v:2,estado:'esperando',calidad:'media'};
    ?amb=1  o  ?amb=principal   -> solo el principal
    ?amb=principal,fortnite     -> esos dos
    ========================================================================= */
-var MUNDOS_SIN_BANDERA=['pueblo', 'principal', 'plano', 'flotantes', 'nieve', 'desierto', 'islas', 'mario', 'bob', 'mario2', 'futurista', 're', 'montanas', 'inframundo', 'fortnite', 'dragonball', 'pocoyo', 'harry', 'panales', 'backyardigans']; /* el publicador pone aqui los mundos que van sin bandera; vacio = apagado */
+var MUNDOS_SIN_BANDERA=['pueblo','principal','plano','flotantes','nieve','desierto','islas','mario','bob','mario2','futurista','re','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans']; /* mundos que van encendidos sin bandera; vacio = apagado */
 var MUNDOS=[];
 (function(){
   var q='';
-  try{q=String((new URLSearchParams(location.search).get('amb')||'')).trim().toLowerCase()}catch(e){}
-  if(q==='0'||q==='no'||q==='off')return;
-  if(!q){MUNDOS=MUNDOS_SIN_BANDERA.slice();return}
+  try{var _ra=new URLSearchParams(location.search).get('amb');q=String(_ra===null?MUNDOS_SIN_BANDERA.join(','):_ra).trim().toLowerCase()}catch(e){q=MUNDOS_SIN_BANDERA.join(',')}
+  if(!q||q==='0'||q==='no'||q==='off')return;
   var lista=q.split(',');
   for(var i=0;i<lista.length;i++){
     var n=lista[i].trim();if(!n)continue;
@@ -152,22 +151,18 @@ var MASCARA_HOJA=(function(){
   return a;
 })();
 function alfaHoja(x,y){return MASCARA_HOJA[y*TS+x]===1}
-/* paleta de hojas calibrada contra el tile del motor: su atlas va de
-   luminancia 70 a 118 con media 96.8, sin negros ni brillos. Aqui igual. */
-var PAL_HOJA={base:['#246b20','#297424','#2e7c28','#33852c','#398d30'],
-  top:'#3d9334',bottom:'#287124',bri:'#419739',osc:'#22651e'};
-function pLeaf(g,S,r){var f=F(g,S),u=S/16,P=PAL_HOJA;
+function pLeaf(g,S,r){var f=F(g,S),u=S/16;
   g.clearRect(0,0,S,S);
   for(var y=0;y<16;y++)for(var x=0;x<16;x++){
     if(!alfaHoja(x,y))continue;                 /* mismos huecos que el motor */
     var h=(Math.imul(x+1,374761393)+Math.imul(y+1,668265263))>>>0,t=h%100;
-    var col=P.base[Math.min(4,(t/20)|0)];
-    if(y<3&&t>16)col=P.top;
-    else if(y>12&&t<72)col=P.bottom;
+    var col=t<24?'#2c6f25':(t<50?'#37802c':(t<72?'#439034':(t<90?'#4f9e3c':'#5cab48')));
+    if(y<3&&t>16)col='#57ad47';                 /* copa mas clara arriba */
+    else if(y>12&&t<72)col='#28641f';           /* mas oscura abajo */
     if(u<2){f(x,y,1,1,col);continue}
     for(var sy=0;sy<2;sy++)for(var sx=0;sx<2;sx++){
       var h2=(h+Math.imul(sx+1,2246822519)+Math.imul(sy+1,3266489917))>>>0,q=h2%100;
-      f(x+sx*.5,y+sy*.5,.5,.5,q<16?P.bri:(q>94?P.osc:col));
+      f(x+sx*.5,y+sy*.5,.5,.5,q<14?'#54a844':(q>92?'#2a6a22':col));
     }
   }
 }
@@ -367,7 +362,6 @@ function pintarAtlas(S){
   return cv;
 }
 A.pintarAtlas=pintarAtlas;
-A.pal=function(o){if(o){for(var k in o)PAL_HOJA[k]=o[k]}try{ponerAtlas(A.ts||32)}catch(e){}return PAL_HOJA};
 
 /* ======================== 2. ENGANCHE CON EL MOTOR ======================== */
 var W=null,escena=null,camara=null,matO=null,matW=null,atlasViejo=null;
@@ -396,9 +390,8 @@ function ponerAtlas(ts){
   var cv=pintarAtlas(ts);
   var tex=new THREE.CanvasTexture(cv);
   tex.magFilter=THREE.NearestFilter;
-  /* mismo muestreo que el motor: nearest y sin mipmaps. Con mipmaps el alfa
-     de los huecos se mezcla y oscurece las hojas, y el motor no lo hace. */
-  tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;
+  try{tex.minFilter=THREE.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.anisotropy=4}
+  catch(e){tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false}
   tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;
   tex.needsUpdate=true;
   if(texturaAtlas&&texturaAtlas.dispose)try{texturaAtlas.dispose()}catch(e){}
