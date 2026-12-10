@@ -32,6 +32,17 @@ var B={AIRE:0,PASTO:1,TIERRA:2,PIEDRA:3,TRONCO:4,HOJAS:5,ARENA:6,LADRILLO:7,CRIS
  HORMIGON:21,TINT:22,TERRACOTA:23,ORO:24,DWOOD:25,NEON:26,ANTORCHA:27,LINTERNA:28,
  GLOW:29,PUERTA:30};
 
+/* ---------------- protección del decorado del mundo -----------------------
+   Todo lo que el generador coloca como decorado (casa de Kame, Corporación
+   Cápsula, Estadio, casa de Goku, palmeras, isletas, cofres, carteles y las
+   plataformas de cada sitio) queda apuntado en PROT con su tipo. Ese decorado
+   no se rompe: si el jugador mantiene el dedo encima se cancela el golpe y se
+   avisa, y si algo lo borra (bots que minan, agua, un estado viejo del mundo)
+   se repone solo. El terreno natural (arena, tierra, piedra, mar) sí se puede
+   cavar: es lo único que se rompe. */
+var PROT=null,PISO_MIN=-1,MARCAR=false,PROT_T=0,PROT_AVISO=0,PROT_REP=0;
+function pkey(x,y,z){return x+','+y+','+z}
+
 /* ------------------------------- registro --------------------------------- */
 M.nombres=M.nombres||{};M.cielo=M.cielo||{};M.noche=M.noche||{};M.clima=M.clima||{};
 M.semillas=M.semillas||{};M.spawn=M.spawn||{};M.lugares=M.lugares||{};M.gen=M.gen||{};
@@ -124,8 +135,10 @@ M.gen.dragonball=function(ctx){
  var W=ctx.world,HM=ctx.heightMap,IDX=ctx.idx;
  var sd=((M.semilla?M.semilla('dragonball'):M.semillas.dragonball)|0);
  var x,y,z,i,nCofres=0;
+ PROT=new Map();MARCAR=false;PISO_MIN=-1;
 
- function put(x,y,z,t){if(x<0||x>=SX||z<0||z>=SZ||y<0||y>=SY)return;W[IDX(x,y,z)]=t}
+ function put(x,y,z,t){if(x<0||x>=SX||z<0||z>=SZ||y<0||y>=SY)return;W[IDX(x,y,z)]=t;
+  if(MARCAR&&t&&y>=PISO_MIN)PROT.set(pkey(x,y,z),t)}
  function mirar(x,y,z){if(x<0||x>=SX||z<0||z>=SZ||y<0||y>=SY)return -1;return W[IDX(x,y,z)]}
  function lvl(x,z){x=Math.max(0,Math.min(SX-1,x|0));z=Math.max(0,Math.min(SZ-1,z|0));return HM[z*SX+x]}
  function box(x0,y0,z0,x1,y1,z1,t){for(y=y0;y<=y1;y++)for(x=x0;x<=x1;x++)for(z=z0;z<=z1;z++)put(x,y,z,t)}
@@ -137,11 +150,13 @@ M.gen.dragonball=function(ctx){
  function cofre(x,y,z,cont){put(x,y,z,B.COFRE);nCofres++;
   if(ctx.structChests)ctx.structChests.push([x,y,z,cont||[24,24,29,13,0,0,0,0,0]])}
  function aplanar(x0,z0,w,d,hh,piso){
+  PISO_MIN=hh-1;
   for(x=x0-1;x<=x0+w;x++)for(z=z0-1;z<=z0+d;z++){
    if(x<1||z<1||x>=SX-1||z>=SZ-1)continue;
    for(y=0;y<=hh;y++)put(x,y,z,y<hh?(hh<=SEA+2?B.ARENA:B.TIERRA):piso);
    for(y=hh+1;y<Math.min(SY,hh+16);y++)put(x,y,z,B.AIRE);
-   HM[z*SX+x]=hh}}
+   HM[z*SX+x]=hh}
+  PISO_MIN=-1}
 
  W.fill(0);
 
@@ -164,6 +179,7 @@ M.gen.dragonball=function(ctx){
  }
 
  /* ---- 2. palmeras en las islas ---- */
+ MARCAR=true;
  for(z=4;z<SZ-4;z++)for(x=4;x<SX-4;x++){
   h=lvl(x,z);
   if(h<SEA+2||h>SEA+9)continue;
@@ -387,6 +403,8 @@ M.gen.dragonball=function(ctx){
   }
  })();
 
+ MARCAR=false;PISO_MIN=-1;
+
  /* ---- 8. las siete esferas: dónde están ---- */
  BALES_POS=[
   [KH.x+11,KH.z+9,'Casa de Kame'],
@@ -403,6 +421,30 @@ M.gen.dragonball=function(ctx){
   if(i===2)bp[3]=TO.y+3;          /* en las gradas */
   if(i===3)bp[3]=lvl(bp[0],bp[1])+1; /* cima del Paoz */
  }
+
+ /* ---- 8b. poda: el generador manda, y las puertas son del motor ----
+   Se quitan del registro: lo que el generador dejó en aire, los bloques de
+   puerta (se abren y se cierran con un toque) y las celdas que el motor
+   despeja al cargar en el paso de cada puerta (fixDoorways). */
+ (function podar(){
+  function solido(t){return t&&t!==B.AGUA}
+  function quitar(x,y,z){if(x<0||x>=SX||z<0||z>=SZ||y<0||y>=SY)return;PROT.delete(pkey(x,y,z))}
+  var fuera=[];
+  PROT.forEach(function(t,k){
+   var p=k.split(','),x=+p[0],y=+p[1],z=+p[2];
+   if(!W[IDX(x,y,z)])fuera.push(k);
+  });
+  for(var j=0;j<fuera.length;j++)PROT.delete(fuera[j]);
+  for(var y2=1;y2<SY-1;y2++)for(var x2=1;x2<SX-1;x2++)for(var z2=1;z2<SZ-1;z2++){
+   var td=W[IDX(x2,y2,z2)];
+   if(td!==30&&td!==31)continue;
+   quitar(x2,y2,z2);quitar(x2,y2-1,z2);quitar(x2,y2-2,z2);quitar(x2,y2+1,z2);quitar(x2,y2+2,z2);
+   var xw=solido(W[IDX(x2-1,y2,z2)])&&solido(W[IDX(x2+1,y2,z2)]);
+   var zw=solido(W[IDX(x2,y2,z2-1)])&&solido(W[IDX(x2,y2,z2+1)]);
+   if(xw&&!zw){for(var dd=-1;dd<=1;dd+=2){quitar(x2,y2,z2+dd);quitar(x2,y2+1,z2+dd)}}
+   else if(zw&&!xw){for(var dd2=-1;dd2<=1;dd2+=2){quitar(x2+dd2,y2,z2);quitar(x2+dd2,y2+1,z2)}}
+  }
+ })();
 
  /* ---- 9. huella (determinismo) ---- */
  var hh2=2166136261;
@@ -783,12 +825,17 @@ function arrancar(){
   if(typeof win.drawHearts==='function')win.drawHearts();
  }catch(e){}
 
+ /* el mundo entra entero: si algo del decorado estaba roto, se repone */
+ repararMundo(W);
+ [300,900,1800,3500,7000,12000].forEach(function(ms){setTimeout(function(){try{repararMundo(W_())}catch(e){}},ms)});
+
  crearHud();pintarHud();
  try{if(W.setWeather)W.setWeather('clear')}catch(e){}
  RT.t0=performance.now();RT.municion=24;
  instalarMundoDron();
  setTimeout(arreglarCielo,600);setTimeout(arreglarCielo,2500);
  aviso('Siete esferas del dragón. Encuéntralas y pide un deseo.',4200);
+ setTimeout(function(){aviso('Los edificios y el decorado están protegidos: no se pueden romper',4800)},5000);
 
  var t0=performance.now();
  function paso(t){
@@ -1143,9 +1190,46 @@ function calmarBots(){
 }
 
 /* ---------------------------------- tick ---------------------------------- */
+/* --------------------- proteger el decorado del mundo --------------------- */
+function esProtegido(x,y,z){return !!(PROT&&PROT.size&&PROT.has(pkey(x,y,z)))}
+/* repone cualquier bloque protegido que falte o haya cambiado de tipo */
+function repararMundo(W){
+ if(!W||!PROT||!PROT.size)return 0;
+ var n=0;
+ PROT.forEach(function(t,k){
+  var p=k.split(','),x=+p[0],y=+p[1],z=+p[2],hay;
+  try{hay=W.get(x,y,z)}catch(e){return}
+  if(hay!==t){try{if(W.setBlock2(x,y,z,t))n++}catch(e){}}
+ });
+ PROT_REP+=n;
+ return n;
+}
+/* cancela el golpe sobre decorado y repasa la integridad cada 1,2 s */
+function protegerMundo(W,dt){
+ try{
+  var brk=W.brk;
+  if(brk&&brk.holding){
+   var h=null;try{h=W.raycast(5.5)}catch(e){}
+   var tv=0;try{tv=h?W.get(h.x,h.y,h.z):0}catch(e){}
+   if(h&&(tv===30||tv===31)){        /* la puerta se abre con un toque, no se rompe */
+    brk.holding=false;brk.prog=0;brk.tx=-1;brk.cool=0.2;
+   }else if(h&&esProtegido(h.x,h.y,h.z)){
+    brk.holding=false;brk.prog=0;brk.tx=-1;brk.cool=0.2;
+    var tn=performance.now();
+    if(tn-(PROT_AVISO||0)>3000){PROT_AVISO=tn;
+     aviso('Aquí no se rompe: los edificios y el decorado están protegidos',2800);
+     pitido(180,0.12,'square')}
+   }
+  }
+  PROT_T+=dt;
+  if(PROT_T>1.2){PROT_T=0;repararMundo(W)}
+ }catch(e){}
+}
+
 function tick(dt,t){
  var W=W_();if(!W||mundoActual()!=='dragonball')return;
  var me=W.me;if(!me)return;
+ protegerMundo(W,dt);
  calmarBots();silenciarChatBots();arreglarAire();
  RT.tOculto=(RT.tOculto||0)+dt;
  if(RT.tOculto>1.5){RT.tOculto=0;ocultarSpritesAjenos()}
@@ -1802,6 +1886,10 @@ win.__dragonball={
  darRegalo:function(k){for(var i=0;i<RT.aliados.length;i++)if(RT.aliados[i].k===k){darRegalo(RT.aliados[i]);return true}return false},
  reiniciar:function(){reiniciar()},
  jugando:function(){return !!RT.jugando},
+ protegidos:function(){return PROT?PROT.size:0},
+ reparados:function(){return PROT_REP},
+ esProtegido:function(x,y,z){return esProtegido(x,y,z)},
+ reparar:function(){return repararMundo(W_())},
  mano:function(){var W=W_();return W&&W.me?(W.me.hot[W.me.slot]|0):0}
 };
 
