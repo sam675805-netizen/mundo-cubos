@@ -730,10 +730,12 @@ function crearHud(){
   'border-radius:18px;font-weight:800;font-size:14px;border:2px solid #ffffffaa;display:none;'+
   'pointer-events:none;text-shadow:0 1px 2px #000;white-space:nowrap;text-align:center;line-height:1.35';
  document.body.appendChild(h);
+ /* El aviso va en la franja de arriba, pegado debajo del marcador de amigos y
+    tarde, y se va solo: el centro de la pantalla queda libre. */
  var av=document.createElement('div');av.id='pocAviso';
  av.style.cssText='position:fixed;z-index:7;font-family:system-ui,sans-serif;left:50%;transform:translateX(-50%);'+
-  'bottom:calc(max(10px,env(safe-area-inset-bottom)) + 250px);background:#fff8e6ee;color:#4a2f14;'+
-  'padding:10px 16px;border-radius:16px;font-weight:800;font-size:14px;max-width:82vw;text-align:center;'+
+  'top:calc(max(8px,env(safe-area-inset-top)) + 138px);width:max-content;background:#fff8e6ee;color:#4a2f14;'+
+  'padding:5px 11px;border-radius:13px;font-weight:800;font-size:12px;max-width:84vw;line-height:1.25;text-align:center;'+
   'opacity:0;transition:opacity .35s;pointer-events:none;border:3px solid #e08a3c';
  document.body.appendChild(av);
  var mp=document.createElement('div');mp.id='pocMapa';
@@ -1216,7 +1218,7 @@ function tick(dt,t){
  if(!jugando||RT.fin)return;
  if(RT.fase==='menu'){
   RT.fase='juego';
-  aviso('Pato, Elly, Loula y Nina andan por el mundo. Encuéntralos y siéntalos en la manta',5200);
+  aviso('Pato, Elly, Loula y Nina andan por el mundo. Encuéntralos y siéntalos en la manta',4200);
   ponerBurbuja(RT.pocoyo,'¡Vamos al picnic!',6);
  }
  if(RT.fase==='juego'){
@@ -1237,17 +1239,57 @@ function tick(dt,t){
 function crearMundoVivo(W,scene){
  var i;
  RT.grupo=new THREE.Group();scene.add(RT.grupo);
- /* flores: malla pequeña, no bloque */
+ /* flores: malla pequeña, no bloque. Todas las flores del mundo van en UNA
+    sola malla fusionada con el color de cada flor por vértice: los mismos
+    tallos, pétalos y centros, en las mismas posiciones, tamaños y colores,
+    pero en un solo dibujo por fotograma. Antes era una malla y un material
+    por flor (más de 9.000) y el teléfono se quedaba en pocos fotogramas por
+    segundo, así que caminar se sentía trabado. */
  var COLS=[0xff9ec7,0xffe066,0xff8f6b,0xa8d8ff,0xd9b3ff,0xfff3f3];
- for(i=0;i<FLORES.length;i++){
-  var f=FLORES[i],g=new THREE.Group();
-  caja(g,.045,.28,.045,0x5fbf6a,0,-.14,0);
-  var col=COLS[Math.floor(sh(Math.floor(f[0]),Math.floor(f[2]),7)*COLS.length)%COLS.length];
-  esfera(g,.11,col,0,.02,0,7);
-  esfera(g,.05,0xfff3a0,0,.04,0,6);
-  g.position.set(f[0],f[1]+0.14,f[2]);
-  RT.grupo.add(g);RT.flores.push(g);
- }
+ var mallaFlores=(function(){
+  var nF=FLORES.length;
+  if(!nF||!THREE.BufferGeometry)return null;
+  /* tallo, pétalo y centro: las mismas piezas de antes, un poco menos
+     redondeadas para que la malla no pese en el teléfono */
+  var partes=[
+   {g:new THREE.BoxGeometry(.045,.28,.045),dy:-.14,c:0x5fbf6a,per:false},
+   {g:new THREE.SphereGeometry(.11,5,4),dy:.02,c:0,per:true},
+   {g:new THREE.SphereGeometry(.05,4,3),dy:.04,c:0xfff3a0,per:false}
+  ];
+  var nv=0,ni=0,p2;
+  for(p2=0;p2<partes.length;p2++){
+   nv+=partes[p2].g.attributes.position.count;
+   ni+=partes[p2].g.index?partes[p2].g.index.count:partes[p2].g.attributes.position.count;
+  }
+  var pos=new Float32Array(nF*nv*3),col=new Uint8Array(nF*nv*3),idx=new Uint32Array(nF*ni);
+  var vo=0,io=0,colr=new THREE.Color();
+  for(i=0;i<nF;i++){
+   var f=FLORES[i],base=f[1]+0.14;
+   var ci=Math.floor(sh(Math.floor(f[0]),Math.floor(f[2]),7)*COLS.length)%COLS.length;
+   for(p2=0;p2<partes.length;p2++){
+    var pa=partes[p2],gp=pa.g,ap=gp.attributes.position.array,ain=gp.index?gp.index.array:null;
+    var cnt=gp.attributes.position.count,q,v;
+    colr.setHex(pa.per?COLS[ci]:pa.c);
+    for(v=0;v<cnt;v++){
+     pos[(vo+v)*3]=ap[v*3]+f[0];
+     pos[(vo+v)*3+1]=ap[v*3+1]+base+pa.dy;
+     pos[(vo+v)*3+2]=ap[v*3+2]+f[2];
+     col[(vo+v)*3]=colr.r*255;col[(vo+v)*3+1]=colr.g*255;col[(vo+v)*3+2]=colr.b*255;
+    }
+    if(ain)for(q=0;q<ain.length;q++)idx[io+q]=ain[q]+vo;
+    else for(q=0;q<cnt;q++)idx[io+q]=vo+q;
+    vo+=cnt;io+=(ain?ain.length:cnt);
+   }
+  }
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('color',new THREE.BufferAttribute(col,3,true));
+  geo.setIndex(new THREE.BufferAttribute(idx,1));
+  var malla=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,fog:true}));
+  malla.frustumCulled=false;
+  return malla;
+ })();
+ if(mallaFlores){RT.grupo.add(mallaFlores);RT.flores.push(mallaFlores)}
  /* nubes: el motor ya pinta las suyas, aquí no se duplican */
  /* mariposas */
  var MC=[0xffd23f,0xff9ec7,0xa8d8ff,0xffe066];
