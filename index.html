@@ -250,7 +250,7 @@ function aguaKey(x,y,z){return x+','+y+','+z}
 function aguaNivel(x,y,z){const v=aguaLvl.get(aguaKey(x,y,z));return v===undefined?8:v}
 function aguaAltura(lvl){return 0.12+0.095*Math.max(1,Math.min(8,lvl))}
 window.TYPES=TYPES;
-for(let i=1;i<TYPES.length;i++){const t=TYPES[i];if(t.opaque===undefined)t.opaque=true;t.avg=tileAvg(t.tiles[4])}
+for(let i=1;i<TYPES.length;i++){const t=TYPES[i]||{};if(t.opaque===undefined)t.opaque=true;t.avg=tileAvg(t.tiles[4])}
 const isSolidT=t=>t!==0&&t!==WATER&&t!==27&&t!==28&&t!==31;const isTarg=t=>t!==0&&t!==WATER;
 const EMIT={13:14,26:9,27:13,28:14,29:15};
 
@@ -626,7 +626,7 @@ function buildChunk(ci){
  const bo=newBuf(),bw=newBuf();
  const x0=ch.cx*CH,z0=ch.cz*CH;const e=0.002;
  for(let y=0;y<SY;y++)for(let z=z0;z<z0+CH;z++)for(let x=x0;x<x0+CH;x++){
-  const t=get(x,y,z);if(!t)continue;const TY=TYPES[t];
+  const t=get(x,y,z);if(!t)continue;const TY=TYPES[t]||{};
   for(let f=0;f<6;f++){
    const F=FACES[f];const nb=get(x+F.d[0],y+F.d[1],z+F.d[2]);
    let draw;
@@ -1080,7 +1080,7 @@ function setCam(t){
 const hand=new THREE.Mesh(new THREE.BoxGeometry(.2,.2,.2),new THREE.MeshBasicMaterial({color:0xffffff}));
 camera.add(hand);hand.position.set(.34,-.3,-.55);hand.rotation.set(.2,.6,0);
 let swing=0;
-function setHand(){const t=me.hot[me.slot];const T2=TYPES[t];if(hand)hand.visible=!!T2;if(!T2)return;const c=T2.avg;hand.material.color.setRGB(c[0]*light,c[1]*light,c[2]*light)}
+function setHand(){const t=me.hot[me.slot];const T2=TYPES[t]||{};if(hand)hand.visible=!!T2;if(!T2)return;const c=T2.avg;hand.material.color.setRGB(c[0]*light,c[1]*light,c[2]*light)}
 
 // raycast DDA (ignora agua)
 let aim=null;
@@ -2714,7 +2714,7 @@ function icon(t){const c=document.createElement('canvas');c.width=c.height=TS;co
 const bar=$('bar');const slotBtns=[];
 for(let i=0;i<9;i++){const b=document.createElement('button');b.dataset.i=i;b.setAttribute('aria-label','Casilla '+(i+1));bar.appendChild(b);slotBtns.push(b);
  b.addEventListener('click',()=>selSlot(i))}
-function refreshBar(){try{window.__aplicarBarra&&window.__aplicarBarra()}catch(e){}slotBtns.forEach((b,i)=>{b.innerHTML='';const __t=me.hot[i];b.style.visibility=__t?'visible':'hidden';if(!__t){b.classList.remove('sel');return}b.appendChild(icon(__t));const tt=TYPES[__t];if(tt.tool&&!tt.sinBarra){const d=document.createElement('div');const f=Math.max(0,me.dur[i]/tt.dur);d.style.cssText='position:absolute;left:4px;right:4px;bottom:3px;height:3px;background:#222';const e=document.createElement('div');e.style.cssText='height:3px;width:'+(f*100)+'%;background:'+(f>.5?'#3c3':f>.25?'#ec3':'#e33');d.appendChild(e);b.style.position='relative';b.appendChild(d)}b.classList.toggle('sel',i===me.slot)});setHand()}
+function refreshBar(){try{window.__aplicarBarra&&window.__aplicarBarra()}catch(e){}slotBtns.forEach((b,i)=>{b.innerHTML='';const __t=me.hot[i];b.style.visibility=__t?'visible':'hidden';if(!__t){b.classList.remove('sel');return}b.appendChild(icon(__t));const tt=TYPES[__t]||{};if(tt.tool&&!tt.sinBarra){const d=document.createElement('div');const f=Math.max(0,me.dur[i]/tt.dur);d.style.cssText='position:absolute;left:4px;right:4px;bottom:3px;height:3px;background:#222';const e=document.createElement('div');e.style.cssText='height:3px;width:'+(f*100)+'%;background:'+(f>.5?'#3c3':f>.25?'#ec3':'#e33');d.appendChild(e);b.style.position='relative';b.appendChild(d)}b.classList.toggle('sel',i===me.slot)});setHand()}
 function selSlot(i){me.slot=i;refreshBar()}
 refreshBar();
 {const rb0=refreshBar;refreshBar=function(){rb0();slotBtns.forEach((b,i)=>{const t=me.hot[i];if(!t){return}if((TYPES[t]||{}).tool||me.mode==='creative'){b.style.opacity=1;return}const c=me.inv[t]||0;const d=document.createElement('div');d.textContent=c;d.style.cssText='position:absolute;right:3px;bottom:1px;font:800 12px sans-serif;color:#fff;text-shadow:1px 1px 0 #000';b.style.position='relative';b.appendChild(d);b.style.opacity=c?1:.45});try{bar.style.display=me.hot.some(function(t){return !!t})?'flex':'none'}catch(e){}}}
@@ -2883,7 +2883,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=341;
+const VER=342;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;top:44px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';try{const _stb=document.createElement('style');_stb.id='barraFix';_stb.textContent='@media (max-width:520px){html:not(.mkMundo) #bar{top:auto!important;bottom:max(6px,env(safe-area-inset-bottom))!important}}';document.head.appendChild(_stb)}catch(e){}try{console.log('Mundo Cubos v'+VER)}catch(e){}d.style.setProperty('display','block','important');try{(function(){var g=function(){var e=document.getElementById('verTag');if(!e)return;if(getComputedStyle(e).display==='none'){e.style.setProperty('display','block','important')}};var t=document.getElementById('verTag');if(t){try{new MutationObserver(g).observe(t,{attributes:true,attributeFilter:['style']})}catch(e){}}[0,300,1200,3000,6000].forEach(function(ms){setTimeout(g,ms)})})();}catch(e){}
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:0;right:0;top:0;z-index:40;display:none;background:rgba(196,122,26,.92);color:#fff;font:700 11px sans-serif;line-height:20px;text-align:center;pointer-events:none;padding-top:env(safe-area-inset-top)';nu.innerHTML='<span>Versión nueva. Se actualiza sola al salir del mundo.</span>';document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
