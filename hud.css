@@ -1,7 +1,8 @@
 /* Reacomodo de controles en telefono (Mundo Cubos).
    Una sola columna de botones a la derecha, con separacion fija.
    Nada se encima: ni los botones entre si, ni con la palanca, el salto,
-   la barra de objetos, el mapa ni las barras de los personajes. */
+   la barra de objetos, el mapa, el aviso de enemigo cerca ni las barras
+   y nombres de los personajes. */
 
 /* --- columna unica a la derecha --- */
 #bDron, #bAcc, #bVistaSam, #mcSalir, #bChat, #bMenuBib, #bMenu {
@@ -25,16 +26,21 @@
   line-height: 1 !important;
   z-index: 40 !important;
 }
-#bDron      { top: 110px !important; }
-#bAcc       { top: 166px !important; }
-#bVistaSam  { top: 222px !important; }
-#mcSalir    { top: 278px !important; }
-#bChat      { top: 334px !important; }
-#bMenuBib   { top: 390px !important; }
-#bMenu      { top: 446px !important; }
+#bDron      { top: 140px !important; }
+#bAcc       { top: 196px !important; }
+#bVistaSam  { top: 252px !important; }
+#mcSalir    { top: 308px !important; }
+#bChat      { top: 364px !important; }
+#bMenuBib   { top: 420px !important; }
+#bMenu      { top: 476px !important; }
 
 /* --- el boton suelto de armar ya no existe dentro del juego --- */
 #mcArmar { display: none !important; }
+
+/* --- fila de arriba: postura, texturas y grabar, sin tocar la columna --- */
+#bPos   { position: fixed !important; left: 130px !important; right: auto !important; top: 48px !important; bottom: auto !important; width: 58px !important; height: 44px !important; z-index: 20 !important; }
+#bTex   { position: fixed !important; left: 194px !important; right: auto !important; top: 48px !important; bottom: auto !important; width: 44px !important; height: 44px !important; z-index: 20 !important; }
+#recBtn { position: fixed !important; left: 244px !important; right: auto !important; top: 48px !important; bottom: auto !important; width: 44px !important; height: 44px !important; z-index: 20 !important; }
 
 /* --- mapa: a la izquierda, fuera de la columna --- */
 #mm {
@@ -44,7 +50,7 @@
   bottom: auto !important;
 }
 
-/* --- arriba a la izquierda: no invade los botones de postura --- */
+/* --- arriba a la izquierda: no invade la fila de arriba --- */
 #hud {
   width: 118px !important;
   max-width: 118px !important;
