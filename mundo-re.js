@@ -842,7 +842,7 @@ function tick(dt,t){
    cajas en el módulo y movidos por actualizarBichos. Del motor no sale ni uno.
    ========================================================================= */
 var J={on:false,estado:'juego',fus:0,balas:16,hierbas:2,luz:false,muertes:0,
- t:0,chequeo:0,tic:0,avisoT:0,cajaOk:false,bichos:[],proxSpawn:0,ultimoUso:0,llave:false,manoSel:-1,mano:null,ruido:-99,
+ t:0,chequeo:0,tic:0,avisoT:0,cajaOk:false,bichos:[],proxSpawn:0,ultimoUso:0,llave:false,manoSel:-1,mano:null,ruido:-99,nid:0,
  hud:null,btn:null,msg:null,over:null,items:[],caja:null,interact:null,
  notas:0,vida:20};
 
@@ -1144,7 +1144,7 @@ function juegoArrancar(){
  me.slot=0;
  J.on=true;
  instalarNoche();
- crearHUD();vigilarBarra();crearObjetos();ocultarManoMotor();crearMano();
+ crearHUD();vigilarBarra();crearObjetos();ocultarManoMotor();crearMano();instalarDron();
  try{W.refreshBar()}catch(e){}
  aviso('Encuentra los 3 fusibles y devuelve la corriente al portón',4.5);
  setTimeout(function(){try{W.refreshBar()}catch(e){}},400);
@@ -1414,7 +1414,7 @@ function crearBicho(tipo,x,z){
  var y0=PAD+1;
  g.position.set(x,y0,z);
  sc.add(g);
- var m={tipo:tipo,x:x,y:y0,z:z,hp:E.hp,hpMax:E.hp,atk:0.8,g:g,yaw:0,
+ var m={id:'re'+(++J.nid),tipo:tipo,x:x,y:y0,z:z,hp:E.hp,hpMax:E.hp,atk:0.8,g:g,yaw:0,
   estado:'suelo',flash:0,fase:Math.random()*6.28,tongue:0,kx:0,kz:0};
  if(tipo==='licker'){m.estado='techo';m.y=PAD+4.2;g.position.y=m.y}
  J.bichos.push(m);
@@ -1451,9 +1451,11 @@ function pasoBicho(m,dx,dz,vel,dt){
 }
 function atacar(m,E,me,dist){
  if(m.atk>0)return false;
+ if(m.distraido>0)return false;
  if(dist>E.alc||Math.abs(me.y-m.y)>2.8)return false;
  try{if(!window.__w.losClear(m.x,m.y+1,m.z,me.x,me.y+1,me.z))return false}catch(e){}
  m.atk=E.esp;
+ m.pegaT=J.t;
  try{window.__w.hurt(E.dmg)}catch(e){}
  pitido(m.tipo==='nemesis'?80:m.tipo==='licker'?300:130,.18,.22,'ruido');
  return true;
@@ -1466,6 +1468,7 @@ function actualizarBichos(dt){
   m=J.bichos[i];E=ENEM[m.tipo];
   dx=me.x-m.x;dz=me.z-m.z;dist=Math.hypot(dx,dz);
   m.atk-=dt;m.flash=Math.max(0,m.flash-dt);m.tongue=Math.max(0,m.tongue-dt);
+  if(m.distraido>0)m.distraido-=dt;
   if(m.kx||m.kz){m.x+=m.kx*dt;m.z+=m.kz*dt;m.kx*=0.82;m.kz*=0.82;if(Math.abs(m.kx)<0.02)m.kx=0;if(Math.abs(m.kz)<0.02)m.kz=0}
   if(m.tipo==='zombi'){
    if(dist<30&&!me.dead){
@@ -1700,6 +1703,7 @@ function juegoTick(dt,t){
  J.interact=J.estado==='juego'?buscarInteract():null;
  actualizarBoton();actualizarHUD();pintarMano();
  arreglarBots();
+ dronTick(dt);
  actualizarBichos(dt);
  J.chequeo+=dt;
  if(J.chequeo>0.6){J.chequeo=0;sinMobsMotor();if(J.estado==='juego')poblar()}
@@ -1849,6 +1853,117 @@ function arreglarBots(){
   }
  }
  if(ahora-(SUP.t||0)>500){SUP.t=ahora;limpiarCharlaObra()}
+}
+
+/* -------------------------------- dron ---------------------------------
+   Contrato MUNDO_DRON del motor: el dron pide y el mundo resuelve. Aqui se
+   declara la mision (fusibles, caja, porton), los peligros, los objetivos y
+   la defensa: dardos con municion y cadencia propias, y distraccion.
+   ---------------------------------------------------------------------- */
+var DRON={balas:12,max:12,ultimo:0,recT:0,tiros:0,aciertos:0};
+function dronDestino(){
+ var W=window.__w,me=W&&W.me,i,best=null,bd=1e9;
+ for(i=0;i<FUSIBLES.length;i++){
+  var f=FUSIBLES[i];if(f.tomado)continue;
+  var d=me?Math.hypot(f.x-me.x,f.z-me.z):0;
+  if(d<bd){bd=d;best={x:f.x,z:f.z,nombre:'fusible · '+f.n}}
+ }
+ if(best)return best;
+ if(!J.cajaOk)return {x:CAJA.x,z:CAJA.z,nombre:'caja de control del portón'};
+ return {x:160.5,z:302,nombre:'el portón: sal de la zona'};
+}
+function dronPeligros(){
+ var W=window.__w,me=W&&W.me,out=[],i;
+ for(i=0;i<J.bichos.length;i++){
+  var m=J.bichos[i];if(!m||m.hp<=0)continue;
+  var d=me?Math.hypot(m.x-me.x,m.z-me.z):999;
+  out.push({id:m.id,tipo:m.tipo,x:+m.x.toFixed(1),z:+m.z.toFixed(1),
+   dist:+d.toFixed(1),hp:m.hp,hpMax:m.hpMax,
+   meAtaca:!!((m.pegaT!=null&&(J.t-m.pegaT)<3)||(d<6&&m.tipo!=='licker'))});
+ }
+ out.sort(function(a,b){return (b.meAtaca?1:0)-(a.meAtaca?1:0)||a.dist-b.dist});
+ return out;
+}
+function dronEnemigos(){
+ var out=[],i;
+ for(i=0;i<J.bichos.length;i++){
+  var m=J.bichos[i];if(!m)continue;
+  out.push({x:+m.x.toFixed(1),y:+m.y.toFixed(1),z:+m.z.toFixed(1),hp:m.hp,vivo:m.hp>0,
+   nombre:(ENEM[m.tipo]?ENEM[m.tipo].n:m.tipo),tipo:m.tipo,id:m.id});
+ }
+ return out;
+}
+function dronObjetivos(){
+ var out=[],i;
+ for(i=0;i<FUSIBLES.length;i++){
+  var f=FUSIBLES[i];
+  if(!f.tomado)out.push({x:f.x,y:f.y,z:f.z,nombre:'fusible · '+f.n});
+ }
+ out.push({x:CAJA.x,y:CAJA.y,z:CAJA.z,nombre:'caja de control'});
+ out.push({x:160.5,y:PAD+1,z:302,nombre:'salida del portón'});
+ return out;
+}
+function dronDisparar(id){
+ var W=window.__w,me=W&&W.me,i,m=null;
+ if(!me)return {ok:false,motivo:'sin_jugador'};
+ if(J.estado!=='juego')return {ok:false,motivo:'no_juego'};
+ for(i=0;i<J.bichos.length;i++)if(J.bichos[i].id===id&&J.bichos[i].hp>0)m=J.bichos[i];
+ if(!m)return {ok:false,motivo:'sin_blancos'};
+ var ahora=performance.now();
+ var d=Math.hypot(m.x-me.x,m.z-me.z);
+ if(d>16)return {ok:false,motivo:'fuera_de_alcance'};
+ if(d<2)return {ok:false,motivo:'demasiado_cerca'};
+ var cobertura=(me.hp<8&&d<6);
+ var cad=cobertura?1500:2500;
+ if(ahora-DRON.ultimo<cad)return {ok:false,motivo:'recarga'};
+ if(DRON.balas<=0)return {ok:false,motivo:'sin_municion'};
+ try{if(!W.losClear(me.x,me.y+1,me.z,m.x,m.y+1,m.z))return {ok:false,motivo:'sin_linea'}}catch(e){}
+ DRON.balas--;DRON.ultimo=ahora;DRON.tiros++;
+ var dmg=herir(m,3);
+ DRON.aciertos++;
+ var murio=(m.hp<=0);
+ var distraido=false;
+ if(!murio&&(ahora-(m.distraT||0))>(m.tipo==='nemesis'?20000:10000)&&Math.random()<0.4){
+  m.distraido=2.5;m.distraT=ahora;distraido=true;
+ }
+ return {ok:true,dmg:dmg,hp:Math.max(0,m.hp),muerto:murio,distraido:distraido,
+  balas:DRON.balas,cobertura:cobertura};
+}
+function dronMunicion(){
+ var falta=Math.max(0,6-(J.t-DRON.recT));
+ return {balas:DRON.balas,max:DRON.max,recargaEn:+falta.toFixed(1)};
+}
+function dronTick(dt){
+ if(J.estado!=='juego')return;
+ if(J.t-DRON.recT>=6){DRON.recT=J.t;if(DRON.balas<DRON.max)DRON.balas++}
+}
+function instalarDron(){
+ try{
+  window.MUNDO_DRON={
+   mision:function(){
+    var o=dronDestino();
+    return {aviso:(J.estado==='ganado'?'Saliste de la zona':J.estado==='perdido'?'Has caído':(o?'Ve a '+o.nombre:'')),
+     destino:o?{x:o.x,z:o.z,nombre:o.nombre}:null,
+     hechos:J.fus,total:3,fin:J.estado!=='juego'};
+   },
+   peligros:dronPeligros,
+   enemigos:dronEnemigos,
+   objetivos:dronObjetivos,
+   fase:function(){return J.estado},
+   jugador:function(){
+    var W=window.__w,me=W&&W.me;
+    return me?{x:+me.x.toFixed(1),y:+me.y.toFixed(1),z:+me.z.toFixed(1),yaw:+me.yaw.toFixed(2)}:null;
+   },
+   disparar:dronDisparar,
+   municion:dronMunicion
+  };
+  var M=window.MUNDOS=window.MUNDOS||{};
+  M.drones=M.drones||{};
+  M.drones.re={api:'MUNDO_DRON',radioPeligro:12,segundosAviso:8,alturaMin:20,
+   fasesDron:['juego'],disparo:'disparar',municion:'municion',defiende:true,
+   oficio:{recreativo:'orbita la calle y decora',vigilancia:'vigila, avisa del Nemesis y defiende',
+    entrega:'lleva un paquete a tu marca',tripulado:'se monta y se pilota'}};
+ }catch(e){}
 }
 
 /* ============================== API DE PRUEBAS ============================= */
