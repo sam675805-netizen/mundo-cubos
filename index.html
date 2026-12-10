@@ -139,7 +139,7 @@ window.__cargaMundos={pedido:q,archivo:f,mapa:S};
 })();
 </script>
 
-<script src="three.min.js?v=1"></script><script src="sam-avatar/sam-avatar.js"></script><script src="sam-avatar/movimientos.js?v=4"></script><script src="creditos.js?v=4"></script><script src="gltfloader.js?v=1"></script><script src="gltf-adaptador.js?v=1"></script><script src="mundo-highland.js?v=2"></script><script src="mundo-canyon.js?v=1"></script><script src="biblioteca/biblioteca.js"></script><script src="biblioteca/menu-biblioteca.js"></script>
+<script src="three.min.js?v=1"></script><script src="sam-avatar/sam-avatar.js"></script><script src="sam-avatar/movimientos.js?v=4"></script><script src="creditos.js?v=5"></script><script src="gltfloader.js?v=1"></script><script src="gltf-adaptador.js?v=1"></script><script src="mundo-highland.js?v=2"></script><script src="mundo-canyon.js?v=1"></script><script src="biblioteca/biblioteca.js"></script><script src="biblioteca/menu-biblioteca.js"></script>
 <script src="dron/dron.js"></script>
 <script src="biblioteca/conducir.js"></script>
 <script src="biblioteca/entrar.js"></script>
@@ -2920,7 +2920,7 @@ function placesList(){const L=$('mapList');L.innerHTML='';
  wonders.forEach(w=>row(w[0],w[1],w[2]));
  marks.forEach((m,i)=>row(m.n,m.x,m.z,()=>{marks.splice(i,1);saveMarks();placesList();drawBig()}));
 }
-function teleportTo(x,z){x=Math.max(2,Math.min(SX-3,Math.floor(x)));z=Math.max(2,Math.min(SZ-3,Math.floor(z)));const tp=topAt(x,z);me.x=x+.5;me.z=z+.5;me.y=(tp?tp.y:20)+2;me.vy=0;me.peak=me.y;$('mapov').style.display='none';showTip('Teletransportado')}
+let ultimoSuelo=null;function teleportTo(x,z){x=Math.max(2,Math.min(SX-3,Math.floor(x)));z=Math.max(2,Math.min(SZ-3,Math.floor(z)));let base=SY;for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){const t=topAt(x+dx,z+dz);if(t&&t.t!==10&&t.y<base)base=t.y}const libre=(cx,cz)=>{const tp=topAt(cx,cz);if(!tp)return null;if(tp.t===10)return null;if(tp.y>base+1)return null;const suelo=tp.y+1;if(solidAt(cx,suelo,cz)||solidAt(cx,suelo+1,cz))return null;return{x:cx,z:cz,y:suelo}};let p=libre(x,z);if(!p){for(let r=1;r<=8&&!p;r++){const cand=[];for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){if(Math.max(Math.abs(dx),Math.abs(dz))!==r)continue;cand.push({cx:Math.max(2,Math.min(SX-3,x+dx)),cz:Math.max(2,Math.min(SZ-3,z+dz)),d:dx*dx+dz*dz})}cand.sort((a,b)=>a.d-b.d);for(const c of cand){const q=libre(c.cx,c.cz);if(q){p=q;break}}}}if(!p&&ultimoSuelo&&libre(ultimoSuelo.x,ultimoSuelo.z))p={x:ultimoSuelo.x,z:ultimoSuelo.z,y:ultimoSuelo.y};if(!p){$('mapov').style.display='none';showTip('No hay un punto libre por aqui');return}me.x=p.x+.5;me.z=p.z+.5;me.y=p.y;me.vy=0;me.peak=me.y;try{const dx=x+.5-me.x,dz=z+.5-me.z;if(Math.abs(dx)+Math.abs(dz)>0.01)me.yaw=Math.atan2(dx,dz)}catch(e){}ultimoSuelo={x:p.x,z:p.z,y:p.y};$('mapov').style.display='none';showTip('Teletransportado')}
 function addMark(x,z){const n='Marca '+(marks.length+1);marks.push({n,x:Math.floor(x),z:Math.floor(z)});saveMarks();placesList();drawBig()}
 function openMap(){if(mapDirty)mapBuild();placesList();$('mapov').style.display='flex';brk.holding=false;drawBig()}
 $('mm').addEventListener('click',openMap);$('mapClose').addEventListener('click',()=>{$('mapov').style.display='none'});
@@ -2928,7 +2928,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=440;window.__VER=416;
+const VER=441;window.__VER=416;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;top:44px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';try{const _stb=document.createElement('style');_stb.id='barraFix';_stb.textContent='@media (max-width:520px){html:not(.mkMundo) #bar{top:auto!important;bottom:max(6px,env(safe-area-inset-bottom))!important}}';document.head.appendChild(_stb)}catch(e){}try{console.log('Mundo Cubos v'+VER)}catch(e){}d.style.setProperty('display','block','important');try{(function(){var g=function(){var e=document.getElementById('verTag');if(!e)return;if(getComputedStyle(e).display==='none'){e.style.setProperty('display','block','important')}};var t=document.getElementById('verTag');if(t){try{new MutationObserver(g).observe(t,{attributes:true,attributeFilter:['style']})}catch(e){}}[0,300,1200,3000,6000].forEach(function(ms){setTimeout(g,ms)})})();}catch(e){}
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 196px);z-index:60;display:none;background:rgba(18,22,28,.93);color:#fff;font:700 12px system-ui,sans-serif;padding:9px 14px;border-radius:20px;border:2px solid rgba(255,255,255,.55);box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:auto;cursor:pointer;touch-action:manipulation;white-space:nowrap;max-width:92vw';nu.textContent='Hay versión nueva · tocar para recargar';nu.setAttribute('role','button');nu.setAttribute('aria-label','Hay versión nueva. Tocar para recargar.');nu.addEventListener('click',function(){try{go(String(Date.now()))}catch(e){location.reload()}});document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -3297,7 +3297,7 @@ addEventListener('pagehide',()=>{try{for(let i=0;i<bots.length;i++)pub(PFX+'/p/b
 </script>
 <script src="bloques-extra.js?v=3"></script>
 <script src="elevador.js?v=3"></script>
-<script src="golpeBots.js?v=3"></script>
+<script src="golpeBots.js?v=3"></script><script src="combate.js?v=1"></script>
 <script src="vigilancia.js?v=3"></script>
 <script src="drones.js?v=9"></script><script>(function(){var n=0;function k(){try{var w=window.__w;if(!w||!w.me){if(++n<400)setTimeout(k,300);return}var W=new URLSearchParams(location.search).get('w')||'principal';var M=window.MUNDOS;var cfg=M&&M.drones&&M.drones[W];if(cfg&&window.CUBOS_DRONES&&window.CUBOS_DRONES.estado&&window.CUBOS_DRONES.estado().drones===0){window.CUBOS_DRONES.montar({})}if(window.CUBOS_DRONES&&!window.DRONES){window.DRONES={montar:function(t){return window.CUBOS_DRONES.llamar(t||'recreativo')},bajar:function(){try{window.CUBOS_DRONES.parar()}catch(e){}},estado:function(){return window.CUBOS_DRONES.estado()}}}}catch(e){}}setTimeout(k,1500)})();</script>
 <script>
