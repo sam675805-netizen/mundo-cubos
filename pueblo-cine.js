@@ -77,47 +77,53 @@ function hacerFila(){
 }
 var peliMalla=null,peliTex=null,peliVideo=null;
 var camPeli=null,renPeli=null,texCam=null,lienzoCam=null,camIdx=0,ultimoCambioCam=0,modoPeli='ninguno';
-// v17: las 4 camaras de rodaje suben a 12 bloques sobre el piso (y=26) con poste, brazo e inclinacion
+// v19: las 4 camaras de rodaje van atornilladas a la pared de un edificio, a 6-10
+// bloques sobre la calle, con mensula de 2 bloques como maximo. Ningun poste al piso.
+//   ancla: [x, z, y] = celda de pared (ladrillo, madera, piedra labrada) y la de
+//          abajo tambien de pared. Nunca hojas, tronco, tierra ni aire.
+//   cara:  lado por el que sale la mensula.   m: punto de la plaza que filma.
 var CAMARAS=[
- {n:'plaza',          ancla:[94,214], m:[79,13.2,203]},
- {n:'plaza oeste',    ancla:[54,220], m:[82,13.2,205]},
- {n:'cine',           ancla:[73,190], m:[80,13.6,199]},
- {n:'camino de entrada', ancla:[82,233], m:[80,13.2,214]}
+ {n:'plaza',             ancla:[74,190,20], cara:'S', m:[76,16,200]},
+ {n:'plaza oeste',       ancla:[54,196,21], cara:'E', m:[68,16,199]},
+ {n:'cine',              ancla:[83,190,20], cara:'S', m:[83,16,197]},
+ {n:'camino de entrada', ancla:[54,226,21], cara:'E', m:[70,16,220]}
 ];
-// v18: ninguna camara de rodaje se planta en el paso. Cada una cuelga del techo
-// de un edificio (ancla), con un poste corto dentro de esa celda y un brazo que
-// sale hacia su zona. El punto de filmacion p se calcula en la punta del brazo.
-var ALTO_CAM=26, BRAZO_CAM=1.9;
-function techoEn(x,z){
- var W=w(); if(!W||!W.get) return 13;
- for(var y=44;y>=0;y--){ try{ if(W.get(x,y,z)) return y; }catch(e){ break; } }
- return 13;
-}
-function esTecho(x,z){ return techoEn(x,z)>=18; }
-// Si la celda ancla no esta cargada o no es un techo, se busca el techo mas
-// cercano; si no hay, la camara espera. Nunca se planta un poste en el paso.
-function buscarAncla(c){
- if(esTecho(c.ancla[0],c.ancla[1])) return c.ancla;
- var mejor=null;
- for(var r=1;r<=12;r++){
-  for(var dx=-r;dx<=r;dx++)for(var dz=-r;dz<=r;dz++){
-   if(Math.abs(dx)!==r&&Math.abs(dz)!==r) continue;
-   var x=c.ancla[0]+dx,z=c.ancla[1]+dz;
-   if(!esTecho(x,z)) continue;
-   var d=Math.abs(dx)+Math.abs(dz), dm=Math.hypot(x-c.m[0],z-c.m[2]);
-   if(dm>22) continue;
-   if(!mejor||d<mejor.d) mejor={x:x,z:z,d:d};
-  }
-  if(mejor) break;
+var BRAZO_CAM=2, SUELO_PUEBLO=14;
+var PARED={7:1,11:1,19:1,20:1,21:1,23:1,25:1};
+var CARAS={S:[0,1],N:[0,-1],E:[1,0],O:[-1,0]};
+function bloqueC(x,y,z){var W=w();if(!W||!W.get)return 0;try{return W.get(x|0,y|0,z|0)||0}catch(e){return 0}}
+function esParedC(x,y,z){return !!PARED[bloqueC(x,y,z)]}
+function anclaSirveC(x,z,y,dir){
+ if(!esParedC(x,y,z))return false;
+ if(!esParedC(x,y-1,z))return false;
+ for(var k=1;k<=BRAZO_CAM;k++){
+  if(bloqueC(x+dir[0]*k,y,z+dir[1]*k)!==0)return false;
+  if(bloqueC(x+dir[0]*k,y+1,z+dir[1]*k)!==0)return false;
  }
- return mejor?[mejor.x,mejor.z]:null;
+ return true;
 }
-for(var _ci=0;_ci<CAMARAS.length;_ci++){
- var _c=CAMARAS[_ci], _a=_c.ancla;
- _c.base=Math.min(techoEn(_a[0],_a[1])+1, ALTO_CAM);
- _c.rot=Math.atan2(_c.m[0]-_a[0], _c.m[2]-_a[1]);
- _c.p=[_a[0]+0.5+Math.sin(_c.rot)*BRAZO_CAM, ALTO_CAM, _a[1]+0.5+Math.cos(_c.rot)*BRAZO_CAM];
+function buscarAncla(c){
+ var dir=CARAS[c.cara]||CARAS.S,a=c.ancla;
+ if(anclaSirveC(a[0],a[1],a[2],dir))return a;
+ var mejor=null,r,dx,dz,dy,y;
+ for(r=1;r<=8;r++){
+  for(dx=-r;dx<=r;dx++)for(dz=-r;dz<=r;dz++){
+   if(Math.abs(dx)!==r&&Math.abs(dz)!==r)continue;
+   for(dy=-1;dy<=1;dy++){
+    y=a[2]+dy;
+    if(y<SUELO_PUEBLO+6||y>SUELO_PUEBLO+10)continue;
+    if(!anclaSirveC(a[0]+dx,a[1]+dz,y,dir))continue;
+    var d=Math.abs(dx)+Math.abs(dz);
+    if(!mejor||d<mejor.d)mejor={x:a[0]+dx,z:a[1]+dz,y:y,d:d};
+   }
+  }
+  if(mejor)break;
+ }
+ return mejor?[mejor.x,mejor.z,mejor.y]:null;
 }
+// punta de la mensula: de aqui filma la camara
+function puntoDe(c){var d=CARAS[c.cara]||CARAS.S;return [c.ancla[0]+0.5+d[0]*(BRAZO_CAM+0.5),c.ancla[2]+1,c.ancla[1]+0.5+d[1]*(BRAZO_CAM+0.5)]}
+for(var _ci=0;_ci<CAMARAS.length;_ci++){CAMARAS[_ci].p=puntoDe(CAMARAS[_ci])}
 function escenaPeli(){var W=w();try{return (W.camera&&W.camera.parent)||(W.mobs&&W.mobs[0]&&W.mobs[0].g&&W.mobs[0].g.parent)||null}catch(e){return null}}
 function planoPeli(){
  var sc=escenaPeli();if(!sc)return null;
@@ -157,31 +163,23 @@ function construirCamaras(){
   if(camsVis[i]) continue;
   var c=CAMARAS[i];
   var an=buscarAncla(c);
-  if(!an){ faltan=true; continue; }          // sin techo cargado: espera, no poste
-  if(an[0]!==c.ancla[0]||an[1]!==c.ancla[1]){
-   c.ancla=[an[0],an[1]];
-   c.base=Math.min(techoEn(an[0],an[1])+1,ALTO_CAM);
-   c.rot=Math.atan2(c.m[0]-an[0],c.m[2]-an[1]);
-   c.p=[an[0]+0.5+Math.sin(c.rot)*BRAZO_CAM, ALTO_CAM, an[1]+0.5+Math.cos(c.rot)*BRAZO_CAM];
-  }
-  var base=c.base, alto=ALTO_CAM-base, brazo=BRAZO_CAM;
+  if(!an){ faltan=true; continue; }           // pared sin cargar: espera, no poste
+  c.ancla=[an[0],an[1],an[2]];
+  c.p=puntoDe(c);
+  var dir=CARAS[c.cara]||CARAS.S, ax=an[0], az=an[1], ay=an[2], yCam=ay+1;
+  var rot=Math.atan2(dir[0],dir[1]);
   var g=new THREE.Group();
   var gris=new THREE.MeshBasicMaterial({color:0x9a9a9a});
   var acero=new THREE.MeshBasicMaterial({color:0x54585f});
-  // placa de anclaje sobre el techo (dentro de la celda del edificio)
-  var placa=new THREE.Mesh(new THREE.BoxGeometry(0.86,0.2,0.86),acero);
-  placa.position.y=0.1;g.add(placa);
-  // poste corto: solo dentro de la celda del techo, nunca en el paso
-  if(alto>0.2){
-   var poste=new THREE.Mesh(new THREE.BoxGeometry(0.26,alto,0.26),gris);
-   poste.position.y=alto/2;g.add(poste);
-  }
-  // mensula: brazo horizontal hacia la zona
-  var brazoM=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.16,brazo),gris);
-  brazoM.position.set(0,ALTO_CAM-base-0.12,brazo/2);g.add(brazoM);
-  var riostra=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.1,1.15),gris);
-  riostra.position.set(0,ALTO_CAM-base-0.66,brazo*0.44);riostra.rotation.x=-0.62;g.add(riostra);
-  var cab=new THREE.Group();cab.position.set(0,ALTO_CAM-base-0.5,brazo+0.42);g.add(cab);
+  // placa atornillada a la cara de la pared
+  var placa=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.9,0.12),acero);
+  placa.position.set(0,ay+0.5,0.5);g.add(placa);
+  // mensula corta: 2 bloques como maximo, sin poste al piso
+  var brazoM=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.13,BRAZO_CAM),gris);
+  brazoM.position.set(0,ay+1,0.5+BRAZO_CAM/2);g.add(brazoM);
+  var riostra=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.09,1.1),gris);
+  riostra.position.set(0,ay+0.62,0.95);riostra.rotation.x=-0.75;g.add(riostra);
+  var cab=new THREE.Group();cab.position.set(0,ay+1.05,0.5+BRAZO_CAM);g.add(cab);
   var caja=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0x262626}));
   var lente=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.42,0.16),new THREE.MeshBasicMaterial({color:0x7fd4ff}));
   lente.position.set(0,0,0.56);
@@ -190,15 +188,15 @@ function construirCamaras(){
   luz.position.set(0,0.68,0);
   cab.add(caja);cab.add(lente);cab.add(luz);
   g.add(cab);
-  g.position.set(c.ancla[0]+0.5,base,c.ancla[1]+0.5);
-  g.rotation.y=c.rot;
-  cab.rotation.x=Math.atan2(ALTO_CAM-c.m[1],Math.hypot(c.p[0]-c.ancla[0],c.p[2]-c.ancla[1]));  // inclinada hacia su zona
+  g.position.set(ax+0.5,0,az+0.5);
+  g.rotation.y=rot;
+  var dist=Math.hypot(c.m[0]-c.p[0],c.m[2]-c.p[2]);
+  cab.rotation.x=Math.atan2(yCam-c.m[1],Math.max(0.6,dist));   // inclinada hacia su zona
   sc.add(g);
   camsVis[i]={g:g,luz:luzMat};
  }
  if(faltan) setTimeout(function(){ try{ construirCamaras(); }catch(e){} }, 1500);
 }
-
 function camaras(){
  var W=w();if(!W||W.WORLD!=='pueblo')return;
  var sc=escenaPeli();if(!sc)return;
