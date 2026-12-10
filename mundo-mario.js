@@ -4,6 +4,10 @@
    mundos.js ni index.html. Genera una pista de carreras, karts manejables,
    bots que corren y una carrera de 3 vueltas con cronómetro.
    Todo el terreno es determinista (semilla fija, sin Math.random).
+   v14 (9 dic 2026): expone window.MUNDO_DRON para el dron del motor:
+                    mision, peligros (caparazones en vuelo), enemigos,
+                    objetivos, fase y jugador. Solo lectura: son datos que
+                    el modulo ya calcula, sin mecanicas nuevas.
    v13 (9 dic 2026): en el movil el boton "Subir al kart" baja al borde
                     inferior (la barra sube, asi que hay sitio) y la barra
                     de 9 huecos queda arriba igual caminando que
@@ -1616,7 +1620,85 @@ function marcaMundoMario(){
  setInterval(function(){manoFuera();marcaMundoMario()},300);
 })();
 
-win.MARIO={version:'2.6e',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
+/* ---------------------- API para el dron del motor ------------------------ */
+/* El dron de drones.js lee este global. Todo es de solo lectura: son datos que
+   el modulo ya calcula. Si algo no esta listo (pista sin construir, carrera sin
+   empezar) devuelve null o arreglo vacio y el dron se calla. */
+function dronJugador(){
+ try{
+  if(estado==='kart'&&karts[0]){var k=karts[0];return {x:k.x,y:TY+1,z:k.z,yaw:k.yaw}}
+  var w=window.__w;
+  if(w&&w.me)return {x:w.me.x,y:w.me.y,z:w.me.z,yaw:w.me.yaw||0};
+ }catch(e){}
+ return null;
+}
+function dronFase(){
+ try{
+  if(estado!=='kart')return 'suelo';
+  if(st.fase==='fin')return 'fin';
+  if(st.fase==='corre')return 'carrera';
+  return 'cuenta';
+ }catch(e){return 'suelo'}
+}
+function dronEnemigos(){
+ var out=[];
+ try{
+  for(var i=1;i<karts.length;i++){
+   var k=karts[i];
+   out.push({x:k.x,y:TY+1,z:k.z,hp:1,vivo:!k.fin,nombre:k.nombre});
+  }
+ }catch(e){}
+ return out;
+}
+function dronObjetivos(){
+ var out=[];
+ try{
+  if(!PISTA||!karts[0])return out;
+  var N=PISTA.N,p=karts[0];
+  var si=((Math.floor(p.si||0)+4)%N+N)%N,pm=PISTA.m[si];
+  var sm=PISTA.m[((Math.floor(p.startSi||0))%N+N)%N];
+  if(pm)out.push({x:pm.x,y:TY,z:pm.z,nombre:'Siguiente punto'});
+  if(sm)out.push({x:sm.x,y:TY,z:sm.z,nombre:'Meta'});
+ }catch(e){}
+ return out;
+}
+function dronMision(){
+ var aviso='Circuito de Mario Kart',destino=null,hechos=0,total=0,fin=false;
+ try{
+  if(estado==='kart'&&karts[0]){
+   var p=karts[0];
+   total=VUELTAS;hechos=Math.min(VUELTAS,p.vuelta||0);
+   fin=!!p.fin||st.fase==='fin';
+   aviso=fin?'Carrera terminada':('Vuelta '+Math.min(VUELTAS,hechos+1)+' de '+VUELTAS);
+   var o=dronObjetivos();
+   if(o.length)destino={x:o[0].x,z:o[0].z,nombre:o[0].nombre};
+  }else if(PISTA){
+   var yo=dronJugador(),mejor=null,bd=1e9,i,m,d;
+   if(yo)for(i=0;i<PISTA.N;i+=1){m=PISTA.m[i];d=Math.hypot(m.x-yo.x,m.z-yo.z);if(d<bd){bd=d;mejor=m}}
+   if(!mejor&&karts[0])mejor=PISTA.m[((Math.floor(karts[0].startSi||0))%PISTA.N+PISTA.N)%PISTA.N];
+   if(mejor)destino={x:mejor.x,z:mejor.z,nombre:bd>28?'Circuito':'A la pista'};
+  }
+ }catch(e){}
+ return {aviso:aviso,destino:destino,hechos:hechos,total:total,fin:fin};
+}
+function dronPeligros(){
+ var out=[];
+ try{
+  var yo=dronJugador();
+  for(var i=0;i<shells.length;i++){
+   var s=shells[i];
+   if(!s||s.x===undefined||s.z===undefined)continue;
+   var d=yo?Math.hypot(s.x-yo.x,s.z-yo.z):0;
+   var mio=!!(karts[0]&&s.dueño===karts[0]);
+   out.push({tipo:'caparazon',x:s.x,z:s.z,dist:+d.toFixed(1),hp:1,meAtaca:!mio});
+  }
+ }catch(e){}
+ return out;
+}
+win.MUNDO_DRON={mision:dronMision,peligros:dronPeligros,enemigos:dronEnemigos,
+ objetivos:dronObjetivos,fase:dronFase,jugador:dronJugador};
+
+win.MARIO={version:'2.6f',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
  usar:usarItem,orden:function(){return posiciones().map(function(k){return {n:k.nombre,pos:k.place,fin:k.fin,best:k.bestLap,vuelta:k.vuelta}})},
  luces:function(){return luces.map(function(m){return m.material.color.getHex()})},
  item:function(){return karts[0]?karts[0].item:null},
