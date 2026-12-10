@@ -109,7 +109,7 @@
     materiales:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>'
   };
   var LISTA = [
-    ['disparar',   0.893, 0.839, 0.100, '']];
+    ['disparar',   0.893, 0.839, 0.100, '', '<g fill="#fff" stroke="none"><circle cx="10.5" cy="5.6" r="2.1"/><path d="M8.6 8.2l3.4-.9 2.2 3.1 3.9.4v2.1l-4.7-.4-2.4-1.6-1.2 3.1 3.3 2.2 3.4 3.2-1.4 1.5-3.9-3.5-3.6-1.9 1.2-4.4-1.4-1.7z"/><path d="M14.8 9.6h7.6v1.9h-7.6z"/><path d="M12.4 13.2l2.4 1.4 1.2 5.2-1.9.4-1.5-4.3-1.6-.9z"/><path d="M8.9 19.8h9.6v1.7H8.9z"/></g>']];
   function rejilla() {
     var g = document.getElementById('padDer');
     if (!g) {
@@ -127,7 +127,7 @@
       b.setAttribute('aria-label', k);
       var et = it[4] || '';
       b.style.cssText = 'position:fixed;left:' + (fx * 100) + 'vw;top:' + (fy * 100) + 'vh;transform:translate(-50%,-50%);width:' + (sz * 100) + 'vw;height:' + (sz * 100) + 'vw;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;padding:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;box-sizing:border-box';
-      b.innerHTML = '<svg viewBox="0 0 24 24" width="56%" height="56%" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (ICO[k] || '') + '</svg>';
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="56%" height="56%" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (it[5] || ICO[k] || '') + '</svg>';
       if (et) {
         var lb = document.createElement('span');
         lb.textContent = et;
