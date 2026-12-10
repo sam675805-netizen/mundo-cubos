@@ -1,5 +1,5 @@
 /* ============================================================================
-   ambiente.js — capa de ambiente para Mundo Cubos (v1)
+   ambiente.js — capa de ambiente para Mundo Cubos (v2)
    Texturas procedurales (atlas), cielo con degradado y nubes, antorchas que
    alumbrar, niebla por mundo y ciclo día/noche. No toca el motor: se engancha
    desde fuera con window.__w y recorriendo la escena.
@@ -8,7 +8,32 @@
 (function(){
 'use strict';
 if(window.__AMBIENTE)return;
-var A=window.__AMBIENTE={v:1,estado:'esperando',calidad:'media'};
+var A=window.__AMBIENTE={v:2,estado:'esperando',calidad:'media'};
+
+/* ================= 0. ENCENDIDO POR MUNDO (bandera ?amb=) =================
+   Sin bandera no se hace NADA: ni atlas, ni cielo, ni nubes, ni chip. El
+   ambiente solo se enciende en los mundos que nombra la bandera.
+   ?amb=1  o  ?amb=principal   -> solo el principal
+   ?amb=principal,fortnite     -> esos dos
+   ========================================================================= */
+var MUNDOS=[];
+(function(){
+  var q='';
+  try{q=String((new URLSearchParams(location.search).get('amb')||'')).trim().toLowerCase()}catch(e){}
+  if(!q||q==='0'||q==='no'||q==='off')return;
+  var lista=q.split(',');
+  for(var i=0;i<lista.length;i++){
+    var n=lista[i].trim();if(!n)continue;
+    if(n==='1'||n==='si'||n==='on')n='principal';
+    if(MUNDOS.indexOf(n)<0)MUNDOS.push(n);
+  }
+})();
+var MUNDO_ACTUAL='';
+try{MUNDO_ACTUAL=String(WORLD||'').toLowerCase()}catch(e){}
+if(!MUNDO_ACTUAL){try{MUNDO_ACTUAL=String((new URLSearchParams(location.search).get('w')||'principal')).toLowerCase()}catch(e){MUNDO_ACTUAL='principal'}}
+var ACTIVO=MUNDOS.length>0&&MUNDOS.indexOf(MUNDO_ACTUAL)>=0;
+A.mundos=MUNDOS;A.mundo=MUNDO_ACTUAL;A.activo=ACTIVO;
+if(!ACTIVO){A.estado='apagado';return}
 
 /* ------------------------------- utilidades ------------------------------- */
 function mul(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -111,16 +136,34 @@ function pGlass(g,S,r,blue){var f=F(g,S);
   f(0,15.2,16,.8,'#93b3c2');f(15.2,0,.8,16,'#93b3c2');
   for(i=0;i<6;i++)f(2+r()*11,2+r()*11,.8,.8,blue?'#d8f0ff':'#ffffff');
 }
+/* Silueta de hojas IDENTICA a la del motor: su atlas pinta 256 pixeles con la
+   misma secuencia mulberry (semilla ti*977+13) y deja 18% de huecos. Aqui se
+   reproduce esa secuencia, asi que la cobertura y los huecos son los mismos
+   pixel por pixel. Solo cambia el color y el sombreado. */
+var MASCARA_HOJA=(function(){
+  var r=mul(6*977+13),a=new Uint8Array(TS*TS);
+  for(var y=0;y<TS;y++)for(var x=0;x<TS;x++){
+    if(r()<0.18){a[y*TS+x]=0;continue}
+    r();r();   /* el motor gasta dos numeros mas por pixel (color y jitter) */
+    a[y*TS+x]=1;
+  }
+  return a;
+})();
+function alfaHoja(x,y){return MASCARA_HOJA[y*TS+x]===1}
 function pLeaf(g,S,r){var f=F(g,S),u=S/16;
   g.clearRect(0,0,S,S);
-  for(var i=0;i<44;i++){
-    var x=r()*15,y=r()*15,w=1+r()*1.9,h=.8+r()*1.3;
-    f(x,y,w,h,['#2f7a28','#3a8a30','#47993a','#54a844','#63b34c'][(r()*5)|0]);
+  for(var y=0;y<16;y++)for(var x=0;x<16;x++){
+    if(!alfaHoja(x,y))continue;                 /* mismos huecos que el motor */
+    var h=(Math.imul(x+1,374761393)+Math.imul(y+1,668265263))>>>0,t=h%100;
+    var col=t<24?'#2c6f25':(t<50?'#37802c':(t<72?'#439034':(t<90?'#4f9e3c':'#5cab48')));
+    if(y<3&&t>16)col='#57ad47';                 /* copa mas clara arriba */
+    else if(y>12&&t<72)col='#28641f';           /* mas oscura abajo */
+    if(u<2){f(x,y,1,1,col);continue}
+    for(var sy=0;sy<2;sy++)for(var sx=0;sx<2;sx++){
+      var h2=(h+Math.imul(sx+1,2246822519)+Math.imul(sy+1,3266489917))>>>0,q=h2%100;
+      f(x+sx*.5,y+sy*.5,.5,.5,q<14?'#54a844':(q>92?'#2a6a22':col));
+    }
   }
-  for(i=0;i<20;i++){var x=r()*15,y=r()*15;f(x,y,1.1+r(),.45,'#245e1f')}
-  for(i=0;i<14;i++){var x=r()*15,y=r()*15;f(x,y,.8,.45,'#7cc95e')}
-  for(i=0;i<7;i++){var x=2+Math.floor(r()*12),y=2+Math.floor(r()*12);
-    g.clearRect(Math.round(x*u),Math.round(y*u),Math.max(1,Math.round(u)),Math.max(1,Math.round(u)))}
 }
 function pLogSide(g,S,r){var f=F(g,S);
   f(0,0,16,16,'#6d4a2a');
@@ -403,30 +446,32 @@ function hacerCielo(){
   var malla=new THREE.Mesh(g,m);malla.frustumCulled=false;malla.renderOrder=-100;malla.name='ambCielo';
   return malla;
 }
-function texturaNube(S){
-  var cv=document.createElement('canvas');cv.width=cv.height=S;var c=cv.getContext('2d');
-  var r=mul(4242);
-  for(var i=0;i<22;i++){
-    var x=r()*S,y=r()*S,rad=S*(.10+r()*.13);
-    for(var dx=-1;dx<=1;dx++)for(var dy=-1;dy<=1;dy++){
-      var gx=x+dx*S,gy=y+dy*S;
-      var g=c.createRadialGradient(gx,gy,0,gx,gy,rad);
-      g.addColorStop(0,'rgba(255,255,255,.55)');g.addColorStop(.45,'rgba(255,255,255,.34)');g.addColorStop(1,'rgba(255,255,255,0)');
-      c.fillStyle=g;c.beginPath();c.arc(gx,gy,rad,0,6.2832);c.fill();
-    }
+function texturaNube(){
+  /* nubes de BLOQUE: celdas duras, borde pixelado, sin degradado */
+  var N=64,cv=document.createElement('canvas');cv.width=cv.height=N;
+  var c=cv.getContext('2d'),r=mul(4242),K=8,G=[],i;
+  for(i=0;i<K*K;i++)G.push(r());
+  function vn(x,y){return G[(((y%K)+K)%K)*K+(((x%K)+K)%K)]}
+  var img=c.createImageData(N,N),d=img.data;
+  for(var y=0;y<N;y++)for(var x=0;x<N;x++){
+    var v=vn(x>>3,y>>3)*0.72+vn(x>>1,y>>1)*0.28,o=(y*N+x)*4;
+    if(v<0.46){d[o+3]=0;continue}
+    var sh=v>0.60?255:232;
+    d[o]=sh;d[o+1]=sh;d[o+2]=255;d[o+3]=255;
   }
+  c.putImageData(img,0,0);
   return cv;
 }
 function hacerNubes(){
-  var tex=new THREE.CanvasTexture(texturaNube(256));
+  var tex=new THREE.CanvasTexture(texturaNube());
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-  tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearMipmapLinearFilter;
+  tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;
   var mat=new THREE.ShaderMaterial({
     uniforms:{map:{value:tex},uCol:{value:new THREE.Color(0xffffff)},uOp:{value:.9},
       uRep:{value:new THREE.Vector2(6,6)},uOff:{value:new THREE.Vector2(0,0)},uFade:{value:new THREE.Vector2(235,296)}},
     vertexShader:'varying vec2 vUv;varying float vD;void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.0);vD=-mv.z;gl_Position=projectionMatrix*mv;}',
     fragmentShader:'uniform sampler2D map;uniform vec3 uCol;uniform float uOp;uniform vec2 uRep;uniform vec2 uOff;uniform vec2 uFade;varying vec2 vUv;varying float vD;'+
-      'void main(){vec4 t=texture2D(map,vUv*uRep+uOff);float f=1.0-smoothstep(uFade.x,uFade.y,vD);gl_FragColor=vec4(uCol,t.a*uOp*f);}',
+      'void main(){vec4 t=texture2D(map,vUv*uRep+uOff);if(t.a<0.5)discard;float f=1.0-smoothstep(uFade.x,uFade.y,vD);gl_FragColor=vec4(uCol*t.rgb,t.a*uOp*f);}',
     transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false
   });
   var malla=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),mat);
