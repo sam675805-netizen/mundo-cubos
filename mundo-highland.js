@@ -135,8 +135,9 @@
           raiz.scale.set(ESCALA, ESCALA, ESCALA);
           raiz.position.set(CENTRO, BASE, CENTRO);
           raiz.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-          if (typeof scene !== 'undefined' && scene) scene.add(raiz);
-          propsListo = true;
+          var esc = (win.__samAvatar && win.__samAvatar.escena) || (win.__biblioteca && win.__biblioteca.escena) || null;
+          if (!esc) { try { if (typeof scene !== 'undefined' && scene) esc = scene; } catch (e) {} }
+          if (esc) { esc.add(raiz); propsListo = true; } else { propsError = 'sin escena'; }
         } catch (e) { propsError = e.message; }
       }, undefined, function (e) {
         propsError = (e && e.message) || 'error al cargar';
