@@ -25,7 +25,7 @@ B.pueblo=[16,17,18,7,19,11,8,27,9];
 /* --- mundos con barra propia de su módulo (aquí solo se apunta el hueco) --- */
 B.futurista=[16,17,18,26,21,20,24,8,27];
 B.re=[40,41,42,43,44,45,45,45,45];
-B.mario=[];B.mario2=[];B.bob=[];B.fortnite=[];B.pocoyo=[];B.dragonball=[];B.harry=[900,901,902,903,904,0,0,0,0];
+B.mario=[];B.mario2=[];B.bob=[];B.fortnite=[];B.pocoyo=[];B.dragonball=[];B.harry=[900,901,902,903,904,0,0,0,0];B.backyardigans=[];B.panales=[];
 /* --- bots del motor: por defecto NINGUNO --- */
 M.bots=M.bots||{};
 var POB={n:3,nombres:['Mateo','Valeria','Santiago'],mina:1,construye:1,vida:20};
@@ -34,7 +34,7 @@ M.bots.nieve=POB;M.bots.flotantes=POB;M.bots.pueblo=POB;
 M.bots.re={n:3,nombres:['Jill','Carlos','Ada'],mina:0,construye:0,vida:20};
 M.bots.mario={n:0};M.bots.mario2={n:0};M.bots.bob={n:0};M.bots.fortnite={n:0};
 M.bots.futurista={n:0};M.bots.montanas={n:0};M.bots.inframundo={n:0};
-M.bots.pocoyo={n:0};M.bots.dragonball={n:0};M.bots.harry={n:0};
+M.bots.pocoyo={n:0};M.bots.dragonball={n:0};M.bots.harry={n:0};M.bots.backyardigans={n:0};M.bots.panales={n:0};
 /* --- fauna del motor (vacas, cerdos, ovejas, aldeanos): por defecto NINGUNO --- */
 M.mobsMotor=M.mobsMotor||{};
 M.mobsMotor.principal=1;M.mobsMotor.plano=1;M.mobsMotor.islas=1;M.mobsMotor.desierto=1;
@@ -59,5 +59,6 @@ M.drones.dragonball={api:'MUNDO_DRON',radioPeligro:12,segundosAviso:8,alturaMin:
 M.drones.harry={api:'MUNDO_DRON',radioPeligro:12,segundosAviso:8,alturaMin:20,fasesDron:['juego'],defiende:true,disparo:'disparar',municion:'municion'};
 M.drones.inframundo={api:'MUNDO_DRON',radioPeligro:12,segundosAviso:8,alturaMin:20,fasesDron:['suelo'],defiende:false};
 M.drones.montanas={api:'MUNDO_DRON',radioPeligro:12,segundosAviso:8,alturaMin:20,fasesDron:['suelo'],defiende:false};
+M.drones.backyardigans={api:'MUNDO_DRON',radioPeligro:10,segundosAviso:6,alturaMin:22,fasesDron:['juego'],defiende:true,disparo:'disparar',municion:'municion'};
 M.drones.pocoyo={api:'MUNDO_DRON',radioPeligro:12,segundosAviso:8,alturaMin:20,fasesDron:['juego'],defiende:false};
 })();
