@@ -1,15 +1,22 @@
-/* Mundo Cubos - Creditos de las bibliotecas de animacion del avatar.
-   Se abren desde el menu: ajustes (engranaje) > Creditos de las animaciones.
+/* Mundo Cubos - Creditos de las bibliotecas de animacion y de modelos.
+   Se abren desde el menu: ajustes (engranaje) > Creditos.
    Una linea por biblioteca, con el texto que exige cada licencia. */
 (function () {
   var L = [
     { t: 'CMU Graphics Lab Motion Capture Database (Carnegie Mellon University)',
       x: ['The data used in this project was obtained from mocap.cs.cmu.edu.',
           'The database was created with funding from NSF EIA-0196217.'] },
-    { t: 'ACCAD Motion Capture Database (The Ohio State University, Advanced Computing Center for the Arts and Design)',
-      x: ['Licencia CC BY 3.0: creativecommons.org/licenses/by/3.0'] },
+    { t: 'Open Motion Project - ACCAD (Advanced Computing Center for the Arts and Design), The Ohio State University',
+      x: ['Open Motion Project by ACCAD/The Ohio State University is licensed under a Creative Commons Attribution 3.0 Unported License.',
+          'https://accad.osu.edu/research/motion-lab/mocap-system-and-data'] },
+    { t: '100STYLE Dataset - Ian Mason, Sebastian Starke, Taku Komura (2022)',
+      x: ['Licencia CC BY 4.0. https://doi.org/10.1145/3522618',
+          'https://zenodo.org/records/8127870'] },
     { t: 'Universal Animation Library (Quaternius)',
-      x: ['Licencia CC0 1.0: creativecommons.org/publicdomain/zero/1.0'] }
+      x: ['Licencia CC0 1.0: creativecommons.org/publicdomain/zero/1.0'] },
+    { t: 'Escenas 3D de SceneCrate (Highland trail y siguientes)',
+      x: ['Licencia CC0 1.0. You can copy, change and use them for any purpose, including commercial games, without asking.',
+          'https://scenecrate.com'] }
   ];
   window.CREDITOS = L;
   function panel() {
@@ -25,7 +32,7 @@
     h.style.cssText = 'font-size:18px;margin-bottom:8px';
     c.appendChild(h);
     var p = document.createElement('div');
-    p.textContent = 'Animaciones del avatar:';
+    p.textContent = 'Animaciones y modelos de terceros:';
     p.style.cssText = 'font-size:13px;margin-bottom:8px';
     c.appendChild(p);
     L.forEach(function (e) {
