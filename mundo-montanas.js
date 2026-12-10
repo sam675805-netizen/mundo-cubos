@@ -339,7 +339,7 @@ function registrarTiposMont(){
 }
 M.barra=M.barra||{};
 (function esperarTipos(n){
- if(registrarTiposMont()){try{M.barra.montanas=[ID_PIOLET,ID_YESCA,ID_BANDERA,B.NIEVE,B.PIEDRA,B.TRONCO,B.HIELO,B.LAMPARA,B.TABLON]}catch(e){}return}
+ if(registrarTiposMont()){try{M.barra.montanas=[ID_PIOLET,ID_YESCA,ID_BANDERA]}catch(e){}return}
  if(n>600)return;
  setTimeout(function(){esperarTipos(n+1)},5);
 })(0);
@@ -588,4 +588,75 @@ if(typeof document!=='undefined'){
  if(document.readyState==='complete'||document.readyState==='interactive')setTimeout(arrancar,0);
  else window.addEventListener('DOMContentLoaded',function(){setTimeout(arrancar,0)});
 }
+
+/* ---- nada del motor dentro de Montanas: etiquetas de bots, lista, nubes ---- */
+(function limpiarMontanas(){
+ if(typeof document==='undefined')return;
+ function mundo(){try{return (win.__w&&win.__w.WORLD)||''}catch(e){return ''}}
+ function paso(){
+  if(mundo()!=='montanas')return;
+  try{
+   if(!document.getElementById('montCss')){
+    var st=document.createElement('style');st.id='montCss';
+    st.textContent='body.mont .mcg-barra,body.mont .mcg-ko,body.mont #plist{display:none!important}';
+    document.head.appendChild(st);
+   }
+   document.body.classList.add('mont');
+   var mc=document.querySelectorAll('.mcg-barra,.mcg-ko');
+   for(var i=0;i<mc.length;i++)if(mc[i].parentNode)mc[i].parentNode.removeChild(mc[i]);
+   var W=win.__w;if(W&&W.bots)for(var j=0;j<W.bots.length;j++){var b=W.bots[j];if(b&&b.g)b.g.visible=false}
+   var kids=document.body.children;
+   for(var m=0;m<kids.length;m++){var el=kids[m];if(el&&el.style&&el.style.bottom==='210px')el.style.display='none'}
+  }catch(e){}
+ }
+ setInterval(paso,300);setTimeout(paso,1200);
+ setTimeout(function(){
+  try{var W=win.__w;if(!W||!W.camera)return;var sc=W.camera.parent,nb=[];
+   sc.traverse(function(o){if(o.isMesh&&o.geometry&&o.geometry.parameters&&o.geometry.parameters.height===2.2&&o.geometry.parameters.width>=14)nb.push(o)});
+   for(var i=0;i<nb.length;i++)nb[i].visible=false;
+  }catch(e){}
+ },3500);
+})();
+
+/* ---- contrato del dron: window.MUNDO_DRON ---- */
+var DRON_API={
+ mision:function(){
+  var hechos=Math.min(RT.hogueras,3)+Math.min(RT.refugios,3)+(RT.cima?1:0),total=7;
+  var destino,aviso='';
+  var cima=M.lugares.montanas&&M.lugares.montanas.cumbre?M.lugares.montanas.cumbre:[160,180];
+  if(RT.cima){destino={x:cima[0]+0.5,z:cima[1]+0.5,nombre:'Cima'};aviso='La bandera ondea en la cima'}
+  else if(RT.hogueras<3){destino={x:160.5,z:240.5,nombre:'Hogueras del campamento'};aviso='Hogueras '+RT.hogueras+' de 3'}
+  else if(RT.refugios<3){destino={x:160.5,z:214.5,nombre:'Refugios del sendero'};aviso='Refugios '+RT.refugios+' de 3'}
+  else {destino={x:cima[0]+0.5,z:cima[1]+0.5,nombre:'Cima'};aviso='Sube a la cima y planta la bandera'}
+  return {aviso:aviso,destino:destino,hechos:hechos,total:total,fin:!!RT.cima};
+ },
+ peligros:function(){
+  var me=win.__w&&win.__w.me,out=[];
+  if(!me)return out;
+  var cima=M.lugares.montanas&&M.lugares.montanas.cumbre?M.lugares.montanas.cumbre:[160,180];
+  out.push({tipo:'frio',x:cima[0]+0.5,z:cima[1]+0.5,dist:+Math.hypot(cima[0]-me.x,cima[1]-me.z).toFixed(1),hp:0,meAtaca:false});
+  return out;
+ },
+ enemigos:function(){return []},
+ objetivos:function(){
+  var out=[],i;
+  var cima=M.lugares.montanas&&M.lugares.montanas.cumbre?M.lugares.montanas.cumbre:[160,180];
+  out.push({x:160.5,y:18,z:240.5,nombre:'Hogueras del campamento'});
+  if(M.lugares.montanas&&M.lugares.montanas.refugios)for(i=0;i<M.lugares.montanas.refugios.length;i++){
+   var r=M.lugares.montanas.refugios[i];out.push({x:r[0]+0.5,y:0,z:r[1]+0.5,nombre:'Refugio'})}
+  out.push({x:cima[0]+0.5,y:42,z:cima[1]+0.5,nombre:'Cima'});
+  return out;
+ },
+ fase:function(){
+  var me=win.__w&&win.__w.me;
+  if(RT.cima)return 'victoria';
+  if(me&&me.hp!==undefined&&me.hp<=0)return 'derrota';
+  return RT.hogueras>=3?'ascension':'campamento';
+ },
+ jugador:function(){var me=win.__w&&win.__w.me;return me?{x:me.x,y:me.y,z:me.z,yaw:me.yaw}:null}
+};
+(function publicarDron(){
+ function pub(){try{if(((win.__w&&win.__w.WORLD)||'')!=='montanas')return;win.MUNDO_DRON=DRON_API}catch(e){}}
+ pub();setInterval(pub,500);
+})();
 })();
