@@ -213,6 +213,51 @@
       window.visualViewport.addEventListener('scroll', colocar);
     }
   }
+  // Panel de armas dibujado, arriba a la derecha. Sustituye a la foto pegada.
+  var ICO_ARMA = {
+    rifle: '<path d="M2 10h13l3-3h4v3h-3l-2 3h-4l-1 4H8l1-4H5l-2 3H1z"/><path d="M9 10V8h4v2"/>',
+    pistola: '<path d="M4 8h12v4h-3l-2 7h-4l2-7H4z"/><path d="M7 12v3"/>',
+    cuchillo: '<path d="M6 18L18 6l1 1-3 7-8 6z"/><path d="M5 15l4 4"/>'
+  };
+  function panelArmas() {
+    if (document.getElementById('padArmas')) return;
+    var p = document.createElement('div');
+    p.id = 'padArmas';
+    p.style.cssText = 'position:fixed;left:74.2vw;top:6.1vh;width:25.8vw;height:35.6vh;border-radius:14px 0 0 14px;background:rgba(8,14,24,.55);border:1px solid rgba(255,255,255,.12);border-right:0;z-index:6;pointer-events:none;box-sizing:border-box';
+    function hueco(ico, num, l, t, w, h) {
+      var d = document.createElement('div');
+      d.style.cssText = 'position:absolute;left:' + l + '%;top:' + t + '%;width:' + w + '%;height:' + h + '%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2%';
+      var svg = '<svg viewBox="0 0 24 24" width="72%" height="72%" fill="none" stroke="rgba(255,255,255,.86)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + ico + '</svg>';
+      var n = document.createElement('span');
+      n.textContent = num;
+      n.style.cssText = 'font:700 12px system-ui;color:rgba(255,255,255,.86)';
+      d.innerHTML = svg;
+      d.appendChild(n);
+      p.appendChild(d);
+    }
+    hueco(ICO_ARMA.rifle, '0', 8, 8, 84, 44);
+    hueco(ICO_ARMA.pistola, '53', 6, 58, 42, 38);
+    hueco(ICO_ARMA.cuchillo, '\u221e', 54, 58, 42, 38);
+    document.body.appendChild(p);
+  }
+  // Esconde la foto pegada que arrastraba el fondo del otro juego: solo
+  // elementos con imagen de fondo o <img> dentro de la zona del panel.
+  function ocultarFotoPanel() {
+    var W = window.innerWidth, H = window.innerHeight;
+    var els = document.querySelectorAll('div,section,img,canvas');
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i];
+      if (e.id === 'padArmas' || e.id === 'mm' || (e.closest && e.closest('#padArmas'))) continue;
+      var r = e.getBoundingClientRect();
+      if (r.width < 40 || r.height < 40) continue;
+      if (r.left / W < 0.70 || r.top / H > 0.45) continue;
+      var s = getComputedStyle(e);
+      var conImagen = (s.backgroundImage && s.backgroundImage !== 'none') || e.tagName === 'IMG';
+      if (conImagen) e.style.visibility = 'hidden';
+    }
+  }
+  window.__panelArmas = panelArmas;
+
   var autoOn = false, apuntando = false, chip = null;
   function aviso(txt) {
     if (!chip) {
@@ -387,8 +432,8 @@
 
     // Monta SOLO cuando el juego avisa que entro al mundo: el index dispara
     // 'mundo:iniciado' y deja window.__enMundo = true. Sin toques ni sondeos.
-    window.addEventListener('mundo:iniciado', function () { montar(); });
-    if (window.__enMundo === true) montar();
+    window.addEventListener('mundo:iniciado', function () { montar(); panelArmas(); ocultarFotoPanel(); });
+    if (window.__enMundo === true) { montar(); panelArmas(); ocultarFotoPanel(); }
 
     // Solo se monta con el toque real en INICIAR/JUGAR. Sin sondeos por tiempo
     // ni respaldo: el lobby lo elige el jugador y no se fuerza nada.
