@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   if (window.__mcComun) return;
-  var C = { version: 1, ultimo: 'arrancando', suelo: 0, ctrl: '', botones: 0, postura: 'local' };
+  var C = { version: 2, ultimo: 'arrancando', suelo: 0, ctrl: '', botones: 0, postura: 'local' };
   window.__mcComun = C;
 
   var params = new URLSearchParams(location.search);
@@ -285,18 +285,27 @@
     C.ultimo = 'ctrl ' + CTRL;
   }
 
+  /* boton visible en el telefono: cambia entre control propio y libreria y muestra cual esta activo */
+  function pintarCtrl(b) {
+    if (!b) return;
+    b.innerHTML = '<span style="font-size:8px;opacity:.75;line-height:1">Ctrl</span>' +
+      '<span style="font-size:10px;line-height:1.1">' + (CTRL === 'lib' ? 'librerÃ­a' : 'propio') + '</span>';
+    b.setAttribute('aria-label', 'Capa de control: ' + (CTRL === 'lib' ? 'librerÃ­a' : 'propio'));
+    b.style.background = CTRL === 'lib' ? '#6a3f8f' : '#2b4d7a';
+  }
+
   function selectorCtrl() {
     if ($('mcCtrl')) return;
     var b = document.createElement('button');
     b.id = 'mcCtrl';
-    b.textContent = CTRL === 'lib' ? 'Ctrl: lib' : 'Ctrl: propio';
-    b.style.cssText = 'position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 96px);height:34px;padding:0 10px;border-radius:17px;border:3px solid #373737;background:#2b4d7a;color:#fff;font:800 11px system-ui;z-index:9;touch-action:manipulation;display:none';
+    b.style.cssText = 'position:fixed;right:8px;top:410px;width:48px;height:48px;border-radius:12px;border:3px solid #373737;background:#2b4d7a;color:#fff;font:800 10px system-ui,sans-serif;z-index:9;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;line-height:1;box-sizing:border-box';
+    pintarCtrl(b);
     b.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
       CTRL = CTRL === 'lib' ? 'propio' : 'lib';
       guardar('mc_ctrl', CTRL);
-      b.textContent = CTRL === 'lib' ? 'Ctrl: lib' : 'Ctrl: propio';
+      pintarCtrl(b);
       var ids = ['stick', 'bJump', 'bDown', 'bFly', 'bMic', 'bInv'];
       ids.forEach(function (i) { var el = $(i); if (el) el.style.display = (CTRL === 'lib') ? 'none' : (i === 'stick' ? 'block' : 'flex'); });
       aplicarCapa();
