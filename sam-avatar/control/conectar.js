@@ -229,13 +229,26 @@
 
   window.__montarPad = function () { montar(); };
 
+  function botonIniciar() {
+    var bs = document.querySelectorAll('button,a,div[role=button]');
+    for (var i = 0; i < bs.length; i++) {
+      var t = (bs[i].textContent || '').trim().toUpperCase();
+      if (t === 'INICIAR' || t === 'JUGAR' || t.indexOf('INICIAR') === 0) {
+        var r = bs[i].getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) return bs[i];
+      }
+    }
+    return null;
+  }
   function enJuego() {
-    var b = document.getElementById('nmGo');
-    if (!b) return true;
-    var r = b.getBoundingClientRect();
-    return r.width === 0 && r.height === 0;
+    if (botonIniciar()) return false;
+    var g = document.getElementById('nmGo');
+    if (g) { var r = g.getBoundingClientRect(); if (r.width > 0 && r.height > 0) return false; }
+    return true;
   }
   function arrancar() {
+    if (window.__padArrancado) return;
+    window.__padArrancado = true;
     boton = botones('\u25a3', 6);
     boton.id = 'bPadHud';
     boton.setAttribute('aria-label', 'Mostrar u ocultar botones del juego');
@@ -249,11 +262,20 @@
     gear.style.display = 'none';
     document.body.appendChild(gear);
 
-    var b = document.getElementById('nmGo');
-    if (b) b.addEventListener('click', function () { setTimeout(window.__montarPad, 400); }, true);
-    var t = setInterval(function () { if (enJuego()) { window.__montarPad(); clearInterval(t); } }, 800);
-    setTimeout(function () { clearInterval(t); }, 30000);
+    document.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('button,a,div[role=button]') : null;
+      if (!t) return;
+      var x = (t.textContent || '').trim().toUpperCase();
+      if (x.indexOf('INICIAR') === 0 || x === 'JUGAR' || t.id === 'nmGo') setTimeout(function () { montar(); }, 500);
+    }, true);
+
+    var t2 = setInterval(function () { if (enJuego()) { montar(); clearInterval(t2); } }, 700);
+    setTimeout(function () {
+      clearInterval(t2);
+      if (!document.getElementById('padIzq') && document.querySelector('canvas')) montar();
+    }, 20000);
   }
+  window.__arrancarPad = arrancar;
   try {
     if (('ontouchstart' in window) || navigator.maxTouchPoints > 0) {
       if (document.readyState === 'complete') arrancar(); else addEventListener('load', arrancar);
