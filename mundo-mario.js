@@ -4,6 +4,11 @@
    mundos.js ni index.html. Genera una pista de carreras, karts manejables,
    bots que corren y una carrera de 3 vueltas con cronómetro.
    Todo el terreno es determinista (semilla fija, sin Math.random).
+   v13 (9 dic 2026): en el movil el boton "Subir al kart" baja al borde
+                    inferior (la barra sube, asi que hay sitio) y la barra
+                    de 9 huecos queda arriba igual caminando que
+                    conduciendo; al bajarte ya no cambia el cielo ni la luz,
+                    porque los lleva el motor y el modulo no los toca.
    v12 (9 dic 2026): en pantallas estrechas el boton Drones baja 22 px para
                     dejar 12 px libres con "Subir al kart".
    v11 (9 dic 2026): en pantallas estrechas el marcador se alinea a la derecha
@@ -688,7 +693,8 @@ function inyectarCss(){
  'body.mk-conduciendo #nm{display:none!important}'+
  '@media (max-width:520px){body.mk-conduciendo #mkHud>div:first-child{width:100%!important;justify-content:flex-end!important;padding-right:8px!important;box-sizing:border-box!important}'+
  'body.mk-conduciendo #mkVuelta,body.mk-conduciendo #mkTiempo,body.mk-conduciendo #mkPos{font-size:12px!important;padding:2px 6px!important}}'+
- '@media (max-width:520px){body.mk-conduciendo #bar{top:calc(max(8px,env(safe-area-inset-top)) + 122px)!important;bottom:auto!important}}';
+ '@media (max-width:520px){#bar{top:calc(max(8px,env(safe-area-inset-top)) + 122px)!important;bottom:auto!important}}'+
+ '@media (max-width:520px){html.mkMundo body:not(.mk-conduciendo) #mkSubir{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 6px)!important;font-size:15px!important;padding:10px 14px!important;white-space:nowrap!important;border-radius:12px!important}}';
  document.head.appendChild(st);
 }
 
@@ -1229,14 +1235,9 @@ function paso(dt){
  }
  W.me.x=p.x;W.me.y=TY+1;W.me.z=p.z;W.me.yaw=p.yaw;
  W.me.vx=0;W.me.vz=0;
- try{
-  if(W.uLight)W.uLight.value=1;
-  var cieloDia=(M.cielo&&M.cielo[W.WORLD])||0x86c9ff;
-  if(escena&&escena.background&&escena.background.isColor)escena.background.set(cieloDia);
-  if(escena&&escena.fog)escena.fog.color.set(cieloDia);
-  for(var es=0;es<estrellas.length;es++)if(estrellas[es].visible)estrellas[es].visible=false;
-  for(var nb=0;nb<nubes.length;nb++){var mm2=nubes[nb].material.color;if(mm2.getHex()!==0xffffff)mm2.setHex(0xffffff)}
- }catch(e){}
+ /* El cielo, la luz, las estrellas y las nubes los lleva el motor. Antes se
+    forzaba el dia mientras conducias, asi que al bajarte el mundo volvia a su
+    hora y parecia que algo apagaba el cielo. Ahora el modulo no toca nada. */
  try{if(W.brk)W.brk.holding=false}catch(e){}
  audioMotor(p.v,p.turbo);
  animarKarts(dt);animarCajas(dt);camaraKart();
@@ -1609,13 +1610,13 @@ function marcaMundoMario(){
   document.documentElement.classList.toggle('mkMundo',m)}catch(e){}
 }
 (function cuidadoPresentacion(){
- manoFuera();marcaMundoMario();
+ inyectarCss();manoFuera();marcaMundoMario();
  setTimeout(function(){manoFuera();marcaMundoMario()},600);
  setTimeout(function(){manoFuera();marcaMundoMario()},2200);
  setInterval(function(){manoFuera();marcaMundoMario()},300);
 })();
 
-win.MARIO={version:'2.6d',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
+win.MARIO={version:'2.6e',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
  usar:usarItem,orden:function(){return posiciones().map(function(k){return {n:k.nombre,pos:k.place,fin:k.fin,best:k.bestLap,vuelta:k.vuelta}})},
  luces:function(){return luces.map(function(m){return m.material.color.getHex()})},
  item:function(){return karts[0]?karts[0].item:null},
