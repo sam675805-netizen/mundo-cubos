@@ -15,6 +15,7 @@
       var e = nodos[i];
       if (e.id === 'bPadHud' || e.id === 'bPadEdit' || e.id === 'padIzq' || e.id === 'padDer') continue;
       if (KEEP[e.id] || e.__padOculto) continue;
+      if (e.closest && e.closest('#padDer,#padIzq')) continue;
       var cs = getComputedStyle(e);
       if (cs.position !== 'fixed' || cs.display === 'none') continue;
       var r = e.getBoundingClientRect();
