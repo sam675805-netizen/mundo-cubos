@@ -83,9 +83,16 @@ M.gen.bob=function(ctx){
   HM[z*SX+x]=h;
   for(y=0;y<=h;y++)put(x,y,z,y===h?B.ARENA:(y>=h-2?B.ARENA:B.PIEDRA));
  }
- /* ---- 2. el mar: agua de la superficie del suelo hasta arriba ---- */
- for(z=0;z<SZ;z++)for(x=0;x<SX;x++){var hh=HM[z*SX+x];
-  for(y=hh+1;y<SY;y++)put(x,y,z,B.AGUA);}
+ /* ---- 2. el mar: SIN bloques de agua a la altura del cuerpo ----
+    Antes se llenaba de agua cada columna desde el suelo hasta arriba.
+    El motor decide si nadas mirando el bloque a los pies (index.html,
+    physics: me.swim = get(x, y+0.4, z)===WATER). Con agua ahi, todo el
+    suelo fuera de las explanadas ponia al jugador a nadar: 2.6 de
+    velocidad en vez de 4.8, salto de 3.4 en vez de 8.4 y burbujas
+    gastandose. El fondo de mar se ve igual con el cielo, la niebla y la
+    lamina de agua (RT.sup); el mar no necesita ocupar bloques.
+    Medido el 9 dic sobre la v268 servida: 4.8 en la explanada, 2.6 en la
+    duna, 100% de fotogramas nadando. */
 
  /* ---- 3. explanadas: suelo llano y agua encima, para caminar y construir ---- */
  var RECTS=[];   // zonas reservadas (no se decoran)
@@ -194,6 +201,8 @@ M.gen.bob=function(ctx){
 
  /* ---- 9. nacimiento y marcadores del mapa ---- */
  M.spawn.bob=[LUG.spawn[0],LUG.spawn[1]];
+ /* nada de agua en los bloques del mundo: la isla se camina seca */
+ for(y=0;y<SY;y++)for(z=0;z<SZ;z++)for(x=0;x<SX;x++){if(W[IDX(x,y,z)]===B.AGUA)W[IDX(x,y,z)]=0}
  if(ctx.wonders){
   ctx.wonders.push(['Piña de Bob',LUG.pina[0],LUG.pina[1]]);
   ctx.wonders.push(['Casa de Calamardo',LUG.cala[0],LUG.cala[1]]);
@@ -580,6 +589,9 @@ function arrancar(){
  var scene=W.camera.parent;
  if(!scene||typeof THREE==='undefined'){setTimeout(arrancar,300);return}
  RT.listo=true;
+ /* barridos del mundo entero al entrar: las ediciones retenidas del canal
+    (agua incluida) llegan al conectar, unos segundos despues de arrancar */
+ [1500,4000,9000,16000,30000].forEach(function(ms){setTimeout(function(){try{secarTodo(window.__w)}catch(e){}},ms)});
  RT.grupo=new THREE.Group();scene.add(RT.grupo);
  var i;
 
@@ -1196,12 +1208,45 @@ function tickMisiones(t){
   completarMision('medusas','¡Misión cumplida! Atrapaste las '+RT.total+' medusas');
 }
 
+function secarMapa(W){var n=0;if(!W||!W.edMap)return 0;
+ try{var q=[];W.edMap.forEach(function(v,k){if(v===B.AGUA)q.push(k)});
+  for(var i=0;i<q.length;i++){W.edMap.delete(q[i]);n++}}catch(e){}
+ return n}
+function secarTodo(W){var n=0,i,x,y,z;if(!W||!W.world||!W.idx)return 0;
+ secarMapa(W);
+ for(y=0;y<SY;y++)for(z=0;z<SZ;z++)for(x=0;x<SX;x++){
+  if(W.world[W.idx(x,y,z)]!==B.AGUA)continue;
+  try{W.setBlock(x,y,z,0)}catch(e){}
+  n++}
+ return n}
+function secarCerca(W,r){var n=0,x,y,z,me=W.me;if(!me)return 0;
+ secarMapa(W);
+ var x0=Math.max(0,Math.floor(me.x-r)),x1=Math.min(SX-1,Math.floor(me.x+r));
+ var z0=Math.max(0,Math.floor(me.z-r)),z1=Math.min(SZ-1,Math.floor(me.z+r));
+ for(z=z0;z<=z1;z++)for(x=x0;x<=x1;x++)for(y=0;y<SY;y++){
+  if(W.world[W.idx(x,y,z)]!==B.AGUA)continue;
+  try{W.setBlock(x,y,z,0)}catch(e){}
+  n++}
+ return n}
+
 function v2Tick(dt,t){
  if(!RT.listo||mundoActual()!=='bob')return;
  if(!RT.v2)v2Init();
  try{tickMisiones(t)}catch(e){}
  /* la ciudad es una bolsa de aire: no dejamos que el motor meta agua en ella */
  try{var W0=window.__w;if(W0&&W0.flowQ&&W0.flowQ.length)W0.flowQ.length=0}catch(e){}
+ /* el canal del mundo es compartido y al conectar llegan ediciones retenidas de
+    otras sesiones, con bloques de agua entre ellas. Un bloque de agua a los pies
+    vuelve a poner al motor en modo nadar (2.6 en vez de 4.8), asi que aqui no
+    dejamos agua: barremos la zona del jugador cada medio segundo y, al entrar,
+    el mundo entero unas cuantas veces. */
+ try{var Wq=window.__w,meq=Wq.me;
+  var f1=Math.floor(meq.y+0.4),f2=Math.floor(meq.y+1.62),cx2=Math.floor(meq.x),cz2=Math.floor(meq.z);
+  if(Wq.get(cx2,f1,cz2)===B.AGUA)Wq.setBlock(cx2,f1,cz2,0);
+  if(Wq.get(cx2,f2,cz2)===B.AGUA)Wq.setBlock(cx2,f2,cz2,0);
+ }catch(e){}
+ RT.tSec=(RT.tSec||0)+dt;
+ if(RT.tSec>0.5){RT.tSec=0;try{secarCerca(window.__w,20)}catch(e){}}
  /* movimiento suave: aceleracion y frenado con inercia */
  try{tickPersonajes(dt,t)}catch(e){}
  try{tickMonedas(dt,t)}catch(e){}
