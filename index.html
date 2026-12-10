@@ -2921,7 +2921,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*SX,z=(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=393;
+const VER=394;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;top:44px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';try{const _stb=document.createElement('style');_stb.id='barraFix';_stb.textContent='@media (max-width:520px){html:not(.mkMundo) #bar{top:auto!important;bottom:max(6px,env(safe-area-inset-bottom))!important}}';document.head.appendChild(_stb)}catch(e){}try{console.log('Mundo Cubos v'+VER)}catch(e){}d.style.setProperty('display','block','important');try{(function(){var g=function(){var e=document.getElementById('verTag');if(!e)return;if(getComputedStyle(e).display==='none'){e.style.setProperty('display','block','important')}};var t=document.getElementById('verTag');if(t){try{new MutationObserver(g).observe(t,{attributes:true,attributeFilter:['style']})}catch(e){}}[0,300,1200,3000,6000].forEach(function(ms){setTimeout(g,ms)})})();}catch(e){}
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:0;right:0;top:0;z-index:40;display:none;background:rgba(196,122,26,.92);color:#fff;font:700 11px sans-serif;line-height:20px;text-align:center;pointer-events:none;padding-top:env(safe-area-inset-top)';nu.innerHTML='<span style="font:800 14px sans-serif">Hay una versión nueva · TOCA AQUÍ PARA ACTUALIZAR</span>';nu.style.pointerEvents='auto';nu.style.cursor='pointer';nu.style.lineHeight='36px';nu.style.background='rgba(190,50,20,.97)';nu.addEventListener('click',function(){try{go(nu.dataset.v||String(Date.now()))}catch(e){}});document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -3310,7 +3310,36 @@ try{
 }catch(e){}
 </script>
 <script src="edificios.js?v=36"></script>
-<script>MundoEdificios.auto()</script><script src="ambiente.js?v=7"></script><script src="ao.js?v=3"></script><script>if(new URLSearchParams(location.search).get('tex')==='1'){var s=document.createElement('script');s.src='texturas-pack.js?v=1';s.async=false;document.head.appendChild(s);}</script><script>if(new URLSearchParams(location.search).get('tex')==='2'){var s=document.createElement('script');s.src='texturas-luke.js?v=1';s.async=false;document.head.appendChild(s);}</script><script>if(new URLSearchParams(location.search).get('tex')==='3'){var s=document.createElement('script');s.src='texturas-full.js?v=1';s.async=false;document.head.appendChild(s);}</script>
+<script>MundoEdificios.auto()</script><script src="ambiente.js?v=7"></script><script src="texturas-selector.js?v=1"></script>
+<script>
+(function(){
+  function init(){
+    if(!window.__texturas){setTimeout(init,400);return}
+    if(document.getElementById('bTex'))return;
+    var b=document.createElement('button');
+    b.id='bTex';b.setAttribute('aria-label','Juego de texturas');
+    b.style.cssText='position:fixed;right:120px;top:calc(max(8px,env(safe-area-inset-top)) + 40px);width:44px;height:44px;border-radius:50%;border:3px solid #373737;background:#1f4b8a;color:#fff;font:800 13px system-ui,sans-serif;z-index:7;padding:0;touch-action:manipulation';
+    var ABREV={original:'Orig',kenney:'Kenn',luke:'Luke',completo:'Full'};
+    function et(){try{var a=window.__texturas.actual();b.textContent=ABREV[a]||String(a).slice(0,4)}catch(e){}}
+    b.addEventListener('click',function(e){
+      e.preventDefault();e.stopPropagation();
+      try{
+        var l=window.__texturas.lista(),ids=l.map(function(x){return x.id}),i=ids.indexOf(window.__texturas.actual());
+        var n=ids[(i+1)%ids.length];window.__texturas.poner(n);et();
+        var t=document.getElementById('texTip');
+        if(!t){t=document.createElement('div');t.id='texTip';
+          t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 96px);background:#000c;color:#fff;padding:8px 14px;border-radius:10px;font:800 13px system-ui,sans-serif;z-index:9;pointer-events:none;max-width:88vw;text-align:center';
+          document.body.appendChild(t)}
+        var nm='';for(var j=0;j<l.length;j++){if(l[j].id===n)nm=l[j].nombre}
+        t.textContent=nm||n;t.style.display='block';
+        clearTimeout(window.__texTipT);window.__texTipT=setTimeout(function(){t.style.display='none'},1800);
+      }catch(err){}
+    });
+    document.body.appendChild(b);et();setInterval(et,1500);
+  }
+  if(document.readyState!=='loading')init();else document.addEventListener('DOMContentLoaded',init);
+})();
+</script><script src="ao.js?v=3"></script><script>if(new URLSearchParams(location.search).get('tex')==='1'){var s=document.createElement('script');s.src='texturas-pack.js?v=1';s.async=false;document.head.appendChild(s);}</script><script>if(new URLSearchParams(location.search).get('tex')==='2'){var s=document.createElement('script');s.src='texturas-luke.js?v=1';s.async=false;document.head.appendChild(s);}</script><script>if(new URLSearchParams(location.search).get('tex')==='3'){var s=document.createElement('script');s.src='texturas-full.js?v=1';s.async=false;document.head.appendChild(s);}</script>
 <script>(function(){function colocar(){try{var m=document.getElementById("bMenu");var b=document.getElementById("mcSalir");if(!m||!b)return;var r=m.getBoundingClientRect();if(r.width<1||getComputedStyle(m).display==="none"){b.style.display="none";return}
 var c=document.getElementById("bChat");var rc=c?c.getBoundingClientRect():null;var ref=(rc&&rc.width>1&&rc.height>1)?rc:r;
 b.style.display="flex";b.style.width=ref.width+"px";b.style.height=ref.height+"px";b.style.right=Math.round(innerWidth-ref.right)+"px";
