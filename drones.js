@@ -40,7 +40,7 @@
   var ORDEN = ['entrega', 'vigilancia', 'recreativo', 'tripulado'];
 
   var CSS = [
-    '.mcdr-btn{position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom) + 300px);z-index:7;padding:10px 12px;font:800 14px system-ui,sans-serif;border:0;border-radius:10px;background:#1f4b8a;color:#fff;box-shadow:0 2px 0 #0006;touch-action:manipulation}',
+    '.mcdr-btn{position:fixed;width:max-content;max-width:60vw;right:8px;bottom:calc(env(safe-area-inset-bottom) + 300px);z-index:7;padding:10px 12px;font:800 14px system-ui,sans-serif;border:0;border-radius:10px;background:#1f4b8a;color:#fff;box-shadow:0 2px 0 #0006;touch-action:manipulation}',
     '.mcdr-panel{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:8;background:#14181f;color:#e8eef6;border:3px solid #0008;border-radius:12px;padding:10px;font:600 13px system-ui,sans-serif;display:none;max-height:60vh;overflow:auto}',
     '.mcdr-panel h4{margin:0 0 8px;font:800 15px system-ui,sans-serif}',
     '.mcdr-panel .fila{display:flex;align-items:center;gap:8px;margin:6px 0}',
