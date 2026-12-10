@@ -4,6 +4,7 @@
    mundos.js ni index.html. Genera una pista de carreras, karts manejables,
    bots que corren y una carrera de 3 vueltas con cronómetro.
    Todo el terreno es determinista (semilla fija, sin Math.random).
+   v6 (9 dic 2026): barra propia del mundo (el volante) y botones del kart.
    v5 (9 dic 2026): arreglo del kart que no se veia al entrar al mundo.
    1) Los karts se colocan tambien mientras se camina (antes solo se pintaban
       durante la carrera, asi que no habia ningun rival a la vista).
@@ -758,10 +759,12 @@ function crearControles(){
  mk('mkA','A','right:14px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 6px);width:96px;height:96px;background:#1f9a3f');
  mk('mkB','B','right:122px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 10px);width:74px;height:74px;background:#b32d2d;font-size:26px');
  var it=document.createElement('button');it.id='mkItem';it.textContent='';
- it.style.cssText='position:absolute;right:30px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 112px);width:66px;height:66px;border:4px solid #fff;border-radius:50%;background:#0009;color:#fff;font:900 32px system-ui;pointer-events:auto;display:none;touch-action:none';
- it.addEventListener('pointerdown',function(e){e.preventDefault();e.stopPropagation();usarItem()});
+ it.style.cssText='position:absolute;right:30px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 112px);width:66px;height:66px;border:4px solid #fff;border-radius:50%;background:#0009;color:#fff;font:900 32px system-ui;pointer-events:auto;display:block;opacity:.45;touch-action:none';
+ it.addEventListener('pointerdown',function(e){e.preventDefault();e.stopPropagation();
+  if(!karts[0]||!karts[0].item){grande('Coge un item en las cajas ?',900);return}
+  usarItem()});
  ctl.appendChild(it);
- var sal=document.createElement('button');sal.textContent='Salir';
+ var sal=document.createElement('button');sal.textContent='Bajarte';
  sal.style.cssText='position:absolute;right:10px;top:calc(max(8px,env(safe-area-inset-top)) + 60px);padding:8px 14px;border:3px solid #fff;border-radius:10px;background:#0009;color:#fff;font:800 14px system-ui;pointer-events:auto';
  sal.addEventListener('click',function(e){e.stopPropagation();bajar()});
  ctl.appendChild(sal);
@@ -782,7 +785,7 @@ function actualizarHud(ahora){
  el=hud.querySelector('#mkBest');
  if(el){var bm=p.bestLap||0,rec=mejorRecord||0;el.textContent='MEJOR '+(bm?fmt(bm):(rec?fmt(rec)+' (récord)':'—'))}
  el=document.getElementById('mkItem');
- if(el){el.textContent=p.item==='seta'?'🍄':(p.item==='caparazon'?'🐚':'');el.style.display=p.item?'block':'none'}
+ if(el){el.textContent=p.item==='seta'?'🍄':(p.item==='caparazon'?'🐚':'');el.style.display='block';el.style.opacity=p.item?1:.45}
 }
 
 /* ---------------------------- entrar y salir ------------------------------ */
@@ -1454,7 +1457,77 @@ function arrancar(){
  }catch(e){try{console.warn('[mario] arranque',e)}catch(_){}}
  return true;
 }
-win.MARIO={version:'2.1',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
+/* --------------- barra de la mano: objeto propio del kart ------------------ */
+/* En Mario Kart no hay pico, hacha ni pala: la barra lleva el objeto del kart,
+   el volante, con su icono. Con el volante en la mano, un toque en el mundo te
+   sube al kart; es la misma accion que el boton "Subir al kart", no una nueva.
+   Contrato con el nucleo (window.MUNDOS.barra):
+     MUNDOS.barra[mundo]      = [idVolante]
+     MUNDOS.barraIconos[mundo]= {id: dataURL PNG 32x32} */
+var ID_VOLANTE=92;
+var ICONO_VOLANTE='';
+function pintarIcono(fn){
+ try{var c=document.createElement('canvas');c.width=c.height=32;var g=c.getContext('2d');fn(g);return c.toDataURL('image/png')}catch(e){return ''}
+}
+ICONO_VOLANTE=pintarIcono(function(g){
+ g.clearRect(0,0,32,32);
+ g.strokeStyle='#2b2b2b';g.lineWidth=6;g.beginPath();g.arc(16,16,11,0,6.2832);g.stroke();
+ g.strokeStyle='#f2f2f2';g.lineWidth=3;g.beginPath();g.arc(16,16,11,0,6.2832);g.stroke();
+ g.fillStyle='#d42a2a';g.beginPath();g.arc(16,16,4.8,0,6.2832);g.fill();
+ g.strokeStyle='#2b2b2b';g.lineWidth=3;
+ g.beginPath();g.moveTo(6.5,13.5);g.lineTo(25.5,13.5);g.stroke();
+ g.beginPath();g.moveTo(16,17);g.lineTo(16,26.5);g.stroke();
+});
+function registrarTiposMario(){
+ var T=null;
+ try{if(typeof TYPES!=='undefined'&&TYPES)T=TYPES}catch(e){}
+ if(!T){try{T=window.__w&&window.__w.TYPES}catch(e){}}
+ if(!T)return false;
+ if(T[ID_VOLANTE])return true;
+ T[ID_VOLANTE]={n:'Volante',hard:0,snd:'dirt',tiles:[0,0,0,0,0,0],icon:0,
+  icono:ICONO_VOLANTE,avg:[.85,.25,.25],sinBarra:true,noBloque:true,barra:true,
+  tool:'volante'};
+ try{T.length=Math.max(T.length,ID_VOLANTE+1)}catch(e){}
+ return true;
+}
+M.barra=M.barra||{};M.barraIconos=M.barraIconos||{};
+M.barraIconos.mario={};M.barraIconos.mario[ID_VOLANTE]=ICONO_VOLANTE;
+M.barraIconos.mario2={};M.barraIconos.mario2[ID_VOLANTE]=ICONO_VOLANTE;
+(function esperarTipos(n){
+ if(registrarTiposMario()){
+  try{M.barra.mario=[ID_VOLANTE];M.barra.mario2=[ID_VOLANTE]}catch(e){}
+  refrescarBarra();
+  setTimeout(refrescarBarra,400);setTimeout(refrescarBarra,1500);setTimeout(refrescarBarra,3500);
+  return;
+ }
+ if(n>600)return;
+ setTimeout(function(){esperarTipos(n+1)},5);
+})(0);
+function refrescarBarra(){
+ try{if(win.__aplicarBarra)win.__aplicarBarra()}catch(e){}
+ try{var w=window.__w;if(w&&w.refreshBar)w.refreshBar()}catch(e){}
+}
+function conVolante(){
+ try{var w=window.__w;if(!w||!w.me||!esMario(w.WORLD))return false;return w.me.hot[w.me.slot]===ID_VOLANTE}catch(e){return false}
+}
+function usarVolante(){
+ if(estado==='kart'){grande('Para bajarte toca "Bajarte"',1200);return}
+ montar();
+}
+function engancharBarra(){
+ var cv=document.getElementById('gl')||document.querySelector('canvas');
+ if(!cv||cv.__mkBarra)return;
+ cv.__mkBarra=true;
+ cv.addEventListener('pointerdown',function(e){
+  try{
+   if(!W||!esMario(W.WORLD))return;
+   if(conVolante()){e.preventDefault();e.stopPropagation();usarVolante()}
+  }catch(_){}
+ },true);
+}
+setTimeout(engancharBarra,1200);setTimeout(engancharBarra,4000);
+
+win.MARIO={version:'2.2',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
  usar:usarItem,orden:function(){return posiciones().map(function(k){return {n:k.nombre,pos:k.place,fin:k.fin,best:k.bestLap,vuelta:k.vuelta}})},
  luces:function(){return luces.map(function(m){return m.material.color.getHex()})},
  item:function(){return karts[0]?karts[0].item:null},
