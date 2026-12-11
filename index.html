@@ -1298,7 +1298,6 @@ function addPeer(id,d){
  const armL=mkArm(-1),armR=mkArm(1);
  const mkLeg=(sx)=>{const a=new THREE.Group();a.position.set(sx*.13,.68,0);const b=box(.24,.68,.26,mk(pants));b.position.y=-.34;a.add(b);g.add(a);return a};
  const legL=mkLeg(-1),legR=mkLeg(1);
- const sp=nameSprite(cleanName(d.n));sp.position.set(0,2.35,0);g.add(sp);
  scene.add(g);
  const p={id,name:cleanName(d.n),hue,g,headG,armL,armR,legL,legR,mats,x:d.x,y:d.y,z:d.z,yaw:d.r||0,pitch:0,tx:d.x,ty:d.y,tz:d.z,tyaw:d.r||0,tpitch:0,seen:performance.now(),ph:0,act:0,k:undefined};
  g.position.set(p.x,p.y,p.z);peers.set(id,p);return p;
@@ -1502,7 +1501,6 @@ function addBot(i){
  const armL=mkArm(-1),armR=mkArm(1);
  const mkLeg=(sx)=>{const a=new THREE.Group();a.position.set(sx*.13,.68,0);const b=box(.24,.68,.26,mk(pants));b.position.y=-.34;a.add(b);g.add(a);return a};
  const legL=mkLeg(-1),legR=mkLeg(1);
- {const sp=nameSprite(BOTNAMES[i%BOTNAMES.length]);sp.position.set(0,2.35,0);g.add(sp)}
  scene.add(g);
  const p={id:'bot'+i,name:BOTNAMES[i%BOTNAMES.length],hue,g,headG,armL,armR,legL,legR,mats,x:0,y:0,z:0,yaw:0,pitch:0,ph:0,bot:true,tx:0,tz:0,wait:0,hp:20,hpMax:20,caido:false};
  p.bi=i;bots.push(p);botHomePlace(p);return p}
