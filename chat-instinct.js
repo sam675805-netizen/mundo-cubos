@@ -445,31 +445,46 @@
     var fh = horiz ? (teclado ? Math.max(112, h - 10) : Math.min(170, h - 40)) : (h - 8);
     var fx = horiz ? Math.round((w - fw) / 2) : 8;
     var fy = 4;
+    // Sam: la ventana del chat debe ser del tamano del panel de usuarios.
+    // Se copia el rectangulo real de #hud y la ventana se pone justo debajo.
+    try {
+      var hud = document.getElementById('hud');
+      if (hud) {
+        var rh = hud.getBoundingClientRect();
+        if (rh.width > 40 && rh.height > 40 && rh.height < h - 40) {
+          fw = Math.round(rh.width);
+          fh = Math.round(rh.height);
+          fx = Math.round(rh.left);
+          fy = Math.round(rh.bottom + 6);
+          if (fy + fh > h - 6) fy = Math.max(4, h - fh - 6);
+        }
+      }
+    } catch (e) {}
     u.style.cssText = 'position:fixed;left:' + fx + 'px;top:' + fy + 'px;width:' + fw + 'px;height:' + fh +
       'px;background:rgba(6,10,18,.96);border:2px solid #2c3a52;border-radius:14px;z-index:60;display:flex;' +
-      'flex-direction:column;font:600 13px/1.3 system-ui,sans-serif;color:#fff;box-sizing:border-box;overflow:hidden;pointer-events:auto;' +
+      'flex-direction:column;font:600 10px/1.25 system-ui,sans-serif;color:#fff;box-sizing:border-box;overflow:hidden;pointer-events:auto;' +
       'box-shadow:0 10px 30px rgba(0,0,0,.65)';
     u.__padOculto = true;
   }
 
   function cabecera(titulo, alVolver) {
     var h = document.createElement('div');
-    h.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(255,255,255,.06);border-bottom:1px solid #2c3a52';
+    h.style.cssText = 'display:flex;align-items:center;gap:4px;padding:3px 4px;background:rgba(255,255,255,.06);border-bottom:1px solid #2c3a52;flex:0 0 auto';
     if (alVolver) {
       var b = document.createElement('button');
-      b.textContent = '← Volver';
-      b.style.cssText = 'flex:0 0 auto;padding:8px 12px;border-radius:8px;border:2px solid #3a4a66;background:#1b2637;color:#fff;font:800 13px system-ui;cursor:pointer';
+      b.textContent = '←';
+      b.style.cssText = 'flex:0 0 auto;padding:3px 6px;border-radius:6px;border:1px solid #3a4a66;background:#1b2637;color:#fff;font:800 11px system-ui;cursor:pointer';
       b.onclick = alVolver;
       h.appendChild(b);
     }
     var t = document.createElement('div');
     t.textContent = titulo;
-    t.style.cssText = 'flex:1 1 auto;font:800 15px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    t.style.cssText = 'flex:1 1 auto;font:800 10px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     h.appendChild(t);
     var x = document.createElement('button');
     x.textContent = '✕';
     x.setAttribute('aria-label', 'Cerrar');
-    x.style.cssText = 'flex:0 0 auto;width:36px;height:36px;border-radius:8px;border:2px solid #3a4a66;background:#1b2637;color:#fff;font:800 16px system-ui;cursor:pointer';
+    x.style.cssText = 'flex:0 0 auto;width:22px;height:22px;border-radius:6px;border:1px solid #3a4a66;background:#1b2637;color:#fff;font:800 12px system-ui;cursor:pointer;padding:0';
     x.onclick = cerrar;
     h.appendChild(x);
     return h;
@@ -515,7 +530,7 @@
     var u = ui();
     estiloBase(u);
     u.innerHTML = '';
-    u.appendChild(cabecera('Conversaciones', null));
+    u.appendChild(cabecera('Chat', null));
     var cuerpo = document.createElement('div');
     cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto';
     var nombres = Object.keys(convos).filter(function (n) { return (convos[n] || []).length; });
@@ -530,7 +545,7 @@
       // Sin conversaciones todavia: al menos una puerta para escribir ya mismo.
       var v = document.createElement('div');
       v.textContent = 'Chat del mundo \u00b7 toca para escribir';
-      v.style.cssText = 'padding:14px 12px;color:#cfe0f5;font:700 13px system-ui;cursor:pointer;border-bottom:1px solid #1c2534';
+      v.style.cssText = 'padding:7px 6px;color:#cfe0f5;font:700 10px system-ui;cursor:pointer;border-bottom:1px solid #1c2534;line-height:1.2';
       v.onclick = function () { abrirHilo('Mundo', false); };
       cuerpo.appendChild(v);
     }
@@ -551,7 +566,7 @@
     u.innerHTML = '';
     u.appendChild(cabecera(nombre + (esBot ? ' · bot' : ''), lista));
     var cuerpo = document.createElement('div');
-    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px';
+    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;padding:5px;display:flex;flex-direction:column;gap:4px';
     (convos[nombre] || []).forEach(function (m) {
       var d = document.createElement('div');
       var mio = m.de === 'yo';
@@ -567,23 +582,23 @@
     });
     u.appendChild(cuerpo);
     var pie = document.createElement('div');
-    pie.style.cssText = 'display:flex;gap:8px;padding:8px;border-top:1px solid #2c3a52;background:rgba(255,255,255,.04)';
+    pie.style.cssText = 'display:flex;gap:3px;padding:3px;border-top:1px solid #2c3a52;background:rgba(255,255,255,.04);flex:0 0 auto';
     var inp = document.createElement('input');
     inp.id = 'mcConvIn';
     inp.placeholder = 'Escribe a ' + nombre + '…';
-    inp.style.cssText = 'flex:1 1 auto;min-width:0;padding:10px;border-radius:8px;border:2px solid #3a4a66;background:#0f1622;color:#fff;font:600 14px system-ui';
+    inp.style.cssText = 'flex:1 1 auto;min-width:0;padding:4px;border-radius:6px;border:1px solid #3a4a66;background:#0f1622;color:#fff;font:600 10px system-ui';
     var go = document.createElement('button');
     go.id = 'mcConvGo';
     go.setAttribute('aria-label', 'Enviar');
     go.textContent = '\u27A4';
-    go.style.cssText = 'flex:0 0 auto;width:38px;border-radius:8px;border:2px solid #3a4a66;background:#2c7a3f;color:#fff;font:800 17px system-ui;cursor:pointer;padding:0';
+    go.style.cssText = 'flex:0 0 auto;width:24px;border-radius:6px;border:1px solid #3a4a66;background:#2c7a3f;color:#fff;font:800 12px system-ui;cursor:pointer;padding:0';
     go.onclick = function () { enviar(nombre, inp.value); };
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); enviar(nombre, inp.value); } });
     var mic = document.createElement('button');
     mic.id = 'mcConvMic';
     mic.setAttribute('aria-label', 'Grabar voz');
     mic.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0"/><path d="M12 18v4"/><path d="M8 22h8"/></svg>';
-    mic.style.cssText = 'flex:0 0 auto;width:38px;border-radius:8px;border:2px solid #3a4a66;background:#1b2637;color:#fff;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center';
+    mic.style.cssText = 'flex:0 0 auto;width:24px;border-radius:6px;border:1px solid #3a4a66;background:#1b2637;color:#fff;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center';
     var grabando = false;
     var emp = function (e) {
       if (e) { e.preventDefault(); e.stopPropagation(); }
@@ -681,4 +696,74 @@
   window.__mcChat.recibir = function (nombre, texto, mio) { apunta(nombre, mio ? 'yo' : 'el', texto); if (abiertoHilo === nombre) hilo(nombre, window.__mcChat.esBotNombre(nombre)); };
   window.__mcChat.conversaciones = function () { var o = {}; Object.keys(convos).forEach(function (k) { o[k] = convos[k].length; }); return o; };
   window.__mcChat.esBotNombre = window.__mcChat.esBotNombre || function (n) { return false; };
+})();
+
+/* ---------- teclado propio del chat (12 dic 00:0x) ----------
+   Sam: el teclado del sistema se come la pantalla y no se ajusta.
+   Este teclado vive dentro de la ventanita: no abre el del teléfono. */
+(function () {
+  if (window.__mcTeclado) return;
+  window.__mcTeclado = true;
+  var LET = [['q','w','e','r','t','y','u','i','o','p'],
+             ['a','s','d','f','g','h','j','k','l','\u00f1'],
+             ['z','x','c','v','b','n','m','.',',','?']];
+  var NUM = [['1','2','3','4','5','6','7','8','9','0'],
+             ['-','_','@','#','$','%','&','*','(',')'],
+             ['+','=','/',':',';','"',"'",'!','\u00bf','\u00a1']];
+  var modo = 'letras';
+
+  function monta() {
+    var inp = document.getElementById('mcConvIn');
+    if (!inp || inp.__tec) return;
+    var pie = inp.parentElement;
+    var u = document.getElementById('mcChatUI');
+    if (!pie || !u) return;
+    inp.__tec = true;
+    inp.setAttribute('readonly', 'readonly');
+    inp.setAttribute('inputmode', 'none');
+    inp.addEventListener('focus', function () { try { inp.blur(); } catch (e) {} });
+
+    var kb = document.createElement('div');
+    kb.id = 'mcTec';
+    kb.style.cssText = 'display:flex;flex-direction:column;gap:3px;padding:4px 5px 5px;background:rgba(255,255,255,.05);border-top:1px solid #2c3a52;flex:0 0 auto';
+
+    function tecla(txt, flex, bg, fn) {
+      var b = document.createElement('button');
+      b.textContent = txt;
+      b.style.cssText = 'flex:' + flex + ';min-width:0;height:24px;padding:0;border-radius:5px;border:1px solid #3a4a66;background:' + bg + ';color:#fff;font:700 13px system-ui;cursor:pointer';
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false });
+      return b;
+    }
+
+    function pinta() {
+      kb.innerHTML = '';
+      (modo === 'letras' ? LET : NUM).forEach(function (fila) {
+        var r = document.createElement('div');
+        r.style.cssText = 'display:flex;gap:3px';
+        fila.forEach(function (ch) {
+          r.appendChild(tecla(ch, '1', '#1b2637', function () { inp.value += ch; }));
+        });
+        kb.appendChild(r);
+      });
+      var r4 = document.createElement('div');
+      r4.style.cssText = 'display:flex;gap:3px';
+      r4.appendChild(tecla(modo === 'letras' ? '123' : 'abc', '1.4', '#243247', function () {
+        modo = modo === 'letras' ? 'num' : 'letras'; pinta();
+      }));
+      r4.appendChild(tecla('espacio', '3', '#1b2637', function () { inp.value += ' '; }));
+      r4.appendChild(tecla('\u232b', '1', '#243247', function () { inp.value = inp.value.slice(0, -1); }));
+      r4.appendChild(tecla('\u27A4', '1.4', '#2c7a3f', function () {
+        var g = document.getElementById('mcConvGo'); if (g) g.click();
+      }));
+      kb.appendChild(r4);
+    }
+
+    pinta();
+    pie.parentNode.insertBefore(kb, pie.nextSibling);
+
+    if (!u.__altoBase) { u.__altoBase = Math.round(u.getBoundingClientRect().height); }
+    var alto = Math.min(u.__altoBase + kb.offsetHeight + 8, Math.round(innerHeight * 0.78));
+    u.style.setProperty('height', alto + 'px', 'important');
+  }
+  setInterval(monta, 700);
 })();
