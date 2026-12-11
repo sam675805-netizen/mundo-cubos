@@ -721,7 +721,7 @@
 (function () {
   if (window.__padCarro) return; window.__padCarro = 1;
 
-  var CAR = { tipo: '', acel: 0, freno: 0, giro: 0, cerca: false, muerto: false };
+  var CAR = { tipo: '', acel: 0, freno: 0, giro: 0, cerca: false, muerto: false, acelHasta: 0 };
   var vol = null, raya = null, peri = null, itemBtn = null, pillBajar = null, pillManejar = null;
 
   function css() {
@@ -924,7 +924,7 @@
         e.preventDefault(); e.stopPropagation();
         w.classList.add('on');
         try { d.setPointerCapture(e.pointerId); } catch (x) {}
-        if (id === 'pcA') CAR.acel = 1;
+        if (id === 'pcA') { CAR.acel = 1; CAR.acelHasta = performance.now() + 300; }
         else if (id === 'pcB') CAR.freno = 1;
         else if (id === 'pcItem') usarItem();
       };
@@ -936,7 +936,10 @@
       d.addEventListener('pointerdown', on);
       d.addEventListener('pointerup', off);
       d.addEventListener('pointercancel', off);
-      d.addEventListener('pointerleave', off);
+      /* sin pointerleave: el puntero esta capturado por el boton, asi que un
+         dedo que se mueve un poco disparaba pointerleave y soltaba el
+         acelerador a media recta (Sam: "mantener A no hace nada") */
+      d.addEventListener('lostpointercapture', off);
       z.appendChild(w);
       return w;
     }
@@ -1112,12 +1115,16 @@
     /* con el acelerador pulsado se empuja el joystick al tope cada frame: el
        juego solo da la marcha maxima con el recorrido completo y el pulgar no
        siempre llega al borde */
+    /* un toque corto tambien acelera: al pulsar se deja el acelerador
+       encendido 300 ms aunque el dedo ya se haya ido (Sam: "14 toques y 0
+       km/h") */
+    var acelOn = CAR.acel || (performance.now() < CAR.acelHasta);
     if (CAR.tipo === 'kart') {
       var p = window.__mkPuente;
-      if (p && p.inp) { p.inp.acel = CAR.acel; p.inp.freno = CAR.freno; p.inp.giro = CAR.giro; p.inp.izq = 0; p.inp.der = 0; }
+      if (p && p.inp) { p.inp.acel = acelOn ? 1 : 0; p.inp.freno = CAR.freno; p.inp.giro = CAR.giro; p.inp.izq = 0; p.inp.der = 0; }
     } else {
       var j = window.__joy;
-      if (j) { j.x = CAR.giro; j.y = CAR.acel ? -1 : (CAR.freno ? 1 : 0); }
+      if (j) { j.x = CAR.giro; j.y = acelOn ? -1 : (CAR.freno ? 1 : 0); }
     }
   }
 
