@@ -738,8 +738,11 @@
           try { d.setPointerCapture(e.pointerId); } catch (x) {}
           joy(e);
         });
-        d.addEventListener('pointermove', function (e) { if (w.classList.contains('on')) { e.preventDefault(); joy(e); } });
-        var soltar = function () {
+        d.addEventListener('pointermove', function (e) { if (w.classList.contains('on')) { e.preventDefault(); e.stopPropagation(); joy(e); } });
+        var soltar = function (e) {
+          /* 11 dic 09:15: el pointerup de la palanca tampoco cortaba y subia al
+             documento, donde el juego lo lee como un picar. Se corta igual. */
+          if (e) { try { e.preventDefault(); e.stopPropagation(); } catch (x) {} }
           w.classList.remove('on');
           joyTocado = false;
           var j = window.__joy; if (j) { j.x = 0; j.y = 0; }
@@ -775,6 +778,21 @@
        aislar hasta 3 s, y en esos segundos el toque llegaba al mundo. Se aísla
        aqui, en el acto. */
     try { if (window.__mcAislar) window.__mcAislar(); } catch (e) {}
+    /* 11 dic 09:15: ademas del aislamiento por boton, una guardia en CAPTURA
+       sobre #padF entero: cualquier puntero o toque que caiga dentro del pad se
+       corta ahi y no sigue subiendo al documento. Se instala una sola vez. */
+    try {
+      if (!z.__padGuardia) {
+        z.__padGuardia = 1;
+        ['pointerdown','pointerup','pointercancel','pointermove','touchstart','touchmove','touchend','touchcancel','mousedown','mouseup','click'].forEach(function (tn) {
+          z.addEventListener(tn, function (e) {
+            var t2 = e.target;
+            if (!t2 || !t2.closest) return;
+            if (t2.closest('#padF')) { e.stopPropagation(); }
+          }, true);
+        });
+      }
+    } catch (e) {}
     try { colocarEmotes(); } catch (e) {}
   }
 
