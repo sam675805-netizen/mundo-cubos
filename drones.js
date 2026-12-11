@@ -40,8 +40,8 @@
   var ORDEN = ['entrega', 'vigilancia', 'recreativo', 'tripulado'];
 
   var CSS = [
-    '.mcdr-btn{position:fixed;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;font:800 19px system-ui,sans-serif;line-height:1;left:8px;right:auto;top:calc(max(8px,env(safe-area-inset-top)) + 128px);bottom:auto;z-index:7;border:3px solid #373737;border-radius:50%;background:#1f4b8a;color:#fff;box-shadow:0 2px 0 #0006;touch-action:manipulation}',
-    '.mcdr-panel{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:8;background:#14181f;color:#e8eef6;border:3px solid #0008;border-radius:12px;padding:10px;font:600 13px system-ui,sans-serif;display:none;max-height:60vh;overflow:auto}',
+    '.mcdr-btn{position:fixed;width:auto;min-width:56px;height:44px;padding:0 10px;display:flex;align-items:center;justify-content:center;font:800 13px system-ui,sans-serif;line-height:1;letter-spacing:.5px;left:8px;right:auto;top:calc(max(8px,env(safe-area-inset-top)) + 128px);bottom:auto;z-index:7;border:3px solid #373737;border-radius:22px;background:#1f4b8a;color:#fff;box-shadow:0 2px 0 #0006;touch-action:manipulation}',
+    '.mcdr-panel{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:40;background:#14181f;color:#e8eef6;border:3px solid #0008;border-radius:12px;padding:10px;font:600 13px system-ui,sans-serif;display:none;max-height:60vh;overflow:auto}',
     '.mcdr-panel h4{margin:0 0 8px;font:800 15px system-ui,sans-serif}',
     '.mcdr-panel .fila{display:flex;align-items:center;gap:8px;margin:6px 0}',
     '.mcdr-panel .punto{width:12px;height:12px;border-radius:3px;flex:0 0 auto;border:1px solid #0008}',
@@ -50,17 +50,18 @@
     '.mcdr-panel button.cerrar{background:#3a3f47}',
     '.mcdr-panel .acciones button{flex:1 1 0;min-width:0;font-size:12px;padding:9px 4px;white-space:nowrap}',
     '.mcdr-panel .nota{color:#9fb0c4;font:600 11px system-ui,sans-serif;margin-top:8px;line-height:1.35}',
-    '.mcdr-volver{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 148px);z-index:9;padding:12px 18px;font:800 14px system-ui,sans-serif;border:0;border-radius:12px;background:#b3261e;color:#fff;box-shadow:0 3px 0 #0007;touch-action:manipulation}',
-    '.mcdr-capa{position:fixed;left:0;top:0;right:0;bottom:0;z-index:6;background:transparent;touch-action:manipulation}',
+    '.mcdr-volver{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 148px);z-index:42;padding:12px 18px;font:800 14px system-ui,sans-serif;border:0;border-radius:12px;background:#b3261e;color:#fff;box-shadow:0 3px 0 #0007;touch-action:manipulation}',
+    '.mcdr-capa{position:fixed;left:0;top:0;right:0;bottom:0;z-index:41;background:transparent;touch-action:manipulation}',
     '.mcdr-capa .pista{position:absolute;left:50%;top:11%;transform:translateX(-50%);max-width:78vw;background:#000c;color:#fff;padding:9px 13px;border-radius:10px;font:800 13px system-ui,sans-serif;text-align:center;line-height:1.35}',
-    '.mcdr-soltar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 202px);z-index:9;padding:12px 18px;font:800 14px system-ui,sans-serif;border:0;border-radius:12px;background:#1f7a3a;color:#fff;box-shadow:0 3px 0 #0007;touch-action:manipulation}',
-    '.mcdr-recoger{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 202px);z-index:9;padding:12px 18px;font:800 14px system-ui,sans-serif;border:0;border-radius:12px;background:#b3261e;color:#fff;box-shadow:0 3px 0 #0007;touch-action:manipulation}'
+    '.mcdr-soltar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 202px);z-index:42;padding:12px 18px;font:800 14px system-ui,sans-serif;border:0;border-radius:12px;background:#1f7a3a;color:#fff;box-shadow:0 3px 0 #0007;touch-action:manipulation}',
+    '.mcdr-recoger{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 202px);z-index:42;padding:12px 18px;font:800 14px system-ui,sans-serif;border:0;border-radius:12px;background:#b3261e;color:#fff;box-shadow:0 3px 0 #0007;touch-action:manipulation}'
   ].join('');
 
   // ---------------------------- acceso al juego ----------------------------
   var api = null, W = null, scene = null, raiz = null;
   var drones = [], dueños = [], panel = null, boton = null, montado = false;
   var t0 = 0, choques = 0, marcasPintadas = 0, ultimoError = null;
+  var ultimoMotivo = '', _intentosEscena = 0, _ivBtn = 0;
   var paquetes = [], entregas = 0, recogidos = 0, vista = null, botonVolver = null, gancho = false;
   var capa = null, botonSoltar = null, botonRecoger = null, marca3d = null, destino = null, cerca = null;
 
@@ -348,7 +349,7 @@
       var d = document.createElement('div');
       d.textContent = txt;
       d.className = 'mc-aviso';
-      d.style.cssText = 'position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:9;background:#000b;color:#fff;padding:8px 12px;border-radius:10px;font:800 13px system-ui,sans-serif;max-width:82vw;text-align:center;box-sizing:border-box;pointer-events:none';
+      d.style.cssText = 'position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:45;background:#000b;color:#fff;padding:8px 12px;border-radius:10px;font:800 13px system-ui,sans-serif;max-width:82vw;text-align:center;box-sizing:border-box;pointer-events:none';
       document.body.appendChild(d);
       setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1800);
     } catch (e) { }
@@ -409,21 +410,84 @@
   }
 
   // ------------------------------- panel ----------------------------------
+  // Donde cabe el boton sin quedar debajo de otro HUD (el de EMOTES estaba justo encima).
+  function _tapado(b) {
+    try {
+      var r = b.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return true;
+      var area = innerWidth * innerHeight;
+      // 1) cajas visibles que se pintan encima aunque no reciban toques (el chat, el HUD)
+      var br = r, hijos = document.body.children, j;
+      for (j = 0; j < hijos.length; j++) {
+        var h = hijos[j];
+        if (h === b || h === panel || h === capa || h === botonVolver || h === botonSoltar || h === botonRecoger) continue;
+        var hc; try { hc = getComputedStyle(h); } catch (e2) { continue; }
+        if (hc.display === 'none' || hc.visibility === 'hidden') continue;
+        var hr = h.getBoundingClientRect();
+        if (hr.width < 8 || hr.height < 8) continue;
+        if (hr.width * hr.height > area * 0.5) continue;
+        if (hr.left < br.right && hr.right > br.left && hr.top < br.bottom && hr.bottom > br.top) return true;
+      }
+      // 2) lo que de verdad recibe el toque en ese punto
+      var pts = [[r.left + 4, r.top + 4], [r.right - 4, r.top + 4], [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4], [r.left + r.width / 2, r.top + r.height / 2]], i;
+      for (i = 0; i < pts.length; i++) {
+        var x = pts[i][0], y = pts[i][1];
+        if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return true;
+        var pila = document.elementsFromPoint(x, y) || [], k;
+        for (k = 0; k < pila.length; k++) {
+          var el = pila[k];
+          if (!el || el === b || b.contains(el)) continue;
+          if (el === document.body || el === document.documentElement) continue;
+          if (el.tagName === 'CANVAS') continue;
+          if (panel && (el === panel || panel.contains(el))) continue;
+          if (capa && (el === capa || capa.contains(el))) continue;
+          var er = el.getBoundingClientRect();
+          if (er.width * er.height > area * 0.5) continue;   // capa tactil a pantalla completa: no es un boton
+          return true;
+        }
+      }
+      return false;
+    } catch (e) { return false; }
+  }
+  function _colBtn() {
+    if (!boton || !boton.parentNode) return;
+    if (document.body.classList.contains('lb-on')) return;   // con el lobby abierto todo el HUD esta oculto
+    try {
+      var z = document.getElementById('hudZone'), r = z ? z.getBoundingClientRect() : null;
+      var t0y = (r && r.height > 0 ? Math.round(r.bottom) : 128) + 8; if (t0y < 60) t0y = 60;
+      var alto = Math.max(44, Math.round(boton.getBoundingClientRect().height) || 44);
+      var i, t, puesto = false;
+      boton.style.left = '8px'; boton.style.right = 'auto'; boton.style.bottom = 'auto';
+      for (i = 0; i < 14; i++) {
+        t = t0y + i * (alto + 8);
+        if (t + alto > innerHeight - 8) break;
+        boton.style.top = t + 'px';
+        if (!_tapado(boton)) { puesto = true; break; }
+      }
+      if (!puesto) {
+        var alturas = [0.30, 0.42, 0.54, 0.66];
+        boton.style.left = 'auto'; boton.style.right = '8px';
+        for (i = 0; i < alturas.length; i++) {
+          boton.style.top = Math.round(innerHeight * alturas[i]) + 'px';
+          if (!_tapado(boton)) { puesto = true; break; }
+        }
+        if (!puesto) boton.style.top = Math.round(innerHeight * 0.42) + 'px';
+      }
+    } catch (e) { }
+  }
+
   function montarPanel() {
     if (panel) return;
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
     boton = document.createElement('button');
     boton.className = 'mcdr-btn';
-    boton.textContent = '🛩';
-    boton.setAttribute('aria-label','Drones');
+    boton.textContent = 'DRON';
+    boton.setAttribute('aria-label','Drones: abrir panel');
     boton.title = 'Drones';
     boton.addEventListener('click', function () { panel.style.display = panel.style.display === 'block' ? 'none' : 'block'; pintarPanel(); });
     document.body.appendChild(boton);
-    var _colBtn = function () { try { var z = document.getElementById('hudZone'), r = z ? z.getBoundingClientRect() : null;
-      var t = (r && r.height > 0 ? Math.round(r.bottom) : 128) + 8; if (t < 60) t = 60; var maxT = innerHeight - 240; if (maxT > 60 && t > maxT) t = maxT;
-      boton.style.top = t + 'px'; boton.style.left = '8px'; boton.style.right = 'auto'; boton.style.bottom = 'auto'; } catch (e) {} };
-    _colBtn(); addEventListener('resize', _colBtn); setInterval(_colBtn, 1200);
+    _colBtn(); addEventListener('resize', _colBtn); if (!_ivBtn) _ivBtn = setInterval(_colBtn, 1500);
 
     panel = document.createElement('div');
     panel.className = 'mcdr-panel';
@@ -670,7 +734,11 @@
   }
 
   function empezar() {
-    if (!escena()) { setTimeout(empezar, 800); return; }
+    if (!escena()) {
+      if (++_intentosEscena > 40) { ultimoMotivo = 'sin escena 3D: la camara del mundo nunca tuvo padre'; return; }
+      setTimeout(empezar, 800); return;
+    }
+    _intentosEscena = 0;
     engancharRender();
     montarPanel();
     if (!drones.length) crear();
@@ -691,6 +759,9 @@
     marca3d = null;
     for (var j = 0; j < paquetes.length; j++) { try { if (paquetes[j].m.parent) paquetes[j].m.parent.remove(paquetes[j].m); } catch (e) { } }
     paquetes = [];
+    if (_ivBtn) { clearInterval(_ivBtn); _ivBtn = 0; }
+    montado = false; _intentosEscena = 0; ultimo = 0; t0 = 0;
+    ultimoMotivo = '';
   }
 
   function estado() {
@@ -713,7 +784,9 @@
       lista: drones.map(function (d) {
         return { id: d.id, tipo: d.tipo, dueno: d.dueno.nombre, x: +d.x.toFixed(1), y: +d.y.toFixed(1), z: +d.z.toFixed(1), alto: +d.alto.toFixed(1), choques: d.choques };
       }),
-      error: ultimoError
+      error: ultimoError,
+      motivo: ultimoMotivo,
+      montado: montado
     };
   }
 
@@ -733,14 +806,31 @@
   function montar(a) {
     api = a || {};
     W = datos();
-    if (montado) return { empezar: empezar, parar: parar, estado: estado, llamar: llamar };
-    montado = true;
-    var quitados = quitarAjenos();
-    setTimeout(quitarAjenos, 2500);
-    setTimeout(quitarAjenos, 6000);
+    if (!montado) {
+      montado = true;
+      var quitados = quitarAjenos();
+      setTimeout(quitarAjenos, 2500);
+      setTimeout(quitarAjenos, 6000);
+      if (quitados) ultimoError = null;
+    }
     empezar();
-    if (quitados) ultimoError = null;
     return { empezar: empezar, parar: parar, estado: estado, llamar: llamar };
+  }
+
+  // Interfaz de consola: montar() de verdad monta y abre el panel; si no puede, false con motivo.
+  function montarPublico(tipo) {
+    ultimoMotivo = '';
+    var w = datos();
+    if (!w || !w.me) { ultimoMotivo = 'el mundo todavia no tiene jugador (window.__w.me)'; return false; }
+    if (!escena()) { ultimoMotivo = 'la escena 3D no esta lista (la camara no tiene padre)'; return false; }
+    montar({});
+    if (!drones.length && !crear()) { ultimoMotivo = 'no se pudo crear ningun dron' + (ultimoError ? ': ' + ultimoError : ''); return false; }
+    montarPanel();
+    if (panel) { panel.style.display = 'block'; pintarPanel(); }
+    if (tipo && !llamar(tipo)) {
+      ultimoMotivo = 'no hay dron ' + tipo + ' tuyo (hay ' + drones.filter(function (d) { return d.dueno.yo; }).length + ' drones tuyos)';
+    }
+    return true;
   }
 
 
@@ -749,6 +839,7 @@
   function _dist(a,b){var dx=a.x-b.x,dz=a.z-b.z;return Math.sqrt(dx*dx+dz*dz)}
   function _avisos(){
     try{
+      if(!montado) return;
       var w=juego(), me=yo(); if(!w||!me) return;
       var ahora=performance.now();
       var cfg=null; try{var M=window.MUNDOS;var WK=new URLSearchParams(location.search).get('w')||'principal';cfg=M&&M.drones&&M.drones[WK]}catch(e){}
@@ -764,6 +855,14 @@
   (function(){ if(window.__mcdrAvisos) return; window.__mcdrAvisos=1; setInterval(_avisos,2000); })();
 
   window.CUBOS_DRONES = { version: VERSION, cargado: true, montar: montar, estado: estado, llamar: llamar, parar: parar };
+  window.DRONES = {
+    montar: montarPublico,
+    bajar: function () { parar(); return true; },
+    vista: function (on) { if (on === false) { apagarVista(); return false; } return alternarVista(); },
+    estado: estado,
+    llamar: llamar,
+    motivo: function () { return ultimoMotivo; }
+  };
 
   // Se monta solo, salvo que alguien ponga window.CUBOS_DRONES_AUTO = false.
   (function auto() {
@@ -778,4 +877,5 @@
     else setTimeout(intentar, 300);
   })();
 })();
+
 
