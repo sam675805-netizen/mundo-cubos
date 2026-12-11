@@ -955,6 +955,37 @@ function burst(x,y,z,t,n){
   p.m.position.set(x+.15+Math.random()*.7,y+.15+Math.random()*.7,z+.15+Math.random()*.7);
   p.v.set((Math.random()-.5)*4,Math.random()*4+1,(Math.random()-.5)*4);p.t=0;p.l=.5+Math.random()*.5}
 }
+// ================= DISPARAR: lanzamiento de piedra =================
+var PROY=[], PVP=false;
+function lanzarProyectil(){
+ try{
+  var dir=new THREE.Vector3(); camera.getWorldDirection(dir);
+  var m=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,.3), new THREE.MeshLambertMaterial({color:0x9a9a9a}));
+  m.position.copy(camera.position).addScaledVector(dir,1);
+  scene.add(m);
+  PROY.push({m:m,v:dir.clone().multiplyScalar(26),t:0});
+  showTip('Lanzamiento');
+ }catch(e){}
+}
+function tickProyectiles(dt){
+ for(var i=PROY.length-1;i>=0;i--){
+  var p=PROY[i]; p.t+=dt; p.v.y-=22*dt;
+  var nx=p.m.position.x+p.v.x*dt, ny=p.m.position.y+p.v.y*dt, nz=p.m.position.z+p.v.z*dt;
+  var ch=null;
+  for(var j=0;j<mobs.length;j++){var b=mobs[j]; if(b.hp<=0)continue;
+   var dx=b.x-nx, dy=(b.y+(b.h||1)*0.5)-ny, dz=b.z-nz;
+   if(dx*dx+dy*dy+dz*dz<1.0){ch={mob:b};break}}
+  if(!ch){var bx=Math.floor(nx),by=Math.floor(ny),bz=Math.floor(nz);
+   if(inb(bx,by,bz)&&get(bx,by,bz)!==0){ch={x:bx,y:by,z:bz,t:get(bx,by,bz)}}}
+  if(ch){
+   if(ch.mob){applyHit(ch.mob,6,p.m.position.x,p.m.position.z)}
+   else{var tt=TYPES[ch.t]||{}; if((tt.hard||9)<=0.6)doBreakAt(ch.x,ch.y,ch.z)}
+   scene.remove(p.m); PROY.splice(i,1); continue;
+  }
+  p.m.position.set(nx,ny,nz); p.m.rotation.x+=7*dt; p.m.rotation.y+=5*dt;
+  if(p.t>6){scene.remove(p.m);PROY.splice(i,1)}
+ }
+}
 function updateParts(dt){for(const p of parts){if(!p.m.visible)continue;p.t+=dt;if(p.t>p.l){p.m.visible=false;continue}
  p.v.y-=16*dt;p.m.position.addScaledVector(p.v,dt);p.m.scale.setScalar(1-p.t/p.l*0.6)}}
 
@@ -974,7 +1005,7 @@ function pickSpawn(){let tries=0,sx,sz,gy=-1;
  return[sx+.5,gy+1,sz+.5]}
 {const p=pickSpawn();me.x=p[0];me.y=p[1];me.z=p[2];me.hp=20;me.peak=me.y;me.dead=false}
 $('me').textContent='Eres: '+me.name;$('me').style.background='hsl('+me.hue+',60%,35%)';
-const keys={};let joy={x:0,y:0};window.__joy=joy;window.__accion={salto:function(on){keys['Space']=on;if(on){jLatchT=performance.now();}},abajo:function(on){keys['_down']=on;if(on)dLatchT=performance.now();},volar:function(){toggleFly()}};
+const keys={};let joy={x:0,y:0};window.__joy=joy;window.__accion={salto:function(on){keys['Space']=on;if(on){jLatchT=performance.now();}},abajo:function(on){keys['_down']=on;if(on)dLatchT=performance.now();},volar:function(){toggleFly()}};window.__accion.disparar=function(){try{lanzarProyectil()}catch(e){}};
 const HALF=0.3;let HGT=1.8,EYE=1.62,POST=0;
 window.__postura={get:function(){return POST},set:function(v){POST=(v|0)},ciclo:function(){var n=(POST+1)%3;if(n===0&&collides(me.x,me.y,me.z,HALF,1.8)){try{showTip('No cabes de pie aqui')}catch(e){}return POST}POST=n;return POST}};
 function solidAt(bx,by,bz){bx=Math.floor(bx);by=Math.floor(by);bz=Math.floor(bz);if(bx<0||bx>=SX||bz<0||bz>=SZ){if(WORLD==='plano'&&by>=0&&by<SY)return isSolidT(get(bx,by,bz));return true}if(by<0)return true;if(by>=SY)return false;return isSolidT(get(bx,by,bz))}
@@ -2919,7 +2950,7 @@ let dayK=1;
 let last=performance.now();
 function frame(t){
  const dt=Math.min(0.05,(t-last)/1000);last=t;
- physics(dt);setCam(t);updatePeers(dt);updateBots(dt);updateParts(dt);try{fuenteTick(dt)}catch(e){}
+ physics(dt);setCam(t);updatePeers(dt);updateBots(dt);updateParts(dt);tickProyectiles(dt);try{fuenteTick(dt)}catch(e){}
  let n=0;for(const ci of dirty){buildChunk(ci);dirty.delete(ci);builtN++;if(++n>=2)break}
  const k=updateSky(dt);weatherTick(dt,k);dayK=k;
  updateHealth(dt);mobsTick(dt,k);updateFlow(dt);mapTick(dt);updateVoice(dt);streamTick(dt);
