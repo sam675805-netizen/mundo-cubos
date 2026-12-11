@@ -362,13 +362,20 @@
   function cerrar() { var p = document.getElementById('lbPanel'); if (p) p.style.display = 'none'; }
 
   /* el boton MISIONES de la izquierda: sin "pronto" y abriendo su ventana */
-  function engancharBoton() {
+  function limpiaPronto() {
+    /* lobby.js pone la etiqueta "pronto" 600 ms despues de cargar; si ya la
+       habiamos quitado, la volvia a poner. Se limpia otra vez mas tarde. */
     var b = document.querySelector('[data-p="MISIONES"]');
-    if (!b || b.__mcMis) return !!b;
-    b.__mcMis = true;
+    if (!b) return null;
     b.classList.remove('pronto');
     var em = b.querySelector('em');
     if (em && em.parentNode) em.parentNode.removeChild(em);
+    return b;
+  }
+  function engancharBoton() {
+    var b = limpiaPronto();
+    if (!b || b.__mcMis) return !!b;
+    b.__mcMis = true;
     b.addEventListener('click', function (ev) {
       ev.preventDefault(); ev.stopPropagation();
       abrir().then(function (ok) { if (!ok) aviso('Las misiones todavía se están cargando'); });
@@ -376,6 +383,7 @@
     return true;
   }
   var eb = setInterval(function () { if (engancharBoton()) clearInterval(eb); }, 700);
+  setTimeout(limpiaPronto, 900); setTimeout(limpiaPronto, 2000); setTimeout(limpiaPronto, 5000);
   document.addEventListener('DOMContentLoaded', function () { engancharBoton(); montar(); aplicarDesbloqueos(); });
   var espera = setInterval(function () { if (window.PERSONAJE) { aplicarDesbloqueos(); clearInterval(espera); } }, 800);
 
