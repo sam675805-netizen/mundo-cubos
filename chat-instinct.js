@@ -519,13 +519,36 @@
     return d;
   }
 
+  // Sam (11 dic, 01:49): el deslizar nativo no le funciono en el telefono. Se mueve
+  // el scroll a mano con el dedo: no depende del navegador ni de touch-action.
+  function arrastraDedo(caja) {
+    if (!caja || caja.__mcArrastre) return;
+    caja.__mcArrastre = true;
+    caja.style.touchAction = 'none';
+    var y0 = 0, st0 = 0, activo = false;
+    caja.addEventListener('touchstart', function (e) {
+      if (!e.touches || e.touches.length !== 1) { activo = false; return; }
+      activo = true; y0 = e.touches[0].clientY; st0 = caja.scrollTop;
+    }, { passive: true });
+    caja.addEventListener('touchmove', function (e) {
+      if (!activo || !e.touches || e.touches.length !== 1) return;
+      if (e.cancelable) e.preventDefault();
+      var dy = e.touches[0].clientY - y0;
+      caja.scrollTop = st0 - dy;
+    }, { passive: false });
+    caja.addEventListener('touchend', function () { activo = false; }, { passive: true });
+    caja.addEventListener('touchcancel', function () { activo = false; }, { passive: true });
+  }
+  function alFondo(caja) { if (caja) { try { caja.scrollTop = caja.scrollHeight; } catch (e) {} } }
+
   function lista() {
     var u = ui();
     estiloBase(u);
     u.innerHTML = '';
     u.appendChild(cabecera('Chat', null));
     var cuerpo = document.createElement('div');
-    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain';
+    cuerpo.id = 'mcListaCuerpo';
+    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain';
     var nombres = Object.keys(convos).filter(function (n) { return (convos[n] || []).length; });
     var personas = [], bots = [];
     nombres.forEach(function (n) { (window.__mcChat.esBotNombre(n) ? bots : personas).push(n); });
@@ -542,6 +565,44 @@
       v.onclick = function () { abrirHilo('Mundo', false); };
       cuerpo.appendChild(v);
     }
+    // Sam (01:49): los jugadores que estan en el mundo, para escoger a quien escribirle
+    // aunque nunca hayan hablado. Sale de la lista de jugadores del HUD.
+    var enMundo = [];
+    try {
+      var pl = el('plist');
+      if (pl) {
+        (pl.textContent || '').split('\u25cf').forEach(function (trozo) {
+          var n = trozo.replace(/\(t\u00fa\)/g, '').replace(/\s+/g, ' ').trim();
+          if (!n || n === 'JUGADORES') return;
+          if (enMundo.indexOf(n) >= 0) return;
+          if (convos[n] && convos[n].length) return;
+          if (window.__mcChat.esBotNombre && window.__mcChat.esBotNombre(n)) return;
+          enMundo.push(n);
+        });
+      }
+    } catch (e) {}
+    if (enMundo.length) {
+      var sepM = document.createElement('div');
+      sepM.textContent = 'EN EL MUNDO';
+      sepM.style.cssText = 'padding:8px 12px 4px;font:800 11px system-ui;color:#7d8ea6;letter-spacing:.08em';
+      cuerpo.appendChild(sepM);
+      enMundo.forEach(function (n) {
+        var d0 = document.createElement('div');
+        d0.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #1c2534;cursor:pointer';
+        var i0 = document.createElement('div');
+        i0.textContent = n.slice(0, 1).toUpperCase();
+        i0.style.cssText = 'flex:0 0 auto;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#2f5d8a;font:800 15px system-ui';
+        var c0 = document.createElement('div');
+        c0.textContent = n;
+        c0.style.cssText = 'flex:1 1 auto;font:800 14px system-ui;color:#fff';
+        var e0 = document.createElement('div');
+        e0.textContent = 'escribir';
+        e0.style.cssText = 'flex:0 0 auto;font:700 11px system-ui;color:#8fb4dd';
+        d0.appendChild(i0); d0.appendChild(c0); d0.appendChild(e0);
+        d0.onclick = function () { abrirHilo(n, false); };
+        cuerpo.appendChild(d0);
+      });
+    }
     personas.forEach(function (n) { cuerpo.appendChild(fila(n, false)); });
     if (bots.length) {
       var sep = document.createElement('div');
@@ -551,6 +612,7 @@
       bots.forEach(function (n) { cuerpo.appendChild(fila(n, true)); });
     }
     u.appendChild(cuerpo);
+    arrastraDedo(cuerpo);
   }
 
   function hilo(nombre, esBot) {
@@ -559,7 +621,8 @@
     u.innerHTML = '';
     u.appendChild(cabecera(nombre + (esBot ? ' · bot' : ''), lista));
     var cuerpo = document.createElement('div');
-    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;padding:5px;display:flex;flex-direction:column;gap:4px;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain';
+    cuerpo.id = 'mcHiloCuerpo';
+    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;padding:5px;display:flex;flex-direction:column;gap:4px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain';
     (convos[nombre] || []).forEach(function (m) {
       var d = document.createElement('div');
       var mio = m.de === 'yo';
@@ -613,6 +676,11 @@
     mic.addEventListener('pointerleave', suel);
     pie.appendChild(inp); pie.appendChild(go); pie.appendChild(mic);
     u.appendChild(pie);
+    // Sam (01:49): "no puedo leer los chats que me llegan". El hilo se abre siempre
+    // en el ultimo mensaje, y se desliza hacia arriba con el dedo.
+    arrastraDedo(cuerpo);
+    alFondo(cuerpo);
+    setTimeout(function () { alFondo(cuerpo); }, 60);
     inp.addEventListener('focus', ocultaBarra, true);
     inp.addEventListener('pointerdown', function (e) { e.stopPropagation(); ocultaBarra(); }, true);
   }
