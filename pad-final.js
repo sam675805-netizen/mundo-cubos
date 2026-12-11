@@ -98,6 +98,16 @@
     var st = document.createElement('style'); st.id = 'padFinalCss';
     st.textContent = [
       '#padF{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden}',
+      /* Sam (11 dic 05:08): en el lobby, la franja del perfil (#lbProf, de
+         lobby.js, x 58-150 y 8-64) se quedaba con el toque del boton EMOTES.
+         Es solo informacion (avatar, ID, monedas), no se toca: se le quitan
+         los toques y el pad los recibe. No se mueve nada del lobby. */
+      '#lbProf{pointer-events:none!important}',
+      /* y si el pad se ve por encima del lobby (pasa al entrar y salir del
+         menu), que quede delante del lobby entero: #lobby va en z-index 26 y
+         su lienzo #lbEsc tapaba el boton por debajo. Dentro del mundo esta
+         regla no aplica y el pad sigue en 8. */
+      'body.lb-on #padF{z-index:30}',
       '#padF .pf{position:absolute;display:flex;flex-direction:column;align-items:center;pointer-events:none;',
       'transform:translate(-50%,-50%);-webkit-tap-highlight-color:transparent}',
       '#padF .pf .d{position:relative;border-radius:50%;background:rgba(0,0,0,.42);',
@@ -404,6 +414,7 @@
       z.appendChild(w);
     });
     colocar();
+    try { colocarEmotes(); } catch (e) {}
   }
 
   function colocar() {
@@ -775,6 +786,15 @@
     cands.push([W - w - 10, 10]);                             // esquina de arriba derecha
     cands.push([Math.round(W * 0.5 - w / 2), 8]);             // arriba al centro
     cands.push([mm ? mm.left : 8, (mm ? mm.bottom : 40) + 8]); // ultimo recurso: bajo el mapa
+    var pfF0 = document.getElementById('padF');
+    var org0 = pfF0 ? pfF0.getBoundingClientRect() : { left: 0, top: 0 };
+    var poner = function (c) {
+      if (e.style.position !== 'fixed') { e.style.position = 'fixed'; e.style.zIndex = '9'; }
+      e.__padOculto = 1;
+      if (e.style.display !== 'flex') e.style.setProperty('display', 'flex', 'important');
+      e.style.left = Math.round(c.left + w / 2) + 'px';
+      e.style.top = Math.round(c.top + h / 2) + 'px';
+    };
     var elegido = null;
     for (i = 0; i < cands.length && !elegido; i++) {
       var x = Math.max(4, Math.min(W - w - 4, Math.round(cands[i][0])));
@@ -782,27 +802,22 @@
       var caja2 = { left: x, top: y, right: x + w, bottom: y + h };
       var libre = true;
       for (var j = 0; j < occ.length; j++) { if (choca(caja2, occ[j])) { libre = false; break; } }
-      if (libre) elegido = caja2;
+      if (!libre) continue;
+      /* se pone ahi y se comprueba de verdad quien recibe el toque en el
+         centro: si otro HUD se lo come, se prueba el siguiente hueco */
+      poner(caja2);
+      var cen = document.elementFromPoint(Math.round(caja2.left + w / 2), Math.round(caja2.top + h / 2));
+      if (cen && (cen === e || e.contains(cen))) elegido = caja2;
     }
     if (!elegido) {
       var mx = mm ? mm.right + 10 : 84;
       elegido = { left: Math.round(mx), top: 6, right: Math.round(mx) + w, bottom: 6 + h };
+      poner(elegido);
     }
-    /* Dos cosas que explicaban que EMOTES nunca quedara donde se le mandaba:
-       (1) #padF es position:fixed con top 64 px (medido en 390x844), asi que
-       sus hijos absolute se cuentan desde ahi y el boton caia 64 px mas abajo;
-       (2) #padF tiene overflow:hidden, o sea que por encima de y=64 lo recorta
-       y ni se ve ni se puede tocar. EMOTES pasa a position:fixed, que el
-       overflow de un ancestro sin transform no recorta, y se coloca en
-       coordenadas de pantalla. */
-    if (e.style.position !== 'fixed') { e.style.position = 'fixed'; e.style.zIndex = '9'; }
-    /* ya es position:fixed, o sea que ahora entra en el barrido de
-       conectar.js: se marca para que no lo apague (medido: sin la marca lo
-       dejaba en display:none) */
-    e.__padOculto = 1;
-    if (e.style.display !== 'flex') e.style.setProperty('display', 'flex', 'important');
-    e.style.left = Math.round(elegido.left + w / 2) + 'px';
-    e.style.top = Math.round(elegido.top + h / 2) + 'px';
+    /* (ver poner(): #padF empieza en y=64 y recorta con overflow:hidden, por
+       eso EMOTES va en position:fixed, que no lo recorta un ancestro sin
+       transform, y se marca __padOculto para que el barrido de conectar.js no
+       lo apague) */
   }
   window.__padEmotes = colocarEmotes;
 
