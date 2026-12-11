@@ -30,7 +30,7 @@
     { k: 'voz',       n: 'BOCINA',         x: 89,   y: 198, s: 34,  ic: 'bocina' },
     { k: 'correr',    n: 'CORRER',         x: 153,  y: 234, s: 34,  ic: 'correr' },
     { k: 'mover',     n: 'MOVERSE',        x: 108,  y: 288, s: 40,  ic: 'mover' },
-    { k: 'arma',      n: 'ARMA',           x: 513,  y: 108, s: 34,  ic: 'arma' },
+    { k: 'arma',      n: 'ARMA',           x: 777,  y: 62,  s: 34,  ic: 'arma' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 558,  y: 166, s: 34,  ic: 'mira' },
     { k: 'saltar',    n: 'SALTAR',         x: 625,  y: 166, s: 34,  ic: 'saltar' },
     { k: 'marcar',    n: 'MARCAR',         x: 567,  y: 243, s: 34,  ic: 'marcar' },
@@ -62,7 +62,7 @@
     { k: 'disparar',  n: 'DISPARAR',       x: 675, y: 1580, s: 210, ic: 'fuego' }
   ];
   var GRUPO_IZQ = ['inventario', 'chat', 'voz', 'correr', 'mover'];
-  var GRUPO_DER = ['arma', 'apuntar', 'saltar', 'marcar', 'recargar',
+  var GRUPO_DER = ['apuntar', 'saltar', 'marcar', 'recargar',
                    'evolucion', 'agacharse', 'curar', 'picar', 'cuerpo', 'disparar'];
   var BOT = PAISAJE, VW = 1600, VH = 720;
 
@@ -444,7 +444,7 @@
     b.id = 'bFS';
     b.textContent = '\u26F6';
     b.title = 'Pantalla completa';
-    b.style.cssText = 'position:fixed;top:6px;right:6px;z-index:2147483000;width:34px;height:34px;' +
+    b.style.cssText = 'position:fixed;top:6px;right:6vw;z-index:2147483000;width:34px;height:34px;' +
       'border-radius:9px;background:rgba(0,0,0,.55);color:#fff;font:700 17px/34px system-ui,sans-serif;' +
       'text-align:center;pointer-events:auto;touch-action:manipulation;user-select:none;' +
       'box-shadow:0 1px 3px rgba(0,0,0,.5)';
