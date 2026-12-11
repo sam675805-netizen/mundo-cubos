@@ -432,6 +432,7 @@
 
     /* relieve por altura, solo en mundos que declaran rango */
     var al = f.altura ? altoDe() : null;
+    if (!al) hmStats = null;   /* sin rango de altura no hay relieve que reportar */
     if (al) {
       var hc = lienzoAlto(m, al);
       if (hc) {
