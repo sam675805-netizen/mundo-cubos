@@ -56,7 +56,12 @@
        en huecos libres medidos a 800x360. No tocan ninguno de los 21. */
     { k: 'caja',        n: 'CAJA',         x: 165,  y: 127, s: 34,  ic: 'caja' },
     { k: 'pistola',     n: 'PISTOLA',      x: 620,  y: 70,  s: 34,  ic: 'pistola' },
-    { k: 'cambiarArma', n: 'CAMBIAR',      x: 562,  y: 29,  s: 34,  ic: 'cambiar' }
+    { k: 'cambiarArma', n: 'CAMBIAR',      x: 562,  y: 29,  s: 34,  ic: 'cambiar' },
+    /* 2026-12-11 · hueco para los botones propios de cada mundo (el TELARANA
+       del mundo arana). Vacio y oculto hasta que un archivo del mundo lo llene
+       con window.__mcHuecoMundo.poner({...}). Centro medido libre a 800x360:
+       748,160 -> caja 731-765 / 143-177, entre SALTAR y el borde derecho. */
+    { k: 'huecoMundo', n: '', x: 748, y: 160, s: 34, hueco: true }
   ];
   var RETRATO = [
     { k: 'emotes',    n: 'EMOTES',         x: 35, y: 980,  s: 112, ic: 'emote' },
@@ -88,7 +93,10 @@
     { k: 'picar',     n: 'PICAR',          x: 585, y: 1450, s: 112, ic: 'picar' },
     { k: 'cuerpo',    n: 'CUERPO',x: 715, y: 1450, s: 112, ic: 'cuerpo' },
     { k: 'saltar',    n: 'SALTAR',         x: 585, y: 800,  s: 112, ic: 'saltar' },
-    { k: 'disparar',  n: 'DISPARAR',       x: 675, y: 1580, s: 210, ic: 'fuego' }
+    { k: 'disparar',  n: 'DISPARAR',       x: 675, y: 1580, s: 210, ic: 'fuego' },
+    /* mismo hueco en vertical, en el margen derecho junto al pulgar:
+       centro 337,262 a 360x608 -> caja 315-358 / 240-284 */
+    { k: 'huecoMundo', n: '', x: 832, y: 776, s: 112, hueco: true }
   ];
   var GRUPO_IZQ = ['inventario', 'chat', 'voz', 'correr', 'mover'];
   var GRUPO_DER = ['camara', 'apuntar', 'saltar', 'marcar', 'recargar',
@@ -557,6 +565,11 @@
         try { accion(kk, 1); } catch (e) {}
         return aviso('Arma ' + (cambiarArmaN + 1));
       }
+      if (k === 'huecoMundo') {
+        var hw = document.getElementById('padHuecoMundo');
+        if (hw && typeof hw.__accion === 'function') { try { hw.__accion(!!on); } catch (e) {} }
+        return;
+      }
       if (k === 'mover') return;
     } catch (e) { aviso('Error: ' + (e && e.message)); }
   }
@@ -770,6 +783,7 @@
       var w = document.createElement('div');
       w.className = 'pf' + (b.k === 'disparar' ? ' grande' : '') + (b.k === 'mover' ? ' mover' : '');
       w.dataset.k = b.k;
+      if (b.hueco) { w.id = 'padHuecoMundo'; w.setAttribute('data-hueco', 'mundo'); w.style.display = 'none'; }
       if (b.k === 'disparar' && !(window.__accion && window.__accion.disparar)) w.className += ' off';
       var esc = (m === 'paisaje');
       var bx = b.x;
@@ -789,7 +803,9 @@
       d.style.height = lado;
       d.style.minWidth = '30px'; d.style.minHeight = '30px';
       var ff = FFICO[b.k];
-      if (ff) {
+      if (b.hueco) {
+        /* el circulo y el aro son los del pad; el dibujo lo pone el mundo */
+      } else if (ff) {
         w.classList.add('svgico');
         d.innerHTML = '<img src="iconos/ff/' + ff + '" alt="">';
       } else if (b.k === 'mover') {
@@ -1010,8 +1026,70 @@
     aplicarVoz();
   }
 
+  /* ==========================================================================
+     2026-12-11 · Hueco para los botones propios de cada mundo.
+     El pad deja un boton vacio y oculto (id="padHuecoMundo", data-hueco="mundo")
+     en el hueco libre que hay junto al pulgar derecho. Un archivo del mundo lo
+     llena asi, sin tocar el pad:
+        window.__mcHuecoMundo.poner({
+          etiqueta: 'TELARANA',
+          icono: 'iconos/mundos/telarana.svg',   // o  svg: '<svg ...>...</svg>'
+          alPulsar: function (pulsado) { ... }    // pulsado=true al bajar, false al soltar
+        });
+        window.__mcHuecoMundo.quitar();           // lo vacia y lo vuelve a ocultar
+        window.__mcHuecoMundo.caja();             // {x,y,w,h} en pixeles de pantalla
+        window.__mcHuecoMundo.ocupado();          // true si ya hay algo puesto
+     El circulo, el aro, el tono y el corte del toque son los del pad: el boton
+     se ve igual que los otros 24.
+     ========================================================================== */
+  function apiHueco() {
+    window.__mcHuecoMundo = {
+      poner: function (o) {
+        o = o || {};
+        var w = document.getElementById('padHuecoMundo');
+        if (!w) return false;
+        var d = w.querySelector('.d'), t = w.querySelector('.t');
+        if (!d) return false;
+        d.innerHTML = '';
+        w.classList.remove('svgico');
+        if (o.icono) {
+          var im = document.createElement('img');
+          im.src = o.icono; im.alt = '';
+          d.appendChild(im); w.classList.add('svgico');
+        } else if (o.svg) {
+          d.innerHTML = o.svg;
+        }
+        if (t) t.textContent = o.etiqueta || '';
+        w.__accion = (typeof o.alPulsar === 'function') ? o.alPulsar : null;
+        w.style.display = '';
+        return true;
+      },
+      quitar: function () {
+        var w = document.getElementById('padHuecoMundo');
+        if (!w) return;
+        var d = w.querySelector('.d'), t = w.querySelector('.t');
+        if (d) d.innerHTML = '';
+        if (t) t.textContent = '';
+        w.__accion = null;
+        w.classList.remove('svgico');
+        w.style.display = 'none';
+      },
+      caja: function () {
+        var w = document.getElementById('padHuecoMundo');
+        if (!w) return null;
+        var r = w.getBoundingClientRect();
+        return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
+      },
+      ocupado: function () {
+        var w = document.getElementById('padHuecoMundo');
+        return !!(w && w.style.display !== 'none');
+      }
+    };
+  }
+
   function arrancar() {
     montar();
+    apiHueco();
     apartaVoz();
     setInterval(function () { try { pintarCamara(); } catch (e) {} }, 1000);
     setInterval(function () { try { aplicarVoz(); } catch (e) {} }, 1200);
