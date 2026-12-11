@@ -150,12 +150,9 @@
             var mc = window.__w && window.__w.me;
             if (mc && mc.mode === 'creative') {
               var ahora2 = performance.now();
-              if (ahora2 - (window.__mcLastJump || 0) < 420) {
-                try {
-                  var av = window.__accion && window.__accion.volar;
-                  if (typeof av === 'function') av();
-                  else if (typeof window.toggleFly === 'function') window.toggleFly();
-                } catch (e2) {}
+              if (ahora2 - (window.__mcLastJump || 0) < 340) {
+                try { if (typeof window.toggleFly === 'function') window.toggleFly();
+                      else if (window.__accion && window.__accion.volar) window.__accion.volar(); } catch (e2) {}
               }
               window.__mcLastJump = ahora2;
             }
@@ -610,4 +607,366 @@
   }
   setInterval(copia, 900);
   setTimeout(copia, 1500);
+})();
+
+/* ============================================================================
+   2026-12-11 · Teclado de carro dentro del pad principal (Sam, WhatsApp 03:45:
+   "El mundo de Mario kart tenia su propio teclado y funcionaba muy bien
+   recuperalo. Y debe ser ese teclado para carros, el cual debe estar integrado
+   en el teclado principal que ya tenemos.")
+
+   Que trae, igual que el teclado de mundo-mario.js:
+     - volante tactil a la izquierda: aro, raya y perilla que se mueve
+       proporcional (150 px, sin zona muerta), mueve inp.giro
+     - A verde (acelerar, 96 px) -> inp.acel
+     - B rojo (frenar, 74 px)    -> inp.freno
+     - item (lo que lleves del kart) -> usarItem()
+     - Bajarte                    -> bajar()
+
+   Cuando se sube a un kart (mundo Mario) o a un coche (mundos normales) el pad
+   deja de mostrar los botones de a pie y muestra solo este teclado; al bajarse
+   vuelve el pad de siempre. Nunca hay dos teclados a la vez: el #mkCtl viejo de
+   mundo-mario.js se apaga (lo escondia el barrido de conectar.js y por eso
+   desaparecio), y en los coches se apaga el boton suelto #bManejar.
+   ========================================================================== */
+(function () {
+  if (window.__padCarro) return; window.__padCarro = 1;
+
+  var CAR = { tipo: '', acel: 0, freno: 0, giro: 0, cerca: false };
+  var vol = null, raya = null, peri = null, itemBtn = null, pillBajar = null, pillManejar = null;
+
+  function css() {
+    if (document.getElementById('padCarroCss')) return;
+    var st = document.createElement('style'); st.id = 'padCarroCss';
+    st.textContent = [
+      /* con el teclado de carro puesto, el pad de a pie se apaga entero */
+      'body.pf-carro #padF .pf{display:none!important}',
+      /* y el boton suelto de conducir.js tampoco se ve: lo hace el pad */
+      'body.pf-carro #bManejar{display:none!important}',
+      '#padCarro{position:fixed;inset:0;pointer-events:none;z-index:9;display:none}',
+      'body.pf-carro #padCarro{display:block}',
+      '#padCarro .pc{position:absolute;display:flex;flex-direction:column;align-items:center;',
+      'pointer-events:none;-webkit-tap-highlight-color:transparent}',
+      '#padCarro .pc .d{position:relative;border-radius:50%;background:rgba(0,0,0,.42);',
+      'box-shadow:0 0 0 3px rgba(255,255,255,.62),inset 0 0 0 1px rgba(255,255,255,.25);',
+      'display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;',
+      'transition:transform .06s ease,background .06s ease;font:900 1em/1 system-ui,Segoe UI,Roboto,sans-serif;',
+      'color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.75)}',
+      '#padCarro .pc .t{margin-top:.45em;font:700 .62em/1 system-ui,Segoe UI,Roboto,sans-serif;color:#fff;',
+      'letter-spacing:.02em;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none}',
+      '#padCarro .pc.on .d{background:rgba(255,255,255,.85);color:#111;text-shadow:none;transform:scale(.94)}',
+      '#padCarro .pc.off .d{opacity:.4}',
+      '#padCarro .pc[data-k="pcA"] .d{background:#1f9a3f}',
+      '#padCarro .pc[data-k="pcB"] .d{background:#b32d2d}',
+      /* volante: aro, raya y perilla, como el de Mario Kart */
+      '#pcVol{border-radius:50%;border:4px solid rgba(255,255,255,.62);background:rgba(0,0,0,.34);',
+      'box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 2px 10px rgba(0,0,0,.35);',
+      'pointer-events:auto;touch-action:none;position:absolute}',
+      '#pcVol .aro{position:absolute;border-radius:50%;border:0 solid rgba(240,240,240,.72);box-sizing:border-box}',
+      '#pcVol .raya{position:absolute;left:16%;right:16%;top:50%;height:6%;min-height:6px;',
+      'border-radius:6px;background:rgba(240,240,240,.7);will-change:transform}',
+      '#pcVol .peri{position:absolute;left:50%;top:50%;width:36%;height:36%;border-radius:50%;',
+      'background:rgba(214,40,40,.9);border:3px solid rgba(255,255,255,.9);',
+      'box-shadow:0 3px 10px rgba(0,0,0,.4);will-change:transform}',
+      /* pildoras BAJARTE / MANEJAR, en el lenguaje del pad */
+      '#padCarro .pill,#pcManejar{position:absolute;pointer-events:auto;border:3px solid rgba(255,255,255,.75);',
+      'border-radius:14px;background:rgba(16,20,28,.9);color:#fff;',
+      'font:800 13px/1 system-ui,Segoe UI,Roboto,sans-serif;padding:10px 15px;min-height:38px;',
+      'box-shadow:0 3px 12px rgba(0,0,0,.45);-webkit-tap-highlight-color:transparent;touch-action:none}',
+      '#pcBajar{border-color:rgba(255,210,120,.9);background:rgba(130,90,30,.85)}',
+      '#pcManejar{border-color:rgba(160,230,180,.9);background:rgba(24,84,44,.9)}',
+      '#pcManejar{position:fixed;z-index:9;left:50%;right:auto;bottom:calc(6px + env(safe-area-inset-bottom));transform:translateX(-50%)}'
+    ].join('');
+    document.head.appendChild(st);
+  }
+
+  function el(tag, id, cls) {
+    var e = document.createElement(tag);
+    if (id) e.id = id;
+    if (cls) e.className = cls;
+    return e;
+  }
+
+  function montar() {
+    css();
+    if (document.getElementById('padCarro')) return;
+    var z = el('div', 'padCarro');
+    z.innerHTML = '';
+
+    /* volante */
+    vol = el('div', 'pcVol');
+    var aro = el('div', null, 'aro');
+    raya = el('div', null, 'raya');
+    peri = el('div', null, 'peri');
+    vol.appendChild(aro); vol.appendChild(raya); vol.appendChild(peri);
+    z.appendChild(vol);
+
+    var ptr = null;
+    function mover(cx) {
+      var r = vol.getBoundingClientRect();
+      var dx = (cx - (r.left + r.width / 2)) / (r.width * 0.32);
+      dx = Math.max(-1, Math.min(1, dx));
+      CAR.giro = Math.abs(dx) < 0.02 ? 0 : dx;
+      peri.style.transform = 'translate(-50%,-50%) translateX(' + (CAR.giro * r.width * 0.26).toFixed(1) + 'px)';
+      raya.style.transform = 'rotate(' + (CAR.giro * 26).toFixed(1) + 'deg)';
+    }
+    vol.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      ptr = e.pointerId;
+      try { vol.setPointerCapture(ptr); } catch (x) {}
+      mover(e.clientX);
+    });
+    vol.addEventListener('pointermove', function (e) {
+      if (ptr === null || e.pointerId !== ptr) return;
+      e.preventDefault(); mover(e.clientX);
+    });
+    var soltarVol = function (e) {
+      if (e && ptr !== null && e.pointerId !== ptr) return;
+      ptr = null; CAR.giro = 0;
+      peri.style.transform = 'translate(-50%,-50%)';
+      raya.style.transform = 'rotate(0deg)';
+    };
+    vol.addEventListener('pointerup', soltarVol);
+    vol.addEventListener('pointercancel', soltarVol);
+
+    function boton(id, letra, etiqueta, clase) {
+      var w = el('div', null, 'pc');
+      w.dataset.k = id;
+      var d = el('div', null, 'd' + (clase ? ' ' + clase : ''));
+      d.textContent = letra;
+      var t = el('div', null, 't');
+      t.textContent = etiqueta;
+      w.appendChild(d); w.appendChild(t);
+      var on = function (e) {
+        e.preventDefault(); e.stopPropagation();
+        w.classList.add('on');
+        try { d.setPointerCapture(e.pointerId); } catch (x) {}
+        if (id === 'pcA') CAR.acel = 1;
+        else if (id === 'pcB') CAR.freno = 1;
+        else if (id === 'pcItem') usarItem();
+      };
+      var off = function () {
+        w.classList.remove('on');
+        if (id === 'pcA') CAR.acel = 0;
+        else if (id === 'pcB') CAR.freno = 0;
+      };
+      d.addEventListener('pointerdown', on);
+      d.addEventListener('pointerup', off);
+      d.addEventListener('pointercancel', off);
+      d.addEventListener('pointerleave', off);
+      z.appendChild(w);
+      return w;
+    }
+    boton('pcA', 'A', 'ACELERAR');
+    boton('pcB', 'B', 'FRENAR');
+    itemBtn = boton('pcItem', '\uD83C\uDF44', 'ITEM');
+
+    pillBajar = el('button', 'pcBajar', 'pill');
+    pillBajar.type = 'button';
+    pillBajar.textContent = 'BAJARTE';
+    pillBajar.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); bajar(); });
+    z.appendChild(pillBajar);
+
+    pillManejar = el('button', 'pcManejar', 'pill');
+    pillManejar.type = 'button';
+    pillManejar.textContent = 'MANEJAR';
+    pillManejar.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); manejar(); });
+    /* fuera de #padCarro: tiene que verse a pie, cuando hay un coche cerca */
+    pillManejar.__padOculto = 1;
+    document.body.appendChild(pillManejar);
+
+    /* el barrido de conectar.js esconde todo lo position:fixed que no lleve
+       esta marca; el pad de a pie se defiende igual (__padOculto). */
+    z.__padOculto = 1;
+    document.body.appendChild(z);
+    medir();
+  }
+
+  /* tamaños y sitio: medidos sobre la pantalla real, no a ojo. En horizontal
+     el volante va abajo a la izquierda y A/B/item abajo a la derecha, igual
+     que el teclado de Mario Kart, sin tocar el mapa (arriba izq), la lista de
+     conectados (arriba der), el chat (derecha) ni la barra de casillas. */
+  function medir() {
+    var z = document.getElementById('padCarro');
+    if (!z) return;
+    var W = window.innerWidth, H = window.innerHeight;
+    var S = Math.min(W, H);
+    var dVol = Math.round(Math.max(96, Math.min(170, S * 0.38)));
+    var dA = Math.round(Math.max(64, Math.min(110, S * 0.24)));
+    var dB = Math.round(Math.max(52, Math.min(88, S * 0.185)));
+    var dI = Math.round(Math.max(46, Math.min(78, S * 0.17)));
+    var pie = 8;
+    /* la barra de casillas (y a veces los corazones) viven abajo al centro: si
+       esta ahi, los botones del carro se suben por encima para no taparla. */
+    var pieY = pie;
+    var bar = document.getElementById('bar');
+    if (bar) {
+      var rb = bar.getBoundingClientRect();
+      if (rb.width > 4 && rb.height > 4 && rb.top > H * 0.55) pieY = Math.max(pie, Math.round(H - rb.top) + 6);
+    }
+    z.style.fontSize = Math.max(10, Math.round(S * 0.045)) + 'px';
+
+    vol.style.width = dVol + 'px'; vol.style.height = dVol + 'px';
+    vol.style.left = pie + 'px'; vol.style.bottom = pieY + 'px';
+    var aro = vol.querySelector('.aro');
+    aro.style.inset = Math.round(dVol * 0.09) + 'px';
+    aro.style.borderWidth = Math.round(dVol * 0.075) + 'px';
+    var peri = vol.querySelector('.peri');
+    peri.style.marginLeft = '0px'; peri.style.marginTop = '0px';
+    peri.style.transform = 'translate(-50%,-50%)';
+
+    var q = function (k, d) {
+      var e = z.querySelector('[data-k="' + k + '"] .d');
+      if (e) { e.style.width = d + 'px'; e.style.height = d + 'px'; e.style.fontSize = Math.round(d * 0.42) + 'px'; }
+    };
+    q('pcA', dA); q('pcB', dB); q('pcItem', dI);
+    var pos = function (k, right, bottom) {
+      var e = z.querySelector('[data-k="' + k + '"]');
+      if (e) { e.style.right = right + 'px'; e.style.bottom = bottom + 'px'; e.style.left = 'auto'; }
+    };
+    pos('pcA', pie, pieY);
+    pos('pcB', pie + dA + Math.round(S * 0.03), pieY + 4);
+    pos('pcItem', pie + Math.round(S * 0.012), pieY + dA + Math.round(S * 0.075));
+    pillBajar.style.left = pie + 'px';
+    pillBajar.style.right = 'auto';
+    pillBajar.style.bottom = (pieY + dVol + 8) + 'px';
+  }
+
+  /* MANEJAR vive fuera de #padCarro: se sube por encima de la barra de
+     casillas cuando la barra esta abajo, igual que los botones del carro. */
+  function colocarManejar() {
+    if (!pillManejar) return;
+    var H = window.innerHeight, base = 6;
+    var bar = document.getElementById('bar');
+    if (bar) {
+      var r = bar.getBoundingClientRect();
+      if (r.width > 4 && r.height > 4 && r.top > H * 0.55) base = Math.round(H - r.top) + 6;
+    }
+    pillManejar.style.bottom = base + 'px';
+  }
+
+  function usarItem() {
+    try {
+      if (window.__mkPuente && window.__mkPuente.usarItem) { window.__mkPuente.usarItem(); return; }
+    } catch (e) {}
+    aviso('Sin item en este mundo');
+  }
+  function bajar() {
+    try {
+      if (CAR.tipo === 'kart' && window.__mkPuente && window.__mkPuente.bajar) { window.__mkPuente.bajar(); return; }
+      if (window.__conducir && window.__conducir.bajar) { window.__conducir.bajar(); return; }
+    } catch (e) {}
+  }
+  function manejar() {
+    try { if (window.__conducir && window.__conducir.alternar) { window.__conducir.alternar(); return; } } catch (e) {}
+  }
+
+  function aviso(txt) {
+    var t = document.getElementById('pcAviso');
+    if (!t) {
+      t = document.createElement('div'); t.id = 'pcAviso';
+      t.style.cssText = 'position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:10;' +
+        'background:rgba(0,0,0,.75);color:#fff;font:700 13px system-ui,sans-serif;padding:7px 14px;' +
+        'border-radius:14px;pointer-events:none;opacity:0;transition:opacity .15s';
+      document.body.appendChild(t);
+    }
+    t.textContent = txt; t.style.opacity = 1;
+    clearTimeout(t.__t); t.__t = setTimeout(function () { t.style.opacity = 0; }, 1100);
+  }
+
+  /* el teclado viejo de mundo-mario.js se queda apagado: el pad es el unico.
+     Su HUD (VUELTA / TIEMPO / POS) se rescata, porque conectar.js lo escondia
+     con el mismo barrido y sin el no se ve la carrera. */
+  function cuidarMario(tipo) {
+    var c = document.getElementById('mkCtl'), h = document.getElementById('mkHud');
+    if (tipo === 'kart') {
+      if (c) { c.__padOculto = 1; c.style.setProperty('display', 'none', 'important'); }
+      if (h) { h.__padOculto = 1; if (h.style.display === 'none' || !h.style.display) h.style.display = 'block'; }
+    } else if (h) {
+      h.style.display = 'none';
+    }
+  }
+
+  function aplicar() {
+    requestAnimationFrame(aplicar);
+    if (!CAR.tipo) return;
+    if (CAR.tipo === 'kart') {
+      var p = window.__mkPuente;
+      if (p && p.inp) { p.inp.acel = CAR.acel; p.inp.freno = CAR.freno; p.inp.giro = CAR.giro; p.inp.izq = 0; p.inp.der = 0; }
+    } else {
+      var j = window.__joy;
+      if (j) { j.x = CAR.giro; j.y = CAR.acel ? -1 : (CAR.freno ? 1 : 0); }
+    }
+  }
+
+  function cambiar(tipo) {
+    var antes = CAR.tipo;
+    CAR.tipo = tipo;
+    var z = document.getElementById('padCarro');
+    if (!z) { if (tipo) { montar(); z = document.getElementById('padCarro'); } }
+    if (tipo) {
+      document.body.classList.add('pf-carro');
+      if (z) { z.style.setProperty('display', 'block', 'important'); medir(); }
+      if (itemBtn) itemBtn.style.display = (tipo === 'kart') ? '' : 'none';
+    } else {
+      document.body.classList.remove('pf-carro');
+      if (z) z.style.setProperty('display', 'none', 'important');
+      CAR.acel = CAR.freno = 0; CAR.giro = 0;
+      try { var j = window.__joy; if (j) { j.x = 0; j.y = 0; } } catch (e) {}
+      try {
+        var p = window.__mkPuente;
+        if (p && p.inp) { p.inp.acel = 0; p.inp.freno = 0; p.inp.giro = 0; p.inp.izq = 0; p.inp.der = 0; }
+      } catch (e) {}
+    }
+    cuidarMario(tipo);
+    if (pillManejar) pillManejar.style.setProperty('display', (tipo || !CAR.cerca) ? 'none' : 'block', 'important');
+    if (antes !== tipo && tipo) aviso(tipo === 'kart' ? 'Kart: volante y A/B' : 'Coche: volante y A/B');
+  }
+
+  function detectar() {
+    var tipo = '';
+    try {
+      var p = window.__mkPuente;
+      if (p && p.estado && p.estado() === 'kart') tipo = 'kart';
+      else if (!p && document.body.classList.contains('mk-conduciendo')) tipo = 'kart';
+      else if (window.__conducir && window.__conducir.conduciendo) tipo = 'coche';
+    } catch (e) {}
+    var cerca = false;
+    try {
+      var e2 = window.__conducir && window.__conducir.estadoCompleto ? window.__conducir.estadoCompleto() : null;
+      cerca = !!(e2 && e2.cerca);
+    } catch (e) {}
+    if (cerca !== CAR.cerca) {
+      CAR.cerca = cerca;
+      colocarManejar();
+      if (pillManejar) pillManejar.style.setProperty('display', (CAR.tipo || !cerca) ? 'none' : 'block', 'important');
+    }
+    if (tipo !== CAR.tipo) cambiar(tipo);
+    else cuidarMario(tipo);
+  }
+
+  function arrancar() {
+    montar();
+    detectar();
+    setInterval(detectar, 250);
+    window.addEventListener('resize', function () { if (CAR.tipo) medir(); colocarManejar(); });
+    window.addEventListener('orientationchange', function () { setTimeout(function () { if (CAR.tipo) medir(); }, 200); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { if (CAR.tipo) medir(); });
+    requestAnimationFrame(aplicar);
+    window.__padCarroAPI = {
+      estado: function () {
+        return { tipo: CAR.tipo, acel: CAR.acel, freno: CAR.freno, giro: CAR.giro, cerca: CAR.cerca,
+                 cuerpo: document.body.className,
+                 volante: vol ? vol.getBoundingClientRect() : null,
+                 a: (function () { var e = document.querySelector('#padCarro [data-k="pcA"] .d'); return e ? e.getBoundingClientRect() : null; })(),
+                 b: (function () { var e = document.querySelector('#padCarro [data-k="pcB"] .d'); return e ? e.getBoundingClientRect() : null; })(),
+                 item: itemBtn ? itemBtn.getBoundingClientRect() : null,
+                 bajar: pillBajar ? pillBajar.getBoundingClientRect() : null,
+                 manejar: pillManejar ? { disp: getComputedStyle(pillManejar).display, r: pillManejar.getBoundingClientRect() } : null };
+      }
+    };
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrancar);
+  else arrancar();
 })();
