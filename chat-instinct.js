@@ -897,23 +897,11 @@
     ubi.setAttribute('aria-label', 'Enviar mi ubicacion');
     ubi.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11a7 7 0 10-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
     ubi.style.cssText = 'flex:0 0 auto;width:24px;border-radius:6px;border:1px solid #3a4a66;background:#1b2637;color:#fff;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center';
-    // Sam (11 dic, 02:42): la ubicacion va con enlace al mapa, que al tocarlo abra el mapa
-    // y la ruta. Si el telefono da la posicion real, se manda esa; si no, la del mundo.
+    /* 11 dic 2026: fuera la rama de la ubicacion real del telefono. El boton
+       manda siempre la posicion del mundo, igual que hacia el respaldo. */
     ubi.onclick = function (e) {
       if (e) { e.preventDefault(); e.stopPropagation(); }
-      function manda(t) { enviar(nombre, t); }
-      try {
-        if (navigator.geolocation) {
-          navigator.geolocation.getCurrentPosition(function (p) {
-            var la = p.coords.latitude.toFixed(5), lo = p.coords.longitude.toFixed(5);
-            manda('\uD83D\uDCCD Mi ubicacion: https://maps.google.com/?q=' + la + ',' + lo);
-          }, function () {
-            manda('\uD83D\uDCCD Estoy en el mundo en ' + posicion());
-          }, { timeout: 6000, maximumAge: 60000 });
-          return;
-        }
-      } catch (x) {}
-      manda('\uD83D\uDCCD Estoy en el mundo en ' + posicion());
+      enviar(nombre, '\uD83D\uDCCD Estoy en el mundo en ' + posicion());
     };
     pie.appendChild(inp); pie.appendChild(go); pie.appendChild(ubi); pie.appendChild(mic);
     u.appendChild(pie);
