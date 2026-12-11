@@ -260,6 +260,11 @@ function refreshList(){
  var h='';out.slice(0,5).forEach(function(o){var c=0;for(var i=0;i<o.n.length;i++)c=(c*31+o.n.charCodeAt(i))%360;
   h+='<div class="pl'+(o.me?' me':'')+'"><i style="background:hsl('+c+',45%,38%)">'+o.n.charAt(0).toUpperCase()+'</i><span>'+o.n.replace(/[<>&]/g,'')+'</span></div>'});
  list.innerHTML=h;
+ list.onclick=function(e){
+  var row=e.target.closest('.pl');if(!row)return;
+  if(row.classList.contains('me')){closeP();abrePersonaje('personaje');return}
+  var n=row.querySelector('span');if(n)toast('Jugador: '+n.textContent)
+ };
  var m=document.getElementById('lbMundo');if(m)m.textContent=worldName();
  try{var eq=window.EQUIPO?window.EQUIPO.equipos():{},mi=window.EQUIPO?window.EQUIPO.leer():null;
   var cuantos=mi&&eq[mi.nombre]?eq[mi.nombre].miembros.length:1;
