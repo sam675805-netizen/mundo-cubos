@@ -91,14 +91,21 @@
   window.__accion = window.__accion || {};
   var anterior = window.__accion.picar;
 
+  /* Sam (11 dic 07:51): con un bot delante, PICAR le pegaba al bot y el bloque
+     no se rompia nunca. El bloque gana SIEMPRE, asi que el orden se invierte:
+     primero se intenta romper el bloque y solo si no habia bloque delante se
+     busca un bot al que pegarle. raycast() solo mira bloques, asi que el bot
+     que este delante no tapa el bloque de atras. */
   window.__accion.picar = function (on) {
     if (on === false) { parar(); return; }
+    var roto = false;
+    try { roto = !!(window.__juego && window.__juego.minar && window.__juego.minar()); } catch (e) { roto = false; }
+    if (roto) { parar(); return; }
     if (golpe()) {
       if (on === true) repetir(); else parar();
       return;
     }
     parar();
     if (anterior) { try { return anterior(); } catch (e) {} }
-    try { window.__juego.minar(); } catch (e) {}
   };
 })();
