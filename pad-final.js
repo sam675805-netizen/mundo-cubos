@@ -495,3 +495,55 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrancar);
   else arrancar();
 })();
+
+/* ---- 2026-12-11: los toques en la barra de casillas y en los botones no deben
+   llegar al #zone del juego (antes burbujeaban y el toque terminaba poniendo un
+   bloque encima de lo que mirabas: parecía que "no se podía colocar" y que el
+   selector "seleccionaba todo"). ---- */
+(function () {
+  var EV = ['touchstart','touchmove','touchend','touchcancel','pointerdown','pointerup','mousedown','mouseup','click'];
+  function aislar(el) {
+    if (!el || el.__mcAislado) return;
+    el.__mcAislado = true;
+    EV.forEach(function (t) { el.addEventListener(t, function (e) { e.stopPropagation(); }, false); });
+  }
+  function repasa() {
+    var bar = document.getElementById('bar');
+    if (bar) { aislar(bar); [].forEach.call(bar.querySelectorAll('button'), aislar); }
+    var pad = document.getElementById('padF');
+    if (pad) { [].forEach.call(pad.querySelectorAll('.d, button'), aislar); }
+    var st = document.getElementById('stick'); if (st) aislar(st);
+  }
+  repasa();
+  setTimeout(repasa, 800);
+  setTimeout(repasa, 2500);
+  setInterval(repasa, 3000);
+  window.__mcAislar = repasa;
+})();
+
+/* ---- 2026-12-11: los cuatro botones de armas llevan el dibujo real de su arma,
+   copiado de la barra, y las cuatro armas dejan de repetirse abajo. ---- */
+(function () {
+  function copia() {
+    var bar = document.getElementById('bar');
+    if (!bar) return;
+    var bs = bar.querySelectorAll('button');
+    for (var i = 0; i < 4; i++) {
+      var destino = document.querySelector('#padF [data-k="w' + (i + 1) + '"] .d');
+      if (destino && bs[i]) {
+        var src = bs[i].querySelector('canvas');
+        if (src && src.width > 4 && !destino.querySelector('canvas')) {
+          var c = document.createElement('canvas');
+          c.width = src.width; c.height = src.height;
+          c.style.cssText = 'width:100%;height:100%;display:block';
+          try { c.getContext('2d').drawImage(src, 0, 0); } catch (e) {}
+          destino.innerHTML = '';
+          destino.appendChild(c);
+        }
+        bs[i].style.setProperty('display', 'none', 'important');
+      }
+    }
+  }
+  setInterval(copia, 900);
+  setTimeout(copia, 1500);
+})();
