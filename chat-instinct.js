@@ -950,8 +950,10 @@
     var bar = i ? i.parentElement : null;
     if (i) {
       i.value = texto;
+      window.__mcCifradoEco = true;   // el eco en el hilo ya lo puso quien llama
       var g = document.getElementById('chatGo');
       if (g) { try { g.click(); } catch (e) {} }
+      window.__mcCifradoEco = false;
       setTimeout(function () { ocultaBarra(); }, 40);
       setTimeout(function () { ocultaBarra(); }, 400);
     }
@@ -1265,4 +1267,274 @@
   }
   window.__mcEngancha = engancha;
   setInterval(engancha, 400);
+})();
+
+
+/* ---------- v32 (11 dic 2026): chat cifrado con contrasena de sala ----------
+   El broker (broker.hivemq.com) es publico y sin contrasena: cualquiera que sepa el
+   topico lee lo que se escribe. Aqui se cifra en el navegador ANTES de publicar:
+     - AES-GCM 256 con llave derivada de la contrasena de la sala (PBKDF2-SHA256, 150.000
+       iteraciones, sal fija).
+     - El nombre del topico tambien sale de la contrasena, asi que sin ella ni siquiera se
+       cae en la misma sala ni se ve cuanta gente hay.
+     - Sin contrasena NO se publica nada en claro: se avisa y se pide.
+   Es una contrasena COMPARTIDA, no cuentas por jugador: quien la tenga lee y escribe.
+   No esconde que hay gente conectada, solo lo que se dice. */
+(function () {
+  if (window.__mcCifrado) return;
+  window.__mcCifrado = true;
+
+  var LS_PW = 'mc_chat_pw';
+  var SAL = 'mundocubos-chat-v1';
+  var ITER = 150000;
+  var PREFIJO = 'mundocubos-sam675805-v3/ch/';
+  var V = 1;
+
+  var pw = '', clave = null, topico = '', sala = '', cli = null, estado = 'sin';
+  var miK = Math.random().toString(36).slice(2, 10);   // para no duplicar lo que yo mando
+  try { pw = localStorage.getItem(LS_PW) || ''; } catch (e) { pw = ''; }
+
+  function enc(t) { return new TextEncoder().encode(t); }
+  function hex(b) { var v = new Uint8Array(b), s = ''; for (var i = 0; i < v.length; i++) s += ('0' + v[i].toString(16)).slice(-2); return s; }
+  function b64(b) { var v = new Uint8Array(b), s = ''; for (var i = 0; i < v.length; i++) s += String.fromCharCode(v[i]); return btoa(s); }
+  function deb64(t) { var a = atob(t), v = new Uint8Array(a.length); for (var i = 0; i < a.length; i++) v[i] = a.charCodeAt(i); return v; }
+  function junto(a, txt) { var x = new Uint8Array(a), y = enc(txt), o = new Uint8Array(x.length + y.length); o.set(x, 0); o.set(y, x.length); return o; }
+  function nombre() { try { return (window.__w && window.__w.me && window.__w.me.name) || 'Jugador'; } catch (e) { return 'Jugador'; } }
+  function hora() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function hayCrypto() { return !!(window.crypto && crypto.subtle && crypto.subtle.importKey); }
+
+  // ---------- llaves ----------
+  async function prepara() {
+    clave = null; topico = ''; sala = ''; estado = 'sin';
+    if (!pw || !hayCrypto()) { pinta(); return; }
+    try {
+      var base = await crypto.subtle.importKey('raw', enc(pw), 'PBKDF2', false, ['deriveBits']);
+      var bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc(SAL), iterations: ITER, hash: 'SHA-256' }, base, 256);
+      clave = await crypto.subtle.importKey('raw', bits, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+      // el topico sale de un hash de la llave (no de la llave: asi no se filtra ni un bit)
+      var h = await crypto.subtle.digest('SHA-256', junto(bits, '|topico'));
+      topico = PREFIJO + hex(h).slice(0, 16);
+      sala = hex(h).slice(0, 4).toUpperCase();
+      estado = 'listo';
+    } catch (e) { estado = 'error'; }
+    pinta();
+    conecta();
+  }
+
+  async function cifra(obj) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, clave, enc(JSON.stringify(obj)));
+    return JSON.stringify({ v: V, iv: b64(iv), c: b64(ct) });
+  }
+  async function descifra(txt) {
+    var o = JSON.parse(txt);
+    if (!o || o.v !== V || !o.iv || !o.c) return null;
+    var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deb64(o.iv) }, clave, deb64(o.c));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+
+  // ---------- red ----------
+  function conecta() {
+    if (cli) { try { cli.end(true); } catch (e) {} cli = null; }
+    if (!topico) return;
+    if (typeof mqtt === 'undefined') { estado = 'error'; pinta(); return; }
+    estado = 'conectando'; pinta();
+    var c = mqtt.connect('wss://broker.hivemq.com:8884/mqtt', {
+      clientId: 'mcc_' + Math.random().toString(36).slice(2, 10),
+      clean: true, connectTimeout: 8000, reconnectPeriod: 3000
+    });
+    cli = c;
+    c.on('connect', function () { estado = 'listo'; pinta(); try { c.subscribe(topico, { qos: 0 }); } catch (e) {} });
+    c.on('reconnect', function () { estado = 'conectando'; pinta(); });
+    c.on('offline', function () { estado = 'conectando'; pinta(); });
+    c.on('close', function () { estado = 'conectando'; pinta(); });
+    c.on('error', function () { estado = 'error'; pinta(); });
+    c.on('message', function (t, buf) { if (t !== topico) return; recibe(buf ? buf.toString() : ''); });
+  }
+
+  async function recibe(txt) {
+    if (!clave || !txt) return;
+    try {
+      var o = await descifra(txt);
+      if (!o || !o.t) return;
+      if (o.k && o.k === miK) return;   // es el eco de un mensaje mio: ya lo puse al enviarlo
+      if (window.__mcChat && window.__mcChat.recibir) window.__mcChat.recibir(o.n || 'Jugador', String(o.t), false);
+      try { if (window.__mcChatPitar) window.__mcChatPitar(); } catch (e) {}
+    } catch (e) { /* de otra sala, roto o manipulado: se ignora */ }
+  }
+
+  async function manda(texto) {
+    if (!clave || !cli) return false;
+    try {
+      var payload = await cifra({ n: nombre(), t: String(texto).slice(0, 140), h: hora(), ts: Date.now(), k: miK });
+      cli.publish(topico, payload, { qos: 0 });
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ---------- aviso pequeño ----------
+  var tAviso = null;
+  function avisa(txt) {
+    var d = document.getElementById('mcCifAviso');
+    if (!d) {
+      d = document.createElement('div');
+      d.id = 'mcCifAviso';
+      d.style.cssText = 'position:fixed;left:50%;bottom:26%;transform:translateX(-50%);z-index:2147483005;' +
+        'max-width:86vw;background:rgba(0,0,0,.9);border:1px solid #3a4a66;border-left:4px solid #fd5;' +
+        'color:#fff;font:700 12.5px/1.3 system-ui,sans-serif;padding:9px 13px;border-radius:12px;' +
+        'box-shadow:0 4px 14px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .18s';
+      document.body.appendChild(d);
+    }
+    d.textContent = txt;
+    d.style.opacity = '1';
+    clearTimeout(tAviso);
+    tAviso = setTimeout(function () { d.style.opacity = '0'; }, 4200);
+  }
+
+  // ---------- candado en la barra del chat ----------
+  function pinta() {
+    var b = document.getElementById('mcPwBtn');
+    if (!b) return;
+    var ok = estado === 'listo';
+    b.textContent = pw ? (ok ? '🔒' : '⏳') : '🔓';
+    b.style.color = pw ? (ok ? '#8f8' : '#fd5') : '#fd5';
+    b.title = pw ? ('Sala ' + sala + (ok ? ' · cifrado' : ' · conectando')) : 'Sin contrasena: el chat no manda nada';
+    var t = document.getElementById('mcPwEstado');
+    if (t) t.textContent = pw
+      ? ('Sala ' + sala + ' · ' + (ok ? 'cifrado y conectado' : (estado === 'error' ? 'sin conexion' : 'conectando...')))
+      : 'Sin contrasena: no se manda nada al broker';
+  }
+  setInterval(function () {
+    var nav = document.getElementById('mcNav');
+    if (!nav) return;
+    if (!document.getElementById('mcPwBtn')) {
+      var b = document.createElement('button');
+      b.id = 'mcPwBtn';
+      b.setAttribute('aria-label', 'Contrasena de la sala');
+      b.style.cssText = 'flex:0 0 auto;width:34px;border:0;background:transparent;font:800 14px system-ui;cursor:pointer;padding:0';
+      b.onclick = function (e) { if (e) e.stopPropagation(); abrePanel(); };
+      nav.appendChild(b);
+    }
+    pinta();
+  }, 600);
+
+  // ---------- panel de contrasena ----------
+  function abrePanel() {
+    var d = document.getElementById('mcPwPanel');
+    if (!d) {
+      d = document.createElement('div');
+      d.id = 'mcPwPanel';
+      d.style.cssText = 'position:fixed;inset:0;z-index:2147483006;background:rgba(0,0,0,.74);display:flex;' +
+        'align-items:center;justify-content:center;padding:14px';
+      var c = document.createElement('div');
+      c.style.cssText = 'width:100%;max-width:330px;background:rgba(10,16,26,.98);border:2px solid #2c3a52;' +
+        'border-radius:14px;padding:14px;box-sizing:border-box;color:#fff;font:600 12px/1.35 system-ui,sans-serif;' +
+        'box-shadow:0 12px 34px rgba(0,0,0,.7)';
+      var h = document.createElement('div');
+      h.textContent = 'Contrasena de la sala';
+      h.style.cssText = 'font:800 15px system-ui;margin-bottom:6px';
+      var ex = document.createElement('div');
+      ex.textContent = 'El chat se cifra en tu telefono con esta contrasena antes de salir. ' +
+        'Quien no la tenga no lee nada, y ni siquiera entra a la misma sala. ' +
+        'Es una contrasena compartida: quien la tenga puede leer y escribir.';
+      ex.style.cssText = 'font:600 11px/1.35 system-ui;color:#c8d4e6;margin-bottom:9px';
+      var i = document.createElement('input');
+      i.id = 'mcPwIn';
+      i.type = 'text';                    // se ve lo que escribe: en el telefono es facil equivocarse
+      i.autocomplete = 'off';
+      i.spellcheck = false;
+      i.placeholder = 'Escribe la contrasena de la sala';
+      i.value = pw;
+      i.style.cssText = 'width:100%;box-sizing:border-box;padding:9px;border-radius:8px;border:1px solid #3a4a66;' +
+        'background:#0f1622;color:#fff;font:700 14px system-ui;margin-bottom:8px';
+      var est = document.createElement('div');
+      est.id = 'mcPwEstado';
+      est.style.cssText = 'font:700 11px system-ui;color:#9fb4d0;margin-bottom:10px';
+      function boton(txt, bg, fn) {
+        var b = document.createElement('button');
+        b.textContent = txt;
+        b.style.cssText = 'width:100%;padding:11px;margin-top:6px;border-radius:9px;border:1px solid #3a4a66;' +
+          'background:' + bg + ';color:#fff;font:800 13px system-ui;cursor:pointer';
+        b.onclick = function (e) { if (e) e.stopPropagation(); fn(); };
+        return b;
+      }
+      var guardar = boton('Guardar y conectar', '#2c7a3f', function () {
+        var v = (i.value || '').trim();
+        if (v.length < 4) { est.textContent = 'Pon al menos 4 caracteres.'; return; }
+        try { localStorage.setItem(LS_PW, v); } catch (e) {}
+        pw = v;
+        cierraPanel();
+        prepara();
+        avisa('Contrasena guardada. Sala ' + (sala || '...'));
+      });
+      var borrar = boton('Borrar contrasena', '#7a2f2f', function () {
+        try { localStorage.removeItem(LS_PW); } catch (e) {}
+        pw = ''; clave = null; topico = ''; sala = '';
+        if (cli) { try { cli.end(true); } catch (e) {} cli = null; }
+        estado = 'sin';
+        i.value = '';
+        pinta();
+        avisa('Contrasena borrada. El chat no manda nada.');
+      });
+      var cerrar = boton('Cerrar', '#1b2637', cierraPanel);
+      c.appendChild(h); c.appendChild(ex); c.appendChild(i); c.appendChild(est);
+      c.appendChild(guardar); c.appendChild(borrar); c.appendChild(cerrar);
+      d.appendChild(c);
+      d.addEventListener('pointerdown', function (e) { if (e.target === d) cierraPanel(); }, true);
+      document.body.appendChild(d);
+    }
+    var inp = document.getElementById('mcPwIn');
+    if (inp) inp.value = pw;
+    d.style.display = 'flex';
+    pinta();
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60);
+  }
+  function cierraPanel() {
+    var d = document.getElementById('mcPwPanel');
+    if (d) d.style.display = 'none';
+  }
+  window.__mcPwAbrir = abrePanel;
+
+  // ---------- nada sale en claro ----------
+  // El envio nativo del juego publica en claro. Se intercepta ANTES que el juego
+  // (captura en el mismo elemento) y se manda cifrado. Sin contrasena no se manda.
+  async function intercepta(e) {
+    var i = document.getElementById('chatIn');
+    if (!i) return;
+    var texto = (i.value || '').trim();
+    if (!texto) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var eco = !!window.__mcCifradoEco;
+    window.__mcCifradoEco = false;
+    i.value = '';
+    try { i.blur(); } catch (x) {}
+    var bar = i.parentElement;
+    if (bar) bar.style.setProperty('display', 'none', 'important');
+    var pad = document.getElementById('padF');
+    if (pad) pad.style.display = '';
+    if (!pw) { avisa('Pon una contrasena para usar el chat.'); abrePanel(); return; }
+    if (!clave) { avisa('Preparando el cifrado, espera un momento.'); return; }
+    if (!cli) { avisa('Sin conexion: el mensaje no salio.'); return; }
+    var ok = await manda(texto);
+    if (!ok) { avisa('No se pudo mandar el mensaje.'); return; }
+    if (!eco && window.__mcChat && window.__mcChat.recibir) window.__mcChat.recibir('Mundo', texto, true);
+  }
+  function engancha() {
+    var g = document.getElementById('chatGo');
+    if (g && !g.__mcCif) { g.__mcCif = true; g.addEventListener('click', intercepta, true); }
+    var i = document.getElementById('chatIn');
+    if (i && !i.__mcCif) {
+      i.__mcCif = true;
+      i.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') intercepta(e);
+      }, true);
+    }
+  }
+  setInterval(engancha, 400);
+  engancha();
+
+  // el boton de ubicacion tambien pasa por aqui (nada de texto en claro)
+  prepara();
+  window.__mcCifradoEstado = function () { return { pw: !!pw, sala: sala, estado: estado, topico: topico }; };
 })();
