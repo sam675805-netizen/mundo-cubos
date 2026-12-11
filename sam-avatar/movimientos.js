@@ -181,6 +181,12 @@
           }
           var a = M.mx.clipAction(cl);
           a.reset();
+          /* desde: segundo del clip por el que se empieza. Sirve para los clips
+             largos que traen el gesto en medio (CMU_Wave_A dura 25 s y el saludo
+             esta en el 8,4); sin esto se reproducia el principio, que es estar
+             quieto, y parecia que el emote no hacia nada. */
+          var desde = +opciones.desde || 0;
+          if (desde > 0) a.time = Math.min(desde, Math.max(0, cl.duration - 0.05));
           a.setLoop(opciones.bucle ? THREE.LoopRepeat : THREE.LoopOnce, opciones.bucle ? Infinity : 1);
           a.clampWhenFinished = !opciones.bucle;
           a.play();
