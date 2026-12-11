@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnostico IA del avion</title>
+<style>
+body{margin:0;background:#06090d;color:#dff0ff;font:600 17px ui-monospace,Menlo,monospace;padding:14px 14px 40px}
+h1{font-size:19px;margin:0 0 4px;color:#8fd0ff}
+p.sub{margin:0 0 14px;color:#7f9bb0;font-size:13px}
+h2{font-size:15px;margin:18px 0 6px;color:#8fd0ff;letter-spacing:.5px}
+pre{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;background:#0d1620;border:1px solid rgba(120,200,255,.35);
+ border-radius:10px;padding:12px;margin:0 0 4px;font-size:17px;line-height:1.4}
+pre.big{font-size:19px}
+.ok{color:#7ef0b0}.bad{color:#ff8a66}.warn{color:#ffd166}
+button{font:700 17px ui-monospace,Menlo,monospace;padding:16px;width:100%;border-radius:12px;background:#12212e;
+ color:#ffd166;border:2px solid rgba(255,209,102,.7);margin:16px 0 8px}
+</style></head><body>
+<h1>DIAGNOSTICO IA</h1>
+<p class="sub">Todo lo de abajo es lo que responde el telefono, sin traducir y sin recortar.</p>
+<div id="out"></div>
+<button id="go">PROBAR OTRA VEZ</button>
+<script type="module">
+const out = document.getElementById('out');
+function bloque(titulo, texto, clase){
+  const h = document.createElement('h2'); h.textContent = titulo; out.appendChild(h);
+  const p = document.createElement('pre'); if (clase) p.className = clase;
+  p.textContent = texto; out.appendChild(p);
+}
+function limpio(v){
+  if (v === undefined) return '(undefined)';
+  if (v === null) return 'null';
+  if (typeof v === 'string') return v;
+  try { return JSON.stringify(v, null, 1); } catch (e) { return String(v); }
+}
+function errorTexto(e){
+  if (!e) return '(sin error)';
+  const partes = [];
+  partes.push('name:    ' + limpio(e.name));
+  partes.push('message: ' + limpio(e.message));
+  if (e.code !== undefined) partes.push('code:    ' + limpio(e.code));
+  if (e.cause !== undefined) partes.push('cause:   ' + limpio(e.cause));
+  if (e.stack) partes.push('stack:\n' + e.stack);
+  const props = Object.keys(e).filter(k => ['name','message','stack','code','cause'].indexOf(k) < 0);
+  if (props.length) { partes.push('otros campos:'); props.forEach(k => partes.push('  ' + k + ': ' + limpio(e[k]))); }
+  if (partes.length === 0) partes.push(String(e));
+  return partes.join('\n');
+}
+async function correr(){
+  out.innerHTML = '';
+  bloque('0. PANTALLA Y NAVEGADOR',
+    'tamano: ' + innerWidth + 'x' + innerHeight + '  dpr ' + (devicePixelRatio||1) +
+    '\norientacion: ' + (innerWidth > innerHeight ? 'horizontal' : 'vertical') +
+    '\nUA: ' + navigator.userAgent);
+  bloque('1. WebGPU',
+    'navigator.gpu: ' + (navigator.gpu ? 'SI existe' : 'NO existe'), navigator.gpu ? 'ok' : 'bad');
+  if (!navigator.gpu) { bloque('FIN', 'Sin navigator.gpu no hay nada mas que probar.', 'bad'); return; }
+  let ad = null, errAd = null;
+  try { ad = await navigator.gpu.requestAdapter(); } catch (e) { errAd = e; }
+  if (errAd) { bloque('2. requestAdapter() tiro error', errorTexto(errAd), 'bad'); return; }
+  if (!ad) { bloque('2. requestAdapter()', 'devolvio null: el navegador no entrega adaptador WebGPU a esta pagina.', 'bad'); }
+  else {
+    const info = (ad.info || {});
+    bloque('2. ADAPTADOR', 'name: ' + limpio(info.name) + '\nvendor: ' + limpio(info.vendor) +
+      '\narchitecture: ' + limpio(info.architecture) + '\ndescription: ' + limpio(info.description) +
+      '\nfallback: ' + (ad.isFallbackAdapter === undefined ? '(no dice)' : ad.isFallbackAdapter), 'ok');
+    let lim = '(no disponible)';
+    try { lim = JSON.stringify(ad.limits, null, 1); } catch (e) { lim = 'error leyendo limits: ' + String(e && e.message || e); }
+    bloque('3. LIMITES DEL ADAPTADOR (maxBufferSize y demas)', lim);
+    let feats = '(no disponible)';
+    try { feats = Array.from(ad.features || []).join('\n'); } catch (e) { feats = 'error: ' + String(e && e.message || e); }
+    bloque('4. FEATURES', feats || '(ninguna)');
+    bloque('5. MEMORIA QUE REPORTA EL NAVEGADOR',
+      'navigator.deviceMemory: ' + (typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory + ' GB (estimado por el navegador)' : 'no lo dice') +
+      '\nhardwareConcurrency: ' + limpio(navigator.hardwareConcurrency) +
+      '\nperformance.memory: ' + limpio(performance.memory ? {
+        jsHeapSizeLimitMB: Math.round(performance.memory.jsHeapSizeLimit/1048576),
+        usedMB: Math.round(performance.memory.usedJSHeapSize/1048576) } : 'no lo dice'));
+  }
+  bloque('6. INTENTO DE CARGAR EL MODELO CHICO', 'bajando @mlc-ai/web-llm@0.2.89 y creando Qwen2.5-0.5B-Instruct-q4f16_1-MLC...', 'warn');
+  let webllm = null;
+  try {
+    webllm = await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
+    bloque('6a. LIBRERIA', 'import OK · version: ' + limpio(webllm.version || webllm.default && webllm.default.version || '(no dice)'), 'ok');
+  } catch (e) {
+    bloque('6a. LA LIBRERIA NO CARGO (error completo)', errorTexto(e), 'bad');
+    return;
+  }
+  const t0 = performance.now();
+  let ultimoPct = -1, lineasProg = [];
+  try {
+    const motor = await webllm.CreateMLCEngine('Qwen2.5-0.5B-Instruct-q4f16_1-MLC', {
+      initProgressCallback: function(p){
+        const pct = Math.round((p && p.progress || 0) * 100);
+        if (pct !== ultimoPct) { ultimoPct = pct; lineasProg.push(pct + '% ' + String(p && p.text || '').slice(0, 120)); }
+      }
+    });
+    bloque('6b. EL MODELO CHICO SI CARGO', 'tiempo total: ' + Math.round(performance.now() - t0) + ' ms\n' + lineasProg.slice(-8).join('\n'), 'ok');
+    try {
+      const r = await motor.chat.completions.create({ messages:[{role:'user',content:'di ok'}], temperature:0, max_tokens:8 });
+      bloque('6c. RESPUESTA DEL MODELO', limpio(r && r.choices && r.choices[0] && r.choices[0].message), 'ok');
+    } catch (e) { bloque('6c. FALLO AL CONVERSAR (error completo)', errorTexto(e), 'bad'); }
+  } catch (e) {
+    bloque('6b. EL MODELO CHICO NO CARGO (error completo, tal cual)',
+      'progreso antes de fallar:\n' + (lineasProg.slice(-8).join('\n') || '(nunca reporto progreso)') +
+      '\n\ntiempo hasta el fallo: ' + Math.round(performance.now() - t0) + ' ms\n\n' + errorTexto(e), 'bad');
+  }
+}
+document.getElementById('go').addEventListener('click', function(){ correr(); });
+correr();
+</script>
+</body></html>
