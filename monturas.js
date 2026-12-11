@@ -37,7 +37,7 @@
   var M = window.__monturas = {
     v: 2, listo: false, montado: null, cerca: null, alto: 0, lomo: 0,
     error: null, monturas: [],
-    subir: subir, bajar: bajar, alternar: alternar, estado: estado
+    subir: subir, bajar: bajar, alternar: alternar, estado: estado, lista: lista
   };
 
   var RADIO = 3.6;
@@ -524,6 +524,22 @@
   function cuadro() {
     requestAnimationFrame(cuadro);
     try { paso(); } catch (e) { M.error = String(e && e.stack || e); }
+  }
+
+  /* lista de monturas con su posicion, para probar desde la consola */
+  function lista() {
+    var p = ME();
+    var out = [];
+    for (var i = 0; i < M.monturas.length; i++) {
+      var m = M.monturas[i];
+      out.push({
+        tipo: m.tipo,
+        x: +m.x.toFixed(1), y: +m.y.toFixed(1), z: +m.z.toFixed(1),
+        distancia: p ? +Math.hypot(m.x - p.x, m.z - p.z).toFixed(1) : null,
+        montada: !!m.montada
+      });
+    }
+    return out;
   }
 
   function estado() {
