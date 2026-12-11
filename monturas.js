@@ -191,6 +191,40 @@
     } catch (e) { return false; }
   }
 
+  /* Karts: en los mundos de kart manda el kart. Se detectan por la caja del
+     chasis que arma mundo-mario.js (1.7 x 0.3 x 2.6), sin tocar ese archivo. */
+  var kartsCache = [], kartMundo = null;
+  function buscarKarts() {
+    var sc = escena();
+    kartsCache = [];
+    if (!sc || !sc.traverse) return;
+    sc.traverse(function (o) {
+      if (!o.isMesh || !o.geometry || !o.geometry.parameters || !o.parent) return;
+      var q = o.geometry.parameters;
+      if (q.width === 1.7 && q.height === 0.3 && q.depth === 2.6 && kartsCache.indexOf(o.parent) < 0) {
+        kartsCache.push(o.parent);
+      }
+    });
+  }
+
+  function kartCerca() {
+    var p = ME(), w = W();
+    if (!p || !w) return false;
+    try {
+      var mk = window.__mkPuente;
+      if (mk && mk.estado && mk.estado() === 'kart') return true;   // ya estas en la carrera
+    } catch (e) {}
+    if (!window.__mkPuente) return false;                            // mundo sin karts
+    if (kartMundo !== w.WORLD) { kartMundo = w.WORLD; buscarKarts(); }
+    if (!kartsCache.length) return true;                             // no pude medirlos: manda el kart
+    for (var i = 0; i < kartsCache.length; i++) {
+      var k = kartsCache[i];
+      if (!k || !k.position) continue;
+      if (Math.hypot(k.position.x - p.x, k.position.z - p.z) < 9) return true;
+    }
+    return false;
+  }
+
   function enJuego() {
     try {
       var w = W(), p = ME();
@@ -226,7 +260,7 @@
     var p = ME();
     // montado: el boton de bajarse NO se apaga nunca (ni un cuadro)
     if (M.montado) { ensenar(true); return; }
-    var cerca = !!(M.cerca && p && !p.dead && enJuego() && !cocheCerca());
+    var cerca = !!(M.cerca && p && !p.dead && enJuego() && !cocheCerca() && !kartCerca());
     ensenar(cerca);
   }
 
@@ -365,6 +399,7 @@
     var w = W(), p = ME();
     if (!w || !p || M.montado) return false;
     try { if (window.__conducir && window.__conducir.conduciendo) { tip('Bajate del coche primero'); return false; } } catch (e) {}
+    if (kartCerca()) { tip('Aqui manda el kart: subete al kart'); return false; }
     var m = cercano(RADIO);
     if (!m) { tip('Acercate a un caballo, un cerdo o una oveja'); return false; }
     var cfg = TIPOS[m.tipo];
