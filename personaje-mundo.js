@@ -145,6 +145,33 @@
     P.girado = f;
   }
 
+  function montado() {
+    try { return !!(window.__monturas && window.__monturas.montado); } catch (e) { return false; }
+  }
+
+  /* Pose de montar: muslos adelante, pantorrillas abajo y brazos algo al frente.
+     Se aplica sobre la pose de reposo de cada hueso (no encima de la caminata). */
+  function sentar(bf) {
+    var T = T3(); if (!T) return;
+    var giros = [
+      ['leftupleg', -1.15], ['rightupleg', -1.15],
+      ['leftleg', 1.25], ['rightleg', 1.25],
+      ['leftarm', -0.45], ['rightarm', -0.45],
+      ['leftforearm', -0.35], ['rightforearm', -0.35]
+    ];
+    for (var i = 0; i < giros.length; i++) {
+      var b = bf[giros[i][0]]; if (!b) continue;
+      var k = b.uuid;
+      if (!P.rest[k]) P.rest[k] = b.quaternion.clone();
+      var q = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), giros[i][2]);
+      b.quaternion.copy(P.rest[k]).multiply(q);
+    }
+    ['hips', 'spine', 'spine1', 'spine2', 'neck', 'head'].forEach(function (k) {
+      var b = bf[k]; if (!b || !P.rest[b.uuid]) return;
+      b.quaternion.copy(P.rest[b.uuid]);
+    });
+  }
+
   function paso() {
     var a = AV(), m = mundo();
     if (!a || !a.obj || !m) return;
@@ -171,6 +198,9 @@
     if (!P.bd) P.bd = mapa(d);
     if (!P.bf || P.bf.__de !== f) { P.bf = mapa(f); P.bf.__de = f; }
     var bd = P.bd, bf = P.bf;
+
+    // montado: el elegido va sentado en el lomo, no caminando
+    if (montado()) { sentar(bf); return; }
 
     // brazos y piernas: mismo rumbo que los del articulado (asi se ve la caminata)
     var pares = [
