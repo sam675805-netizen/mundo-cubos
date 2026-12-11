@@ -1544,3 +1544,163 @@
   prepara();
   window.__mcCifradoEstado = function () { return { pw: !!pw, sala: sala, estado: estado, topico: topico }; };
 })();
+
+/* ---------- v33 (11 dic 2026): tamano del chat con botones claros ----------
+   Sam (16:57): "Regresa la opcion de ajuste del tamano de la ventana de chat".
+   El tirador #mcGrip sigue existiendo (arrastra), pero es una tira de 26x64 en el
+   borde derecho y con el dedo no se encuentra. Aqui van tres botones visibles en la
+   cabecera del chat: CH / ME / GR. El tamano elegido se guarda y se respeta al
+   reabrir. Topes: ni mas alto que el pad (para no taparlo) ni mas chico de lo que
+   se lee. La cabecera (con la X de cerrar) queda siempre arriba, visible. */
+(function () {
+  if (window.__mcTam) return;
+  window.__mcTam = true;
+  var KEY = 'mcChatTam';
+  var TAM = { chico: 1, mediano: 1, grande: 1 };
+
+  function ui() { return document.getElementById('mcChatUI'); }
+
+  function topeAbajo() {
+    // el borde de arriba del pad (abajo de la pantalla), para no taparlo
+    var tope = innerHeight - 4;
+    try {
+      var bs = document.querySelectorAll('#padF .pf');
+      for (var i = 0; i < bs.length; i++) {
+        var r = bs[i].getBoundingClientRect();
+        if (r.height > 8 && r.width > 8 && r.top > innerHeight * 0.4) tope = Math.min(tope, r.top - 8);
+      }
+    } catch (e) {}
+    return Math.max(240, Math.round(tope));
+  }
+
+  function topeDerecha() {
+    // en horizontal el pad tiene botones arriba a la derecha: el chat grande no debe
+    // pasar por encima de ellos. En vertical no hay botones del pad arriba a la
+    // derecha, asi que el tope no cambia nada.
+    var vw = innerWidth, m = vw - 8;
+    try {
+      var bs = document.querySelectorAll('#padF .pf');
+      for (var i = 0; i < bs.length; i++) {
+        var r = bs[i].getBoundingClientRect();
+        if (r.width > 8 && r.height > 8 && r.top < innerHeight * 0.5 && r.left > vw * 0.7) m = Math.min(m, r.left - 8);
+      }
+    } catch (e) {}
+    return Math.max(220, Math.round(m));
+  }
+
+  function medidas(n) {
+    var vw = innerWidth, vh = innerHeight;
+    var x = 8, y = 4;
+    var w, h;
+    // los tres salen del mismo tope de abajo, para que chico < mediano < grande
+    // siempre, en vertical y en horizontal.
+    var tope = topeAbajo();
+    if (n === 'chico') { w = Math.min(250, vw - 16); h = Math.round(tope * 0.75) - y - 4; }
+    else if (n === 'mediano') { w = Math.min(320, vw - 16); h = tope - y - 34; }
+    else { w = vw - 16; h = tope - y - 4; }
+    w = Math.max(220, Math.min(w, vw - 4, topeDerecha() - x));
+    h = Math.max(200, Math.min(h, vh - 8));
+    // si el alto disponible bajo el pad es menor que el minimo, se permite el minimo
+    return { x: x, y: y, w: Math.round(w), h: Math.round(h) };
+  }
+
+  function pone(u, m) {
+    u.style.setProperty('left', m.x + 'px', 'important');
+    u.style.setProperty('top', m.y + 'px', 'important');
+    u.style.setProperty('width', m.w + 'px', 'important');
+    u.style.setProperty('height', m.h + 'px', 'important');
+    // el panel trae un max-height propio (el que usaba el modo compacto): si no se
+    // suelta, el alto elegido nunca pasa de ese tope.
+    u.style.setProperty('max-height', 'none', 'important');
+  }
+
+  function guardaTam(n) { try { localStorage.setItem(KEY, n); } catch (e) {} }
+  function leeTam() { try { var v = localStorage.getItem(KEY); return TAM[v] ? v : 'grande'; } catch (e) { return 'grande'; } }
+
+  function aplica(n) {
+    var u = ui();
+    if (!u) return;
+    pone(u, medidas(n));
+    // el tamano a mano tambien queda guardado, para que el arrastre viejo no lo pise
+    try {
+      var r = u.getBoundingClientRect();
+      localStorage.setItem('mcChatBox', JSON.stringify({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }));
+    } catch (e) {}
+    pinta(u, n);
+  }
+
+  function pinta(u, n) {
+    var caja = u.querySelector('#mcTam');
+    if (!caja) return;
+    var bs = caja.querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) {
+      var act = bs[i].getAttribute('data-t') === n;
+      bs[i].style.background = act ? '#2f5d8a' : '#1b2637';
+      bs[i].style.borderColor = act ? '#7fb3e8' : '#3a4a66';
+      bs[i].style.color = act ? '#fff' : '#cfe0f5';
+    }
+  }
+
+  function botones(u) {
+    if (u.querySelector('#mcTam')) return;
+    var cab = u.firstElementChild;
+    if (!cab) return;
+    var caja = document.createElement('div');
+    caja.id = 'mcTam';
+    caja.setAttribute('role', 'group');
+    caja.setAttribute('aria-label', 'Tamano de la ventana del chat');
+    caja.style.cssText = 'flex:0 0 auto;display:flex;gap:3px;align-items:center;margin-left:auto;margin-right:4px';
+    var defs = [['chico', 'CH', 'Chat chico'], ['mediano', 'ME', 'Chat mediano'], ['grande', 'GR', 'Chat grande']];
+    defs.forEach(function (d) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('data-t', d[0]);
+      b.setAttribute('aria-label', d[2]);
+      b.title = d[2];
+      b.textContent = d[1];
+      b.style.cssText = 'flex:0 0 auto;width:30px;height:24px;padding:0;border-radius:6px;border:1px solid #3a4a66;' +
+        'background:#1b2637;color:#cfe0f5;font:800 11px system-ui;cursor:pointer;touch-action:manipulation';
+      b.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        guardaTam(d[0]);
+        aplica(d[0]);
+      }, true);
+      caja.appendChild(b);
+    });
+    // antes de la X de cerrar, para que la X quede la ultima a la derecha
+    var ult = cab.lastElementChild;
+    if (ult && ult !== cab) cab.insertBefore(caja, ult); else cab.appendChild(caja);
+  }
+
+  // el chat se reconstruye cada vez que se abre: se vuelve a aplicar el tamano guardado
+  function tick() {
+    var u = ui();
+    if (!u) return;
+    botones(u);
+    if (!u.__mcTamAplicado) {
+      u.__mcTamAplicado = true;
+      aplica(leeTam());
+    }
+  }
+  setInterval(tick, 350);
+
+  // al soltar un arrastre del tirador, que el toque no llegue al juego de abajo
+  (function sinFugas() {
+    var movido = false, x0 = 0, y0 = 0;
+    document.addEventListener('pointerdown', function (e) {
+      var g = e.target && e.target.closest && e.target.closest('#mcGrip');
+      if (!g) { movido = false; return; }
+      movido = false; x0 = e.clientX; y0 = e.clientY;
+    }, true);
+    document.addEventListener('pointermove', function (e) {
+      if (Math.abs(e.clientX - x0) > 4 || Math.abs(e.clientY - y0) > 4) movido = true;
+    }, true);
+    document.addEventListener('click', function (e) {
+      if (!movido) return;
+      movido = false;
+      e.stopPropagation(); e.preventDefault();
+    }, true);
+  })();
+
+  window.__mcTamAplica = aplica;
+})();
