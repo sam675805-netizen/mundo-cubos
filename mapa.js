@@ -1,5 +1,19 @@
-/* mapa.js v2 - mapa de Mundo Cubos con funciones por mundo (estilo Free Fire).
+/* mapa.js v3 - mapa de Mundo Cubos con funciones por mundo (estilo Free Fire).
    ------------------------------------------------------------------------
+   La v3 consume lo que cada mundo declara, sin tabla fija y sin pedir permiso:
+     window.MUNDOS.mapa[<id>] = { brujula, coordenadas, marcas, capas,
+                                  alto:{min,max}, leyenda, puntos:[...] }
+   Si el mundo no declara nada, manda la tabla FUNCIONES de siempre y el mapa
+   se comporta igual que en la v2. Si declara, se respeta lo declarado y lo
+   que no declare se queda como estaba.
+
+   Con `alto` el mundo deja de verse plano: las coordenadas pasan a ALT y el
+   mapa pinta un velo calido con la altura de cada columna (muestrea roofY
+   cada 4 bloques) y una barra de altitud al costado del circulo.
+   Con `puntos` (o, si no llegan, con MUNDOS.lugares[<id>]) dibuja rombos con
+   nombre en el mapa grande. Cuando el mundo los mande en `puntos`, se leen de
+   ahi sin tocar nada mas.
+
    Cambios de la v2 sobre la v1 (medidos a 360x608 y 390x844):
      - el mapa ya no queda debajo de la placa de nombre: sube a z-index 11 y el
        modal del mapa grande sube a 50 (su overlay a 51) para seguir tapando
@@ -77,10 +91,99 @@
   function marcas() { var g = juego(); return g && g.marks ? g.marks : []; }
   function mundoId() { var g = juego(); return (g && g.WORLD) || 'principal'; }
 
+  /* ---------------- lo que el mundo declara ----------------
+     Un mundo puede declarar su mapa en window.MUNDOS.mapa[<id>] con banderas
+     (brujula, coordenadas, marcas), capas, rango de altura y, cuando los
+     tenga, puntos. Si no declara nada, el mapa sigue como siempre: la tabla
+     FUNCIONES manda. Tolerante a que falte cualquier cosa. */
+  function declarado(id) {
+    try {
+      var M = W.MUNDOS, d = null;
+      if (M && M.mapa) {
+        d = M.mapa[id] || null;
+        if (!d) for (var k in M.mapa) { var x = M.mapa[k]; if (x && x.mundo === id) { d = x; break; } }
+      }
+      if (!d && W.ARANA_MAPA && W.ARANA_MAPA.mundo === id) d = W.ARANA_MAPA;
+      return d || null;
+    } catch (e) { return null; }
+  }
+
+  function altoDe() {
+    var d = declarado(mundoId());
+    if (!d || !d.alto) return null;
+    var mn = +d.alto.min, mx = +d.alto.max;
+    if (!isFinite(mn) || !isFinite(mx) || mx <= mn) return null;
+    return { min: mn, max: mx };
+  }
+
+  function capaActual(m, a) {
+    var d = declarado(mundoId());
+    if (!d || !d.capas || !d.capas.length) return null;
+    var c0 = d.capas[0];
+    /* si el mundo manda capas con rango (objetos), se busca la del jugador */
+    if (c0 && typeof c0 === 'object') {
+      for (var i = 0; i < d.capas.length; i++) {
+        var cp = d.capas[i];
+        if (!cp) continue;
+        var y0 = +cp.desde, y1 = +cp.hasta;
+        if (isFinite(y0) && isFinite(y1) && m.y >= y0 && m.y <= y1) return cp.n || cp.nombre || cp.id || null;
+      }
+      return null;
+    }
+    /* capas por nombre: se parte el rango de altura en tantos tramos */
+    if (a) {
+      var t = (m.y - a.min) / (a.max - a.min);
+      var k = Math.floor(Math.max(0, Math.min(0.999, t)) * d.capas.length);
+      return d.capas[k] || null;
+    }
+    return null;
+  }
+
+  /* puntos del mundo: primero lo que declare el mapa (cuando llegue), si no
+     los lugares que ya publica el mundo en MUNDOS.lugares[<id>] */
+  function puntosDelMundo() {
+    var id = mundoId(), d = declarado(id), out = [];
+    try {
+      var arr = d && d.puntos;
+      if (arr && arr.length) {
+        for (var i = 0; i < arr.length; i++) {
+          var p = arr[i]; if (!p) continue;
+          var n = p.n || p.nombre || p.name || ('Punto ' + (i + 1));
+          var px = (p.x !== undefined) ? p.x : (p[0] !== undefined ? p[0] : null);
+          var pz = (p.z !== undefined) ? p.z : (p[1] !== undefined ? p[1] : null);
+          if (px === null || pz === null || !isFinite(+px) || !isFinite(+pz)) continue;
+          out.push({ n: n, x: +px, z: +pz, y: (p.y !== undefined ? +p.y : null) });
+        }
+        if (out.length) return out;
+      }
+      var L = W.MUNDOS && W.MUNDOS.lugares && W.MUNDOS.lugares[id];
+      if (L) {
+        var ley = (d && d.leyenda) || {};
+        for (var k in L) {
+          var v = L[k], ax = null, az = null;
+          if (Object.prototype.toString.call(v) === '[object Array]' && v.length >= 2) { ax = v[0]; az = v[1]; }
+          else if (v && typeof v === 'object' && v.x !== undefined && v.z !== undefined) { ax = v.x; az = v.z; }
+          if (ax === null || !isFinite(+ax) || !isFinite(+az)) continue;
+          out.push({ n: ley[k] || (k.charAt(0).toUpperCase() + k.slice(1)), x: +ax, z: +az, y: null });
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+
   function funciones() {
     var id = mundoId();
     var base = FUNCIONES[id] || FUNCIONES._def;
     var f = { brujula: !!base.brujula, coords: !!base.coords, ruta: !!base.ruta, zona: !!base.zona, altura: !!base.altura };
+    /* lo que declare el mundo manda sobre la tabla, y solo lo que declare */
+    var d = declarado(id);
+    if (d) {
+      if (d.brujula !== undefined) f.brujula = !!d.brujula;
+      if (d.coordenadas !== undefined) f.coords = !!d.coordenadas;
+      if (d.marcas !== undefined) f.ruta = !!d.marcas;
+      if (d.zona !== undefined) f.zona = !!d.zona;
+      if (d.alto) f.altura = 1;   /* con rango de altura las coordenadas pasan a ALT */
+    }
     var o = W.__mapaFFconfig;
     if (o) for (var k in o) if (f.hasOwnProperty(k)) f[k] = !!o[k];
     return f;
@@ -253,6 +356,40 @@
     ovc = ov.getContext('2d');
   }
 
+  var hmCv = null, hmCtx = null, hmT = 0, hmKey = '', hmStats = null;
+  /* relieve: muestrea la altura de la columna cada 4 bloques y la pinta como
+     un velo calido encima del terreno. Solo en mundos que declaran alto. */
+  function lienzoAlto(m, al) {
+    var g = juego();
+    if (!g || typeof g.roofY !== 'function') return null;
+    var ahora = performance.now();
+    var key = mundoId() + '|' + Math.round(m.x / 2) + ',' + Math.round(m.z / 2);
+    if (hmCv && key === hmKey && ahora - hmT < 700) return hmCv;
+    var N = 16, cell = VENTANA / N;
+    if (!hmCv) { hmCv = D.createElement('canvas'); hmCv.width = N; hmCv.height = N; hmCtx = hmCv.getContext('2d'); }
+    var img = hmCtx.createImageData(N, N);
+    var sx0 = Math.max(0, Math.min(MUNDO - VENTANA, m.x - VENTANA / 2));
+    var sz0 = Math.max(0, Math.min(MUNDO - VENTANA, m.z - VENTANA / 2));
+    var nAlto = 0, hmin = 1e9, hmax = -1e9;
+    for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) {
+      var wx = Math.floor(sx0 + (i + 0.5) * cell), wz = Math.floor(sz0 + (j + 0.5) * cell);
+      var hh = 0;
+      try { hh = +g.roofY(wx, wz) || 0; } catch (e) { hh = 0; }
+      if (hh < hmin) hmin = hh;
+      if (hh > hmax) hmax = hh;
+      var t = (hh - al.min) / Math.max(1, al.max - al.min);
+      t = Math.max(0, Math.min(1, t));
+      if (t > 0.15) nAlto++;
+      var o = (j * N + i) * 4;
+      img.data[o] = 255; img.data[o + 1] = 208; img.data[o + 2] = 110;
+      img.data[o + 3] = t <= 0.12 ? 0 : Math.round(255 * (0.10 + 0.45 * t * t));
+    }
+    hmCtx.putImageData(img, 0, 0);
+    hmKey = key; hmT = ahora;
+    hmStats = { celdasAltas: nAlto, min: Math.round(hmin), max: Math.round(hmax) };
+    return hmCv;
+  }
+
   /* ---------------- minimapa ---------------- */
   function dibujarMini() {
     var m = yo();
@@ -293,6 +430,20 @@
     } catch (e) {}
     c.restore();
 
+    /* relieve por altura, solo en mundos que declaran rango */
+    var al = f.altura ? altoDe() : null;
+    if (al) {
+      var hc = lienzoAlto(m, al);
+      if (hc) {
+        c.save();
+        c.beginPath(); c.arc(R, R, rin, 0, 6.2832); c.clip();
+        c.translate(R, R); c.rotate(th);
+        c.imageSmoothingEnabled = true;
+        try { c.drawImage(hc, -(m.x - sx) * kk, -(m.z - sz) * kk, Dd, Dd); } catch (e) {}
+        c.restore();
+      }
+    }
+
     /* zona segura: se pinta el exterior dentro del circulo */
     if (zona.activa) {
       c.save();
@@ -307,6 +458,20 @@
       c.strokeStyle = fueraDeZona() ? '#ff7b7b' : '#8fb6ff';
       c.lineWidth = 1.6; c.stroke();
       c.restore();
+    }
+
+    /* puntos del mundo (plaza, torre, azotea...): rombos, sin nombre aqui */
+    if (f.ruta) {
+      var pts = puntosDelMundo();
+      for (var q2 = 0; q2 < pts.length; q2++) {
+        var pp = P(pts[q2].x, pts[q2].z);
+        var dxq = pp.x - R, dyq = pp.y - R, dq = Math.hypot(dxq, dyq), mq = rin - 5;
+        if (dq > mq && dq > 0) { pp.x = R + dxq / dq * mq; pp.y = R + dyq / dq * mq; }
+        c.save(); c.translate(pp.x, pp.y); c.rotate(Math.PI / 4);
+        c.fillStyle = '#7fe0ff'; c.fillRect(-2.2, -2.2, 4.4, 4.4);
+        c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 1; c.strokeRect(-2.2, -2.2, 4.4, 4.4);
+        c.restore();
+      }
     }
 
     /* ruta al punto guiado (o a la ultima marca) */
@@ -382,6 +547,20 @@
       c.lineWidth = 3; c.stroke();
     }
 
+    /* altitud del jugador dentro del rango que declara el mundo */
+    if (al) {
+      var gw = 5, gh = Math.max(18, Math.round(2 * rin - 46));
+      var gx = R - rin + 5, gy = R - gh / 2;
+      var tt = (m.y - al.min) / Math.max(1, al.max - al.min);
+      tt = Math.max(0, Math.min(1, tt));
+      var my2 = gy + gh - tt * gh;
+      redondo(c, gx, gy, gw, gh, 2, 'rgba(6,10,16,.55)');
+      c.fillStyle = 'rgba(255,208,110,.85)';
+      c.fillRect(gx, my2, gw, gy + gh - my2);
+      c.fillStyle = '#fff';
+      c.fillRect(gx - 2, my2 - 1, gw + 4, 2);
+    }
+
     /* coordenadas: pastilla dentro del circulo, abajo, encogiendo la letra
        hasta que quepa (a 360x608 el interior mide 78 px y el texto 70) */
     if (f.coords) {
@@ -453,6 +632,24 @@
     c.beginPath(); c.arc(pj.x, pj.y, 4, 0, 6.2832);
     c.fillStyle = '#ffffff'; c.fill();
     c.lineWidth = 1.6; c.strokeStyle = '#0b0f14'; c.stroke();
+
+    /* puntos que declara el mundo, con su nombre */
+    if (f.ruta) {
+      var ptsg = puntosDelMundo();
+      for (var ig = 0; ig < ptsg.length; ig++) {
+        var qg = P(ptsg[ig].x, ptsg[ig].z);
+        c.save(); c.translate(qg.x, qg.y); c.rotate(Math.PI / 4);
+        c.fillStyle = '#7fe0ff'; c.fillRect(-3.5, -3.5, 7, 7);
+        c.strokeStyle = 'rgba(0,0,0,.8)'; c.lineWidth = 1.4; c.strokeRect(-3.5, -3.5, 7, 7);
+        c.restore();
+        c.font = '700 10px system-ui,sans-serif';
+        c.textAlign = 'left'; c.textBaseline = 'middle';
+        var wg = c.measureText(ptsg[ig].n).width + 8;
+        redondo(c, qg.x + 7, qg.y - 7, wg, 14, 4, 'rgba(0,0,0,.65)');
+        c.fillStyle = '#c8f2ff';
+        c.fillText(ptsg[ig].n, qg.x + 11, qg.y + 0.5);
+      }
+    }
 
     var h = rumbo(m.yaw);
     var ms = f.ruta ? marcas() : [];
@@ -582,6 +779,18 @@
         marcas: marcas().length, seleccionada: sel,
         guia: guia ? { n: guia.n, x: guia.x, z: guia.z } : null,
         mapa: geo,
+        declarado: (function () {
+          var d = declarado(mundoId());
+          if (!d) return null;
+          return {
+            nombre: d.nombre || mundoId(),
+            capas: d.capas || null,
+            alto: d.alto || null,
+            puntos: puntosDelMundo().length
+          };
+        })(),
+        capa: capaActual(m, altoDe()),
+        relieve: hmStats,
         giro: { terreno: !!yo() && typeof yo().yaw === 'number', anillo: true }
       };
     },
