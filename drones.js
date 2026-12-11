@@ -347,10 +347,15 @@
 
   function aviso(txt) {
     try {
+      var viejos = document.querySelectorAll('.mcdr-aviso'), v;
+      for (v = 0; v < viejos.length; v++) if (viejos[v].parentNode) viejos[v].parentNode.removeChild(viejos[v]);
+      // si la capa de destino esta puesta, el aviso va debajo de su pista para no encimarse
+      var top = 96, pista = document.querySelector('.mcdr-capa .pista');
+      if (pista) { try { top = Math.round(pista.getBoundingClientRect().bottom) + 10; } catch (e3) { } }
       var d = document.createElement('div');
       d.textContent = txt;
       d.className = 'mcdr-aviso';
-      d.style.cssText = 'position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:45;background:#000b;color:#fff;padding:8px 12px;border-radius:10px;font:800 13px system-ui,sans-serif;max-width:82vw;text-align:center;box-sizing:border-box;pointer-events:none';
+      d.style.cssText = 'position:fixed;left:50%;top:' + top + 'px;transform:translateX(-50%);z-index:45;background:#000b;color:#fff;padding:8px 12px;border-radius:10px;font:800 13px system-ui,sans-serif;max-width:82vw;text-align:center;box-sizing:border-box;pointer-events:none';
       document.body.appendChild(d);
       setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1800);
     } catch (e) { }
