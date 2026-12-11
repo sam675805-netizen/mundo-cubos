@@ -36,10 +36,24 @@
     #ia-size.abierto #ia-cap{display:block}
     #ia-size.abierto #ia-sum{display:none}
   }
+  /* vertical: una sola barra de botones abajo y franja central libre */
   @media (max-aspect-ratio: 1/1){
-    #btn-goal{bottom:96px} #btn-mode{bottom:164px} #btn-cam{bottom:222px} #btn-ia{bottom:274px}
-    #ia-size{bottom:330px}
+    .btn{right:auto;height:42px;border-radius:10px;font-size:9px;padding:0 1px;letter-spacing:-.2px}
+    #btn-goal{left:8px;width:calc((100% - 31px)/4);bottom:8px;font-size:9px}
+    #btn-mode{left:calc(8px + (100% - 31px)/4 + 5px);width:calc((100% - 31px)/4);bottom:8px;font-size:9px}
+    #btn-cam{left:calc(8px + 2*((100% - 31px)/4) + 10px);width:calc((100% - 31px)/4);bottom:8px;font-size:9px}
+    #btn-ia{left:calc(8px + 3*((100% - 31px)/4) + 15px);width:calc((100% - 31px)/4);bottom:8px;font-size:9px}
+    #ia-size{left:8px;right:8px;width:auto;bottom:56px}
+    /* en vertical el selector siempre compacto: una fila, los chips al tocarla */
+    #ia-size .sz, #ia-size #ia-cap{display:none}
+    #ia-size #ia-sum{display:flex}
+    #ia-size.abierto .sz{display:flex}
+    #ia-size.abierto #ia-cap{display:block}
+    #ia-size.abierto #ia-sum{display:none}
+    #hint{display:none}
+    #rotate{display:none}
   }
+  #tap-err{position:absolute;display:none;pointer-events:auto;z-index:5;border-radius:8px}
   #hint{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);color:#5d7d94;font-size:11px;pointer-events:none;white-space:nowrap}
   #gira{display:none;position:fixed;inset:0;z-index:9;background:rgba(4,8,12,.94);color:#dff0ff;
     align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:20px;
@@ -49,7 +63,7 @@
   #rotate{display:none;position:fixed;left:50%;top:10px;transform:translateX(-50%);background:rgba(8,14,20,.6);
     color:#9fc4da;font-size:12px;padding:6px 12px;border-radius:10px;border:1px solid rgba(120,200,255,.3);
     pointer-events:none;white-space:nowrap;z-index:9}
-  @media (max-aspect-ratio: 1/1){ #rotate{display:block} }
+  @media (max-aspect-ratio: 1/1){ #rotate{display:none} }
 </style>
 </head>
 <body>
@@ -61,6 +75,7 @@
   <div id="btn-cam" class="btn">CAMARA</div>
   <div id="btn-ia" class="btn">IA: LOCAL</div>
   <div id="gira">GIRA EL TELEFONO<small>el juego es vertical</small></div>
+  <div id="tap-err"></div>
   <div id="ia-size">
     <div id="ia-sum">IA: <span id="ia-sum-tam">MEDIANO</span> <span>&#9662;</span></div>
     <div class="sz" data-tam="chico">CHICO <span>290 MB</span></div>
@@ -3870,7 +3885,7 @@ loader.load(window.MODEL_DATA, function(g){
   root.position.sub(center);
   inner.add(root);
   inner.scale.setScalar(scale);
-  inner.rotation.y = Math.PI;
+  inner.rotation.y = Math.PI;   // el modelo trae la tobera en +Z y el morro en -Z
   plane = new THREE.Group();
   plane.add(inner);
   scene.add(plane);
@@ -3936,7 +3951,7 @@ const IA = {
   ocupado: false, decisiones: 0, errores: 0,
   msCarga: 0, msUltima: 0, msPrimera: 0, tokSeg: 0,
   pct: 0, dichoPct: -10, espera: 0, ultimoPct: -1, avisado: false,
-  cache: {}, cacheHits: 0, reglas: 0, maxDecisiones: 12, turno: 0,
+  cache: {}, cacheHits: 0, reglas: 0, maxDecisiones: 24, turno: 0, ultimaIA: 0, errHasta: 0,
   ley: 'NORMAL', prot: 'ACTIVA', caja: [],
   sim: /[?&]sim=1/.test(location.search) || window.__iaSim === true
 };
@@ -3965,7 +3980,7 @@ const IA_REMOTA = {
   url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
   modelos: ['Qwen3.6-27B', 'gemma-4-26b-a4b', 'gpt-oss-120b', 'DeepSeek-V4.1-Flash-1017',
             'Meta-Llama-3_3-70B-Instruct', 'Mistral-Small-3.2-24B-Instruct-2506'],
-  i: 0, modelo: '', pedidos: 0, fallos: 0, muerta: false, motivo: '', ms: 0
+  i: 0, modelo: '', pedidos: 0, fallos: 0, muerta: false, saturada: false, motivo: '', ms: 0
 };
 function iaRemotaApagar(){ IA_REMOTA.activa = false; }
 function iaRemotaError(txt, status){ const e = new Error(txt); if (status) e.status = status; return e; }
@@ -4083,6 +4098,12 @@ function caja(tipo, txt){
 
 function iaFalla(motivo, largo){
   IA.estado = 'error'; IA.motivo = motivo; IA.motivoLargo = largo || motivo;
+  const texto = String(largo || motivo || '');
+  if (/maxComputeWorkgroupStorageSize/i.test(texto)) {
+    IA.motivo = 'GPU SIN BLOQUE SUFICIENTE';
+    IA.motivoHumano = 'tu tarjeta grafica no soporta el tamaño de bloque que pide el modelo: pide 32 KB y tu GPU da 16 KB. Ningun modelo lo arregla.';
+    say('LOCAL: ' + IA.motivoHumano);
+  }
   if (IA.ley !== 'ALTERNADA') { IA.ley = 'ALTERNADA'; say('LEY ALTERNADA: IA fuera, reglas'); }
   caja('ley', 'ALTERNADA por ' + motivo);
 }
@@ -4196,10 +4217,11 @@ function iaPedir(ops, clave, adelanto){
     return r;
   }).catch(function(e){
     IA_REMOTA.motivo = String((e && e.message) || e);
+    IA_REMOTA.saturada = /\b429\b/.test(IA_REMOTA.motivo);
     if (IA.estado === 'listo') { say('IA remota fallo: intento la local'); return iaCorrer(textoRuta, ops).then(function(r){ IA.via = 'local'; return r; }); }
     IA.via = 'reglas';
     IA.motivoLargo = 'IA REMOTA: ' + IA_REMOTA.motivo;
-    if (!IA_REMOTA.muerta) { IA_REMOTA.muerta = true; say('IA REMOTA caida: deciden las reglas'); caja('ley', 'remota caida'); }
+    if (!IA_REMOTA.muerta) { IA_REMOTA.muerta = true; IA.errHasta = performance.now() + 9000; say('IA REMOTA caida: deciden las reglas'); caja('ley', 'remota caida'); }
     throw e;
   }).then(function(r){
     IA.ocupado = false;
@@ -4220,7 +4242,8 @@ function iaPedir(ops, clave, adelanto){
       say('IA adelanta la siguiente (' + (r.ms/1000).toFixed(1) + ' s): ' + dec.op.nombre);
       return;
     }
-    say('IA ' + (quien+1) + ' ' + pj.nombre + ': pasillo ' + dec.op.nombre + ' (' + (r.ms/1000).toFixed(1) + ' s)');
+    IA.ultimaIA = performance.now();
+    say((IA.via === 'local' ? 'IA LOCAL' : 'IA REMOTA') + ' ' + (quien+1) + ' ' + pj.nombre + ': pasillo ' + dec.op.nombre + ' (' + (r.ms/1000).toFixed(1) + ' s)');
     caja('ia', (quien+1) + ' ' + pj.nombre + ' -> ' + dec.op.nombre);
     if (AP.phase === 'despegue' || AP.phase === 'ruta') AP.wp.copy(dec.op.wp);
     iaAdelantar();
@@ -4246,25 +4269,30 @@ function iaDecide(){
   if (IA.cache[clave]) {
     const c = IA.cache[clave];
     IA.cacheHits++;
-    say('IA (cache) elige ' + c.op.nombre);
+    say('CACH\u00c9: reusa ' + c.op.nombre + ' (mismos margenes)');
     caja('cache', 'reusa ' + c.op.nombre);
     if (AP.phase === 'despegue' || AP.phase === 'ruta') AP.wp.copy(c.op.wp);
     return;
   }
   const orden = ops.slice().sort(function(a, b){ return b.margen - a.margen; });
-  if (orden[0].margen >= 120 && orden[0].margen - orden[1].margen >= 60) {
+  const desdeIA = performance.now() - (IA.ultimaIA || 0);
+  if (orden[0].margen >= 120 && orden[0].margen - orden[1].margen >= 60 && desdeIA < 12000) {
     IA.reglas++;
-    say('margen claro ' + orden[0].margen + ' m: decide la regla');
+    say('REGLA: margen ' + orden[0].margen + ' m, +' + (orden[0].margen - orden[1].margen) + ' m sobre el 2o');
     caja('regla', 'margen claro ' + orden[0].margen + ' m');
     return;
   }
   if (IA.decisiones >= IA.maxDecisiones) {
     IA.reglas++;
-    say('IA al tope de ' + IA.maxDecisiones + ': decide la regla');
+    say('REGLA: tope de ' + IA.maxDecisiones + ' decisiones del modelo');
     return;
   }
   if (IA.via === 'reglas' && IA.estado !== 'listo') {
     IA.reglas++;
+    const mejor = orden[0];
+    say('REGLA: sin IA, pasillo ' + mejor.nombre + ' (margen ' + mejor.margen + ' m)');
+    caja('regla', 'sin IA -> ' + mejor.nombre);
+    if (AP.phase === 'despegue' || AP.phase === 'ruta') AP.wp.copy(mejor.wp);
     return;
   }
   iaPedir(ops, clave, false);
@@ -4276,6 +4304,7 @@ function iaPintarBoton(){
   const c = IA_TAM[IA.tam] || IA_TAM.mediano;
   let txt;
   if (IA.via === 'remota' && !IA_REMOTA.muerta) txt = 'IA: REMOTA';
+  else if (IA_REMOTA.saturada) txt = 'IA: SATURADA';
   else if (IA.estado === 'cargando') txt = 'IA: BAJANDO ' + IA.pct + '%';
   else if (IA.estado === 'listo') txt = 'IA: LOCAL';
   else if (IA.estado === 'error') txt = 'IA: SIN IA';
@@ -4370,17 +4399,39 @@ function autopilot(dt){
     if (AP.doneT <= 0) { startMission(mission + 1, false); }
   }
 
+  // ---- control con estado: viraje, energia y altitud ----
   const objetivo = AP.phase === 'cumplida' ? GOAL : AP.wp;
   const want = Math.atan2(objetivo.x - S.pos.x, objetivo.z - S.pos.z);
   const err = wrapPi(want - S.heading);
-  r = Math.max(-1, Math.min(1, err * 2.2));
-  const cruise = (AP.evadeT > 0) ? 70 : 180;
-  const altErr = cruise - S.pos.y;
-  p = Math.max(-0.5, Math.min(0.5, altErr * 0.02));
+  const hRate = wrapPi(S.heading - (AP.hPrev === undefined ? S.heading : AP.hPrev)) / Math.max(dt, 1e-4);
+  AP.hPrev = S.heading;
+  const girando = Math.abs(err) > 0.18;
+  AP.girando = girando;
+  AP.errRumbo = err;
+  // velocidad: se vira lento (radio corto) y se sale del viraje acelerando
+  const V_TURN = 58, V_CRUCE = 66;
+  const dObj = Math.hypot(objetivo.x - S.pos.x, objetivo.z - S.pos.z);
+  // cerca del objetivo se vira mas cerrado: el radio se encoge con la distancia
+  const Rdes = Math.max(90, Math.min(250, dObj * 0.8));
+  const vMaxR = Math.max(42, Math.sqrt(Rdes * 9.81 * Math.tan(1.2)));
+  const vT = (AP.phase === 'despegue') ? 72 : Math.min(girando ? V_TURN : V_CRUCE, vMaxR);
+  AP.vTarget = vT;
+  const dragA = 0.00055 * S.speed * S.speed + 9.81 * Math.sin(S.pitch) * 0.75;
+  S.throttle = Math.max(0.02, Math.min(1, dragA / 34 + 0.012 * (vT - S.speed)));
+  // altitud: consigna -> velocidad vertical -> morro
+  const altT = (AP.phase === 'cumplida') ? 140 : ((AP.evadeT > 0) ? 70 : 180);
+  const vy = (S.pos.y - (AP.yPrev === undefined ? S.pos.y : AP.yPrev)) / Math.max(dt, 1e-4);
+  AP.yPrev = S.pos.y;
+  const vyT = Math.max(-9, Math.min(9, (altT - S.pos.y) * 0.35));
+  const pitchT = Math.asin(Math.max(-0.45, Math.min(0.45, vyT / Math.max(S.speed, 30))));
+  p = Math.max(-0.5, Math.min(0.5, (pitchT - S.pitch) * 2.2 - vy * 0.015));
+  // alabeo: tope por velocidad (R = v^2/(g tan alabeo)) y amortiguacion del giro
+  S.rollMax = Math.min(1.2, Math.atan(S.speed * S.speed / (9.81 * Rdes)));
+  S.brakeHeld = (S.speed > vT + 3);
+  r = Math.max(-1, Math.min(1, err * 2.2 - hRate * 0.4));
   if (AP.phase === 'cumplida') {
     const d = Math.hypot(S.pos.x - GOAL.x, S.pos.z - GOAL.z);
-    if (d > 160) { p = Math.max(-0.35, Math.min(0.35, (120 - S.pos.y) * 0.02)); }
-    else { r = 0.5; p = Math.max(-0.4, Math.min(0.4, (140 - S.pos.y) * 0.02)); }
+    if (d < 160) { r = 0.5; }
   }
   return {p:p, r:r};
 }
@@ -4415,7 +4466,8 @@ function update(dt){
     else {
       S.roll += r*2.0*dt;
       if (r === 0 && S.roll !== 0) S.roll -= Math.sign(S.roll)*Math.min(Math.abs(S.roll), 1.1*dt);
-      S.roll = Math.max(-1.05, Math.min(1.05, S.roll));
+      const rollMax = S.rollMax || 1.05;
+      S.roll = Math.max(-rollMax, Math.min(rollMax, S.roll));
     }
     const turn = (9.81*Math.tan(S.roll))/Math.max(S.speed, 38);
     S.heading += Math.max(-1.1, Math.min(1.1, turn))*dt;
@@ -4447,6 +4499,33 @@ function update(dt){
 }
 
 const camTarget = new THREE.Vector3();
+let lastPanelBottom = 0, lastBand = {top:0,bottom:0}, lastBox = null;
+function freeBand(){
+  let top = lastPanelBottom + 8, bot = H - 8;
+  const ids = ['btn-ia','btn-cam','btn-mode','btn-goal','ia-size'];
+  for (let i = 0; i < ids.length; i++) {
+    const el = document.getElementById(ids[i]);
+    if (!el) continue;
+    const r = el.getBoundingClientRect();
+    if (r.height > 0.5 && r.top > top + 20) bot = Math.min(bot, r.top - 8);
+  }
+  if (bot - top < 96) top = Math.max(0, bot - 96);
+  return {top: Math.round(top), bottom: Math.round(bot)};
+}
+function projBoxPlane(radius){
+  let t = 1e9, b = -1e9, l = 1e9, r = -1e9;
+  for (let i = 0; i < 8; i++) {
+    const p = S.pos.clone();
+    p.x += (i & 1) ? radius : -radius;
+    p.y += (i & 2) ? radius : -radius;
+    p.z += (i & 4) ? radius : -radius;
+    p.project(camera);
+    const sx = (p.x * 0.5 + 0.5) * W, sy = (0.5 - p.y * 0.5) * H;
+    if (sx < l) l = sx; if (sx > r) r = sx;
+    if (sy < t) t = sy; if (sy > b) b = sy;
+  }
+  return {top: t, bottom: b, left: l, right: r};
+}
 function placeCamera(dt){
   const f = forward().normalize();
   const asp = W / H;
@@ -4459,7 +4538,7 @@ function placeCamera(dt){
   const up = up0.clone().applyQuaternion(q);
 
   if (camMode === 1) {
-    camera.position.copy(S.pos).addScaledVector(f, 8.6).addScaledVector(up, 1.05);
+    camera.position.copy(S.pos).addScaledVector(f, 8.6).addScaledVector(up, 0.95);
     camTarget.copy(camera.position).addScaledVector(f, 60).addScaledVector(up, 1.5);
     camera.up.copy(up); camera.lookAt(camTarget); camera.fov = 68;
   } else if (camMode === 2) {
@@ -4468,13 +4547,49 @@ function placeCamera(dt){
     camTarget.copy(S.pos).addScaledVector(f, 18).addScaledVector(up, 0.4);
     camera.up.copy(worldUp); camera.lookAt(camTarget); camera.fov = 62;
   } else {
-    const want = S.pos.clone().addScaledVector(f, -16*zoom).addScaledVector(worldUp, 4.6*zoom);
+    const dd = (S.camDist || 16*zoom);
+    const want = S.pos.clone().addScaledVector(f, -dd).addScaledVector(worldUp, 4.6*zoom);
     if (S.snapCam) camera.position.copy(want); else camera.position.lerp(want, Math.min(1, dt*6));
     camTarget.copy(S.pos).addScaledVector(f, 6).addScaledVector(worldUp, -1.5);
     camera.up.copy(worldUp); camera.lookAt(camTarget); camera.fov = 50;
   }
   S.snapCam = false;
   camera.updateProjectionMatrix();
+  // ---- encuadre: el avion entero dentro de la franja libre ----
+  if (camMode === 1) {
+    if (camera.view && camera.view.enabled) { camera.clearViewOffset(); camera.updateProjectionMatrix(); }
+  } else {
+    const band = freeBand();
+    const bandH = Math.max(60, band.bottom - band.top);
+    const bandCY = (band.top + band.bottom) / 2;
+    let offY = Math.max(0, Math.round(bandCY - H / 2));
+    const applyOff = function () { camera.setViewOffset(W, H + 2 * offY, 0, 0, W, H); camera.updateProjectionMatrix(); };
+    applyOff();
+    const R = 6.4;
+    camera.lookAt(S.pos); applyOff();
+    for (let i = 0; i < 4; i++) {
+      const bb = projBoxPlane(R);
+      const px = bb.bottom - bb.top, wantPx = 0.86 * bandH;
+      if (Math.abs(px - wantPx) <= 0.06 * wantPx) break;
+      const dir = camera.position.clone().sub(S.pos);
+      const d = Math.max(0.001, dir.length()); dir.normalize();
+      const nd = Math.min(400, Math.max(4, d * (px / wantPx)));
+      camera.position.copy(S.pos).addScaledVector(dir, nd);
+      camera.lookAt(S.pos); applyOff();
+    }
+    S.camDist = +camera.position.distanceTo(S.pos).toFixed(2);
+    for (let k = 0; k < 4; k++) {
+      const bb = projBoxPlane(R);
+      if (bb.top >= band.top && bb.bottom <= band.bottom) break;
+      const dy = (bb.bottom > band.bottom) ? (band.bottom - bb.bottom) : (band.top - bb.top);
+      offY = Math.max(0, Math.min(Math.round(H * 0.75), Math.round(offY + dy)));
+      applyOff();
+    }
+    const bb = projBoxPlane(R);
+    lastBand = band;
+    lastBox = {top: Math.round(bb.top), bottom: Math.round(bb.bottom), left: Math.round(bb.left), right: Math.round(bb.right)};
+    window.__framing = {band: band, box: lastBox, dentro: (bb.top >= band.top - 1 && bb.bottom <= band.bottom + 1), offY: offY, dist: +camera.position.distanceTo(S.pos).toFixed(2), W: W, H: H};
+  }
 }
 
 function drawHud(){
@@ -4544,14 +4659,14 @@ function drawHud(){
   if (IA.sim && IA.estado === 'listo') { est1 = 'IA SIMULADA (sin GPU) \u00b7 DECIDE (' + IA.decisiones + ')'; est1col = '#ffd166'; }
   else if (IA.via === 'remota' && !IA_REMOTA.muerta) { est1 = 'IA REMOTA' + (IA_REMOTA.pedidos ? ' \u00b7 ' + modeloRemoto : ' \u00b7 probando') + ' \u00b7 DECIDE (' + IA.decisiones + ')'; est1col = '#7ef0b0'; }
   else if (IA.via === 'local' && IA.estado === 'listo') { est1 = 'IA LOCAL \u00b7 ' + cfgTam.nombre + ' ' + cfgTam.peso; est1col = '#7ef0b0'; }
-  else if (IA_REMOTA.muerta) { est1 = 'REGLAS \u00b7 IA REMOTA CAIDA'; est1col = '#ff8a66'; }
+  else if (IA_REMOTA.muerta) { est1 = IA_REMOTA.saturada ? 'IA REMOTA SATURADA (429) \u00b7 REGLAS' : 'REGLAS \u00b7 IA REMOTA CAIDA'; est1col = '#ff8a66'; }
   else if (IA.estado === 'cargando') { est1 = 'REGLAS MIENTRAS BAJA LA LOCAL ' + IA.pct + '%'; est1col = '#ffd166'; }
   else { est1 = 'REGLAS \u00b7 SIN IA'; est1col = '#ffd166'; }
   IA.localNota = (IA.estado === 'cargando') ? ('local: intentando ' + IA.pct + '%')
-    : (IA.estado === 'error' ? ('local: no cargo (' + motivoCorto(IA.motivo) + ')')
+    : (IA.estado === 'error' ? ('local: no cargo (' + (IA.motivoHumano ? 'GPU sin bloque suficiente' : motivoCorto(IA.motivo)) + ')')
     : (IA.estado === 'listo' && IA.via !== 'local' ? 'local: lista en reserva' : ''));
   const hayError = !!(IA_REMOTA.muerta && IA_REMOTA.motivo) || IA.via === 'reglas';
-  const sW = (corto && hayError) ? (W - 196) : lw;   // deja libre la columna del chip
+  const sW = lw;
   const estF = '700 ' + (corto ? '12px' : '13px') + ' ui-monospace,Menlo,monospace';
   hx.font = estF;
   const estLines = envuelve(est1, sW - 20, 3);
@@ -4563,20 +4678,22 @@ function drawHud(){
   }).join(' \u00b7 ');
   const perLines = envuelve(perTxt, sW - 20, 3);
   const perLH = corto ? 12 : 13;
-  const contVisible = panelVisible && !(corto && hayError);
+  const contVisible = panelVisible;
   const statusH = 8 + estLines.length*estLH + (contVisible ? 13 : 0) + perLines.length*perLH;
   let chipTop = H;
   if (cajaSel) { const rr = cajaSel.getBoundingClientRect(); if (rr.height) chipTop = rr.top; }
   const tope = Math.min(chipTop - 8, H - 8);
   let statusTop, panelH;
-  if (corto && hayError) {
-    panelH = panelVisible ? 128 : 0;
+  statusTop = tope - statusH;
+  if (statusTop < ly) statusTop = ly;
+  panelH = panelVisible ? Math.max(0, statusTop - 8 - ly) : 0;
+  panelH = Math.min(panelH, corto ? 140 : 176);
+  // altura tope: la franja central libre se garantiza aunque el panel quiera crecer
+  {
+    const reserva = Math.max(120, Math.round(H * 0.34));
+    const topePanel = Math.max(ly, tope - statusH - 14 - reserva);
+    if (ly + panelH > topePanel) panelH = Math.max(0, topePanel - ly);
     statusTop = ly + panelH + 6;
-  } else {
-    statusTop = tope - statusH;
-    if (statusTop < ly) statusTop = ly;
-    panelH = panelVisible ? Math.max(0, statusTop - 8 - ly) : 0;
-    panelH = Math.min(panelH, corto ? 140 : 176);
   }
   const lh = panelH;
 
@@ -4595,8 +4712,9 @@ function drawHud(){
     envuelve(leyTxt + ' \u00b7 ' + quienDecide + ' \u00b7 PROT ' + IA.prot, lw - 24, 2).forEach(function(t){
       lineas.push({ t: t, col: '#8fd0ff', bold: true, size: 11, gap: 14 });
     });
-    const errLargo = (IA_REMOTA.muerta && IA_REMOTA.motivo) ? ('IA REMOTA: ' + IA_REMOTA.motivo)
-      : (IA.via === 'reglas' ? (IA.motivoLargo || (IA.estado === 'error' ? IA.motivo : '')) : '');
+    const verError = !!IA.errAbierto;
+    const errLargo = verError ? ((IA_REMOTA.muerta && IA_REMOTA.motivo) ? ('IA REMOTA: ' + IA_REMOTA.motivo)
+      : (IA.motivoLargo || (IA.estado === 'error' ? IA.motivo : ''))) : '';
     if (errLargo) {
       lineas.push({ t: 'ERROR COMPLETO:', col: '#ff8a66', bold: true, size: 11, gap: 16 });
       hx.font = '600 11px ui-monospace,Menlo,monospace';
@@ -4633,6 +4751,22 @@ function drawHud(){
   hx.font = '600 11px ui-monospace,Menlo,monospace';
   if (contVisible) { sy += 13; hx.fillStyle = '#9fb6c6'; hx.fillText(envuelve(contLine, sW - 20, 2)[0], lx, sy - 3); }
   for (let i = 0; i < perLines.length; i++) { sy += perLH; hx.fillStyle = '#9fb6c6'; hx.fillText(perLines[i], lx, sy - 3); }
+  lastPanelBottom = statusTop + statusH;
+  const tapErr = document.getElementById('tap-err');
+  if (tapErr) {
+    if (hayError) {
+      tapErr.style.display = 'block';
+      tapErr.style.left = lx + 'px'; tapErr.style.top = statusTop + 'px';
+      tapErr.style.width = sW + 'px'; tapErr.style.height = statusH + 'px';
+      hx.font = '700 10px ui-monospace,Menlo,monospace';
+      const et = IA.errAbierto ? 'OCULTAR' : 'VER ERROR';
+      hx.fillStyle = '#ffd166';
+      hx.fillText(et, lx + sW - hx.measureText(et).width - 6, statusTop + 6 + estLH);
+    } else {
+      tapErr.style.display = 'none';
+      IA.errAbierto = false;
+    }
+  }
 
   iaPintarBoton();
 
@@ -4648,7 +4782,8 @@ function drawHud(){
     hx.fillStyle = '#8fd0ff'; hx.fillText('CAMARA '+camMode+'  '+CAM_NAMES[camMode], W-160, 34);
   }
 
-  // indicador de giro
+  // indicador de giro (en vertical no cabe: la franja es del avion)
+  if ((W / H) >= 1) {
   const idsBtn = ['btn-goal','btn-mode','btn-cam','btn-ia'];
   let techo = H, izq = W;
   for (let i = 0; i < idsBtn.length; i++) {
@@ -4674,17 +4809,35 @@ function drawHud(){
   hx.fillStyle = Math.abs(S.roll) < 0.12 ? '#7ef0b0' : (S.roll < 0 ? '#ffd166' : '#8fd0ff'); hx.fill();
   hx.font = '600 11px ui-monospace,Menlo,monospace'; hx.fillStyle = '#bcd6e6';
   hx.fillText('GIRO / ALABEO ' + (bank >= 0 ? '+' : '') + Math.round(bank), cx-58, cy-38);
+  }
 }
 
+window.__fast = function(seg, dt){
+  dt = dt || 1/60;
+  const n = Math.max(1, Math.round(seg / dt));
+  let ymin = 1e9, ymax = -1e9;
+  for (let i = 0; i < n; i++) {
+    elapsed += dt; update(dt);
+    if (!S.onGround) { if (S.pos.y < ymin) ymin = S.pos.y; if (S.pos.y > ymax) ymax = S.pos.y; }
+  }
+  placeCamera(dt); renderer.render(scene, camera); drawHud();
+  return {t: +elapsed.toFixed(1), mission: mission, phase: AP.phase, y: +S.pos.y.toFixed(1),
+    ymin: +ymin.toFixed(1), ymax: +ymax.toFixed(1), v: +S.speed.toFixed(1),
+    pos: [+S.pos.x.toFixed(0), +S.pos.z.toFixed(0)],
+    log: AP.log.map(function(e){ return {t: +e.t.toFixed(1), txt: e.txt}; })};
+};
 let last = performance.now();
 function loop(){
   const now = performance.now();
   const dt = Math.min(0.05, (now-last)/1000); last = now;
-  elapsed += dt;
-  update(dt); placeCamera(dt); renderer.render(scene, camera); drawHud();
+  if (!window.__freeze) { elapsed += dt; update(dt); }
+  placeCamera(dt); renderer.render(scene, camera); drawHud();
   requestAnimationFrame(loop);
 }
 
+const tapErrEl = document.getElementById('tap-err');
+if (tapErrEl) tapErrEl.addEventListener('click', function () { IA.errAbierto = !IA.errAbierto; });
+window.__S = S; window.__IA = IA;
 const btnCam = document.getElementById('btn-cam');
 const btnMode = document.getElementById('btn-mode');
 const btnGoal = document.getElementById('btn-goal');
@@ -4761,7 +4914,7 @@ setTimeout(iaInit, 3000);
 setInterval(function(){
   try {
     if (typeof AP === 'undefined' || !AP) return;
-    if (AP.phase !== 'ruta' && AP.phase !== 'despegue') return;
+    if (AP.phase !== 'ruta' && AP.phase !== 'despegue' && AP.phase !== 'final') return;
     if (IA.ocupado) return;
     if (IA.via === 'reglas' && IA.estado !== 'listo') return;
     iaDecide();
