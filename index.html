@@ -32,7 +32,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 #hud{position:fixed;top:max(6px,env(safe-area-inset-top));left:6px;z-index:4;font-size:10px;font-weight:700;text-shadow:0 1px 2px #000;pointer-events:none;max-width:62vw}
 #hud .me{display:inline-block;padding:4px 10px;border-radius:12px;background:#0007;margin-bottom:4px}
 #plist{background:#0005;border-radius:7px;padding:2px 7px;line-height:1.2;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
-#status{position:fixed;top:max(8px,env(safe-area-inset-top));right:8px;z-index:4;font-size:13px;font-weight:700;padding:4px 10px;border-radius:12px;background:#0007;pointer-events:none}
+#status{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%);z-index:4;font-size:13px;font-weight:700;padding:4px 10px;border-radius:12px;background:#0007;pointer-events:none}
 .pbtn{position:fixed;z-index:6;border:0;border-radius:50%;font:inherit;font-weight:900;color:#fff;background:#0007;border:3px solid #fff8;touch-action:none;display:none;align-items:center;justify-content:center;padding:0}
 .pbtn:active,.pbtn.on{background:#fff9;color:#000}
 #bJump{right:20px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 62px);width:78px;height:78px;font-size:34px}
