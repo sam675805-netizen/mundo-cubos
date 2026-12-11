@@ -539,7 +539,13 @@
       ns[i].style.marginTop = '';
       if (compacto) {
         if (kk === 'disparar') { ns[i].style.marginLeft = '7px'; ns[i].style.marginTop = '8px'; }
-        if (kk === 'w1' || kk === 'w2' || kk === 'w3' || kk === 'w4') ns[i].style.top = '24px';
+        /* Sam (11 dic 07:11): la fila de herramientas quedaba encima del boton
+           rojo MIC APAGADO del panel de voz (#vozDock, x 192-296 y 16-55 a
+           360x608): PICO y HACHA se metian debajo y el rojo tapaba parte de
+           los dos. La fila baja a y=64 (9 px de aire bajo el micro) y ahi no
+           pisa nada: ni el micro, ni EMOTES, ni el ✕, ni el HUD de la
+           izquierda. */
+        if (kk === 'w1' || kk === 'w2' || kk === 'w3' || kk === 'w4') ns[i].style.top = '82px';
       } else {
         if (kk === 'w1' || kk === 'w2' || kk === 'w3' || kk === 'w4') ns[i].style.top = (BOT[i].y / VH * 100) + '%';
       }
