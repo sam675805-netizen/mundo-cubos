@@ -23,24 +23,33 @@
   var estado = leer();
   var izq = null, der = null, boton = null, gear = null;
 
-  var KEEP = { gl: 1, zone: 1, cross: 1, hearts: 1, bar: 1, mm: 1, dmg: 1, tip: 1, bPadHud: 1, bPadEdit: 1, padIzq: 1, padDer: 1, padMira: 1, padPanel: 1 };
+  var KEEP = { gl: 1, zone: 1, cross: 1, hearts: 1, bar: 1, mm: 1, dmg: 1, tip: 1, bPadHud: 1, bPadEdit: 1, padIzq: 1, padDer: 1, padMira: 1, padPanel: 1,
+    mkSubir: 1, mkBajarte: 1, mkCtl: 1, mkMsg: 1, mkHud: 1,
+    mcAviso: 1, mapaFFaviso: 1, mapov: 1, vozDock: 1, mcMute: 1, mcContador: 1, mcChatPanel1: 1, hudZone: 1, mapaFF: 1, mapaFFfuera: 1 };
+  /* 11 dic 2026: el barrido estaba al reves. Escondia TODO lo position:fixed
+     que no estuviera en una lista de excepciones, y esa lista se quedaba corta
+     cada vez que alguien agregaba algo: el boton del dron, el aviso del chat,
+     el mapa grande, "Subir al kart"... desaparecian a los 30 ms de crearse y
+     se quedaban invisibles para siempre porque ademas marcaba cada cosa con
+     __padOculto (el mismo flag que usaba para "no me lo toques").
+     Ahora es LISTA BLANCA: solo se esconden estos ids, el HUD viejo que el pad
+     nuevo reemplaza. Todo lo demas no se toca, y no se marca nada: si algo se
+     tiene que esconder se decide en cada pasada, mirando como esta ahora. */
+  var HUD_VIEJO = ['stick', 'bJump', 'bDown', 'bFly', 'bInv', 'bMic', 'bChat', 'bBuild',
+    'bMenuBib', 'mcSalir', 'mcArmar', 'bDron', 'bAcc', 'bVistaSam', 'bPos', 'bTex',
+    'recBtn', 'padMira', 'padPanel', 'status'];
   function limpiarHud() {
     if (!document.body.classList.contains('pad-limpio')) return;
-    var nodos = document.querySelectorAll('body *');
-    for (var i = 0; i < nodos.length; i++) {
-      var e = nodos[i];
-      if (e.id === 'bPadHud' || e.id === 'bPadEdit' || e.id === 'padIzq' || e.id === 'padDer') continue;
-      if (KEEP[e.id] || e.__padOculto) continue;
-      if (e.closest && e.closest('#padDer,#padIzq')) continue;
-      var cs = getComputedStyle(e);
-      if (cs.position !== 'fixed' || cs.display === 'none') continue;
-      var r = e.getBoundingClientRect();
-      if (r.width < 8 || r.height < 8) continue;
+    for (var i = 0; i < HUD_VIEJO.length; i++) {
+      var e = document.getElementById(HUD_VIEJO[i]);
+      if (!e || KEEP[e.id] || e.__padOculto) continue;
+      /* el HUD del kart y la UI de drones nunca son HUD viejo */
+      if (/^(mk|mcdr)/.test(e.id || '')) continue;
+      if (getComputedStyle(e).display === 'none') continue;
       e.style.setProperty('display', 'none', 'important');
-      e.__padOculto = true;
     }
   }
-  var IDS_MUERTOS = ['bMenuBib','bChat','bVoice','bMenu','bBuild','bAcc','bDron','bTex','bPos','bVistaSam','recBtn','mcSalir','mcCtrl','ambQ','bMic','bInv','mcdr-btn'];
+  var IDS_MUERTOS = ['bMenuBib','bChat','bVoice','bMenu','bBuild','bAcc','bDron','bTex','bPos','bVistaSam','recBtn','mcSalir','mcCtrl','ambQ','bMic','bInv'];
   function reglaFija() {
     if (document.getElementById('padCss')) return;
     var st = document.createElement('style');
