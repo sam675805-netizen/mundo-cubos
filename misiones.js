@@ -70,6 +70,14 @@
   }
 
   /* ---------- medicion ---------- */
+  /* El inventario solo baja al poner bloques en supervivencia: en creativo no se
+     gasta nada y la mision nunca subia. El juego avisa con 'mc:bloque' cuando
+     pone un bloque de verdad y con 'mc:romper' cuando rompe uno. */
+  var vioBloque = false, vioRomper = false;
+  try {
+    window.addEventListener('mc:bloque', function () { vioBloque = true; suma('constructor', 1); });
+    window.addEventListener('mc:romper', function () { vioRomper = true; suma('minero', 1); });
+  } catch (e) {}
   var ultimo = { x: null, z: null, inv: null, dron: null, mundo: null, t: 0 };
   var minutos = {};
   try { minutos = JSON.parse(localStorage.getItem('mc_min_mundo') || '{}'); } catch (e) {}
@@ -118,8 +126,9 @@
         var enMundo = false;
         try { enMundo = !document.body.classList.contains('lb-on'); } catch (e) {}
         if (enMundo) {
-          if (dif < 0 && dif >= -3) suma('constructor', -dif);
-          else if (dif > 0 && dif <= 3) suma('minero', dif);
+          /* respaldo: si el juego ya avisa, no se cuenta dos veces */
+          if (!vioBloque && dif < 0 && dif >= -3) suma('constructor', -dif);
+          else if (!vioRomper && dif > 0 && dif <= 3) suma('minero', dif);
         }
       }
       ultimo.inv = tot;
@@ -167,7 +176,7 @@
       '#wsel button[id^="w_"] > div:nth-child(2) > div:first-child{display:-webkit-box !important;-webkit-line-clamp:2 !important;-webkit-box-orient:vertical;overflow:hidden}' +
       '#wsel button[id^="w_"] > div:nth-child(2) > div:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
       '#wsel button[id^="w_"] > div[style*="top:6px"]{left:auto !important;right:6px !important}' +
-      '@media (orientation:portrait){#lbPanel{max-height:56vh !important;top:5vh !important;transform:translateX(-50%) !important}}';
+      '@media (orientation:portrait){#lbPanel{max-height:60vh !important;top:5vh !important;transform:translateX(-50%) !important}}';
     document.head.appendChild(st);
   }
   estiloPanel();
@@ -208,7 +217,38 @@
       }
     }
   }
+  /* el aviso de que hay mas: degradado pegado al borde de abajo del panel.
+     Antes el corte lo hacia el propio panel y se veia la tarjeta partida. */
+  function degradado() {
+    var p = document.getElementById('lbPanel');
+    var d = document.getElementById('mcFade');
+    var visible = p && p.style.display !== 'none' && p.offsetHeight > 0 && p.offsetParent !== null;
+    if (!visible) { if (d) d.style.display = 'none'; return; }
+    if (!d) {
+      d = document.createElement('div');
+      d.id = 'mcFade';
+      d.style.cssText = 'position:fixed;pointer-events:none;z-index:300;border-radius:0 0 1.2vh 1.2vh;' +
+        'background:linear-gradient(180deg,rgba(19,28,46,0),rgba(19,28,46,.5) 45%,rgba(19,28,46,.96))';
+      /* dentro de #lobby: la pantalla de entrada oculta todo lo que cuelga del body */
+      var __lob = document.getElementById('lobby') || document.body;
+      __lob.appendChild(d);
+    }
+    var r = p.getBoundingClientRect();
+    var alto = Math.max(18, Math.min(44, Math.round(r.height * 0.1)));
+    var resta = p.scrollHeight - p.clientHeight - p.scrollTop;
+    d.style.left = Math.round(r.left) + 'px';
+    d.style.top = Math.round(r.bottom - alto) + 'px';
+    d.style.width = Math.round(r.width) + 'px';
+    d.style.height = alto + 'px';
+    d.style.display = resta > 10 ? 'block' : 'none';
+  }
+  function engancharFade() {
+    var p = document.getElementById('lbPanel');
+    if (p && !p.__mcFade) { p.__mcFade = 1; p.addEventListener('scroll', degradado, { passive: true }); }
+    degradado();
+  }
   setInterval(tarjetasGrandes, 800);
+  setInterval(engancharFade, 400);
 
 
   /* ---------- dibujo: tarjetas iguales a las de mundo, dentro de la ventana ---------- */
