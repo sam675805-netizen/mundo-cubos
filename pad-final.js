@@ -16,7 +16,6 @@
     { k: 'marcar',    n: 'MARCAR',         x: 1170, y: 500, s: 96,  ic: 'marcar' },
     { k: 'recargar',  n: 'RECARGAR',       x: 1300, y: 500, s: 96,  ic: 'recargar' },
     { k: 'evolucion', n: 'EVOLUCION',      x: 1440, y: 300, s: 96,  ic: 'evolucion' },
-    { k: 'agacharse', n: 'AGACHADO',       x: 1440, y: 430, s: 96,  ic: 'agachar' },
     { k: 'curar',     n: 'CURAR',          x: 1040, y: 630, s: 96,  ic: 'curar' },
     { k: 'picar',     n: 'PICAR',          x: 1170, y: 630, s: 96,  ic: 'picar' },
     { k: 'cuerpo',    n: 'CUERPO',x: 1300, y: 630, s: 96,  ic: 'cuerpo' },
@@ -30,16 +29,24 @@
     { k: 'emotes',    n: 'EMOTES',         x: 83,   y: 121, s: 34,  ic: 'emote' },
     { k: 'inventario',n: 'MOCHILA',        x: 90,   y: 130, s: 34,  ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 153,  y: 166, s: 34,  ic: 'chat' },
-    { k: 'voz',       n: 'BOCINA',         x: 89,   y: 198, s: 34,  ic: 'bocina' },
+    { k: 'voz',       n: 'BOCINA',         x: 89,   y: 198, s: 34,  ic: 'micro' },
     { k: 'correr',    n: 'CORRER',         x: 153,  y: 234, s: 34,  ic: 'correr' },
     { k: 'mover',     n: 'MOVERSE',        x: 108,  y: 288, s: 40,  ic: 'mover' },
     /* Sam (11 dic 08:01): en horizontal las armas van ARRIBA A LA DERECHA,
        como en su captura: de 78% a 97% del ancho y de 13% a 25% del alto.
        En su captura estaban ahi y se movieron al centro por error mio. */
-    { k: 'w1',        n: 'PICO',              x: 721,  y: 34,  s: 30,  ic: 'pico' },
-    { k: 'w2',        n: 'HACHA',              x: 681,  y: 34,  s: 30,  ic: 'hacha' },
-    { k: 'w3',        n: 'PALA',              x: 641,  y: 34,  s: 30,  ic: 'pala' },
-    { k: 'w4',        n: 'PUNO',              x: 601,  y: 34,  s: 30,  ic: 'puno' },
+    /* 11 dic 17:00 · Sam: recuperar los iconos y la distribucion de la zona de
+       armas del v36 sin quitar nada de lo de hoy. Vuelven los cuatro numeros,
+       el dibujo del arma en vez del icono por nombre, y su sitio pegado al
+       borde: se dibujan de derecha a izquierda (4, 3, 2, 1) y el cuarto queda
+       cortado por el borde, que es lo que Sam circulo en su captura. */
+    { k: 'w1',        n: '1',                 x: 760,  y: 72,  s: 30,  ic: 'arma' },
+    { k: 'w2',        n: '2',                 x: 722,  y: 72,  s: 30,  ic: 'arma' },
+    { k: 'w3',        n: '3',                 x: 684,  y: 72,  s: 30,  ic: 'arma' },
+    /* el 4 (puno) NO lleva ic:'arma': se queda con el icono de hoy, el
+       iconos/ff/17-puno.svg de FFICO['w4'], que es el que no depende de fuentes.
+       El emoji del puno del v36 salia como cuadro vacio en el telefono de Sam. */
+    { k: 'w4',        n: '4',                 x: 646,  y: 72,  s: 30,  ic: 'arma' },
     { k: 'camara',    n: 'CAMARA',        x: 508,  y: 166, s: 34,  ic: 'cam1' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 558,  y: 166, s: 34,  ic: 'mira' },
     { k: 'saltar',    n: 'SALTAR',         x: 625,  y: 166, s: 34,  ic: 'saltar' },
@@ -47,16 +54,15 @@
     { k: 'recargar',  n: 'RECARGAR',       x: 625,  y: 243, s: 34,  ic: 'recargar' },
     /* Sam (11 dic 08:12): EVOLUCION baja junto al DRON, abajo casi al centro */
     { k: 'evolucion', n: 'EVOLUCION',      x: 527,  y: 251, s: 34,  ic: 'evolucion' },
-    { k: 'agacharse', n: 'AGACHADO',       x: 688,  y: 211, s: 34,  ic: 'agachar' },
     { k: 'curar',     n: 'CURAR',          x: 508,  y: 301, s: 34,  ic: 'curar' },
     { k: 'picar',     n: 'PICAR',          x: 567,  y: 301, s: 34,  ic: 'picar' },
     { k: 'cuerpo',    n: 'CUERPO',         x: 626,  y: 301, s: 34,  ic: 'cuerpo' },
     { k: 'disparar',  n: 'DISPARAR',       x: 693,  y: 288, s: 40,  ic: 'fuego' },
     /* Sam (11 dic 11:25-11:27): CINCO controles NUEVOS con el patron del juego,
        en huecos libres medidos a 800x360. No tocan ninguno de los 21. */
-    { k: 'caja',        n: 'CAJA',         x: 165,  y: 127, s: 34,  ic: 'caja' },
-    { k: 'pistola',     n: 'PISTOLA',      x: 620,  y: 70,  s: 34,  ic: 'pistola' },
-    { k: 'cambiarArma', n: 'CAMBIAR',      x: 562,  y: 29,  s: 34,  ic: 'cambiar' },
+    /* CAMBIAR y PISTOLA no existian en el v36 y en la fila de armas ya no
+       caben: se van a la columna que quedo libre a la izquierda de las armas
+       (x 566, y 26 y 72). No se borran: Sam quiere que se sigan agregando. */
     /* 2026-12-11 · hueco para los botones propios de cada mundo (el TELARANA
        del mundo arana). Vacio y oculto hasta que un archivo del mundo lo llene
        con window.__mcHuecoMundo.poner({...}). Centro medido libre a 800x360:
@@ -67,7 +73,7 @@
     { k: 'emotes',    n: 'EMOTES',         x: 35, y: 980,  s: 112, ic: 'emote' },
     { k: 'inventario',n: 'MOCHILA',        x: 35, y: 1125, s: 112, ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 160, y: 1125, s: 112, ic: 'chat' },
-    { k: 'voz',       n: 'BOCINA',         x: 35, y: 1270, s: 112, ic: 'bocina' },
+    { k: 'voz',       n: 'BOCINA',         x: 35, y: 1270, s: 112, ic: 'micro' },
     { k: 'correr',    n: 'CORRER',         x: 160, y: 1270, s: 112, ic: 'correr' },
     /* Sam (11 dic 05:01): la rueda de MOVERSE caia con su centro en x=4, o
        sea media rueda fuera de pantalla, y hacia la izquierda casi no se podia
@@ -149,6 +155,12 @@
               '<circle cx="16" cy="10.4" r="1.45" ' + H + '/>',
     bocina:   '<path d="M3.6 9.2h3.6L12.8 4.4v15.2L7.2 14.8H3.6z" ' + F + '/>' +
               '<path d="M15.4 8.6a5.2 5.2 0 0 1 0 6.8M18.4 5.6a9.2 9.2 0 0 1 0 12.8" stroke-width="2.1"/>',
+    /* 11 dic 15:09 · microfono dibujado en el mismo lenguaje que los demas
+       iconos del pad (viewBox 24, trazo 2.1, sin relleno): capsula, arco y pie.
+       Sustituye al altavoz, que hacia pensar que el boton apagaba el sonido. */
+    micro:    '<rect x="9" y="2.6" width="6" height="10.8" rx="3"/>' +
+              '<path d="M5.6 11.2a6.4 6.4 0 0 0 12.8 0"/>' +
+              '<path d="M12 17.6v3.6M8.6 21.2h6.8"/>',
     correr:   '<circle cx="15.2" cy="4.4" r="2.3" ' + F + '/>' +
               '<path d="M13.4 7.4L10.6 12.6M13.4 7.4l3.6 1.6M10.6 12.6L6.2 15.4M10.6 12.6l3.4 2.6-1.4 4.6M14 15.2l3.8 1.4" stroke-width="2.7"/>',
     mover:    '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
@@ -159,6 +171,11 @@
     cam1:     '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>',
     cam3a:    '<circle cx="9" cy="8" r="2.6"/><path d="M9 11c-2.6 0-4.5 1.6-4.5 4v3h9v-3c0-2.4-1.9-4-4.5-4z"/><path d="M15.5 12h5M18 9.5l2.5 2.5L18 14.5"/>',
     cam3d:    '<circle cx="9" cy="8" r="2.6"/><path d="M9 11c-2.6 0-4.5 1.6-4.5 4v3h9v-3c0-2.4-1.9-4-4.5-4z"/><path d="M20.5 12h-5M18 9.5L15.5 12 18 14.5"/>',
+    /* 11 dic 17:03 · Sam pidio recuperar el dibujo del arma del v36 y en este
+       mapa no existia la clave 'arma': el boton dibujaba un hueco. Se trae el
+       glifo del v51, que es SVG puro (path), asi que no depende de ninguna
+       fuente ni de emojis y no puede salir vacio en el telefono. */
+    arma:     '<path d="M4 9h13l3 3-3 3H4z"/><path d="M8 15v4"/><path d="M17 6l3-3"/>',
     mira:     '<circle cx="12" cy="12" r="7.4" stroke-width="2.1"/>' +
               '<circle cx="12" cy="12" r="1.6" ' + F + '/>' +
               '<path d="M12 1.6v4.4M12 18v4.4M1.6 12h4.4M18 12h4.4" stroke-width="2.1"/>',
@@ -225,7 +242,30 @@
          tienen el mismo tono de los otros"). */
       '#padF .pf.svgico .d img{width:72%;height:72%;display:block;pointer-events:none;',
       'filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}',
-      '#padF .pf.svgico.on .d img{filter:brightness(0)}'
+      '#padF .pf.svgico.on .d img{filter:brightness(0)}',
+      /* Sam (11 dic 12:04): el DRON era el unico con estilo propio (azul lleno y
+         aro gris). No se mueve, no cambia de tamano ni de clic: solo se le quita
+         su fondo y su aro y se le pone el MISMO circulo translucido y el MISMO
+         aro blanco que a los otros 24, con el glifo del dron encima.
+         El circulo va en ::before para que sea redondo de verdad (su caja es
+         56x44 y con border-radius 50% salia una elipse). */
+      '[aria-label^="Drones"]{background:none!important;border:0!important;box-shadow:none!important;color:#fff!important}',
+      '[aria-label^="Drones"]::before{content:"";position:absolute;width:44px;height:44px;border-radius:50%;',
+      'background:rgba(0,0,0,.42);box-shadow:0 0 0 3px rgba(255,255,255,.62),inset 0 0 0 1px rgba(255,255,255,.25);',
+      'top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:0}',
+      '[aria-label^="Drones"] svg{position:relative;z-index:1}',
+      /* Sam (11 dic 12:05): CONTROL tambien. Es de capa-comun.js y lleva dos
+         palabras (CONTROL y libreria/propio), asi que no cabe en un circulo:
+         se le pone el MISMO tono translucido y el MISMO aro blanco, en pastilla
+         para que las palabras sigan cabiendo, y un glifo nuevo de mando.
+         El glifo va en ::before porque capa-comun.js reescribe el contenido del
+         boton cada vez que cambia de modo, y una imagen de CSS sobrevive. */
+      '#mcCtrl{background:rgba(0,0,0,.42)!important;border:0!important;color:#fff!important;',
+      'border-radius:19px!important;box-shadow:0 0 0 3px rgba(255,255,255,.62),inset 0 0 0 1px rgba(255,255,255,.25)!important;',
+      'overflow:visible!important}',
+      '#mcCtrl::before{content:"";width:13px;height:13px;margin-bottom:1px;flex:0 0 auto;',
+      'background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23fff%22%20fill-rule%3D%22evenodd%22%20d%3D%22M8.6%207.2h6.8c3.1%200%205.2%202.5%205.2%205.5%200%202.6-1.3%205.2-3.1%205.2-1.2%200-2-.9-2.8-2H9.3c-.8%201.1-1.6%202-2.8%202-1.8%200-3.1-2.6-3.1-5.2%200-3%202.1-5.5%205.2-5.5Zm.5%202.4v2.1H7v1.6h2.1v2.1h1.6v-2.1h2.1v-1.6H10.7V9.6H9.1Zm7.6.9a1.3%201.3%200%201%200%200%202.6%201.3%201.3%200%200%200%200-2.6Zm2.3%203.1a1.3%201.3%200%201%200%200%202.6%201.3%201.3%200%200%200%200-2.6Z%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}',
+      '#mcCtrl span{text-shadow:0 1px 2px rgba(0,0,0,.8)}'
     ].join('');
     document.head.appendChild(st);
   }
@@ -317,6 +357,8 @@
   }
 
   var cambiarArmaN = 0;
+  var picarMin = 0, picarT = 0, picarPresionado = false;
+
   function accion(k, on) {
     if (k === 'camara') {
       if (!on) return;
@@ -381,7 +423,34 @@
            y se quita al soltar. */
         if (a.picar) { try { a.picar(!!on); } catch (e) {} }
         else if (on && j && j.minar) { try { j.minar(); } catch (e) {} }
-        try { var wb = window.__w; if (wb && wb.brk) wb.brk.holding = !!on; } catch (e) {}
+        /* 11 dic 15:12 · Sam toca con el pulgar y rapido. Un toque de 60 ms
+           ponia brk.holding en true solo 60 ms, que no da ni para empezar el
+           golpe: el bloque no se rompia y el boton parecia muerto. Ahora un
+           toque corto mantiene el golpe un minimo de 260 ms, asi que hace lo
+           mismo que uno sostenido. Si el dedo sigue apoyado, manda el dedo. */
+        try {
+          var wb = window.__w;
+          if (wb && wb.brk) {
+            if (on) {
+              picarMin = performance.now() + 260;
+              wb.brk.holding = true;
+            } else {
+              var falta = picarMin - performance.now();
+              if (falta > 0) {
+                /* parche-picar.js apaga brk.holding en el acto al soltar (lo
+                   envuelve por dentro y el pad no lo ve): se vuelve a encender
+                   aqui y se apaga al cumplir el minimo. */
+                try { wb.brk.holding = true; } catch (e) {}
+                clearTimeout(picarT);
+                picarT = setTimeout(function () {
+                  try { var w2 = window.__w; if (w2 && w2.brk && !picarPresionado) w2.brk.holding = false; } catch (e) {}
+                }, falta);
+              } else {
+                wb.brk.holding = false;
+              }
+            }
+          }
+        } catch (e) {}
         return;
       }
       // Sam (11 dic): BOCINA ahora abre el panel de voz (microfono y escuchar,
@@ -392,8 +461,30 @@
          escondido) y el juego ya escribe MIC ON / MIC OFF en nuestra etiqueta. */
       if (k === 'voz') {
         if (!on) return;
+        /* 11 dic 14:06: antes se pulsaba #bMicYo y, si el navegador no daba el
+           micro, no pasaba NADA y no habia ni aviso. Ahora se comprueba y se
+           dice por que. */
         var bm = document.getElementById('bMicYo');
-        if (bm) { try { bm.click(); } catch (e) {} return; }
+        if (bm) {
+          /* se guarda el estado de ANTES: si estaba encendido y el toque lo
+             apaga, el aviso tiene que decir "apagado", no "no dio permiso".
+             Antes solo miraba el estado final y mentia al apagar. */
+          var antesMic = null;
+          try { antesMic = (window.__w && window.__w.estadoVoz) ? !!window.__w.estadoVoz().mic : null; } catch (e) {}
+          try { bm.click(); } catch (e) {}
+          setTimeout(function () {
+            try {
+              var v = window.__w && window.__w.estadoVoz ? window.__w.estadoVoz() : null;
+              if (!v) return;
+              if (antesMic === true && !v.mic) aviso('Microfono apagado');
+              else if (antesMic === false && v.mic) aviso('Microfono encendido');
+              else if (v.mic) aviso('Microfono encendido');
+              else if (v.callState !== 'idle') aviso('Microfono: ' + v.callState);
+              else aviso('Microfono: el navegador no dio permiso');
+            } catch (e) {}
+          }, 800);
+          return;
+        }
         if (window.__vozPanel) { window.__vozPanel(); return aviso('Voz'); }
         return pulsar('bVoice', 'Voz');
       }
@@ -486,13 +577,22 @@
         return aviso(apuntando ? 'Mira fija' : 'Mira normal');
       }
       if (k === 'marcar') {
-        var T = window.THREE || (window.__THREE__ && window.__THREE__.Mesh ? window.__THREE__ : null), p = j && j.pos(), esc = window.__samAvatar && window.__samAvatar.escena;
-        if (T && p && esc) {
-          var m = new T.Mesh(new T.ConeGeometry(0.6, 1.6, 12), new T.MeshBasicMaterial({ color: 0xffd23f }));
-          m.position.set(p.x, p.y + 2.6, p.z); m.rotation.x = Math.PI; esc.add(m);
-          return aviso('Lugar marcado');
+        /* 11 dic 14:18: este boton solo ponia un cono en el mundo y la marca del
+           mapa no se creaba (__w.marks seguia en 0), asi que la ruta no se podia
+           usar. Ahora marca de verdad, igual que "Marcar aqui" del mapa grande:
+           __w.addMark(me.x, me.z). El cono se queda como senal en el mundo. */
+        var Wm = window.__w, mem = Wm && Wm.me, marcaHecha = false;
+        if (Wm && typeof Wm.addMark === 'function' && mem) {
+          try { Wm.addMark(mem.x, mem.z); marcaHecha = true; } catch (e) {}
         }
-        return aviso('Marcar: sin escena');
+        try {
+          var T = window.THREE || (window.__THREE__ && window.__THREE__.Mesh ? window.__THREE__ : null), p = j && j.pos(), esc = window.__samAvatar && window.__samAvatar.escena;
+          if (T && p && esc) {
+            var m = new T.Mesh(new T.ConeGeometry(0.6, 1.6, 12), new T.MeshBasicMaterial({ color: 0xffd23f }));
+            m.position.set(p.x, p.y + 2.6, p.z); m.rotation.x = Math.PI; esc.add(m);
+          }
+        } catch (e) {}
+        return aviso(marcaHecha ? 'Marca puesta en el mapa' : 'Marcar: sin mapa');
       }
       if (k === 'inventario') {
         try {
@@ -531,14 +631,25 @@
         if (window.__evolucion) { try { window.__evolucion(); } catch (e) {} return aviso('Evolucion'); }
         return aviso('Evolucion: todavia no esta');
       }
+      /* 11 dic 17:04 · AGACHADO se fusiona en CUERPO (Sam): un solo boton que
+         va pie -> agachado -> cuerpo a tierra, cambiando dibujo y color. Se
+         quedo el que sabia mas (llegaba al estado 2). */
       if (k === 'cuerpo') {
         if (!on) return;
         var P3 = window.__postura;
         if (!P3) return aviso('Cuerpo a tierra');
-        if (P3.get() === 2) { P3.ciclo(); } else { P3.set(2); }
+        var n3 = ((P3.get() || 0) + 1) % 3;
+        P3.set(n3);
         var bC = document.querySelector('#padF [data-k="cuerpo"]');
-        if (bC) { if (P3.get() === 2) bC.classList.add('fijo'); else bC.classList.remove('fijo'); }
-        return aviso(P3.get() === 2 ? 'Cuerpo a tierra' : 'De pie');
+        var ico3 = ['agachar', 'agachar', 'cuerpo'][n3];
+        if (bC) {
+          bC.classList.toggle('fijo', n3 !== 0);
+          var dv3 = bC.querySelector('.d');
+          if (dv3 && ICO[ico3]) dv3.innerHTML = '<svg viewBox="0 0 24 24">' + ICO[ico3] + '</svg>';
+          var t3 = bC.querySelector('.t');
+          if (t3) t3.textContent = ['AGACHADO', 'AGACHADO', 'CUERPO'][n3];
+        }
+        return aviso(['De pie', 'Agachado', 'Cuerpo a tierra'][n3]);
       }
       /* Sam (11 dic 11:25): los controles nuevos. CAJA abre la mochila,
          PISTOLA dispara, SALTAR y RECARGAR hacen lo mismo que los de siempre y
@@ -672,13 +783,19 @@
        viewBox 0 0 44 44, trazo blanco 2,8): cuatro helices, dos brazos en aspa
        y cuerpo central. Se mete dentro del mismo boton, sin tocar su tamano, su
        posicion ni su click. */
-    var fig = '<g fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round">' +
-      '<path d="M13.5 13.5 30.5 30.5M30.5 13.5 13.5 30.5"/>' +
-      '<circle cx="10.6" cy="10.6" r="5.1"/>' +
-      '<circle cx="33.4" cy="10.6" r="5.1"/>' +
-      '<circle cx="10.6" cy="33.4" r="5.1"/>' +
-      '<circle cx="33.4" cy="33.4" r="5.1"/></g>' +
-      '<rect x="14.6" y="18.4" width="14.8" height="7.2" rx="2.3" fill="#fff"/>';
+    /* Dibujo NUEVO (Sam, 11 dic 12:05: nada de reusar el pictograma viejo).
+       Mismo lenguaje que los 17: blanco puro #fff, formas rellenas y gruesas,
+       viewBox 44x44. Cuadricoptero visto desde arriba: aspa, cuatro rotores y
+       cuerpo. */
+    var fig = '<g fill="#fff">' +
+      '<rect x="20.1" y="6.6" width="3.8" height="30.8" rx="1.9"/>' +
+      '<rect x="6.6" y="20.1" width="30.8" height="3.8" rx="1.9"/>' +
+      '<circle cx="9.4" cy="9.4" r="4.8"/>' +
+      '<circle cx="34.6" cy="9.4" r="4.8"/>' +
+      '<circle cx="9.4" cy="34.6" r="4.8"/>' +
+      '<circle cx="34.6" cy="34.6" r="4.8"/>' +
+      '<rect x="15.4" y="17.9" width="13.2" height="8.2" rx="3.4"/>' +
+      '</g>';
     dr.innerHTML = '<svg viewBox="0 0 44 44" width="32" height="32" style="display:block;overflow:visible">' + fig + '</svg>';
     dr.style.padding = '0';
     dr.style.minWidth = '0';
@@ -752,7 +869,32 @@
         }
       }
     }
-    st.textContent = '#vozDock{display:none!important}' + drCss;
+    /* 11 dic 16:54 · La ✕ de salir (#mcSalir) estaba en la lista de ocultos y
+       Sam se quedaba atrapado en el mundo. No es un boton del pad viejo: es la
+       salida. Se saca de la lista y se le fija sitio y tamano propios, porque
+       su propio script la esconde cada segundo mientras #bMenu este oculto (y
+       #bMenu lo oculta el pad). Medido: en 8,8 se cruzaba con el minimapa
+       (#mm, 4,4 94x94), asi que va a su derecha, en x 104. */
+    /* 11 dic 17:01 · RETIRADO el movimiento de #ambQ. El probador lo midio
+       arriba a la derecha (731-792, y 52-74) en la pagina publicada, pero
+       combate-hud.js lo fuerza a la tira de la izquierda con !important
+       (left 8, top 30%+92, 40x40), en columna con #bPos, #bTex, #bDron,
+       #bAcc, #mcSalir y #bVoice. Moverlo a ciegas rompe esa columna. Primero
+       hay que medir donde cae de verdad en el mundo de Sam y despues mover. */
+    /* 11 dic 17:03 · Medido: combate-hud.js solo corre con ?w=fortnite
+       (linea 9: `if (MUNDO !== 'fortnite') return;`). En el mundo principal,
+       donde Sam juega, ese archivo no se ejecuta y su tira con estilo en linea
+       no existe; ahi #ambQ se queda donde lo pone ambiente.js, arriba a la
+       derecha (731-792, y 52-74), justo debajo de #bFS (760-794, y 44-78). Por
+       eso el movimiento si vale en el mundo principal. En fortnite no molesta:
+       alli manda el estilo en linea con !important de combate-hud. */
+    var cssAmb = '#ambQ{right:46px!important;left:auto!important;top:52px!important;z-index:2147482999!important}';
+    var cssSalir = '#mcSalir{display:flex!important;position:fixed!important;left:104px!important;top:8px!important;' +
+      'right:auto!important;bottom:auto!important;width:44px!important;height:44px!important;min-height:44px!important;' +
+      'z-index:12!important;border-radius:50%!important;background:rgba(0,0,0,.55)!important;' +
+      'border:3px solid rgba(255,255,255,.6)!important;align-items:center!important;justify-content:center!important;' +
+      'padding:0!important;touch-action:manipulation!important}';
+    st.textContent = '#vozDock{display:none!important}' + cssSalir + cssAmb + drCss;
   }
   window.__padMicroDebug = function () {
     var A = rectArmas(), out = { modo: modo(), armas: A, regla: (document.getElementById('padVozLugar') || {}).textContent || '', cands: [] };
@@ -823,6 +965,7 @@
       var t = document.createElement('div');
       t.className = 't'; t.textContent = b.n;
       w.appendChild(d); w.appendChild(t);
+      w.__mcListo = 1;   /* sello: este boton tiene oyentes (lo mira vigiaPad) */
       d.addEventListener('pointerdown', function (e) {
         e.preventDefault(); e.stopPropagation();
         /* si la palanca se quedo con una captura vieja, se suelta aqui */
@@ -831,7 +974,7 @@
           if (mz && mz.hasPointerCapture && mz.hasPointerCapture(e.pointerId)) mz.releasePointerCapture(e.pointerId);
         } catch (x) {}
         w.classList.add('on');
-        try { d.setPointerCapture(e.pointerId); } catch (x) {}
+        try { d.setPointerCapture(e.pointerId); d.__mcCap = e.pointerId; } catch (x) {}
         accion(b.k, 1);
       });
       var fin = function (e) {
@@ -839,7 +982,13 @@
            lo lee como un toque en el mundo. Se corta SOLO cuando el evento es
            del propio boton: fin tambien cuelga de otros sitios. */
         if (e && e.currentTarget === d) { try { e.preventDefault(); e.stopPropagation(); } catch (x) {} }
-        if (!w.classList.contains('on')) return;
+        /* 11 dic 14:06: aqui habia un `if (!w.classList.contains('on')) return;`
+           y era el fallo del pico: si el 'on' ya lo habia quitado otro camino
+           (pointerleave, el repaso de clases, un cancel), esta salida se comia
+           el accion(k,0) y brk.holding se quedaba en true PARA SIEMPRE. El
+           juego seguia rompiendo bloque tras bloque, el personaje se caia en el
+           agujero y acababa dentro del terreno. Soltar tiene que soltar
+           siempre: accion(k,0) es idempotente. */
         w.classList.remove('on');
         accion(b.k, 0);
       };
@@ -1087,9 +1236,262 @@
     };
   }
 
+  /* ==========================================================================
+     11 dic 14:06 · Red de seguridad de los botones que se quedan pegados.
+     1) PICAR: si brk.holding queda en true sin dedo encima, se suelta. Antes
+        una pulsacion perdida dejaba al personaje picando solo, cayendose en su
+        propio agujero hasta quedar enterrado.
+     2) RESCATE: si el cuerpo y la cabeza del personaje estan dentro de bloques
+        (enterrado), se le sube a la primera casilla libre. Se puede pedir a mano
+        manteniendo SALTAR 1,2 s. No toca nada si esta en pie normal.
+     3) BOCINA: si el toque no cambia estadoVoz().mic, se avisa del motivo en vez
+        de no hacer nada.
+     4) DISPARAR: la clase 'off' se revisa cada segundo, no solo al montar.
+     ========================================================================== */
+  /* ==========================================================================
+     11 dic 15:38 · El pad se quedaba sordo y solo lo arreglaba recargar.
+     No consegui reproducirlo con 800 toques sinteticos, asi que cierro las dos
+     unicas formas en que el pad puede quedarse sin responder el solo:
+       a) un dedo fantasma: si se pierde un pointerup, el pad cree que hay un
+          dedo apoyado y las capturas de puntero se quedan pegadas;
+       b) botones sin oyentes: si #padF se rehizo a medias, los botones estan
+          en pantalla pero nadie los escucha.
+     Un vigilante cada 1,2 s limpia lo primero y remonta lo segundo.
+     ========================================================================== */
+  var dedos = {};          /* pointerId -> cuando bajo */
+  function vigiaPad() {
+    try {
+      var ahora = performance.now(), k;
+      /* dedos que llevan demasiado "abajo". En el joystick caminar 10 s es
+         normal (45 s de margen); en cualquier otro boton un dedo quieto 8 s es
+         un pointerup perdido, y se suelta. */
+      /* 11 dic 16:52 · El joystick ya NO se rescata por reloj. Un dedo quieto
+         sobre el stick no manda pointermove, y es imposible distinguirlo de un
+         pointerup perdido mirando solo eventos: con el tope de 45 s el pad
+         soltaba el stick con el dedo apoyado y el personaje dejaba de andar
+         (el fallo de "deja de caminar" a los minutos). El stick se suelta con
+         pointerup, pointercancel, lostpointercapture, blur y visibilitychange,
+         que son los caminos reales. El reloj se queda solo para los botones
+         momentaneos, que si son un toque corto. */
+      for (k in dedos) {
+        var d0 = dedos[k], tope = (d0 && d0.mover) ? 0 : 8000;
+        var t0 = (d0 && d0.t) || 0;
+        if (tope > 0 && ahora - t0 > tope) { delete dedos[k]; }
+      }
+      var hayDedo = false;
+      for (k in dedos) { hayDedo = true; break; }
+      if (!hayDedo) {
+        var ons = document.querySelectorAll('#padF .pf.on');
+        for (var i = 0; i < ons.length; i++) ons[i].classList.remove('on');
+        var j = window.__joy;
+        if (j && (j.x || j.y)) { j.x = 0; j.y = 0; }
+        var ds = document.querySelectorAll('#padF .d');
+        for (var d2 = 0; d2 < ds.length; d2++) {
+          var el = ds[d2];
+          if (el.__mcCap != null) {
+            try { if (el.hasPointerCapture && el.hasPointerCapture(el.__mcCap)) el.releasePointerCapture(el.__mcCap); } catch (e) {}
+            el.__mcCap = null;
+          }
+        }
+        try { var wb = window.__w; if (wb && wb.brk && wb.brk.holding) wb.brk.holding = false; } catch (e) {}
+      }
+      /* 11 dic 15:47 · El z-index se queda como esta publicado (8). Estar por
+         debajo de los paneles es lo correcto: si un panel esta abierto, debe
+         recibir el toque el panel. Lo que hay que arreglar, si hace falta, es
+         que el panel no invada la zona del pulgar, y eso es del panel. */
+      /* botones en pantalla pero sin oyentes: se rehace el pad */
+      var pf = document.getElementById('padF');
+      if (pf) {
+        var hijos = pf.querySelectorAll('.pf');
+        var faltan = (hijos.length === 0);
+        for (var h = 0; h < hijos.length && !faltan; h++) { if (!hijos[h].__mcListo) faltan = true; }
+        if (faltan) { try { montar(); } catch (e) {} }
+      }
+    } catch (e) {}
+  }
+  document.addEventListener('pointerdown', function (e) {
+    try {
+      var esMover = !!(e.target && e.target.closest && e.target.closest('#padF [data-k="mover"]'));
+      dedos[e.pointerId] = { t: performance.now(), mover: esMover };
+    } catch (x) {}
+  }, true);
+  /* cualquier movimiento del mismo puntero refresca su reloj: un dedo vivo
+     que arrastra nunca se rescata */
+  document.addEventListener('pointermove', function (e) {
+    try { var d = dedos[e.pointerId]; if (d) d.t = performance.now(); } catch (x) {}
+  }, true);
+  ['pointerup', 'pointercancel'].forEach(function (t) {
+    document.addEventListener(t, function (e) { try { delete dedos[e.pointerId]; } catch (x) {} }, true);
+  });
+  window.addEventListener('blur', function () { dedos = {}; });
+  setInterval(vigiaPad, 1200);
+  setTimeout(vigiaPad, 1500);
+
+  function redSeguridad() {
+    var ultimoAvisoMic = 0, saltarDesde = 0, rescatando = false;
+    /* el dedo del PICAR, con red por si el pointerup se pierde */
+    document.addEventListener('pointerdown', function (e) {
+      var b = e.target && e.target.closest && e.target.closest('#padF [data-k="picar"]');
+      if (b) picarPresionado = true;
+    }, false);
+    ['pointerup', 'pointercancel'].forEach(function (t) {
+      document.addEventListener(t, function () { picarPresionado = false; }, false);
+    });
+    window.addEventListener('blur', function () { picarPresionado = false; });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { picarPresionado = false; var w = window.__w; if (w && w.brk) w.brk.holding = false; }
+    });
+
+    function enterrado() {
+      var w = window.__w, me = w && w.me;
+      if (!w || !me || typeof w.get !== 'function') return false;
+      var x = Math.floor(me.x), z = Math.floor(me.z);
+      var y = Math.floor((me.y || 0) + 0.6);
+      try { return !!(w.get(x, y, z) && w.get(x, y + 1, z)); } catch (e) { return false; }
+    }
+    function rescatar(motivo) {
+      var w = window.__w, me = w && w.me;
+      if (!w || !me || typeof w.get !== 'function' || rescatando) return false;
+      rescatando = true;
+      try {
+        var x = Math.floor(me.x), z = Math.floor(me.z), y = Math.floor((me.y || 0) + 0.6), yy = y;
+        while (yy < 120 && w.get(x, yy + 1, z)) yy++;
+        me.y = yy + 1.06; me.vy = 0; me.vx = 0; me.vz = 0;
+        if (w.brk) w.brk.holding = false;
+        try { aviso(motivo || 'Te saque del terreno'); } catch (e) {}
+      } catch (e) {}
+      setTimeout(function () { rescatando = false; }, 600);
+      return true;
+    }
+    window.__mcRescatar = rescatar;
+
+    setInterval(function () {
+      try {
+        var w = window.__w;
+        if (w && w.brk && w.brk.holding && !picarPresionado && performance.now() > picarMin) w.brk.holding = false;
+        if (enterrado()) rescatar('Estabas dentro del terreno: te saque');
+        /* el micro prendido se ve amarillo, como los otros botones fijos del
+           pad (AGACHADO, CORRER): no hay que leer la etiqueta */
+        var bv = document.querySelector('#padF [data-k="voz"]');
+        if (bv) {
+          var mOn = false;
+          try { mOn = !!(window.__w && window.__w.estadoVoz && window.__w.estadoVoz().mic); } catch (e) {}
+          if (mOn !== bv.classList.contains('fijo')) bv.classList.toggle('fijo', mOn);
+        }
+        var bd = document.querySelector('#padF [data-k="disparar"]');
+        if (bd) {
+          var hay = !!(window.__accion && window.__accion.disparar);
+          if (hay && bd.classList.contains('off')) bd.classList.remove('off');
+          else if (!hay && !bd.classList.contains('off')) bd.classList.add('off');
+        }
+      } catch (e) {}
+    }, 700);
+
+    /* SALTAR mantenido 1,2 s = rescate (un control que ya existe) */
+    document.addEventListener('pointerdown', function (e) {
+      var b = e.target && e.target.closest && e.target.closest('#padF [data-k="saltar"]');
+      if (b) saltarDesde = performance.now();
+    }, false);
+    document.addEventListener('pointerup', function () { saltarDesde = 0; }, false);
+    document.addEventListener('pointercancel', function () { saltarDesde = 0; }, false);
+    setInterval(function () {
+      if (saltarDesde && performance.now() - saltarDesde > 1200 && enterrado()) {
+        saltarDesde = 0;
+        rescatar('Rescate: te saque del terreno');
+      }
+    }, 250);
+  }
+
+  /* ==========================================================================
+     11 dic 14:18 · El mapa con dedos de verdad.
+     - Los manejadores del juego estan en 'click' y el toque real no siempre
+       llega: se anade pointerup en el pad y se sintetiza el click del juego.
+     - El panel del mapa grande es mas alto que la pantalla (los tres botones
+       caian en y=350..391 con 360 de alto): el lienzo se limita a 52vh y la
+       fila de botones se queda pegada abajo del panel.
+     ========================================================================== */
+  function mapaTactil() {
+    var mm = document.getElementById('mm');
+    if (mm && !mm.__mcTap) {
+      mm.__mcTap = 1;
+      mm.addEventListener('pointerup', function (e) {
+        try { e.preventDefault(); e.stopPropagation(); } catch (x) {}
+        try { if (window.__w && window.__w.openMap) window.__w.openMap(); } catch (x) {}
+      }, false);
+    }
+    var ov = document.getElementById('mapov');
+    if (ov && !ov.__mcTap) {
+      ov.__mcTap = 1;
+      /* si el navegador tambien lanza el click nativo, se traga UNO solo para no
+         marcar dos veces. Antes era una ventana de 700 ms y se comia tambien los
+         toques siguientes (por eso "Cerrar" no cerraba si iba detras de otro). */
+      var esperando = false, esperaT = 0;
+      var armaEspera = function () {
+        esperando = true;
+        clearTimeout(esperaT);
+        esperaT = setTimeout(function () { esperando = false; }, 150);
+      };
+      ov.addEventListener('click', function (e) {
+        if (!esperando) return;
+        esperando = false; clearTimeout(esperaT);
+        try { e.stopPropagation(); e.preventDefault(); } catch (x) {}
+      }, true);
+      var toca = function (el, accion) {
+        if (!el || el.__mcTap) return;
+        el.__mcTap = 1;
+        el.addEventListener('pointerup', function (e) {
+          try { e.preventDefault(); e.stopPropagation(); } catch (x) {}
+          try { accion(e); } catch (x) {}
+        }, false);
+      };
+      /* los tres botones llaman a la MISMA funcion del juego que su click, sin
+         pasar por .click(): asi no hay doble accion ni filtros de por medio */
+      toca(document.getElementById('mapMark'), function () {
+        var W = window.__w;
+        if (W && typeof W.addMark === 'function' && W.me) W.addMark(W.me.x, W.me.z);
+      });
+      toca(document.getElementById('mapOff'), function () {
+        var W = window.__w;
+        if (W && typeof W.setActive === 'function') W.setActive(null);
+      });
+      toca(document.getElementById('mapClose'), function () {
+        var ov2 = document.getElementById('mapov');
+        if (ov2) ov2.style.display = 'none';
+      });
+      /* el mapa grande solo sabe marcar por su click (necesita SX/SZ, que no
+         estan expuestos): se sintetiza el click con las coordenadas del dedo y
+         se arma el filtro por si el navegador lanza ademas el click nativo */
+      toca(document.getElementById('mapBig'), function (e) {
+        var b = document.getElementById('mapBig');
+        b.dispatchEvent(new MouseEvent('click', {
+          bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY
+        }));
+        armaEspera();
+      });
+    }
+    var big = document.getElementById('mapBig');
+    if (big && !big.__mcAlto) {
+      big.__mcAlto = 1;
+      big.style.setProperty('width', 'auto', 'important');
+      big.style.setProperty('height', '52vh', 'important');
+      big.style.setProperty('max-width', '100%', 'important');
+      big.style.setProperty('margin', '0 auto', 'important');
+      var fila = document.getElementById('mapMark') && document.getElementById('mapMark').parentElement;
+      if (fila) {
+        fila.style.setProperty('position', 'sticky', 'important');
+        fila.style.setProperty('bottom', '0', 'important');
+        fila.style.setProperty('background', '#c6c6c6', 'important');
+        fila.style.setProperty('padding', '6px 0 2px', 'important');
+        fila.style.setProperty('z-index', '3', 'important');
+      }
+    }
+  }
+
   function arrancar() {
     montar();
     apiHueco();
+    try { redSeguridad(); } catch (e) {}
+    try { mapaTactil(); setTimeout(mapaTactil, 1500); setInterval(mapaTactil, 3000); } catch (e) {}
     apartaVoz();
     setInterval(function () { try { pintarCamara(); } catch (e) {} }, 1000);
     setInterval(function () { try { aplicarVoz(); } catch (e) {} }, 1200);
@@ -1126,7 +1528,7 @@
     };
     setTimeout(vig, 1200);
     var st = document.createElement('style');
-    st.textContent = '#bJump,#bDown,#bFly,#bInv,#bMic,#bChat,#bSet,#bBuild,#bMenu,#mcSalir,#stick,#padDer button,#padMira,#padPanel,#bPadEdit,#bPadHud{display:none !important}';
+    st.textContent = '#bJump,#bDown,#bFly,#bInv,#bMic,#bChat,#bSet,#bBuild,#bMenu,#stick,#padDer button,#padMira,#padPanel,#bPadEdit,#bPadHud{display:none !important}';
     document.head.appendChild(st);
     paletaNoTapa();
   }
@@ -1215,6 +1617,10 @@
        columna de la esquina (la X vive en right:6px, 760-794 a 800 de ancho, y
        mide 34: acaba en y=40). #bFS mide 34 igual: 44-78. El z-index se queda
        como estaba en la v51: al irse abajo ya no se cruza con el pico. */
+    /* 11 dic 16:57 · El probador midio que #ambQ (calidad de ambiente, 61x22 en
+       731-792, y 52-74) quedaba debajo de este boton (34x34 en 760-794, y 44-78):
+       tocar la calidad metia a pantalla completa. La columna de la esquina se
+       queda como esta y #ambQ se corre a la izquierda (regla abajo). */
     b.style.cssText = 'position:fixed;top:44px;right:6px;z-index:2147483000;width:34px;height:34px;' +
       'border-radius:9px;background:rgba(0,0,0,.55);color:#fff;font:700 17px/34px system-ui,sans-serif;' +
       'text-align:center;pointer-events:auto;touch-action:manipulation;user-select:none;' +
