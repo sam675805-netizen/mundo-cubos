@@ -1134,12 +1134,32 @@ function reiniciar(){
   grande('¿LISTO?',900);
  }catch(e){}
 }
+/* Sam (11 dic 07:44): si un panel abierto tapa el boton "Subir al kart", el
+   toque se lo come el panel y parece que el kart no sirve. Cada 500 ms se mira
+   quien recibe el toque en el centro del boton; si no es el boton, se apaga
+   (opacity 0, sin pointer-events) y vuelve solo cuando el panel se cierra. No
+   se le sube el z-index: un boton flotando encima de un panel se toca donde no
+   debe. Se usa opacity y no display:none para que su caja siga midiendose. */
+function mirarSiTapado(){
+ if(!btnSubir||estado==='kart')return;
+ var r=btnSubir.getBoundingClientRect();
+ if(r.width<4||r.height<4)return;
+ var cx=Math.round(r.left+r.width/2),cy=Math.round(r.top+r.height/2);
+ var top=null;
+ try{var lista=document.elementsFromPoint(cx,cy);top=lista&&lista.length?lista[0]:null}catch(e){}
+ if(!top){try{top=document.elementFromPoint(cx,cy)}catch(e){}}
+ var tapado=!(top&&(top===btnSubir||btnSubir.contains(top)));
+ if(tapado!==!!btnSubir.__tapado){
+  btnSubir.__tapado=tapado;
+  btnSubir.style.opacity=tapado?'0':'';
+ }
+}
 function pasoLibre(){
  if(!btnSubir||!W||!PISTA||estado==='kart')return;
  var p=karts[0],d=Math.hypot(W.me.x-p.x,W.me.z-p.z);
  btnSubir.style.display='block';
  var _ah=performance.now();
- if(_ah-_tSub>500){_tSub=_ah;colocarSubir();}
+ if(_ah-_tSub>500){_tSub=_ah;colocarSubir();mirarSiTapado();}
  var txt=d<6?'\uD83C\uDFCE  Subir al kart':'\uD83C\uDFCE  Subir al kart \u00b7 a '+Math.round(d)+' m';
  if(btnSubir.textContent!==txt)btnSubir.textContent=txt;
 }
