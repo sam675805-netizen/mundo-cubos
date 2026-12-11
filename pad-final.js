@@ -6,41 +6,41 @@
   var VW = 1600, VH = 720;
 
   var BOT_VIEJO = [
-    { k: 'emotes',		n: 'EMOTES',		x: 458,	y: 135,	s: 80,	ic: 'emote' },
-    { k: 'inventario',		n: 'MOCHILA',		x: 179,	y: 261,	s: 80,	ic: 'mochila' },
-    { k: 'chat',		n: 'CHAT',		x: 305,	y: 333,	s: 80,	ic: 'chat' },
-    { k: 'voz',		n: 'BOCINA',		x: 179,	y: 396,	s: 80,	ic: 'bocina' },
-    { k: 'correr',		n: 'CORRER',		x: 305,	y: 468,	s: 80,	ic: 'correr' },
-    { k: 'mover',		n: 'MOVERSE',		x: 215,	y: 576,	s: 150,	ic: 'mover' },
-    { k: 'arma',		n: 'CAMBIAR ARMA',		x: 1025,	y: 216,	s: 80,	ic: 'arma' },
-    { k: 'apuntar',		n: 'MIRILLA',		x: 1115,	y: 333,	s: 80,	ic: 'mira' },
-    { k: 'marcar',		n: 'MARCAR',		x: 1133,	y: 486,	s: 80,	ic: 'marcar' },
-    { k: 'recargar',		n: 'RECARGAR',		x: 1250,	y: 486,	s: 80,	ic: 'recargar' },
-    { k: 'evolucion',		n: 'EVOLUCION',		x: 1376,	y: 306,	s: 80,	ic: 'evolucion' },
-    { k: 'agacharse',		n: 'AGACHADO',		x: 1376,	y: 423,	s: 80,	ic: 'agachar' },
-    { k: 'curar',		n: 'CURAR',		x: 1016,	y: 603,	s: 80,	ic: 'curar' },
-    { k: 'picar',		n: 'PICAR',		x: 1133,	y: 603,	s: 80,	ic: 'picar' },
-    { k: 'cuerpo',		n: 'CUERPO A TIERRA',		x: 1250,	y: 603,	s: 80,	ic: 'cuerpo' },
+    { k: 'emotes',    n: 'EMOTES',         x: 420,  y: 110, s: 96,  ic: 'emote' },
+    { k: 'inventario',n: 'MOCHILA',        x: 110,  y: 250, s: 96,  ic: 'mochila' },
+    { k: 'chat',      n: 'CHAT',           x: 250,  y: 330, s: 96,  ic: 'chat' },
+    { k: 'voz',       n: 'BOCINA',         x: 110,  y: 400, s: 96,  ic: 'bocina' },
+    { k: 'correr',    n: 'CORRER',         x: 250,  y: 480, s: 96,  ic: 'correr' },
+    { k: 'mover',     n: 'MOVERSE',        x: 150,  y: 600, s: 130, ic: 'mover' },
+    { k: 'arma',      n: 'ARMA',   x: 1050, y: 200, s: 96,  ic: 'arma' },
+    { k: 'apuntar',   n: 'MIRILLA',        x: 1150, y: 330, s: 96,  ic: 'mira' },
+    { k: 'marcar',    n: 'MARCAR',         x: 1170, y: 500, s: 96,  ic: 'marcar' },
+    { k: 'recargar',  n: 'RECARGAR',       x: 1300, y: 500, s: 96,  ic: 'recargar' },
+    { k: 'evolucion', n: 'EVOLUCION',      x: 1440, y: 300, s: 96,  ic: 'evolucion' },
+    { k: 'agacharse', n: 'AGACHADO',       x: 1440, y: 430, s: 96,  ic: 'agachar' },
+    { k: 'curar',     n: 'CURAR',          x: 1040, y: 630, s: 96,  ic: 'curar' },
+    { k: 'picar',     n: 'PICAR',          x: 1170, y: 630, s: 96,  ic: 'picar' },
+    { k: 'cuerpo',    n: 'CUERPO',x: 1300, y: 630, s: 96,  ic: 'cuerpo' },
   ];
 
   var PAISAJE = [
-    { k: 'emotes',		n: 'EMOTES',		x: 458,	y: 135,	s: 80,	ic: 'emote' },
-    { k: 'inventario',		n: 'MOCHILA',		x: 179,	y: 261,	s: 80,	ic: 'mochila' },
-    { k: 'chat',		n: 'CHAT',		x: 305,	y: 333,	s: 80,	ic: 'chat' },
-    { k: 'voz',		n: 'BOCINA',		x: 179,	y: 396,	s: 80,	ic: 'bocina' },
-    { k: 'correr',		n: 'CORRER',		x: 305,	y: 468,	s: 80,	ic: 'correr' },
-    { k: 'mover',		n: 'MOVERSE',		x: 215,	y: 576,	s: 150,	ic: 'mover' },
-    { k: 'arma',		n: 'CAMBIAR ARMA',		x: 1025,	y: 216,	s: 80,	ic: 'arma' },
-    { k: 'apuntar',		n: 'MIRILLA',		x: 1115,	y: 333,	s: 80,	ic: 'mira' },
-    { k: 'marcar',		n: 'MARCAR',		x: 1133,	y: 486,	s: 80,	ic: 'marcar' },
-    { k: 'recargar',		n: 'RECARGAR',		x: 1250,	y: 486,	s: 80,	ic: 'recargar' },
-    { k: 'evolucion',		n: 'EVOLUCION',		x: 1376,	y: 306,	s: 80,	ic: 'evolucion' },
-    { k: 'agacharse',		n: 'AGACHADO',		x: 1376,	y: 423,	s: 80,	ic: 'agachar' },
-    { k: 'curar',		n: 'CURAR',		x: 1016,	y: 603,	s: 80,	ic: 'curar' },
-    { k: 'picar',		n: 'PICAR',		x: 1133,	y: 603,	s: 80,	ic: 'picar' },
-    { k: 'cuerpo',		n: 'CUERPO A TIERRA',		x: 1250,	y: 603,	s: 80,	ic: 'cuerpo' },
-    { k: 'saltar',		n: 'SALTAR',		x: 1250,	y: 333,	s: 80,	ic: 'saltar' },
-    { k: 'disparar',		n: 'DISPARAR',		x: 1385,	y: 576,	s: 124,	ic: 'fuego' }
+    { k: 'emotes',    n: 'EMOTES',         x: 229,  y: 67,  s: 34,  ic: 'emote' },
+    { k: 'inventario',n: 'MOCHILA',        x: 90,   y: 130, s: 34,  ic: 'mochila' },
+    { k: 'chat',      n: 'CHAT',           x: 153,  y: 166, s: 34,  ic: 'chat' },
+    { k: 'voz',       n: 'BOCINA',         x: 89,   y: 198, s: 34,  ic: 'bocina' },
+    { k: 'correr',    n: 'CORRER',         x: 153,  y: 234, s: 34,  ic: 'correr' },
+    { k: 'mover',     n: 'MOVERSE',        x: 108,  y: 288, s: 40,  ic: 'mover' },
+    { k: 'arma',      n: 'ARMA',           x: 513,  y: 108, s: 34,  ic: 'arma' },
+    { k: 'apuntar',   n: 'MIRILLA',        x: 558,  y: 166, s: 34,  ic: 'mira' },
+    { k: 'saltar',    n: 'SALTAR',         x: 625,  y: 166, s: 34,  ic: 'saltar' },
+    { k: 'marcar',    n: 'MARCAR',         x: 567,  y: 243, s: 34,  ic: 'marcar' },
+    { k: 'recargar',  n: 'RECARGAR',       x: 625,  y: 243, s: 34,  ic: 'recargar' },
+    { k: 'evolucion', n: 'EVOLUCION',      x: 688,  y: 153, s: 34,  ic: 'evolucion' },
+    { k: 'agacharse', n: 'AGACHADO',       x: 688,  y: 211, s: 34,  ic: 'agachar' },
+    { k: 'curar',     n: 'CURAR',          x: 508,  y: 301, s: 34,  ic: 'curar' },
+    { k: 'picar',     n: 'PICAR',          x: 567,  y: 301, s: 34,  ic: 'picar' },
+    { k: 'cuerpo',    n: 'CUERPO',         x: 626,  y: 301, s: 34,  ic: 'cuerpo' },
+    { k: 'disparar',  n: 'DISPARAR',       x: 693,  y: 288, s: 40,  ic: 'fuego' }
   ];
   var RETRATO = [
     { k: 'emotes',    n: 'EMOTES',         x: 35, y: 980,  s: 112, ic: 'emote' },
@@ -49,7 +49,7 @@
     { k: 'voz',       n: 'BOCINA',         x: 35, y: 1270, s: 112, ic: 'bocina' },
     { k: 'correr',    n: 'CORRER',         x: 160, y: 1270, s: 112, ic: 'correr' },
     { k: 'mover',     n: 'MOVERSE',        x: 10, y: 1430, s: 300, ic: 'mover' },
-    { k: 'arma',      n: 'CAMBIAR ARMA',   x: 567, y: 930,  s: 112, ic: 'arma' },
+    { k: 'arma',      n: 'ARMA',   x: 567, y: 930,  s: 112, ic: 'arma' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 585, y: 1060, s: 112, ic: 'mira' },
     { k: 'marcar',    n: 'MARCAR',         x: 745, y: 1060, s: 112, ic: 'marcar' },
     { k: 'recargar',  n: 'RECARGAR',       x: 585, y: 1190, s: 112, ic: 'recargar' },
@@ -57,7 +57,7 @@
     { k: 'agacharse', n: 'AGACHADO',       x: 585, y: 1320, s: 112, ic: 'agachar' },
     { k: 'curar',     n: 'CURAR',          x: 745, y: 1320, s: 112, ic: 'curar' },
     { k: 'picar',     n: 'PICAR',          x: 585, y: 1450, s: 112, ic: 'picar' },
-    { k: 'cuerpo',    n: 'CUERPO A TIERRA',x: 715, y: 1450, s: 112, ic: 'cuerpo' },
+    { k: 'cuerpo',    n: 'CUERPO',x: 715, y: 1450, s: 112, ic: 'cuerpo' },
     { k: 'saltar',    n: 'SALTAR',         x: 585, y: 800,  s: 112, ic: 'saltar' },
     { k: 'disparar',  n: 'DISPARAR',       x: 675, y: 1580, s: 210, ic: 'fuego' }
   ];
@@ -254,14 +254,16 @@
       w.className = 'pf' + (b.k === 'disparar' ? ' grande' : '') + (b.k === 'mover' ? ' mover' : '');
       w.dataset.k = b.k;
       if (b.k === 'disparar' && !(window.__accion && window.__accion.disparar)) w.className += ' off';
-      w.style.left = (b.x / VW * 100) + '%';
-      w.style.top = (b.y / VH * 100) + '%';
-      w.style.fontSize = (b.s * 0.30) + 'px';
+      var esc = (m === 'paisaje');
+      w.style.left = (esc ? (b.x / 800 * 100) + 'vw' : (b.x / VW * 100) + '%');
+      w.style.top  = (esc ? (b.y / 360 * 100) + 'vh' : (b.y / VH * 100) + '%');
+      w.style.fontSize = esc ? '1.05vw' : (b.s * 0.16) + 'px';
       var d = document.createElement('div');
       d.className = 'd';
-      d.style.width = (b.s / VW * 100) + 'vw';
-      d.style.height = (b.s / VW * 100) + 'vw';
-      d.style.minWidth = '40px'; d.style.minHeight = '40px';
+      var lado = esc ? (b.s / 800 * 100) + 'vw' : (b.s / VW * 100) + 'vw';
+      d.style.width = lado;
+      d.style.height = lado;
+      d.style.minWidth = '30px'; d.style.minHeight = '30px';
       if (b.k === 'mover') d.innerHTML = '<span class="kn" style="position:absolute;width:34%;height:34%;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 1px 4px rgba(0,0,0,.6);transition:transform .05s"></span>';
       else d.innerHTML = '<svg viewBox="0 0 24 24">' + ICO[b.ic] + '</svg>';
       var t = document.createElement('div');
