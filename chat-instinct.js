@@ -445,21 +445,14 @@
     var fh = horiz ? (teclado ? Math.max(112, h - 10) : Math.min(170, h - 40)) : (h - 8);
     var fx = horiz ? Math.round((w - fw) / 2) : 8;
     var fy = 4;
-    // Sam: la ventana del chat debe ser del tamano del panel de usuarios.
-    // Se copia el rectangulo real de #hud y la ventana se pone justo debajo.
-    try {
-      var hud = document.getElementById('hud');
-      if (hud) {
-        var rh = hud.getBoundingClientRect();
-        if (rh.width > 40 && rh.height > 40 && rh.height < h - 40) {
-          fw = Math.round(rh.width);
-          fh = Math.round(rh.height);
-          fx = Math.round(rh.left);
-          fy = Math.round(rh.bottom + 6);
-          if (fy + fh > h - 6) fy = Math.max(4, h - fh - 6);
-        }
-      }
-    } catch (e) {}
+    // Sam (01:19): regresar al tamano que ya tenia; el del panel de usuarios
+    // quedaba demasiado apretado para el teclado.
+    var caja = null;
+    try { caja = JSON.parse(localStorage.getItem('mcChatBox') || 'null'); } catch (e) { caja = null; }
+    if (caja && caja.w > 120 && caja.h > 80 && caja.x >= 0 && caja.y >= 0 && caja.x < w - 40 && caja.y < h - 40) {
+      fw = Math.round(caja.w); fh = Math.round(caja.h);
+      fx = Math.round(caja.x); fy = Math.round(caja.y);
+    }
     u.style.cssText = 'position:fixed;left:' + fx + 'px;top:' + fy + 'px;width:' + fw + 'px;height:' + fh +
       'px;background:rgba(6,10,18,.96);border:2px solid #2c3a52;border-radius:14px;z-index:60;display:flex;' +
       'flex-direction:column;font:600 10px/1.25 system-ui,sans-serif;color:#fff;box-sizing:border-box;overflow:hidden;pointer-events:auto;' +
@@ -766,4 +759,84 @@
     u.style.setProperty('height', alto + 'px', 'important');
   }
   setInterval(monta, 700);
+})();
+
+/* ---------- mover y redimensionar la ventana del chat ---------- */
+(function () {
+  if (window.__mcMueve) return;
+  window.__mcMueve = true;
+
+  function guarda(u) {
+    var r = u.getBoundingClientRect();
+    try {
+      localStorage.setItem('mcChatBox', JSON.stringify({
+        x: Math.round(r.x), y: Math.round(r.y),
+        w: Math.round(r.width), h: Math.round(r.height)
+      }));
+    } catch (e) {}
+  }
+
+  function pone(u, x, y, w, h) {
+    var vw = innerWidth, vh = innerHeight;
+    w = Math.max(150, Math.min(w, vw - 8));
+    h = Math.max(80, Math.min(h, vh - 8));
+    x = Math.max(2, Math.min(x, vw - w - 2));
+    y = Math.max(2, Math.min(y, vh - h - 2));
+    u.style.setProperty('left', Math.round(x) + 'px', 'important');
+    u.style.setProperty('top', Math.round(y) + 'px', 'important');
+    u.style.setProperty('width', Math.round(w) + 'px', 'important');
+    u.style.setProperty('height', Math.round(h) + 'px', 'important');
+  }
+
+  function arrastra(u, e, modo) {
+    var r = u.getBoundingClientRect();
+    var x0 = e.clientX, y0 = e.clientY, x = r.x, y = r.y, w = r.width, h = r.height;
+    var movio = false;
+    function mv(ev) {
+      var dx = ev.clientX - x0, dy = ev.clientY - y0;
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) movio = true;
+      if (modo === 'mover') pone(u, x + dx, y + dy, w, h);
+      else pone(u, x, y, w + dx, h + dy);
+    }
+    function fin() {
+      document.removeEventListener('pointermove', mv, true);
+      document.removeEventListener('pointerup', fin, true);
+      document.removeEventListener('pointercancel', fin, true);
+      if (movio) guarda(u);
+    }
+    document.addEventListener('pointermove', mv, true);
+    document.addEventListener('pointerup', fin, true);
+    document.addEventListener('pointercancel', fin, true);
+  }
+
+  function engancha() {
+    var u = document.getElementById('mcChatUI');
+    if (!u) return;
+    if (!u.querySelector('#mcGrip')) {
+      var g = document.createElement('div');
+      g.id = 'mcGrip';
+      g.style.cssText = 'position:absolute;right:2px;bottom:2px;width:18px;height:18px;z-index:5;cursor:nwse-resize;' +
+        'background:linear-gradient(135deg,transparent 45%,#5a6f92 45%,#5a6f92 55%,transparent 55%,transparent 70%,#5a6f92 70%,#5a6f92 80%,transparent 80%);' +
+        'border-bottom-right-radius:12px;touch-action:none';
+      g.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        try { g.setPointerCapture(e.pointerId); } catch (x) {}
+        arrastra(u, e, 'tamano');
+      }, true);
+      u.appendChild(g);
+    }
+    var cab = u.firstElementChild;
+    if (cab && !cab.__mover) {
+      cab.__mover = true;
+      cab.style.cursor = 'move';
+      cab.style.touchAction = 'none';
+      cab.addEventListener('pointerdown', function (e) {
+        var t = e.target;
+        if (t && t.closest && t.closest('button')) return;
+        e.preventDefault();
+        arrastra(u, e, 'mover');
+      }, true);
+    }
+  }
+  setInterval(engancha, 500);
 })();
