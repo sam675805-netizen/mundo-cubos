@@ -3870,6 +3870,7 @@ loader.load(window.MODEL_DATA, function(g){
   root.position.sub(center);
   inner.add(root);
   inner.scale.setScalar(scale);
+  inner.rotation.y = Math.PI;
   plane = new THREE.Group();
   plane.add(inner);
   scene.add(plane);
@@ -4458,7 +4459,7 @@ function placeCamera(dt){
   const up = up0.clone().applyQuaternion(q);
 
   if (camMode === 1) {
-    camera.position.copy(S.pos).addScaledVector(f, 1.6).addScaledVector(up, 0.95);
+    camera.position.copy(S.pos).addScaledVector(f, 8.6).addScaledVector(up, 1.05);
     camTarget.copy(camera.position).addScaledVector(f, 60).addScaledVector(up, 1.5);
     camera.up.copy(up); camera.lookAt(camTarget); camera.fov = 68;
   } else if (camMode === 2) {
