@@ -168,6 +168,25 @@
     clearTimeout(tT); tT = setTimeout(function () { toast.style.opacity = 0; }, 1100);
   }
 
+  /* mira en el centro: solo se ve mientras MIRILLA esta puesta */
+  var miraEl = null;
+  function mira(on) {
+    if (!miraEl) {
+      miraEl = document.createElement('div');
+      miraEl.id = 'padMira2';
+      miraEl.style.cssText = 'position:fixed;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;' +
+        'pointer-events:none;z-index:11;display:none';
+      miraEl.innerHTML = '<svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="#fff" stroke-width="2"' +
+        ' style="filter:drop-shadow(0 0 2px #000)">' +
+        '<circle cx="32" cy="32" r="16"/>' +
+        '<path d="M32 2v13M32 49v13M2 32h13M49 32h13"/>' +
+        '<circle cx="32" cy="32" r="2.2" fill="#fff" stroke="none"/></svg>';
+      document.body.appendChild(miraEl);
+      miraEl.__padOculto = 1;
+    }
+    miraEl.style.setProperty('display', on ? 'block' : 'none', 'important');
+  }
+
   function accion(k, on) {
     var a = window.__accion || {}, j = window.__juego, cam = window.__samAvatar && window.__samAvatar.camara;
     try {
@@ -294,9 +313,26 @@
         }
         return aviso('Herramienta: sin juego');
       }
+      /* 11 dic 2026: MIRILLA solo avisaba. Fallaba la camara: el pad cogia
+         window.__samAvatar.camara (que en este build no es la del juego) y el
+         zoom nunca se aplicaba (medido: fov 75 antes y despues). Ahora usa la
+         camara de verdad (window.__w.camera), acerca el campo de vision a 45,
+         dibuja una mira en el centro y le dice al juego donde apunta con
+         window.setAim: el disparo va a la mira y el margen de acierto sube de
+         0,30 a 0,55. */
       if (k === 'apuntar') {
         apuntando = !apuntando;
-        if (cam) { cam.fov = apuntando ? 45 : 75; if (cam.updateProjectionMatrix) cam.updateProjectionMatrix(); }
+        var cm = (window.__w && window.__w.camera) || cam;
+        if (cm) {
+          if (!cm.__fovBase) cm.__fovBase = cm.fov || 75;
+          cm.fov = apuntando ? 45 : cm.__fovBase;
+          if (cm.updateProjectionMatrix) cm.updateProjectionMatrix();
+        }
+        try {
+          if (window.setAim) window.setAim(apuntando ? Math.round(window.innerWidth / 2) : null,
+                                           apuntando ? Math.round(window.innerHeight / 2) : null);
+        } catch (e) {}
+        try { mira(apuntando); } catch (e) {}
         return aviso(apuntando ? 'Mira fija' : 'Mira normal');
       }
       if (k === 'marcar') {
@@ -479,11 +515,34 @@
     z.style.height = (VH * q.s) + 'px';
     var fs = Math.max(9, VW * q.s * 0.0165);
     var ns = z.querySelectorAll('.pf');
+    /* 11 dic 2026: en pantallas cortas (360x608, el telefono de Sam) las filas
+       van cada 44 px y la caja del boton media 48 (circulo 38 + etiqueta 10),
+       asi que cada fila pisaba la siguiente: 10 cruces medidos. El circulo se
+       queda en 38 (el dedo lo necesita); lo que se recorta es la banda de la
+       etiqueta a 6 px y la caja queda en 44 justos. Ademas DISPARAR baja a 52
+       y se corre 7/8 px para no pisar PICAR ni CUERPO, y la fila de
+       herramientas entra en pantalla (estaba en y=-54, fuera). */
+    var compacto = window.innerHeight <= 700;
     for (var i = 0; i < ns.length; i++) {
+      var kk = ns[i].dataset.k;
       ns[i].style.fontSize = fs + 'px';
       var d = ns[i].querySelector('.d');
+      var t = ns[i].querySelector('.t');
       var tam = parseFloat(BOT[i].s) * q.s;
+      if (compacto && kk === 'disparar') tam = 52;
       d.style.width = tam + 'px'; d.style.height = tam + 'px';
+      if (t) {
+        if (compacto) { t.style.fontSize = '7px'; t.style.lineHeight = '6px'; t.style.marginTop = '0px'; }
+        else { t.style.fontSize = ''; t.style.lineHeight = ''; t.style.marginTop = ''; }
+      }
+      ns[i].style.marginLeft = '';
+      ns[i].style.marginTop = '';
+      if (compacto) {
+        if (kk === 'disparar') { ns[i].style.marginLeft = '7px'; ns[i].style.marginTop = '8px'; }
+        if (kk === 'w1' || kk === 'w2' || kk === 'w3' || kk === 'w4') ns[i].style.top = '24px';
+      } else {
+        if (kk === 'w1' || kk === 'w2' || kk === 'w3' || kk === 'w4') ns[i].style.top = (BOT[i].y / VH * 100) + '%';
+      }
     }
     /* Sam (11 dic 06:00): en vertical los botones de la izquierda se salian por
        el borde (MOCHILA y MIC OFF con el borde en x=-9: su centro caia en
@@ -491,6 +550,7 @@
        caja quede dentro, con 5 px de margen. En horizontal no se toca nada. */
     var W = window.innerWidth;
     for (var j = 0; j < ns.length; j++) {
+      if (ns[j].dataset.k === 'disparar') continue;
       ns[j].style.marginLeft = '0px';
       /* EMOTES lo coloca colocarEmotes() midiendo el mapa: no se toca aqui */
       if (ns[j].dataset.k === 'emotes') continue;
