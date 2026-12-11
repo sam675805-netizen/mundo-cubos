@@ -1,0 +1,305 @@
+/* Pad de controles Mundo Cubos - version final.
+   Cada boton es un elemento propio con su icono, su etiqueta y su accion.
+   Nada de recortes de lamina: por eso no se corta ni se duplica nada. */
+(function () {
+  if (window.__padFinal) return; window.__padFinal = 1;
+  var VW = 1600, VH = 720;
+
+  var BOT_VIEJO = [
+    { k: 'emotes',    n: 'EMOTES',         x: 420,  y: 110, s: 96,  ic: 'emote' },
+    { k: 'inventario',n: 'MOCHILA',        x: 110,  y: 250, s: 96,  ic: 'mochila' },
+    { k: 'chat',      n: 'CHAT',           x: 250,  y: 330, s: 96,  ic: 'chat' },
+    { k: 'voz',       n: 'BOCINA',         x: 110,  y: 400, s: 96,  ic: 'bocina' },
+    { k: 'correr',    n: 'CORRER',         x: 250,  y: 480, s: 96,  ic: 'correr' },
+    { k: 'mover',     n: 'MOVERSE',        x: 150,  y: 600, s: 130, ic: 'mover' },
+    { k: 'arma',      n: 'CAMBIAR ARMA',   x: 1050, y: 200, s: 96,  ic: 'arma' },
+    { k: 'apuntar',   n: 'MIRILLA',        x: 1150, y: 330, s: 96,  ic: 'mira' },
+    { k: 'marcar',    n: 'MARCAR',         x: 1170, y: 500, s: 96,  ic: 'marcar' },
+    { k: 'recargar',  n: 'RECARGAR',       x: 1300, y: 500, s: 96,  ic: 'recargar' },
+    { k: 'evolucion', n: 'EVOLUCION',      x: 1440, y: 300, s: 96,  ic: 'evolucion' },
+    { k: 'agacharse', n: 'AGACHADO',       x: 1440, y: 430, s: 96,  ic: 'agachar' },
+    { k: 'curar',     n: 'CURAR',          x: 1040, y: 630, s: 96,  ic: 'curar' },
+    { k: 'picar',     n: 'PICAR',          x: 1170, y: 630, s: 96,  ic: 'picar' },
+    { k: 'cuerpo',    n: 'CUERPO A TIERRA',x: 1300, y: 630, s: 96,  ic: 'cuerpo' },
+  ];
+
+  var PAISAJE = [
+    { k: 'emotes',    n: 'EMOTES',         x: 420,  y: 110, s: 96,  ic: 'emote' },
+    { k: 'inventario',n: 'MOCHILA',        x: 110,  y: 250, s: 96,  ic: 'mochila' },
+    { k: 'chat',      n: 'CHAT',           x: 250,  y: 330, s: 96,  ic: 'chat' },
+    { k: 'voz',       n: 'BOCINA',         x: 110,  y: 400, s: 96,  ic: 'bocina' },
+    { k: 'correr',    n: 'CORRER',         x: 250,  y: 480, s: 96,  ic: 'correr' },
+    { k: 'mover',     n: 'MOVERSE',        x: 150,  y: 600, s: 130, ic: 'mover' },
+    { k: 'arma',      n: 'CAMBIAR ARMA',   x: 1050, y: 200, s: 96,  ic: 'arma' },
+    { k: 'apuntar',   n: 'MIRILLA',        x: 1150, y: 330, s: 96,  ic: 'mira' },
+    { k: 'marcar',    n: 'MARCAR',         x: 1170, y: 500, s: 96,  ic: 'marcar' },
+    { k: 'recargar',  n: 'RECARGAR',       x: 1300, y: 500, s: 96,  ic: 'recargar' },
+    { k: 'evolucion', n: 'EVOLUCION',      x: 1440, y: 300, s: 96,  ic: 'evolucion' },
+    { k: 'agacharse', n: 'AGACHADO',       x: 1440, y: 430, s: 96,  ic: 'agachar' },
+    { k: 'curar',     n: 'CURAR',          x: 1040, y: 630, s: 96,  ic: 'curar' },
+    { k: 'picar',     n: 'PICAR',          x: 1170, y: 630, s: 96,  ic: 'picar' },
+    { k: 'cuerpo',    n: 'CUERPO A TIERRA',x: 1300, y: 630, s: 96,  ic: 'cuerpo' },
+    { k: 'disparar',  n: 'DISPARAR',       x: 1450, y: 600, s: 124, ic: 'fuego' }
+  ];
+  var RETRATO = [
+    { k: 'emotes',    n: 'EMOTES',         x: 90,  y: 980,  s: 112, ic: 'emote' },
+    { k: 'inventario',n: 'MOCHILA',        x: 90,  y: 1110, s: 112, ic: 'mochila' },
+    { k: 'chat',      n: 'CHAT',           x: 215, y: 1190, s: 112, ic: 'chat' },
+    { k: 'voz',       n: 'BOCINA',         x: 90,  y: 1245, s: 112, ic: 'bocina' },
+    { k: 'correr',    n: 'CORRER',         x: 215, y: 1345, s: 112, ic: 'correr' },
+    { k: 'mover',     n: 'MOVERSE',        x: 160, y: 1610, s: 300, ic: 'mover' },
+    { k: 'arma',      n: 'CAMBIAR ARMA',   x: 640, y: 900,  s: 112, ic: 'arma' },
+    { k: 'apuntar',   n: 'MIRILLA',        x: 640, y: 1035, s: 112, ic: 'mira' },
+    { k: 'marcar',    n: 'MARCAR',         x: 800, y: 1035, s: 112, ic: 'marcar' },
+    { k: 'recargar',  n: 'RECARGAR',       x: 640, y: 1170, s: 112, ic: 'recargar' },
+    { k: 'evolucion', n: 'EVOLUCION',      x: 800, y: 1170, s: 112, ic: 'evolucion' },
+    { k: 'agacharse', n: 'AGACHADO',       x: 640, y: 1305, s: 112, ic: 'agachar' },
+    { k: 'curar',     n: 'CURAR',          x: 800, y: 1305, s: 112, ic: 'curar' },
+    { k: 'picar',     n: 'PICAR',          x: 640, y: 1440, s: 112, ic: 'picar' },
+    { k: 'cuerpo',    n: 'CUERPO A TIERRA',x: 800, y: 1440, s: 112, ic: 'cuerpo' },
+    { k: 'disparar',  n: 'DISPARAR',       x: 780, y: 1660, s: 210, ic: 'fuego' }
+  ];
+  var BOT = PAISAJE, VW = 1600, VH = 720;
+
+  var ICO = {
+    emote:    '<circle cx="12" cy="12" r="8"/><path d="M9 10h.01M15 10h.01"/><path d="M8.5 14.5c1.6 1.6 5.4 1.6 7 0"/>',
+    mochila:  '<rect x="5" y="8" width="14" height="12" rx="2"/><path d="M9 8V6a3 3 0 016 0v2"/><path d="M9 14h6"/>',
+    chat:     '<path d="M4 5h16v11H9l-5 4z"/>',
+    bocina:   '<path d="M4 10v4h3l5 4V6L7 10H4z"/><path d="M16 9a4 4 0 010 6"/>',
+    correr:   '<circle cx="15" cy="5" r="2"/><path d="M8 21l3-5 3 2 2-6"/><path d="M5 12l4-3 4 1"/>',
+    mover:    '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+    arma:     '<path d="M4 9h13l3 3-3 3H4z"/><path d="M8 15v4"/><path d="M17 6l3-3"/>',
+    mira:     '<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+    marcar:   '<path d="M12 21s6-6.5 6-11a6 6 0 10-12 0c0 4.5 6 11 6 11z"/><circle cx="12" cy="10" r="2"/>',
+    recargar: '<path d="M4 12a8 8 0 0113.7-5.7"/><path d="M18 3v4h-4"/><path d="M20 12a8 8 0 01-13.7 5.7"/><path d="M6 21v-4h4"/>',
+    evolucion:'<path d="M12 3l2.6 5.6L21 9.6l-4.6 4.2 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.6l6.4-1z"/>',
+    agachar:  '<path d="M12 4v15"/><path d="M6 13l6 6 6-6"/>',
+    curar:    '<path d="M12 5v14M5 12h14"/>',
+    picar:    '<path d="M5 19L17 7"/><path d="M13 4c4 0 7 3 7 7-3-2-6-2-9 0"/>',
+    cuerpo:   '<path d="M4 8h10"/><path d="M4 14h16"/><path d="M16 5l4 3-4 3"/>',
+    fuego:    '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'
+  };
+
+  function css() {
+    if (document.getElementById('padFinalCss')) return;
+    var st = document.createElement('style'); st.id = 'padFinalCss';
+    st.textContent = [
+      '#padF{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden}',
+      '#padF .pf{position:absolute;display:flex;flex-direction:column;align-items:center;pointer-events:none;',
+      'transform:translate(-50%,-50%);-webkit-tap-highlight-color:transparent}',
+      '#padF .pf .d{position:relative;border-radius:50%;background:rgba(0,0,0,.42);',
+      'box-shadow:0 0 0 3px rgba(255,255,255,.62),inset 0 0 0 1px rgba(255,255,255,.25);',
+      'display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;',
+      'transition:transform .06s ease,background .06s ease}',
+      '#padF .pf .d svg{width:56%;height:56%;display:block;fill:none;stroke:#fff;stroke-width:2.1;',
+      'stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}',
+      '#padF .pf .t{margin-top:.5em;font:700 .72em/1 system-ui,Segoe UI,Roboto,sans-serif;color:#fff;',
+      'letter-spacing:.02em;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none}',
+      '#padF .pf.on .d{background:rgba(255,255,255,.85);transform:scale(.93)}',
+      '#padF .pf.on .d svg{stroke:#111}',
+      '#padF .pf.grande .d{box-shadow:0 0 0 4px rgba(255,255,255,.75),inset 0 0 0 1px rgba(255,255,255,.3)}',
+      '#padF .pf.mover .d{background:rgba(0,0,0,.35)}'
+    ].join('');
+    document.head.appendChild(st);
+  }
+
+  var modoActual = '';
+  function modo() { return (window.innerHeight > window.innerWidth * 1.15) ? 'retrato' : 'paisaje'; }
+  function zona() {
+    var W = window.innerWidth, H = window.innerHeight;
+    var s = W / VW;
+    var alto = VH * s;
+    var y0 = H - alto;
+    if (y0 < 0) { s = H / VH; alto = H; y0 = 0; }
+    return { s: s, y0: y0 };
+  }
+
+  var toast = null, tT = null;
+  function aviso(txt) {
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.style.cssText = 'position:fixed;left:50%;bottom:14%;transform:translateX(-50%);z-index:9;' +
+        'background:rgba(0,0,0,.75);color:#fff;font:700 13px system-ui,sans-serif;padding:7px 14px;' +
+        'border-radius:14px;pointer-events:none;opacity:0;transition:opacity .15s';
+      document.body.appendChild(toast);
+    }
+    toast.textContent = txt; toast.style.opacity = 1;
+    clearTimeout(tT); tT = setTimeout(function () { toast.style.opacity = 0; }, 1100);
+  }
+
+  function accion(k, on) {
+    var a = window.__accion || {}, j = window.__juego, cam = window.__samAvatar && window.__samAvatar.camara;
+    try {
+      if (k === 'saltar' && a.salto) return a.salto(!!on);
+      if (k === 'agacharse' && a.abajo) return a.abajo(!!on);
+      if (k === 'disparar') { if (on && a.disparar) a.disparar(); return; }
+      if (k === 'picar') { if (on && a.picar) a.picar(); else if (on && j && j.minar) j.minar(); return; }
+      if (!on) return;
+      if (k === 'correr') { if (j && j.empujar) j.empujar(0.35); return aviso('Corriendo'); }
+      if (k === 'arma') {
+        if (j && j.slot && j.slotActual) { var n = j.slot((j.slotActual() + 1) % 9); aviso('Arma ' + (n + 1)); }
+        else aviso('Cambiar arma'); return;
+      }
+      if (k === 'apuntar') {
+        apuntando = !apuntando;
+        if (cam) { cam.fov = apuntando ? 45 : 75; if (cam.updateProjectionMatrix) cam.updateProjectionMatrix(); }
+        return aviso(apuntando ? 'Mira fija' : 'Mira normal');
+      }
+      if (k === 'marcar') {
+        var T = window.__THREE__, p = j && j.pos(), esc = window.__samAvatar && window.__samAvatar.escena;
+        if (T && p && esc) {
+          var m = new T.Mesh(new T.ConeGeometry(0.6, 1.6, 12), new T.MeshBasicMaterial({ color: 0xffd23f }));
+          m.position.set(p.x, p.y + 2.6, p.z); m.rotation.x = Math.PI; esc.add(m);
+          return aviso('Lugar marcado');
+        }
+        return aviso('Marcar: sin escena');
+      }
+      if (k === 'inventario') return pulsar('bInv', 'Inventario');
+      if (k === 'chat') return pulsar('bChat', 'Chat');
+      if (k === 'voz') return pulsar('bVoice', 'Voz');
+      if (k === 'emotes') return aviso('Emotes');
+      if (k === 'curar') {
+        var vida = window.__vida || window.__hp;
+        if (typeof vida === 'number') { window.__vida = Math.min(100, vida + 25); return aviso('Curado +25'); }
+        return aviso('Curar');
+      }
+      if (k === 'recargar') { if (window.__recargar) window.__recargar(); return aviso('Recargando'); }
+      if (k === 'evolucion') { if (window.__evolucion) window.__evolucion(); return aviso('Evolucion'); }
+      if (k === 'cuerpo') { if (a.abajo) a.abajo(true); setTimeout(function () { if (a.abajo) a.abajo(false); }, 900); return aviso('Cuerpo a tierra'); }
+      if (k === 'mover') return;
+    } catch (e) { aviso('Error: ' + (e && e.message)); }
+  }
+  var apuntando = false;
+  function pulsar(id, nombre) {
+    var b = document.getElementById(id);
+    if (b) { b.click(); aviso(nombre); } else aviso(nombre);
+  }
+
+  function montar() {
+    css();
+    var m = modo();
+    modoActual = m;
+    if (m === 'retrato') { BOT = RETRATO; VW = 900; VH = 1800; } else { BOT = PAISAJE; VW = 1600; VH = 720; }
+    var z = document.getElementById('padF');
+    if (!z) { z = document.createElement('div'); z.id = 'padF'; document.body.appendChild(z); }
+    z.innerHTML = '';
+    BOT.forEach(function (b) {
+      var w = document.createElement('div');
+      w.className = 'pf' + (b.k === 'disparar' ? ' grande' : '') + (b.k === 'mover' ? ' mover' : '');
+      w.dataset.k = b.k;
+      w.style.left = (b.x / VW * 100) + '%';
+      w.style.top = (b.y / VH * 100) + '%';
+      w.style.fontSize = (b.s * 0.30) + 'px';
+      var d = document.createElement('div');
+      d.className = 'd';
+      d.style.width = (b.s / VW * 100) + 'vw';
+      d.style.height = (b.s / VW * 100) + 'vw';
+      d.style.minWidth = '40px'; d.style.minHeight = '40px';
+      if (b.k === 'mover') d.innerHTML = '<span class="kn" style="position:absolute;width:34%;height:34%;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 1px 4px rgba(0,0,0,.6);transition:transform .05s"></span>';
+      else d.innerHTML = '<svg viewBox="0 0 24 24">' + ICO[b.ic] + '</svg>';
+      var t = document.createElement('div');
+      t.className = 't'; t.textContent = b.n;
+      w.appendChild(d); w.appendChild(t);
+      d.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        w.classList.add('on');
+        try { d.setPointerCapture(e.pointerId); } catch (x) {}
+        accion(b.k, 1);
+      });
+      var fin = function (e) {
+        if (!w.classList.contains('on')) return;
+        w.classList.remove('on');
+        accion(b.k, 0);
+      };
+      if (b.k === 'mover') {
+        var joy = function (e) {
+          var r = d.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          var dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2);
+          var m = Math.sqrt(dx * dx + dy * dy); if (m > 1) { dx /= m; dy /= m; }
+          var j = window.__joy; if (j) { j.x = dx; j.y = dy; }
+          var kn = d.querySelector('.kn');
+          if (kn) kn.style.transform = 'translate(' + (dx * r.width * 0.26) + 'px,' + (dy * r.height * 0.26) + 'px)';
+        };
+        d.addEventListener('pointerdown', function (e) {
+          e.preventDefault(); e.stopPropagation(); w.classList.add('on');
+          try { d.setPointerCapture(e.pointerId); } catch (x) {}
+          joy(e);
+        });
+        d.addEventListener('pointermove', function (e) { if (w.classList.contains('on')) { e.preventDefault(); joy(e); } });
+        var soltar = function () {
+          w.classList.remove('on');
+          var j = window.__joy; if (j) { j.x = 0; j.y = 0; }
+          var kn = d.querySelector('.kn'); if (kn) kn.style.transform = '';
+        };
+        d.addEventListener('pointerup', soltar); d.addEventListener('pointercancel', soltar);
+      } else {
+      d.addEventListener('pointerup', fin);
+      d.addEventListener('pointercancel', fin);
+      d.addEventListener('pointerleave', fin);
+      }
+      z.appendChild(w);
+    });
+    colocar();
+  }
+
+  function colocar() {
+    var m = modo();
+    if (m !== modoActual) {
+      modoActual = m;
+      if (m === 'retrato') { BOT = RETRATO; VW = 900; VH = 1800; }
+      else { BOT = PAISAJE; VW = 1600; VH = 720; }
+      montar();
+      return;
+    }
+    var z = document.getElementById('padF');
+    if (!z) return;
+    var q = zona();
+    z.style.top = q.y0 + 'px';
+    z.style.height = (VH * q.s) + 'px';
+    var fs = Math.max(9, VW * q.s * 0.0165);
+    var ns = z.querySelectorAll('.pf');
+    for (var i = 0; i < ns.length; i++) {
+      ns[i].style.fontSize = fs + 'px';
+      var d = ns[i].querySelector('.d');
+      var tam = parseFloat(BOT[i].s) * q.s;
+      d.style.width = tam + 'px'; d.style.height = tam + 'px';
+    }
+  }
+
+  function arrancar() {
+    montar();
+    window.addEventListener('resize', colocar);
+    window.addEventListener('orientationchange', function () { setTimeout(colocar, 150); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', colocar);
+    function enJuego() {
+      // nunca encima del lobby: solo dentro del mundo
+      var g = document.getElementById('nmGo');
+      if (g && g.offsetParent !== null) return false;
+      var lob = document.getElementById('nmPanel') || document.getElementById('nm');
+      if (lob && lob.offsetParent !== null) return false;
+      return !!(window.__juego || window.__enMundo === true);
+    }
+    setInterval(function () {
+      var z = document.getElementById('padF');
+      if (!z) { montar(); return; }
+      if (!document.body.contains(z)) document.body.appendChild(z);
+      if (enJuego()) { z.style.setProperty('display', 'block', 'important'); z.__padOculto = true; }
+      else z.style.setProperty('display', 'none', 'important');
+    }, 500);
+    // el pad viejo de conectar.js esconde todo lo fixed cada 300 ms: nos defendemos
+    var vig = function () {
+      var z = document.getElementById('padF');
+      if (!z) return;
+      new MutationObserver(function () {
+        if (z.style.display === 'none' && enJuego()) { z.style.setProperty('display', 'block', 'important'); z.__padOculto = true; }
+      }).observe(z, { attributes: true, attributeFilter: ['style'] });
+    };
+    setTimeout(vig, 1200);
+    var st = document.createElement('style');
+    st.textContent = '#bJump,#bDown,#bFly,#bInv,#bMic,#bChat,#bSet,#bBuild,#bMenu,#mcSalir,#stick,#padDer button,#padMira,#padPanel{display:none !important}';
+    document.head.appendChild(st);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrancar);
+  else arrancar();
+})();
