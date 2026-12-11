@@ -737,9 +737,12 @@ function engancharInventario(E) {
       l.style.cssText = 'font:800 9px/10px sans-serif;color:#fff;text-shadow:1px 1px 0 #000;position:absolute;left:1px;right:1px;bottom:1px;text-align:center;background:#0006;overflow:hidden;white-space:nowrap;text-overflow:ellipsis';
       bt.style.position = 'relative'; bt.appendChild(l);
       bt.addEventListener('click', () => {
-        E.me.hot[E.me.slot] = d.id; E.me.dur[E.me.slot] = 0;
-        try { E.refreshBar(); } catch (_) {}
-        document.getElementById('inv').style.display = 'none';
+        /* Sam (11 dic 05:19): tocar un bloque NO lo mete en la barra. Se
+           elige y solo entra con el boton PONER EN LA BARRA. */
+        window.__invPick = d.id;
+        try { if (window.__invPinta) window.__invPinta(); } catch (_) {}
+        try { grid.querySelectorAll('button').forEach(x => { if (x.id !== 'invPoner') x.style.outline = ''; }); } catch (_) {}
+        bt.style.outline = '3px solid #7fd8ff';
       });
       grid.appendChild(bt);
     });
