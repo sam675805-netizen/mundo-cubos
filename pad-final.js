@@ -182,6 +182,8 @@
           var be = document.querySelector('#padF [data-k="correr"]');
           if (be) { if (corriendoAuto) be.classList.add('fijo'); else be.classList.remove('fijo'); }
         } catch (e) {}
+        // Sam: al apagar correr, el avance automatico se suelta en el acto.
+        if (!corriendoAuto && !joyTocado) { var jf = window.__joy; if (jf) { jf.x = 0; jf.y = 0; } }
         return aviso(corriendoAuto ? 'Corriendo: otro toque para parar' : 'Caminando');
       }
       if (!on) return;
@@ -272,7 +274,18 @@
       if (k === 'mover') return;
     } catch (e) { aviso('Error: ' + (e && e.message)); }
   }
-  var apuntando = false, corriendo = 0, corriendoAuto = false;
+  var apuntando = false, corriendo = 0, corriendoAuto = false, joyTocado = false;
+  // Sam (11 dic, 01:30): al apretar CORRER el personaje avanza solo hacia donde
+  // esta mirando, sin empujar la rueda. Se empuja el mismo joystick que ya usa
+  // physics() (joy.y = -1 es "adelante", igual que la W), solo si la rueda no se toca.
+  (function avanceAuto() {
+    try {
+      requestAnimationFrame(avanceAuto);
+      if (!corriendoAuto || joyTocado) return;
+      var j = window.__joy;
+      if (j && !(j.x === 0 && j.y === -1)) { j.x = 0; j.y = -1; }
+    } catch (e) {}
+  })();
   function pulsar(id, nombre) {
     var b = document.getElementById(id);
     if (b) { b.click(); aviso(nombre); } else aviso(nombre);
@@ -326,6 +339,7 @@
       };
       if (b.k === 'mover') {
         var joy = function (e) {
+          joyTocado = true;
           var r = d.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
           var dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2);
           var m = Math.sqrt(dx * dx + dy * dy); if (m > 1) { dx /= m; dy /= m; }
@@ -348,6 +362,7 @@
         d.addEventListener('pointermove', function (e) { if (w.classList.contains('on')) { e.preventDefault(); joy(e); } });
         var soltar = function () {
           w.classList.remove('on');
+          joyTocado = false;
           var j = window.__joy; if (j) { j.x = 0; j.y = 0; }
           var kn = d.querySelector('.kn'); if (kn) kn.style.transform = '';
         };
