@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba de WebGPU en este teléfono</title>
+<script type="importmap">
+{
+  "imports": {
+    "onnxruntime-web/webgpu": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/webgpu/+esm",
+    "onnxruntime-common": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/webgpu/+esm"
+  }
+}
+</script>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 18px 16px 40px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f6f3ee; color: #1d1b19; font-size: 18px; line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+  .sub { font-size: 15px; color: #6b645c; margin: 0 0 20px; }
+  .step { background: #fff; border: 1px solid #e2dbd1; border-radius: 14px; padding: 14px 16px; margin: 0 0 12px; }
+  .step h2 { font-size: 17px; margin: 0 0 6px; font-weight: 600; }
+  .step p { margin: 4px 0; font-size: 17px; }
+  .val { font-weight: 600; word-break: break-word; }
+  .big { font-size: 30px; font-weight: 700; line-height: 1.2; margin: 10px 0 4px; }
+  .ok { color: #1c6b3a; }
+  .bad { color: #a3231b; }
+  .wait { color: #8a5a00; }
+  pre {
+    white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
+    background: #1d1b19; color: #f6f3ee; padding: 14px; border-radius: 12px;
+    font-size: 14px; line-height: 1.45; margin: 10px 0 0; max-height: none;
+  }
+  .foot { font-size: 14px; color: #6b645c; margin-top: 22px; }
+  .k { color: #6b645c; font-size: 15px; }
+</style>
+</head>
+<body>
+<h1>Prueba de WebGPU en este teléfono</h1>
+<p class="sub">Esta página sola hace todo. No hay botones. Tarda un minuto y descarga un modelo pequeño una sola vez.</p>
+
+<div class="step" id="s1"><h2>1. ¿Existe WebGPU?</h2><p id="r1" class="val wait">Comprobando…</p></div>
+<div class="step" id="s2"><h2>2. El adaptador de gráficos</h2><p id="r2" class="val wait">Esperando al paso 1…</p><p id="r2b" class="k"></p></div>
+<div class="step" id="s3"><h2>3. El límite que tumbó a WebLLM</h2><p id="r3" class="val wait">Esperando al paso 2…</p><p id="r3b" class="k"></p></div>
+<div class="step" id="s4"><h2>4. Arrancar el motor con el modelo</h2><p id="r4" class="val wait">Esperando al paso 3…</p><p id="r4b" class="k"></p></div>
+<div class="step" id="s5"><h2>5. Escribir una respuesta corta</h2><p id="r5" class="val wait">Esperando al paso 4…</p><p id="r5b" class="k"></p></div>
+
+<div class="step" id="verdict"><h2>Resultado</h2><p id="v" class="big wait">En curso…</p><p id="v2"></p></div>
+<pre id="err" hidden></pre>
+
+<p class="foot">Nada de lo que escribas aquí sale del teléfono. La única descarga es el modelo, desde Hugging Face, y queda guardada en la caché del navegador.</p>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const errBox = $('err');
+const started = performance.now();
+
+function fail(stage, error, extra) {
+  const ms = Math.round(performance.now() - started);
+  const text = (error && (error.stack || error.message)) ? (error.stack || error.message) : String(error);
+  errBox.hidden = false;
+  errBox.textContent = 'FALLÓ EN EL PASO ' + stage + ' a los ' + ms + ' ms\n\n' + text + (extra ? '\n\n' + extra : '');
+  $('v').className = 'big bad';
+  $('v').textContent = 'NO SIRVE en este teléfono.';
+  $('v2').textContent = 'El error completo está abajo, sin recortar. Tardó ' + ms + ' ms en fallar.';
+}
+
+function note(id, text) { const el = $(id); if (el) el.textContent = text; }
+
+async function main() {
+  // Paso 1
+  if (!('gpu' in navigator)) {
+    $('r1').className = 'val bad';
+    $('r1').textContent = 'No. Este navegador no tiene navigator.gpu.';
+    return fail(1, 'navigator.gpu no existe');
+  }
+  $('r1').className = 'val ok';
+  $('r1').textContent = 'Sí, el navegador expone navigator.gpu.';
+
+  // Paso 2
+  let adapter = null;
+  try {
+    adapter = await navigator.gpu.requestAdapter();
+  } catch (e) {
+    $('r2').className = 'val bad';
+    $('r2').textContent = 'Falló al pedir el adaptador.';
+    return fail(2, e);
+  }
+  if (!adapter) {
+    $('r2').className = 'val bad';
+    $('r2').textContent = 'El navegador dice que hay WebGPU pero no da ningún adaptador.';
+    return fail(2, 'requestAdapter() devolvió null');
+  }
+  const info = adapter.info || {};
+  $('r2').className = 'val ok';
+  $('r2').textContent = 'Hay adaptador: ' + [info.vendor, info.architecture, info.device, info.description].filter(Boolean).join(' · ');
+  note('r2b', 'Si algún campo sale vacío, el navegador no lo publica; no significa que falte la tarjeta.');
+
+  // Paso 3
+  const wgs = adapter.limits.maxComputeWorkgroupStorageSize;
+  const maxBuf = adapter.limits.maxStorageBufferBindingSize;
+  $('r3').className = 'val ' + (wgs >= 32768 ? 'ok' : 'bad');
+  $('r3').textContent = wgs + ' bytes de memoria compartida por grupo de trabajo.';
+  note('r3b', 'WebLLM pide 32768 y por eso falló. Este motor de ONNX pide menos: por eso vale la pena probar. Tope de búfer: ' + Math.round(maxBuf / 1048576) + ' MB.');
+
+  // Paso 4
+  $('r4').textContent = 'Cargando el motor y el modelo…';
+  let mod;
+  try {
+    mod = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.web.min.js');
+  } catch (e) {
+    $('r4').className = 'val bad';
+    $('r4').textContent = 'No se pudo cargar la librería desde el CDN.';
+    return fail(4, e);
+  }
+  const { pipeline, TextStreamer } = mod;
+  const MODEL = 'HuggingFaceTB/SmolLM2-135M-Instruct';
+  const t0 = performance.now();
+  let gen = null;
+  let dtype = 'q4f16';
+  try {
+    gen = await pipeline('text-generation', MODEL, {
+      device: 'webgpu',
+      dtype,
+      progress_callback: (p) => {
+        if (p && p.status === 'progress' && p.progress) {
+          $('r4').textContent = 'Descargando el modelo: ' + Math.round(p.progress) + ' %';
+        }
+      },
+    });
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    if (/f16|shader-f16|shaderF16/i.test(msg)) {
+      note('r4b', 'El teléfono no acepta la variante de 16 bits; probando la de 8 bits.');
+      dtype = 'q4';
+      try {
+        gen = await pipeline('text-generation', MODEL, { device: 'webgpu', dtype });
+      } catch (e2) {
+        $('r4').className = 'val bad';
+        $('r4').textContent = 'El motor no arrancó con ninguna de las dos variantes.';
+        return fail(4, e2, 'Primer error con q4f16:\n' + msg);
+      }
+    } else {
+      $('r4').className = 'val bad';
+      $('r4').textContent = 'El motor no arrancó.';
+      return fail(4, e);
+    }
+  }
+  const loadS = (performance.now() - t0) / 1000;
+  $('r4').className = 'val ok';
+  $('r4').textContent = 'Motor y modelo listos en ' + loadS.toFixed(1) + ' s (' + dtype + ').';
+  note('r4b', 'La primera vez incluye la descarga. Las siguientes abren desde la caché.');
+
+  // Paso 5
+  $('r5').textContent = 'Escribiendo…';
+  const messages = [{ role: 'user', content: 'Di en una sola frase por qué el cielo es azul.' }];
+  let first = 0, last = 0, chunks = 0;
+  const streamer = new TextStreamer(gen.tokenizer, {
+    skip_prompt: true,
+    skip_special_tokens: true,
+    callback_function: () => {
+      const now = performance.now();
+      if (!first) first = now;
+      last = now;
+      chunks++;
+    },
+  });
+  let out = '';
+  try {
+    const res = await gen(messages, { max_new_tokens: 24, do_sample: false, streamer });
+    out = String(res[0].generated_text.at(-1).content).trim();
+  } catch (e) {
+    $('r5').className = 'val bad';
+    $('r5').textContent = 'El modelo cargó pero no pudo escribir.';
+    return fail(5, e);
+  }
+  const span = (last - first) / 1000;
+  const tps = span > 0 && chunks > 1 ? (chunks - 1) / span : 0;
+  $('r5').className = 'val ok';
+  $('r5').textContent = tps.toFixed(2) + ' tokens por segundo (' + chunks + ' trozos en ' + span.toFixed(2) + ' s).';
+  note('r5b', 'Respuesta: «' + out + '»');
+
+  $('v').className = 'big ok';
+  $('v').textContent = 'SIRVE: ' + tps.toFixed(1) + ' tokens por segundo.';
+  $('v2').textContent = 'Con esta velocidad, una decisión de 20 tokens tarda unos ' + (tps > 0 ? Math.round(20 / tps) : '?') + ' segundos.';
+}
+
+main().catch((e) => fail('?', e));
+</script>
+</body>
+</html>
