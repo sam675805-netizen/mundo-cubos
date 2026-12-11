@@ -332,6 +332,7 @@
         o.position.y -= c2.min.y;
         o.traverse(function (m) { if (m.isMesh) { m.frustumCulled = false; m.castShadow = true; } });
         quitar(muñecos);                         // por si llego tarde y ya hay otro
+        o.visible = !enPrimeraPersona();          // si se carga en 1a persona, no se ve
         a.escena.add(o);
         muñecos.push(o);
         muñeco = o;
@@ -379,6 +380,19 @@
       g.add(luz);
       mascotaObj.__luz = luz;
     }
+  }
+
+  /* En primera persona la camara queda DENTRO de la cabeza del muñeco elegido:
+     lo unico que se ve es el interior de su boca, una banda de color de lado a
+     lado de la pantalla (con la rana, roja). El articulado y el de cajas ya se
+     esconden solos; el de la biblioteca no, porque el motor no lo conoce.
+     Se oculta solo en primera persona y vuelve al pasar a 3a o 2a. Durante un
+     emote el juego pasa a 3a (modo 2), asi que ahi se sigue viendo. */
+  function enPrimeraPersona() {
+    var w = window.__w, a = window.__samAvatar;
+    var cv = (w && typeof w.camView === 'number') ? w.camView : 0;
+    var md = (a && typeof a.modo === 'number') ? a.modo : 0;
+    return cv === 0 && md === 0;
   }
 
   /* ---------- el muñeco que camina (el del juego, no el glb) ----------
@@ -450,6 +464,7 @@
     if (mascotaObj) mascotaObj.visible = cfg.visible !== false;
     var yaw = typeof me.yaw === 'number' ? me.yaw : 0;
     if (muñeco) {
+      muñeco.visible = !enPrimeraPersona();    // en 1a persona no se ve su propio cuerpo
       muñeco.position.x = me.x; muñeco.position.z = me.z;
       muñeco.rotation.y = yaw + Math.PI;
       /* Montado: el elegido se sube al lomo de la montura (monturas.js le dice
