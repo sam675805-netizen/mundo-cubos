@@ -1081,6 +1081,42 @@
     } catch (e) {}
   }
 
+  /* 11 dic 17:27 · El publicador midio que el boton de arma "1" (el de mas a
+     la derecha) queda debajo de #bFS, el de pantalla completa, que pone
+     index.html: tocar el arma 1 abria pantalla completa. #bFS no es mio, asi
+     que el pad lo mide y corre la fila de armas a la izquierda lo justo para
+     no pisarlo, igual que ya esquiva mcSalir2, mcCtrl, ambQ, hud, plist y mm.
+     Se usa transform para no pelear con el left en % de la tabla. */
+  function esquivaPantalla() {
+    try {
+      var ids = ['w1', 'w2', 'w3', 'w4'], i, e;
+      var fs = document.getElementById('bFS');
+      if (!fs) { window.__padEsquiva = 0; for (i = 0; i < ids.length; i++) { e = document.querySelector('#padF [data-k="' + ids[i] + '"]'); if (e) e.style.transform = ''; } return; }
+      var cf = getComputedStyle(fs);
+      if (cf.display === 'none' || cf.visibility === 'hidden') return;
+      var r = fs.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) return;
+      var GAP = 8;
+      var off = window.__padEsquiva || 0;
+      /* se mide CON el corrimiento puesto y solo se aumenta si todavia toca:
+         asi converge en dos pasadas y no se come solo como antes. */
+      var peor = 0;
+      for (i = 0; i < ids.length; i++) {
+        e = document.querySelector('#padF [data-k="' + ids[i] + '"]');
+        if (!e) continue;
+        var q = e.getBoundingClientRect();
+        if (q.right > r.left - GAP && q.left < r.right && q.bottom > r.top && q.top < r.bottom) {
+          var dd = q.right - r.left + GAP;
+          if (dd > peor) peor = dd;
+        }
+      }
+      if (peor > 0 && off < 160) { off = Math.min(160, off + Math.ceil(peor)); window.__padEsquiva = off; }
+      for (i = 0; i < ids.length; i++) {
+        e = document.querySelector('#padF [data-k="' + ids[i] + '"]');
+        if (e) e.style.transform = off ? 'translateX(-' + Math.round(off) + 'px)' : '';
+      }
+    } catch (e) {}
+  }
   function colocar() {
     var m = modo();
     try { aplicarVoz(); } catch (e) {}
@@ -1300,6 +1336,7 @@
          recibir el toque el panel. Lo que hay que arreglar, si hace falta, es
          que el panel no invada la zona del pulgar, y eso es del panel. */
       /* botones en pantalla pero sin oyentes: se rehace el pad */
+      try { esquivaPantalla(); } catch (e) {}
       var pf = document.getElementById('padF');
       if (pf) {
         var hijos = pf.querySelectorAll('.pf');
