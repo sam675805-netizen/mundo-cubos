@@ -44,7 +44,6 @@
     #btn-cam{left:calc(8px + 2*((100% - 31px)/4) + 10px);width:calc((100% - 31px)/4);bottom:8px;font-size:9px}
     #btn-ia{left:calc(8px + 3*((100% - 31px)/4) + 15px);width:calc((100% - 31px)/4);bottom:8px;font-size:9px}
     #ia-size{left:8px;right:8px;width:auto;bottom:56px}
-    /* en vertical el selector siempre compacto: una fila, los chips al tocarla */
     #ia-size .sz, #ia-size #ia-cap{display:none}
     #ia-size #ia-sum{display:flex}
     #ia-size.abierto .sz{display:flex}
@@ -75,6 +74,10 @@
   <div id="btn-cam" class="btn">CAMARA</div>
   <div id="btn-ia" class="btn">IA: LOCAL</div>
   <div id="gira">GIRA EL TELEFONO<small>el juego es vertical</small></div>
+  <div id="btn-llave" style="position:absolute;right:10px;top:12px;width:80px;height:30px;border-radius:9px;
+    display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;
+    background:rgba(14,24,34,.9);border:1.5px solid rgba(255,209,102,.6);color:#ffd166;
+    font:700 10px ui-monospace,Menlo,monospace">MI LLAVE</div>
   <div id="tap-err"></div>
   <div id="ia-size">
     <div id="ia-sum">IA: <span id="ia-sum-tam">MEDIANO</span> <span>&#9662;</span></div>
@@ -3983,8 +3986,162 @@ const IA_REMOTA = {
   i: 0, modelo: '', pedidos: 0, fallos: 0, muerta: false, saturada: false, motivo: '', ms: 0
 };
 function iaRemotaApagar(){ IA_REMOTA.activa = false; }
+
+// ===== RUTA CON LLAVE DEL USUARIO (dormida hasta que se elija proveedor) =====
+// La llave vive solo en el telefono (localStorage). Nunca va en el archivo publicado.
+const IA_LLAVE = {
+  activo: true,               // Sam ya dijo que pega su llave
+  proveedor: '',
+  claves: {},
+  ultimoError: '',
+  provs: {
+    groq: { nombre: 'GROQ', url: 'https://api.groq.com/openai/v1/chat/completions',
+            modelos: ['llama-3.3-70b-versatile', 'openai/gpt-oss-20b'], navegador: true },
+    openrouter: { nombre: 'OPENROUTER', url: 'https://openrouter.ai/api/v1/chat/completions',
+            modelos: ['meta-llama/llama-3.3-70b-instruct'], navegador: true },
+    nvidia: { nombre: 'NVIDIA', url: 'https://integrate.api.nvidia.com/v1/chat/completions',
+            modelos: ['meta/llama-3.3-70b-instruct'], navegador: false }   // medido: sin CORS, no sirve desde la pagina
+  }
+};
+function iaPanelLlave(){
+  let capa = document.getElementById('millaver');
+  if (!capa) {
+    capa = document.createElement('div');
+    capa.id = 'millaver';
+    capa.style.cssText = 'position:fixed;inset:0;z-index:20;background:rgba(4,8,12,.96);color:#dff0ff;' +
+      'font:600 13px ui-monospace,Menlo,monospace;padding:16px;overflow:auto;display:none';
+    capa.innerHTML =
+      '<div style="font:700 15px ui-monospace,Menlo,monospace;color:#8fd0ff;margin-bottom:10px">MI LLAVE</div>' +
+      '<div style="color:#dff0ff;font-size:12px;margin-bottom:10px">PEGA TU LLAVE DE GROQ. Se guarda solo en este telefono.</div>' +
+      '<div id="ml-prov" style="display:flex;gap:8px;margin-bottom:12px"></div>' +
+      '<input id="ml-clave" type="password" autocomplete="off" spellcheck="false" placeholder="pega aqui tu llave"' +
+      ' style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1.5px solid rgba(120,200,255,.5);' +
+      'background:#0d1620;color:#dff0ff;font:600 13px ui-monospace,Menlo,monospace">' +
+      '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
+      '<div id="ml-guardar" style="flex:1;min-width:120px;text-align:center;padding:14px;border-radius:10px;background:#12212e;border:2px solid rgba(255,209,102,.8);color:#ffd166;cursor:pointer">GUARDAR Y PROBAR</div>' +
+      '<div id="ml-borrar" style="flex:0 0 auto;padding:14px;border-radius:10px;background:#12212e;border:2px solid rgba(255,138,102,.7);color:#ff8a66;cursor:pointer">BORRAR</div>' +
+      '<div id="ml-cerrar" style="flex:0 0 auto;padding:14px;border-radius:10px;background:#12212e;border:2px solid rgba(120,200,255,.5);color:#dff0ff;cursor:pointer">CERRAR</div>' +
+      '</div>' +
+      '<pre id="ml-estado" style="white-space:pre-wrap;word-break:break-word;background:#0d1620;border:1px solid rgba(120,200,255,.3);' +
+      'border-radius:10px;padding:12px;margin-top:14px;font:600 13px ui-monospace,Menlo,monospace">la llave se guarda solo en este telefono.</pre>' +
+      '<div style="margin-top:10px;color:#7f9bb0;font-size:11px">NVIDIA no aparece: su servidor no manda CORS y el navegador no puede leer su respuesta.</div>';
+    document.body.appendChild(capa);
+    const cont = capa.querySelector('#ml-prov');
+    ['groq', 'openrouter'].forEach(function(k){
+      const b = document.createElement('div');
+      b.setAttribute('data-prov', k);
+      b.style.cssText = 'flex:1;text-align:center;padding:12px;border-radius:10px;background:#0d1620;' +
+        'border:1.5px solid rgba(120,200,255,.35);color:#cfe6f7;cursor:pointer';
+      b.textContent = IA_LLAVE.provs[k].nombre;
+      b.addEventListener('click', function(){ iaElegirProv(k); });
+      cont.appendChild(b);
+    });
+    capa.querySelector('#ml-cerrar').addEventListener('click', function(){ capa.style.display = 'none'; });
+    capa.querySelector('#ml-borrar').addEventListener('click', function(){
+      iaLlaveBorrar(); iaPintarProv();
+      capa.querySelector('#ml-estado').textContent = 'llave borrada de este telefono.';
+    });
+    capa.querySelector('#ml-guardar').addEventListener('click', function(){ iaProbarLlave(); });
+  }
+  capa.style.display = 'block';
+  iaPintarProv();
+  const est = capa.querySelector('#ml-estado');
+  if (IA_LLAVE.proveedor && IA_LLAVE.claves[IA_LLAVE.proveedor]) est.textContent = 'hay una llave guardada de ' + IA_LLAVE.provs[IA_LLAVE.proveedor].nombre + '.';
+  else est.textContent = 'la llave se guarda solo en este telefono.';
+}
+function iaElegirProv(k){
+  IA_LLAVE.proveedor = k;
+  iaPintarProv();
+}
+function iaPintarProv(){
+  const capa = document.getElementById('millaver');
+  if (!capa) return;
+  const chips = capa.querySelectorAll('#ml-prov [data-prov]');
+  for (let i = 0; i < chips.length; i++) {
+    const on = chips[i].getAttribute('data-prov') === IA_LLAVE.proveedor;
+    chips[i].style.borderColor = on ? 'rgba(255,209,102,.95)' : 'rgba(120,200,255,.35)';
+    chips[i].style.color = on ? '#ffd166' : '#cfe6f7';
+    chips[i].style.background = on ? 'rgba(46,36,10,.92)' : '#0d1620';
+  }
+}
+async function iaProbarLlave(){
+  const capa = document.getElementById('millaver');
+  if (!capa) return;
+  const est = capa.querySelector('#ml-estado');
+  const inp = capa.querySelector('#ml-clave');
+  const clave = (inp.value || '').trim();
+  if (!IA_LLAVE.proveedor) { est.textContent = 'elige proveedor: GROQ u OPENROUTER.'; return; }
+  if (!clave) { est.textContent = 'pega la llave primero.'; return; }
+  est.textContent = 'probando la llave con ' + IA_LLAVE.provs[IA_LLAVE.proveedor].nombre + '...';
+  iaLlaveGuardar(IA_LLAVE.proveedor, clave);
+  try {
+    const r = await iaLlavePedir('Responde solo: OK', 'di ok');
+    est.textContent = 'FUNCIONA. ' + IA_LLAVE.provs[IA_LLAVE.proveedor].nombre + ' contesto en ' + r.ms + ' ms.\n' +
+      'respuesta: ' + String(r.texto || '(vacia)').slice(0, 200);
+    IA_REMOTA.muerta = false; IA_REMOTA.saturada = false; IA_REMOTA.motivo = '';
+    IA.via = 'remota';
+  } catch (e) {
+    est.textContent = 'NO FUNCIONO. Error completo:\n' + String((e && (e.stack || e.message)) || e);
+    iaLlaveBorrar();
+  }
+  inp.value = '';
+  iaPintarProv();
+}
+function iaLlaveCargar(){
+  try {
+    IA_LLAVE.proveedor = localStorage.getItem('iaAvionProv') || 'groq';
+    IA_LLAVE.claves[IA_LLAVE.proveedor] = localStorage.getItem('iaAvionClave') || '';
+  } catch (e) {}
+}
+function iaLlaveGuardar(prov, clave){
+  if (!IA_LLAVE.provs[prov]) return false;
+  IA_LLAVE.proveedor = prov; IA_LLAVE.claves[prov] = clave;
+  try { localStorage.setItem('iaAvionProv', prov); localStorage.setItem('iaAvionClave', clave); } catch (e) {}
+  return true;
+}
+function iaLlaveBorrar(){
+  IA_LLAVE.proveedor = 'groq'; IA_LLAVE.claves = {};
+  try { localStorage.removeItem('iaAvionProv'); localStorage.removeItem('iaAvionClave'); } catch (e) {}
+}
+async function iaLlavePedir(sys, texto){
+  const p = IA_LLAVE.provs[IA_LLAVE.proveedor];
+  const clave = IA_LLAVE.claves[IA_LLAVE.proveedor];
+  if (!p) throw iaRemotaError('proveedor con llave sin elegir');
+  if (!p.navegador) throw iaRemotaError(p.nombre + ' no manda CORS: el navegador no puede leer su respuesta');
+  if (!clave) throw iaRemotaError('falta la llave de ' + p.nombre);
+  const modelo = p.modelos[0];
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const reloj = setTimeout(function(){ if (ctrl) ctrl.abort(); }, 9000);
+  const t0 = performance.now();
+  let r = null, cuerpo = '';
+  try {
+    r = await fetch(p.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + clave },
+      body: JSON.stringify({ model: modelo, temperature: 0, max_tokens: 400,
+        messages: [{ role: 'system', content: sys }, { role: 'user', content: texto }] }),
+      signal: ctrl ? ctrl.signal : undefined
+    });
+    cuerpo = await r.text();
+  } catch (e) {
+    clearTimeout(reloj);
+    throw iaRemotaError(p.nombre + ' sin respuesta \u00b7 ' + String((e && e.message) || e));
+  }
+  clearTimeout(reloj);
+  if (!r.ok) throw iaRemotaError(p.nombre + ' HTTP ' + r.status + ' \u00b7 ' + String(cuerpo).replace(/\s+/g, ' ').slice(0, 220), r.status);
+  let d = null; try { d = JSON.parse(cuerpo); } catch (e) {}
+  const msg = (d && d.choices && d.choices[0] && d.choices[0].message) || {};
+  const txt = msg.content || msg.reasoning_content || msg.reasoning || '';
+  IA_REMOTA.modelo = p.nombre + '/' + modelo.split('/').pop();
+  IA_REMOTA.ms = Math.round(performance.now() - t0);
+  return { texto: txt, ms: IA_REMOTA.ms, primera: IA_REMOTA.ms, tokSeg: 0, modelo: IA_REMOTA.modelo };
+}
 function iaRemotaError(txt, status){ const e = new Error(txt); if (status) e.status = status; return e; }
 async function iaRemotaPedir(sys, texto){
+  if (IA_LLAVE.activo && IA_LLAVE.proveedor && IA_LLAVE.claves[IA_LLAVE.proveedor]) {
+    try { const rl = await iaLlavePedir(sys, texto); IA_LLAVE.ultimoError = ''; IA_REMOTA.pedidos++; return rl; }
+    catch (e) { IA_LLAVE.ultimoError = String((e && e.message) || e); }
+  }
   if (!IA_REMOTA.activa) throw iaRemotaError('ruta remota apagada a proposito');
   if (IA_REMOTA.muerta) throw iaRemotaError(IA_REMOTA.motivo || 'ruta remota caida');
   let ultimo = null;
@@ -4303,7 +4460,9 @@ function iaPintarBoton(){
   if (!b) return;
   const c = IA_TAM[IA.tam] || IA_TAM.mediano;
   let txt;
-  if (IA.via === 'remota' && !IA_REMOTA.muerta) txt = 'IA: REMOTA';
+  if (IA_LLAVE.activo && IA_LLAVE.proveedor && IA_LLAVE.claves[IA_LLAVE.proveedor]) txt = 'IA: ' + IA_LLAVE.provs[IA_LLAVE.proveedor].nombre;
+  else if (IA.via === 'remota' && !IA_REMOTA.muerta) txt = 'IA: REMOTA';
+  else if (!(IA_LLAVE.proveedor && IA_LLAVE.claves[IA_LLAVE.proveedor])) txt = 'IA: MI LLAVE';
   else if (IA_REMOTA.saturada) txt = 'IA: SATURADA';
   else if (IA.estado === 'cargando') txt = 'IA: BAJANDO ' + IA.pct + '%';
   else if (IA.estado === 'listo') txt = 'IA: LOCAL';
@@ -4408,24 +4567,20 @@ function autopilot(dt){
   const girando = Math.abs(err) > 0.18;
   AP.girando = girando;
   AP.errRumbo = err;
-  // velocidad: se vira lento (radio corto) y se sale del viraje acelerando
   const V_TURN = 58, V_CRUCE = 66;
   const dObj = Math.hypot(objetivo.x - S.pos.x, objetivo.z - S.pos.z);
-  // cerca del objetivo se vira mas cerrado: el radio se encoge con la distancia
   const Rdes = Math.max(90, Math.min(250, dObj * 0.8));
   const vMaxR = Math.max(42, Math.sqrt(Rdes * 9.81 * Math.tan(1.2)));
   const vT = (AP.phase === 'despegue') ? 72 : Math.min(girando ? V_TURN : V_CRUCE, vMaxR);
   AP.vTarget = vT;
   const dragA = 0.00055 * S.speed * S.speed + 9.81 * Math.sin(S.pitch) * 0.75;
   S.throttle = Math.max(0.02, Math.min(1, dragA / 34 + 0.012 * (vT - S.speed)));
-  // altitud: consigna -> velocidad vertical -> morro
   const altT = (AP.phase === 'cumplida') ? 140 : ((AP.evadeT > 0) ? 70 : 180);
   const vy = (S.pos.y - (AP.yPrev === undefined ? S.pos.y : AP.yPrev)) / Math.max(dt, 1e-4);
   AP.yPrev = S.pos.y;
   const vyT = Math.max(-9, Math.min(9, (altT - S.pos.y) * 0.35));
   const pitchT = Math.asin(Math.max(-0.45, Math.min(0.45, vyT / Math.max(S.speed, 30))));
   p = Math.max(-0.5, Math.min(0.5, (pitchT - S.pitch) * 2.2 - vy * 0.015));
-  // alabeo: tope por velocidad (R = v^2/(g tan alabeo)) y amortiguacion del giro
   S.rollMax = Math.min(1.2, Math.atan(S.speed * S.speed / (9.81 * Rdes)));
   S.brakeHeld = (S.speed > vT + 3);
   r = Math.max(-1, Math.min(1, err * 2.2 - hRate * 0.4));
@@ -4655,9 +4810,15 @@ function drawHud(){
     return String(m || 'IA APAGADA').toUpperCase().slice(0, 26);
   };
   let est1, est1col;
-  const modeloRemoto = (IA_REMOTA.modelo || 'remota').split('-')[0].slice(0, 12);
+  const modeloRemoto = (IA_LLAVE.activo && IA_LLAVE.proveedor && IA_LLAVE.claves[IA_LLAVE.proveedor])
+    ? IA_LLAVE.provs[IA_LLAVE.proveedor].nombre
+    : (IA_REMOTA.modelo || 'remota').split('-')[0].slice(0, 12);
+  const modeloConProv = (IA_LLAVE.activo && IA_LLAVE.proveedor && IA_LLAVE.claves[IA_LLAVE.proveedor])
+    ? (IA_LLAVE.provs[IA_LLAVE.proveedor].nombre + '/' + IA_LLAVE.provs[IA_LLAVE.proveedor].modelos[0].split('/').pop().slice(0, 12))
+    : modeloRemoto;
   if (IA.sim && IA.estado === 'listo') { est1 = 'IA SIMULADA (sin GPU) \u00b7 DECIDE (' + IA.decisiones + ')'; est1col = '#ffd166'; }
-  else if (IA.via === 'remota' && !IA_REMOTA.muerta) { est1 = 'IA REMOTA' + (IA_REMOTA.pedidos ? ' \u00b7 ' + modeloRemoto : ' \u00b7 probando') + ' \u00b7 DECIDE (' + IA.decisiones + ')'; est1col = '#7ef0b0'; }
+  else if (IA_LLAVE.activo && IA_LLAVE.proveedor && !IA_LLAVE.claves[IA_LLAVE.proveedor]) { est1 = 'IA REMOTA \u00b7 FALTA LLAVE \u00b7 REGLAS'; est1col = '#ffd166'; }
+  else if (IA.via === 'remota' && !IA_REMOTA.muerta) { est1 = 'IA REMOTA' + (IA_REMOTA.pedidos ? ' \u00b7 ' + modeloConProv : ' \u00b7 probando') + ' \u00b7 DECIDE (' + IA.decisiones + ')'; est1col = '#7ef0b0'; }
   else if (IA.via === 'local' && IA.estado === 'listo') { est1 = 'IA LOCAL \u00b7 ' + cfgTam.nombre + ' ' + cfgTam.peso; est1col = '#7ef0b0'; }
   else if (IA_REMOTA.muerta) { est1 = IA_REMOTA.saturada ? 'IA REMOTA SATURADA (429) \u00b7 REGLAS' : 'REGLAS \u00b7 IA REMOTA CAIDA'; est1col = '#ff8a66'; }
   else if (IA.estado === 'cargando') { est1 = 'REGLAS MIENTRAS BAJA LA LOCAL ' + IA.pct + '%'; est1col = '#ffd166'; }
@@ -4688,7 +4849,6 @@ function drawHud(){
   if (statusTop < ly) statusTop = ly;
   panelH = panelVisible ? Math.max(0, statusTop - 8 - ly) : 0;
   panelH = Math.min(panelH, corto ? 140 : 176);
-  // altura tope: la franja central libre se garantiza aunque el panel quiera crecer
   {
     const reserva = Math.max(120, Math.round(H * 0.34));
     const topePanel = Math.max(ly, tope - statusH - 14 - reserva);
@@ -4837,7 +4997,7 @@ function loop(){
 
 const tapErrEl = document.getElementById('tap-err');
 if (tapErrEl) tapErrEl.addEventListener('click', function () { IA.errAbierto = !IA.errAbierto; });
-window.__S = S; window.__IA = IA;
+window.__S = S; window.__IA = IA; window.__IA_REMOTA = IA_REMOTA; window.__IA_LLAVE = IA_LLAVE;
 const btnCam = document.getElementById('btn-cam');
 const btnMode = document.getElementById('btn-mode');
 const btnGoal = document.getElementById('btn-goal');
@@ -4910,6 +5070,14 @@ if (!IA.sim && !(typeof navigator !== 'undefined' && navigator.gpu)) {
   say('SIN IA: este telefono no tiene WebGPU, vuela con reglas');
   iaPintarBoton();
 }
+iaLlaveCargar();
+(function(){
+  const b = document.getElementById('btn-llave');
+  if (b) b.addEventListener('click', function(){ iaPanelLlave(); });
+  setTimeout(function(){
+    if (IA_LLAVE.activo && !(IA_LLAVE.proveedor && IA_LLAVE.claves[IA_LLAVE.proveedor])) iaPanelLlave();
+  }, 1200);
+})();
 setTimeout(iaInit, 3000);
 setInterval(function(){
   try {
