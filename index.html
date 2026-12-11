@@ -1266,7 +1266,24 @@ function closePc(id){const e=pcs.get(id);if(!e)return;try{e.pc.close()}catch(err
 // El silencio es UNO: el microfono. Apagado no te oye nadie; prendido te oyen los
 // cercanos (bocina) o, en llamada, solo el contacto. La llamada se termina colgando.
 // callState: idle | calling | ringing | incall. En 'incall' el audio va SOLO con callPeer.
-let callPeer=null,callState='idle',callId=null,callTimer=null,callT0=0,callPeerName='';
+let callPeer=null,callState='idle',callId=null,callTimer=null,callT0=0,callPeerName='',callBadT=0;
+// Volumen por persona, recordado por nombre (sobrevive recargas y cambios de id).
+let vols={};try{vols=JSON.parse(localStorage.getItem('mc_vols')||'{}')||{}}catch(e){vols={}}
+function volDe(id){
+ const p=peers.get(id);const n=(p&&p.name)?p.name:'';
+ const v=(n&&vols[n]!==undefined)?+vols[n]:1;
+ return isFinite(v)?Math.max(0,Math.min(1.5,v)):1;
+}
+function setVolumen(id,v){
+ const p=peers.get(id);if(!p||!p.name)return false;
+ const q=Math.max(0,Math.min(1.5,Math.round(v*10)/10));
+ vols[p.name]=q;
+ try{localStorage.setItem('mc_vols',JSON.stringify(vols))}catch(e){}
+ aplicarRutas();pintarVolumenes();
+ showTip('Volumen de '+p.name+': '+Math.round(q*100)+'%');
+ return true;
+}
+function volumenDeNombre(nombre,v){const id=peerPorNombre(nombre);if(!id)return false;return setVolumen(id,v)}
 function nombreDe(id){const p=peers.get(id);return(p&&p.name)?p.name:(id||'')}
 function micEnviaA(id){
  if(!micTrack)return false;
@@ -1275,10 +1292,10 @@ function micEnviaA(id){
  return true;                                   // bocina/proximidad: todos los cercanos
 }
 function gananciaDe(id){
- if(callState==='incall')return id===callPeer?1:0;
+ if(callState==='incall')return id===callPeer?volDe(id):0;
  const pr=peers.get(id);if(!pr)return 0;
  const d=Math.hypot(pr.x-me.x,pr.y-me.y,pr.z-me.z);
- return Math.max(0,Math.min(1,1.15-d/55));
+ return Math.max(0,Math.min(1,1.15-d/55))*volDe(id);
 }
 function aplicarRutas(){
  for(const [id,e] of pcs){
@@ -1421,6 +1438,7 @@ function updateVoice(dt){
   if(e.anPost&&e.bufPost){const r2=rms(e.anPost,e.bufPost);e.levelPost=(e.levelPost||0)*.7+r2*.3}
  }
  if(micAn){micLevel=micLevel*.7+rms(micAn,micBuf)*.3}else micLevel=0;
+ try{pintarHabla()}catch(e){}
  if(voiceT>1){voiceT=0;const now=performance.now();
   for(const [id,e] of [...pcs]){if(e.initiator&&e.pc.connectionState!=='connected'&&now-e.t0>12000&&e.retries<5&&peers.has(id)){const r=e.retries+1;closePc(id);const n=ensurePc(id);n.retries=r}}}
 }
@@ -1472,7 +1490,25 @@ function finLlamada(msg){
  ocultarEntrante();aplicarRutas();pintarVoz();
  if(msg)showTip(msg);
 }
-function estadoVoz(){return{mic:micOn,callState:callState,callPeer:callPeer,callPeerName:callPeerName,enviando:micOn&&callState!=='calling',oyendo:true}}
+// Si el otro se cae o se corta la conexion, el que llama tiene que ver
+// "Se cortó la llamada", no "No contestó".
+function vigilarLlamada(){
+ if(!callPeer)return;
+ const p=peers.get(callPeer);
+ if(!p){finLlamada('Se cortó la llamada');return}
+ if(callState==='incall'){
+  const e=pcs.get(callPeer);
+  const st=e?e.pc.connectionState:'closed';
+  if(st==='failed'||st==='closed'){finLlamada('Se cortó la llamada');return}
+  if(st==='disconnected'){callBadT++;if(callBadT>=3)finLlamada('Se cortó la llamada');return}
+  callBadT=0;
+ }else if(callState==='calling'||callState==='ringing'){
+  const visto=p.seen?performance.now()-p.seen:0;
+  if(visto>9000){finLlamada('Se cortó la llamada');return}
+ }
+}
+setInterval(vigilarLlamada,1000);
+function estadoVoz(){return{mic:micOn,callState:callState,callPeer:callPeer,callPeerName:callPeerName,enviando:micOn&&callState!=='calling',oyendo:true,hablando:hablaTxt,vols:vols}}
 
 // ---- Interfaz de voz: dos botones distintos con su estado a la vista ----
 function montarVozUI(){
@@ -1489,6 +1525,14 @@ function montarVozUI(){
    '#vozDock .vzBtn.off{background:#8a1f1f;border-color:#ffc9c9}'+
    '#vzCall{position:fixed;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 4px);transform:translateX(-50%);z-index:9;display:none;align-items:center;gap:8px;background:rgba(12,40,22,.95);border:2px solid #57d98a;border-radius:16px;padding:6px 10px;color:#fff;font:800 12px system-ui,sans-serif;box-shadow:0 4px 16px #0007;max-width:86vw}'+
    '#vzCall #vzCallTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+   '#vzHabla{position:fixed;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 40px);transform:translateX(-50%);z-index:9;display:none;align-items:center;gap:6px;background:rgba(10,16,26,.9);border:2px solid #57d98a;border-radius:14px;padding:4px 10px;color:#eaffef;font:800 11px system-ui,sans-serif;box-shadow:0 3px 12px #0006;max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}'+
+   '#vzPanel .vols{margin:8px 0 2px}'+
+   '#vzPanel .vols h4{margin:0 0 4px;font:800 12px system-ui,sans-serif}'+
+   '#vzPanel .vol{display:flex;align-items:center;gap:6px;padding:4px 6px;background:#b3b3b3;border-radius:6px;margin:4px 0}'+
+   '#vzPanel .vol .vn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 12px system-ui,sans-serif}'+
+   '#vzPanel .vol .vv{min-width:44px;text-align:center;font:800 12px system-ui,sans-serif}'+
+   '#vzPanel .vol .vm{width:30px;height:28px;border:0;border-radius:5px;background:#3f6b46;color:#fff;font:800 16px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}'+
+   '#vzPanel .vol .vm.menos{background:#7a3b3b}'+
    '#vzCall button{border:0;border-radius:10px;padding:6px 10px;font:800 11px system-ui,sans-serif;color:#fff;background:#a32626;cursor:pointer;touch-action:manipulation}'+
    '#vzEntra{position:fixed;left:50%;top:26%;transform:translateX(-50%);z-index:70;display:none;flex-direction:column;gap:8px;align-items:center;background:rgba(14,18,26,.96);border:3px solid #57d98a;border-radius:16px;padding:14px 16px;color:#fff;font:800 14px system-ui,sans-serif;box-shadow:0 10px 30px #000a;text-align:center}'+
    '#vzEntra .row{display:flex;gap:10px}'+
@@ -1510,6 +1554,7 @@ function montarVozUI(){
  d.innerHTML='<button id="bMicYo" class="vzBtn off" aria-pressed="false" aria-label="Microfono: prender o silenciar"><span class="vzIco">🔇</span><span class="vzCol"><span class="vzTxt">MIC</span><span class="vzSt">APAGADO</span></span></button>';
  document.body.appendChild(d);
  document.getElementById('bMicYo').addEventListener('click',function(e){if(e)e.stopPropagation();toggleMicBocina()});
+ const hb=document.createElement('div');hb.id='vzHabla';document.body.appendChild(hb);
  const cb=document.createElement('div');cb.id='vzCall';
  cb.innerHTML='<span id="vzCallTxt">En llamada</span><button id="vzColgar">Colgar</button>';
  document.body.appendChild(cb);
@@ -1522,12 +1567,21 @@ function montarVozUI(){
  const pn=document.createElement('div');pn.id='vzPanel';
  pn.innerHTML='<div class="card"><h3>Voz</h3>'+
   '<div class="op"><span><b>Micrófono (bocina)</b><small>Prendido te oyen los cercanos; apagado no te oye nadie</small></span><button class="tg" id="vzPm">APAGADO</button></div>'+
+  '<div class="vols"><h4>Volumen por persona</h4><div id="vzVols"></div></div>'+
   '<div class="nota">En una llamada desde Contactos solo se oyen entre los dos: los demás cercanos no escuchan ni hablan. La llamada se termina con Colgar.</div>'+
   '<button class="cerrar" id="vzCerrar">Cerrar</button></div>';
  document.body.appendChild(pn);
  document.getElementById('vzPm').addEventListener('click',function(e){if(e)e.stopPropagation();toggleMicBocina()});
  document.getElementById('vzCerrar').addEventListener('click',function(e){if(e)e.stopPropagation();pn.style.display='none'});
  pn.addEventListener('click',function(e){if(e.target===pn)pn.style.display='none'});
+ const vb=document.getElementById('vzVols');
+ if(vb)vb.addEventListener('click',function(e){
+  const b=e.target.closest?e.target.closest('button[data-v]'):null;
+  if(!b)return;
+  e.stopPropagation();
+  const id=b.getAttribute('data-v'),d=+b.getAttribute('data-d');
+  setVolumen(id,volDe(id)+d*0.1);
+ });
  pintarVoz();
 }
 window.__vozPanel=function(){
@@ -1546,6 +1600,33 @@ function mostrarEntrante(nombre){
  en.style.display='flex';
 }
 function ocultarEntrante(){const en=document.getElementById('vzEntra');if(en)en.style.display='none'}
+function pintarVolumenes(){
+ const box=document.getElementById('vzVols');if(!box)return;
+ const pn=document.getElementById('vzPanel');
+ if(!pn||pn.style.display!=='flex')return;
+ const lista=[...peers].filter(([id,p])=>p&&p.name).map(([id,p])=>[id,p.name]).sort((a,b)=>a[1].localeCompare(b[1]));
+ if(!lista.length){box.textContent='Nadie conectado todavía';return}
+ let h='';
+ for(const [id,nm] of lista){
+  const v=Math.round(volDe(id)*100);
+  h+='<div class="vol"><span class="vn">'+nm+'</span>'+
+     '<button class="vm menos" data-v="'+id+'" data-d="-1" aria-label="Bajar volumen de '+nm+'">−</button>'+
+     '<span class="vv">'+v+'%</span>'+
+     '<button class="vm" data-v="'+id+'" data-d="1" aria-label="Subir volumen de '+nm+'">+</button></div>';
+ }
+ box.innerHTML=h;
+}
+let hablaTxt='';
+function pintarHabla(){
+ const el=document.getElementById('vzHabla');if(!el)return;
+ const quien=[];
+ for(const [id,e] of pcs){if(e.talk&&(e.level||0)>0.02)quien.push(nombreDe(id))}
+ const txt=quien.length?'🎙 '+quien.join(' · '):'';
+ if(txt===hablaTxt)return;
+ hablaTxt=txt;
+ el.textContent=txt;
+ el.style.display=txt?'flex':'none';
+}
 function pintarVoz(){
  const bm=document.getElementById('bMicYo');
  const on=micOn&&callState!=='calling';
@@ -1565,6 +1646,7 @@ function pintarVoz(){
   else cb.style.display='none';
  }
  try{const el=document.querySelector('#padF [data-k="voz"] .t');if(el)el.textContent=on?'MIC ON':'MIC OFF'}catch(e){}
+ try{pintarVolumenes()}catch(e){}
 }
 const bVoice=document.createElement('button');bVoice.id='bVoice';bVoice.textContent='🔊';bVoice.title='Activar voz';
 bVoice.style.cssText='position:fixed;right:8px;z-index:6;padding:0;border:3px solid #373737;border-radius:50%;background:#d9822b;color:#fff;font:800 20px sans-serif;touch-action:manipulation;display:none;line-height:1';
@@ -1583,7 +1665,6 @@ bVoice.addEventListener('contextmenu',e=>e.preventDefault());
 montarVozUI();
 setInterval(pintarVoz,1000);
 document.addEventListener('click',resumeAudio);document.addEventListener('touchend',resumeAudio);
-
 
 // ================= Otros jugadores =================
 function nameSprite(text){
@@ -3127,7 +3208,7 @@ $('bInv').addEventListener('click',()=>{buildInv();$('inv').style.display='flex'
 const LOOK_T=0.0068,LOOK_M=0.0024;
 function look(dx,dy,k){me.yaw-=dx*k;me.pitch-=dy*k;me.pitch=Math.max(-1.55,Math.min(1.55,me.pitch))}
 addEventListener('keydown',e=>{resumeAudio();if(e.repeat)return;keys[e.code]=true;
- if(e.code==='Space'){jLatchT=performance.now();const n=performance.now();if(n-(window.__lastSpace||0)<300)toggleFly();window.__lastSpace=n}
+ if(e.code==='Space'){jLatchT=performance.now();/* Sam (11 dic, 03:16): el doble toque de saltar solo vuela en CREATIVO; en supervivencia solo salta. */if(me.mode==='creative'){const n=performance.now();if(n-(window.__lastSpace||0)<300)toggleFly();window.__lastSpace=n}}
  if(e.code==='KeyF')toggleFly();
  if(e.code==='F5'||e.code==='KeyV'){e.preventDefault();cycleCam();return}
  if(e.code>='Digit1'&&e.code<='Digit9')selSlot(+e.code.slice(5)-1);
@@ -3627,7 +3708,7 @@ function fuenteTick(dt){
  else if(FUENTE.son){try{FUENTE.son.g.gain.setTargetAtTime(0,FUENTE.son.a.currentTime,0.25)}catch(e){}}
 }
 try{fuenteBuild()}catch(e){console.warn('fuente',e)}
-window.__w={fuenteInfo:()=>fuenteInfo(),fuenteGotas:()=>fuenteGotas(),botTrace:()=>bots.map(b=>({n:b.name,pers:b.pers||null,job:b.job?b.job.type:null,porque:b.job?b.job.porque:null,fails:b.fails||0,trace:(b.trace||[]).slice(-8)})),botCtx:n=>{const b=bots.find(x=>x.name===n);return b?botContext(b):null},aguaNivel:(x,y,z)=>aguaNivel(x,y,z),aguaCeldas:()=>aguaLvl.size,aguaCola2:()=>flowQ.length,aguaStats:()=>aguaStats,aguaCola:()=>aguaQ.length,get chunksDbg(){return {built:builtN,dropped:dropN,live:chunks.filter(c=>c.mo||c.mw).length,total:chunks.length,queued:dirty.size}},strikeBolt:(t,fx,fz)=>{strikeBolt(fx,fz);if(t)boltT=t},get wxDbg(){return {flash:+flash.toFixed(2),thT:+thT.toFixed(1),thPend:+thPend.toFixed(2),light:+light.toFixed(2),sky:skyCol.getHexString(),rg:rainG?+rainG.gain.value.toFixed(3):-1,type:wxType(),w:+wxW.toFixed(2),st:+wxStorm.toFixed(2)}},setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,removeTestBuilds,settleWater,cleanStrayWater,cycleCam,setCamView,recStart,recStop,get recState(){return {on:!!recM,bytes:recLastBytes,t:recM?+((performance.now()-recT0)/1000).toFixed(1):0,}},get camView(){return camView},limpiarDerrame,limpiezaPermitida,LIFTS,liftGo,liftHere,enZonaPruebas,ZONA_PRUEBAS,aguaProtegida,ZONAS_AGUA_SEGURA,SW,drainTick,bots,spawnBots,get NOBREAK(){return NOBREAK},setNoBreak,puedeRomper,puedePoner,setPerm,PERM,get testLog(){return TESTLOG},structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,toggleMicBocina,llamarA,llamarPorNombre,colgar,aceptarLlamada,rechazarLlamada,estadoVoz,peerPorNombre,testTone:(on)=>{if(!on){try{const t=micTrack;setMicTrack(null,null);if(t)t.stop()}catch(e){}return true}try{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();window.__tono=o;setMicTrack(d.stream.getAudioTracks()[0],d.stream);return true}catch(e){return false}},uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get,vidaBot:b=>b?b.hp:undefined,hpMaxBot:b=>b?b.hpMax:undefined,golpearJugador:(id,d)=>{const b=bots.find(x=>x.id===id);return b?hitBot(b,d):null},golpearon:()=>GOLPES.filter(g=>g.a===me.name).slice(-10),jugadores:()=>bots.map(b=>({id:b.id,nombre:b.name,x:b.x,z:b.z,hp:b.hp,vivo:!b.caido}))};
+window.__w={fuenteInfo:()=>fuenteInfo(),fuenteGotas:()=>fuenteGotas(),botTrace:()=>bots.map(b=>({n:b.name,pers:b.pers||null,job:b.job?b.job.type:null,porque:b.job?b.job.porque:null,fails:b.fails||0,trace:(b.trace||[]).slice(-8)})),botCtx:n=>{const b=bots.find(x=>x.name===n);return b?botContext(b):null},aguaNivel:(x,y,z)=>aguaNivel(x,y,z),aguaCeldas:()=>aguaLvl.size,aguaCola2:()=>flowQ.length,aguaStats:()=>aguaStats,aguaCola:()=>aguaQ.length,get chunksDbg(){return {built:builtN,dropped:dropN,live:chunks.filter(c=>c.mo||c.mw).length,total:chunks.length,queued:dirty.size}},strikeBolt:(t,fx,fz)=>{strikeBolt(fx,fz);if(t)boltT=t},get wxDbg(){return {flash:+flash.toFixed(2),thT:+thT.toFixed(1),thPend:+thPend.toFixed(2),light:+light.toFixed(2),sky:skyCol.getHexString(),rg:rainG?+rainG.gain.value.toFixed(3):-1,type:wxType(),w:+wxW.toFixed(2),st:+wxStorm.toFixed(2)}},setWet:(a,b)=>{wxWet=a;snowAcc=b},setFlood:v=>{floodF=v},get flood(){return [floodF,floodCells.size,flowQ.length,floodOn]},mobInfo:i=>{const m=mobs[i];return m?[m.kind,m.x,m.y,m.z,m.stuckT||0,m.avoidT||0,m.ground?1:0,get(Math.floor(m.x),Math.floor(m.y+.3),Math.floor(m.z))]:null},clearWater:(x,y,z)=>{if(get(x,y,z)===WATER){setBlock(x,y,z,0);pub(PFX+'/b/'+x+'/'+y+'/'+z,'0',true);return 1}return 0},get wet(){return [wxWet,snowAcc,puddleIM.count,snowIM.count]},solidBox,losClear,roofY,get rainVisible(){return rainL.visible},get rainDrops(){let n=0;for(let i=0;i<RN;i++)if(rainPos[i*6]!==0||rainPos[i*6+1]!==0)n++;return n},addInv,get inv(){return me.inv},get air(){return me.air},buildInv,setWeather,get wx(){return {t:wxType(),w:wxW,st:wxStorm}},get fog(){return scene.fog.far},get DIFF(){return DIFF},setMode,refreshSet,hurtM,KD,spawnEgg,WORLD,builtList,removeStruct,removeTestBuilds,settleWater,cleanStrayWater,cycleCam,setCamView,recStart,recStop,get recState(){return {on:!!recM,bytes:recLastBytes,t:recM?+((performance.now()-recT0)/1000).toFixed(1):0,}},get camView(){return camView},limpiarDerrame,limpiezaPermitida,LIFTS,liftGo,liftHere,enZonaPruebas,ZONA_PRUEBAS,aguaProtegida,ZONAS_AGUA_SEGURA,SW,drainTick,bots,spawnBots,get NOBREAK(){return NOBREAK},setNoBreak,puedeRomper,puedePoner,setPerm,PERM,get testLog(){return TESTLOG},structBlocked,edMap,buildStruct,STRUCTS,voiceState,RTC_CFG,toggleMicBocina,llamarA,llamarPorNombre,colgar,aceptarLlamada,rechazarLlamada,estadoVoz,peerPorNombre,setVolumen,volumenDeNombre,vols:()=>vols,testTone:(on)=>{if(!on){try{const t=micTrack;setMicTrack(null,null);if(t)t.stop()}catch(e){}return true}try{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream);return true}catch(e){return false}},uLight,setBlock2:setBlock,wonders,marks,setActive,openMap,addMark,teleportTo,structChests,mobTarget,setAim,camera,aimDir,chests,openChest,ghosts,amHost,startFlow,flowQ,useTool,curTool,refreshBar,me,peers,world,brk,TYPES,mobs,pcs,hurt,spawnMob,voice:()=>[...pcs].map(([id,e])=>({id,state:e.pc.connectionState,ice:e.pc.iceConnectionState,level:+e.level.toFixed(3),hasAudio:!!e.an,talk:e.talk})),voiceTestTone:()=>{const a=audio();const o=a.createOscillator();const d=a.createMediaStreamDestination();o.frequency.value=440;o.connect(d);o.start();setMicTrack(d.stream.getAudioTracks()[0],d.stream)},get connected(){return connected},get light(){return light},setBlock,idx,get hasMesh(){return chunks.filter(c=>c.mo).length},raycast,get:get,vidaBot:b=>b?b.hp:undefined,hpMaxBot:b=>b?b.hpMax:undefined,golpearJugador:(id,d)=>{const b=bots.find(x=>x.id===id);return b?hitBot(b,d):null},golpearon:()=>GOLPES.filter(g=>g.a===me.name).slice(-10),jugadores:()=>bots.map(b=>({id:b.id,nombre:b.name,x:b.x,z:b.z,hp:b.hp,vivo:!b.caido}))};
 setInterval(()=>{
  if(nameOK&&bots.length)for(let i=0;i<bots.length;i++){const b=bots[i];pub(PFX+'/p/bot'+i,JSON.stringify({dv:'bot',n:b.name,h:b.hue,x:+b.x.toFixed(2),y:+b.y.toFixed(2),z:+b.z.toFixed(2),r:+b.yaw.toFixed(2),q:0,k:0,v:3}),false)}
  if(nameOK)pub(PFX+'/p/'+me.id,JSON.stringify({dv:DEV,n:me.name,h:me.hue,x:+me.x.toFixed(2),y:+me.y.toFixed(2),z:+me.z.toFixed(2),r:+me.yaw.toFixed(2),q:+me.pitch.toFixed(2),k:me.k,v:4,hp:Math.round(me.hp),mx:20,mu:me.dead?1:0,ts:Date.now()}),false);
@@ -3715,5 +3796,5 @@ function revisar(){var z=zonas(),mal=[];
  try{var d=document.getElementById('__err');if(mal.length){if(!d){d=document.createElement('div');d.id='__err';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#7a1f1f;color:#fff;font:700 12px system-ui;padding:8px;white-space:pre-wrap;max-height:40%;overflow:auto';document.body.appendChild(d)}d.textContent='[zonas] '+mal.join(' | ')+' · '+((document.getElementById('verTag')||{}).textContent||'v?')}else if(d&&/^\[zonas\]/.test(d.textContent||'')){d.textContent='[zonas] sin cruces · '+((document.getElementById('verTag')||{}).textContent||'v?')}}catch(e){}
  return mal}
 window.__zonasRevisar=revisar;setInterval(revisar,1500);setTimeout(revisar,600);
-}catch(e){}})();</script><script>(function(){function init(){var ws=document.getElementById('wsel');if(!ws){setTimeout(init,400);return}if(document.getElementById('w_realista'))return;var grid=ws.querySelector('div[style*="grid-template-columns"]');if(!grid){setTimeout(init,400);return}var b=document.createElement('button');b.id='w_realista';b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;touch-action:manipulation;background:linear-gradient(180deg,#8fc0ea,#3d6a3d);height:96px;width:100%;text-align:left;color:#fff';var tg=document.createElement('div');tg.textContent='Nuevo';tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:#d9a300;color:#fff;font:800 10px system-ui';b.appendChild(tg);var cap=document.createElement('div');cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';cap.textContent='Mundo realista';var sub=document.createElement('div');sub.style.cssText='font:600 11px system-ui;opacity:.92;margin-top:2px';sub.textContent='Caminar por el campo';cap.appendChild(sub);b.appendChild(cap);b.addEventListener('click',function(e){e.preventDefault();try{localStorage.setItem('mc_world','realista')}catch(err){}location.href='escena-v2/'});grid.appendChild(b)}if(document.readyState!=='loading')init();else document.addEventListener('DOMContentLoaded',init);setTimeout(init,1500);setTimeout(init,4000)})();</script><script src="sam-avatar/control/conectar.js?v=40"></script><script src="personaje.js?v=2"></script><script src="equipo.js?v=1"></script><script src="lobby.js?v=18"></script><script src="pad-final.js?v=30" defer></script><script src="golpe-cerca.js?v=1" defer></script><script src="parche-picar.js?v=1" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=25" defer></script></body>
+}catch(e){}})();</script><script>(function(){function init(){var ws=document.getElementById('wsel');if(!ws){setTimeout(init,400);return}if(document.getElementById('w_realista'))return;var grid=ws.querySelector('div[style*="grid-template-columns"]');if(!grid){setTimeout(init,400);return}var b=document.createElement('button');b.id='w_realista';b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;touch-action:manipulation;background:linear-gradient(180deg,#8fc0ea,#3d6a3d);height:96px;width:100%;text-align:left;color:#fff';var tg=document.createElement('div');tg.textContent='Nuevo';tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:#d9a300;color:#fff;font:800 10px system-ui';b.appendChild(tg);var cap=document.createElement('div');cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';cap.textContent='Mundo realista';var sub=document.createElement('div');sub.style.cssText='font:600 11px system-ui;opacity:.92;margin-top:2px';sub.textContent='Caminar por el campo';cap.appendChild(sub);b.appendChild(cap);b.addEventListener('click',function(e){e.preventDefault();try{localStorage.setItem('mc_world','realista')}catch(err){}location.href='escena-v2/'});grid.appendChild(b)}if(document.readyState!=='loading')init();else document.addEventListener('DOMContentLoaded',init);setTimeout(init,1500);setTimeout(init,4000)})();</script><script src="sam-avatar/control/conectar.js?v=40"></script><script src="personaje.js?v=2"></script><script src="equipo.js?v=1"></script><script src="lobby.js?v=18"></script><script src="pad-final.js?v=30" defer></script><script src="golpe-cerca.js?v=1" defer></script><script src="parche-picar.js?v=1" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=26" defer></script><script src="emotes-panel.js?v=1" defer></script></body>
                 </html>
