@@ -170,6 +170,7 @@
           if (!cl) { res(false); return; }
           if (!M.mx) M.mx = new THREE.AnimationMixer(M.obj);
           if (M.accion) { M.accion.stop(); }
+          if (M.mx) M.mx.timeScale = 1;
           // El juego recompone brazos y piernas cada fotograma desde userData.q0.
           // Mientras dura un clip se anula esa base y se restaura al parar.
           if (!M.q0) {
@@ -202,6 +203,7 @@
   function parar() {
     if (M.accion) { try { M.accion.stop(); } catch (e) {} }
     if (M.mx) { try { M.mx.stopAllAction(); } catch (e) {} }
+    if (M.mx) { try { M.mx.timeScale = 1; } catch (e) {} }
     M.accion = null; M.actual = null; M.nombre = '';
     var hijo = M.obj && M.obj.children && M.obj.children[0];
     if (hijo && M.hijoY !== undefined) hijo.position.y = M.hijoY;
@@ -210,7 +212,7 @@
 
   // El boton de postura (De pie / Agacha / Acosta) solo cambiaba la etiqueta.
   // Aqui se engancha para que cada postura ponga su clip CMU, con el apoyo por cuadro.
-  var CLIP_POST = { 0: 'CMU_Quieto_A', 1: 'CMU_Agachado_A', 2: 'ACCAD_Crawl_A' };
+  var CLIP_POST = { 0: 'CMU_Quieto_A', 1: 'CMU_Agachado_A', 2: 'CMU_Acostado_A' };
 
   function tiempoBajo(n) {
     if (M.tBajo && M.tBajo[n] !== undefined) return M.tBajo[n];
@@ -236,7 +238,7 @@
     if (!c) { parar(); return; }
     tocar(c, { bucle: true }).then(function (ok) {
       if (!ok || !M.mx) return;
-      if ((v | 0) === 1) { M.mx.setTime(tiempoBajo(c)); M.mx.timeScale = 0; }
+      if ((v | 0) === 1) { M.mx.setTime(tiempoBajo(c)); M.mx.timeScale = 0.35; }
       else { M.mx.timeScale = 1; }
     });
   }
@@ -358,3 +360,4 @@
   if (document.readyState !== 'loading') { iniciar(); arranquePostura(); }
   else document.addEventListener('DOMContentLoaded', function () { iniciar(); arranquePostura(); });
 })();
+
