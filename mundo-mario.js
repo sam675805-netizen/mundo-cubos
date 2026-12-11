@@ -392,6 +392,10 @@ M.gen.mario2=function(ctx){return generarPista(ctx,'mario2')};
 /* =========================== MOTOR DE CARRERA ============================= */
 var karts=[],estado='libre',st={fase:'libre',tCuenta:0,t0:0,tFin:0,reloj:0};
 var inp={izq:0,der:0,acel:0,freno:0};
+/* 11 dic 2026: puente para el pad principal (pad-final.js). El teclado de kart
+   vive ahora dentro del pad, asi que el pad necesita mover inp y llamar al
+   item y a Bajarte. Solo expone eso: no cambia ninguna regla del juego. */
+try{win.__mkPuente={inp:inp,estado:function(){return estado},usarItem:function(){usarItem()},bajar:function(){bajar()}}}catch(e){}
 var autoJugador=false;
 var W=null;            // window.__w del motor
 var escena=null;
