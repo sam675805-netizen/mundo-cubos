@@ -21,7 +21,7 @@
 
   if (window.CUBOS_DRONES && window.CUBOS_DRONES.cargado) return;
 
-  var VERSION = 3;
+  var VERSION = 4;
 
   // ------------------------------ ajustes ---------------------------------
   var MAX_DUENOS = 3;          // cuantos jugadores tienen flota completa
@@ -41,8 +41,18 @@
 
   var CSS = [
     '.mcdr-btn{position:fixed;width:auto;min-width:56px;height:44px;padding:0 10px;display:flex;align-items:center;justify-content:center;font:800 13px system-ui,sans-serif;line-height:1;letter-spacing:.5px;left:8px;right:auto;top:calc(max(8px,env(safe-area-inset-top)) + 128px);bottom:auto;z-index:7;border:3px solid #373737;border-radius:22px;background:#1f4b8a;color:#fff;box-shadow:0 2px 0 #0006;touch-action:manipulation}',
-    '.mcdr-panel{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:40;background:#14181f;color:#e8eef6;border:3px solid #0008;border-radius:12px;padding:10px;font:600 13px system-ui,sans-serif;display:none;max-height:60vh;overflow:auto}',
-    '.mcdr-panel h4{margin:0 0 8px;font:800 15px system-ui,sans-serif}',
+    '.mcdr-panel.abierto{display:block!important}',
+    '.mcdr-panel{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:40;background:#14181f;color:#e8eef6;border:3px solid #0008;border-radius:12px;padding:6px 7px;font:600 13px system-ui,sans-serif;display:none;max-height:60vh;overflow:auto}',
+    '.mcdr-panel h4{margin:0 0 4px;font:800 14px system-ui,sans-serif;line-height:1.15}',
+    '.mcdr-panel .rejilla{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 5px;margin:0 0 4px}',
+    '.mcdr-panel .rejilla .fila{margin:0;gap:5px;min-width:0}',
+    '.mcdr-panel .rejilla .nom{font-size:10.5px;line-height:1.1;overflow:hidden;min-width:0}',
+    '.mcdr-panel .rejilla .nom b{display:block;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.mcdr-panel .rejilla .nom i{display:block;font-style:normal;font-weight:600;font-size:10px;color:#9fb0c4;white-space:nowrap}',
+    '.mcdr-panel .rejilla button{padding:5px 4px;font-size:10.5px;border-radius:6px;letter-spacing:0}',
+    '.mcdr-panel .rejilla button.ico{width:28px;min-width:28px;padding:4px 0;display:flex;align-items:center;justify-content:center}',
+    '.mcdr-panel .rejilla .punto{width:9px;height:9px}',
+    '.mcdr-panel .rejilla .viene{font-size:11px}',
     '.mcdr-panel .fila{display:flex;align-items:center;gap:8px;margin:6px 0}',
     '.mcdr-panel .punto{width:12px;height:12px;border-radius:3px;flex:0 0 auto;border:1px solid #0008}',
     '.mcdr-panel .nom{flex:1 1 auto}',
@@ -61,7 +71,7 @@
   // ---------------------------- acceso al juego ----------------------------
   var api = null, W = null, scene = null, raiz = null;
   var drones = [], dueños = [], panel = null, boton = null, montado = false;
-  var t0 = 0, choques = 0, marcasPintadas = 0, ultimoError = null;
+  var t0 = 0, choques = 0, marcasPintadas = 0, ultimoError = null, llamados = 0, _panelDesde = 0;
   var ultimoMotivo = '', _intentosEscena = 0, _ivBtn = 0, _sinAvisoVuelta = false;
   var paquetes = [], entregas = 0, recogidos = 0, vista = null, botonVolver = null, gancho = false;
   var capa = null, botonSoltar = null, botonRecoger = null, marca3d = null, destino = null, cerca = null;
@@ -272,14 +282,40 @@
           d.alto = Math.max(d.alto, alturaDeRuta(d.centro[0], d.centro[1], d.radio));
         }
       } else if (d.llamado > 0) {
-        // el dron viene a quedarse delante del jugador
+        // el dron viene a quedarse al lado del jugador; aparece delante de la camara
         d.llamado -= dt;
-        var me = yo();
-        if (me) {
-          var tx = me.x + Math.sin(me.yaw || 0) * -3.2, tz = me.z + Math.cos(me.yaw || 0) * -3.2;
-          d.x += (tx - d.x) * Math.min(1, dt * 2.2);
-          d.z += (tz - d.z) * Math.min(1, dt * 2.2);
-          d.y += ((me.y || 14) + 4.2 - d.y) * Math.min(1, dt * 2.2);
+        if (d.spawn) {
+          d.spawn = false;
+          try {
+            var cam2 = juego().camera;
+            if (cam2 && cam2.isCamera) {
+              var dir = new THREE.Vector3(0, -0.12, 0.5).unproject(cam2).sub(cam2.position).normalize();
+              var sx = cam2.position.x + dir.x * 3, sy = cam2.position.y + dir.y * 3, sz = cam2.position.z + dir.z * 3, g2 = 0;
+              while (bloque(Math.floor(sx), Math.floor(sy), Math.floor(sz)) && g2 < 14) { sy += 0.6; g2++; }
+              d.x = sx; d.y = sy; d.z = sz;
+            }
+          } catch (e5) { }
+        }
+        // el punto de reposo se calcula desde la CAMARA: siempre cae dentro del encuadre
+        var cam3 = juego().camera, tx = null, ty = null, tz = null;
+        if (cam3 && cam3.isCamera) {
+          // punto fijo EN PANTALLA, a 3,6 m: asi nunca cae fuera de cuadro ni debajo del pad
+          var an3 = window.innerWidth || 390, al3 = window.innerHeight || 844, vert = al3 > an3;
+          var nx = vert ? -0.35 : 0.12, ny = vert ? -0.25 : -0.18;
+          var dir3 = new THREE.Vector3(nx, ny, 0.5).unproject(cam3).sub(cam3.position).normalize();
+          var dist3 = vert ? 3.0 : 2.6;   // cerca: casi nada puede quedar en medio
+          tx = cam3.position.x + dir3.x * dist3;
+          ty = cam3.position.y + dir3.y * dist3;
+          tz = cam3.position.z + dir3.z * dist3;
+          var g3 = 0;
+          while (bloque(Math.floor(tx), Math.floor(ty), Math.floor(tz)) && g3 < 14) { ty += 0.6; g3++; }
+        }
+        if (tx === null) { var me = yo(); if (me) { tx = me.x; ty = (me.y || 14) + 2; tz = me.z; } }
+        if (tx !== null) {
+          var kk = Math.min(1, dt * 3.2);        // viene volando, no se teletransporta
+          d.x += (tx - d.x) * kk;
+          d.z += (tz - d.z) * kk;
+          d.y += (ty - d.y) * kk;
         }
       } else {
         ang = d.fase + t * d.cfg.giro * VEL;
@@ -502,27 +538,155 @@
     boton.setAttribute('aria-label','Drones: abrir panel');
     boton.title = 'Drones';
     boton.addEventListener('click', function () {
+      window.__mcdrBtnClicks = (window.__mcdrBtnClicks || 0) + 1;
       if (!montado || !drones.length) { montarPublico(null); return; }
-      panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
-      pintarPanel();
+      if (panelAbierto()) { cerrarPanel('boton DRON'); }
+      else { panel.style.display = 'block'; pintarPanel(); abrirPanel(); }
     });
+    boton.__padOculto = 1;
     document.body.appendChild(boton);
     _colBtn(); addEventListener('resize', _colBtn); if (!_ivBtn) _ivBtn = setInterval(_colBtn, 1500);
 
     panel = document.createElement('div');
     panel.className = 'mcdr-panel';
     document.body.appendChild(panel);
+
+    // tocar fuera del panel lo cierra, sin comerse el toque: se escucha en captura y no
+    // se llama a preventDefault, asi el pad recibe el mismo toque que cierra el panel
+    document.addEventListener('pointerdown', function (ev) {
+      if (!panelAbierto()) return;
+      if (!ev.isTrusted) return;                              // el juego dispara toques sinteticos: no cuentan
+      var t = ev.target;
+      if (panel.contains(t) || (boton && (t === boton || boton.contains(t)))) return;
+      // los botones del pad no cierran el panel: se puede caminar y picar con el panel abierto
+      try {
+        if (t.closest && (t.closest('.pf') || t.closest('[id^="pad"]') || t.closest('#padCarro'))) return;
+      } catch (e2) { }
+      if (performance.now() - _panelDesde < 400) return;   // no cerrarlo con el mismo toque que lo abrio
+      window.__mcdrCierre = { t: Math.round(performance.now()), quien: (t && (t.className || t.tagName)) || '?' };
+      cerrarPanel('toque fuera');
+    }, true);
+    addEventListener('resize', function () { if (panelAbierto()) colocarPanel(); });
+  }
+
+  // geometria, no capas: el panel se pone donde no hay ningun boton del pad
+  function rectsPad() {
+    var out = [], i, r, e, cs;
+    var ps = document.querySelectorAll('.pf, .pill, #padCarro button');
+    for (i = 0; i < ps.length; i++) {
+      e = ps[i];
+      if (panel && (e === panel || panel.contains(e))) continue;
+      try { cs = getComputedStyle(e); } catch (x) { continue; }
+      if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+      r = e.getBoundingClientRect();
+      if (r.width < 10 || r.height < 10) continue;
+      out.push({ x: r.x, y: r.y, w: r.width, h: r.height, pil: /(^|\s)pill(\s|$)/.test(e.className || '') });
+    }
+    return out;
+  }
+
+  // borde inferior libre de una columna vertical, sin tocar botones del pad
+  function libreHasta(pads, x0, x1, y0, al) {
+    var lim = al - 8, i, r;
+    for (i = 0; i < pads.length; i++) {
+      r = pads[i];
+      if (r.x + r.w < x0 || r.x > x1) continue;
+      if (r.y + r.h < y0) continue;
+      if (r.y < lim) lim = r.y - 16;
+    }
+    return lim;
+  }
+
+  function colocarPanel() {
+    if (!panel) return;
+    panel.style.display = 'block';          // colocar tambien abre: nunca queda colocado y oculto
+    var an = innerWidth || 390, al = innerHeight || 844;
+    var todos = rectsPad();
+    var ancho = Math.min(330, Math.round(an * 0.62));
+    var y0 = Math.max(48, Math.round(al * 0.04));
+    // la franja donde el pad pone sus pildoras ("Subir al kart", "Bajarte", "Manejar"):
+    // se reserva desde el principio, para que el panel no tenga que saltar cuando aparece
+    var pils = [], pads = [], i0;
+    for (i0 = 0; i0 < todos.length; i0++) (todos[i0].pil ? pils : pads).push(todos[i0]);
+    var p0 = Math.round(al * 0.20), p1 = Math.round(al * 0.30);
+    for (i0 = 0; i0 < pils.length; i0++) if (pils[i0].y + pils[i0].h > p1) p1 = Math.round(pils[i0].y + pils[i0].h);
+    var lim = libreHasta(pads, 8, 8 + ancho, y0, al);
+    var hAbajo = lim - (p1 + 8);
+    var hArriba = p0 - 16 - y0;
+    var top, alto;
+    if (hArriba >= 96) { top = y0; alto = Math.min(hArriba, Math.round(al * 0.55)); }
+    else if (hAbajo >= 96) { top = p1 + 8; alto = Math.min(hAbajo, Math.round(al * 0.55)); }
+    else { top = y0; alto = Math.max(120, Math.min(lim - y0, Math.round(al * 0.55))); }
+    panel.style.left = '8px';
+    panel.style.right = 'auto';
+    panel.style.top = top + 'px';
+    panel.style.bottom = 'auto';
+    panel.style.width = ancho + 'px';
+    panel.style.maxHeight = Math.round(alto) + 'px';
+    panel.setAttribute('data-lado', 'izq');
+    panel.setAttribute('data-zona', 'p0=' + p0 + ' p1=' + p1 + ' lim=' + Math.round(lim));
+  }
+
+  function panelRect() {
+    try { return panel ? panel.getBoundingClientRect() : null; } catch (e) { return null; }
+  }
+
+  // el mismo panel sirve en todos los mundos: el titulo dice en cual estas
+  var _ivPanel = 0;
+  function reafirmarPanel() {
+    if (!panelAbierto()) { if (_ivPanel) { clearInterval(_ivPanel); _ivPanel = 0; } return; }
+    // algo en la pagina escribe display:none !important sobre elementos fijos; el panel
+    // se reafirma mientras esta abierto para que no desaparezca sin que nadie lo cierre
+    try {
+      panel.style.setProperty('display', 'block', 'important');
+      panel.style.visibility = 'visible';
+      panel.style.pointerEvents = 'auto';
+    } catch (e) { }
+  }
+  function abrirPanel() {
+    if (!panel) return;
+    panel.classList.add('abierto');
+    panel.__padOculto = 1;
+    _panelDesde = performance.now();
+    colocarPanel();
+    reafirmarPanel();
+    if (!_ivPanel) _ivPanel = setInterval(function () { reafirmarPanel(); colocarPanel(); }, 300);
+  }
+  function cerrarPanel(motivo) {
+    if (!panel) return;
+    window.__mcdrOculto = motivo || 'cerrar';
+    panel.classList.remove('abierto');
+    if (_ivPanel) { clearInterval(_ivPanel); _ivPanel = 0; }
+    panel.style.setProperty('display', 'none', 'important');
+  }
+  function panelAbierto() { return !!(panel && panel.classList.contains('abierto')); }
+
+  function tituloPanel() {
+    try {
+      var WK = new URLSearchParams(location.search).get('w') || 'principal';
+      if (WK === 'principal') return 'Drones del pueblo';
+      var M = window.MUNDOS;
+      if (M && M.nombres && M.nombres[WK]) return 'Drones · ' + M.nombres[WK];
+      return 'Drones';
+    } catch (e) { return 'Drones'; }
   }
 
   function pintarPanel() {
     if (!panel) return;
-    var yo2 = yo(), html = '<h4>Drones del pueblo</h4>', i, d;
+    var yo2 = yo(), html = '<h4>' + tituloPanel() + '</h4>', i, d, rejilla = '';
     for (i = 0; i < ORDEN.length; i++) {
       var tipo = ORDEN[i], mios = drones.filter(function (x) { return x.tipo === tipo && x.dueno.yo; })[0];
-      html += '<div class="fila"><span class="punto" style="background:' + color(TIPOS[tipo].color) + '"></span>'
-        + '<span class="nom">' + TIPOS[tipo].n + ' · ' + (mios ? ('alto ' + mios.y.toFixed(0)) : 'sin dron') + '</span>'
-        + (mios ? '<button data-llamar="' + tipo + '">Llamar</button>' : '') + '</div>';
+      rejilla += '<div class="fila" style="border-left:4px solid ' + color(TIPOS[tipo].color) + ';padding-left:5px">'
+        + '<span class="nom"><b>' + TIPOS[tipo].n + '</b><i>' + (mios ? ('alto ' + mios.y.toFixed(0)) : 'sin dron') + '</i></span>'
+        + (mios ? (mios.llamado > 0
+          ? '<span class="viene">viene · ' + Math.ceil(mios.llamado) + ' s</span>'
+          : '<button data-llamar="' + tipo + '" class="ico" aria-label="Llamar dron ' + tipo + '" title="Llamar">'
+            + '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px;display:block;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round">'
+            + '<path d="M4 8h4M16 8h4M4 16h4M16 16h4"/><rect x="8" y="8" width="8" height="8" rx="1.6"/>'
+            + '<circle cx="3" cy="8" r="1.4" fill="#fff"/><circle cx="21" cy="8" r="1.4" fill="#fff"/>'
+            + '<circle cx="3" cy="16" r="1.4" fill="#fff"/><circle cx="21" cy="16" r="1.4" fill="#fff"/></svg></button>') : '') + '</div>';
     }
+    html += '<div class="rejilla">' + rejilla + '</div>';
     html += '<div class="fila acciones"><button id="mcdrEntrega">Paquete a mi marca</button><button id="mcdrVista">Ver desde arriba</button></div>';
     html += '<div class="fila"><button id="mcdrMapa">Ver mapa</button><button class="cerrar" id="mcdrCerrar">Cerrar</button></div>';
     html += '<div class="fila"><button class="bajar" id="mcdrBajar">Bajar drones</button></div>';
@@ -533,7 +697,7 @@
     for (k = 0; k < bs.length; k++) bs[k].addEventListener('click', function () { llamar(this.getAttribute('data-llamar')); });
     var bm = panel.querySelector('#mcdrMapa'), bc = panel.querySelector('#mcdrCerrar');
     if (bm) bm.addEventListener('click', function () { var w = juego(); if (w && w.openMap) { try { w.openMap(); } catch (e) { } } });
-    if (bc) bc.addEventListener('click', function () { panel.style.display = 'none'; });
+    if (bc) bc.addEventListener('click', function () { cerrarPanel('boton cerrar'); });
     var bb2 = panel.querySelector('#mcdrBajar');
     if (bb2) bb2.addEventListener('click', function () { bajarDesdePanel(); });
     var be = panel.querySelector('#mcdrEntrega'), bv = panel.querySelector('#mcdrVista');
@@ -608,7 +772,7 @@
       botonVolver.addEventListener('click', function () { apagarVista(); });
       document.body.appendChild(botonVolver);
     }
-    if (panel) panel.style.display = 'none';
+    if (panel) cerrarPanel('vista desde arriba');
     montarCapa();
     aviso('Vista desde el dron de vigilancia');
     return true;
@@ -625,8 +789,17 @@
   function llamar(tipo) {
     var i;
     for (i = 0; i < drones.length; i++) {
-      if (drones[i].tipo === tipo && drones[i].dueno.yo) { drones[i].llamado = 8; return true; }
+      if (drones[i].tipo === tipo && drones[i].dueno.yo) {
+        drones[i].llamado = 12;
+        drones[i].spawn = true;                 // aparece delante de la camara y de ahi viene
+        llamados++;
+        var n = (TIPOS[tipo] && TIPOS[tipo].n) || tipo;
+        aviso('Dron ' + n.toLowerCase() + ' en camino: viene hacia ti');
+        if (panelAbierto()) pintarPanel();
+        return true;
+      }
     }
+    aviso('No hay dron ' + tipo + ' tuyo que llamar');
     return false;
   }
 
@@ -804,8 +977,9 @@
       marca: (function () { var m = marcaActual(); return m ? [+m.x.toFixed(1), +m.z.toFixed(1)] : null; })(),
       duenos: dueños.map(function (d) { return d.nombre + (d.yo ? ' (tu)' : ''); }),
       tipos: drones.reduce(function (a, d) { a[d.tipo] = (a[d.tipo] || 0) + 1; return a; }, {}),
+      llamados: llamados,
       lista: drones.map(function (d) {
-        return { id: d.id, tipo: d.tipo, dueno: d.dueno.nombre, x: +d.x.toFixed(1), y: +d.y.toFixed(1), z: +d.z.toFixed(1), alto: +d.alto.toFixed(1), choques: d.choques };
+        return { id: d.id, tipo: d.tipo, dueno: d.dueno.nombre, x: +d.x.toFixed(1), y: +d.y.toFixed(1), z: +d.z.toFixed(1), alto: +d.alto.toFixed(1), choques: d.choques, llamado: +d.llamado.toFixed(1) };
       }),
       error: ultimoError,
       motivo: ultimoMotivo,
@@ -849,7 +1023,7 @@
     montar({});
     if (!drones.length && !crear()) { ultimoMotivo = 'no se pudo crear ningun dron' + (ultimoError ? ': ' + ultimoError : ''); return false; }
     montarPanel();
-    if (panel) { panel.style.display = 'block'; pintarPanel(); }
+    if (panel) { panel.style.display = 'block'; pintarPanel(); abrirPanel(); }
     if (tipo && !llamar(tipo)) {
       ultimoMotivo = 'no hay dron ' + tipo + ' tuyo (hay ' + drones.filter(function (d) { return d.dueno.yo; }).length + ' drones tuyos)';
     }
@@ -884,6 +1058,9 @@
     vista: function (on) { if (on === false) { apagarVista(); return false; } return alternarVista(); },
     estado: estado,
     llamar: llamar,
+    diag: function () { var q=document.querySelector('.mcdr-panel'); var r=panelRect(); return {n:document.querySelectorAll('.mcdr-panel').length, mismo:(q===panel), abierto:panelAbierto(), inline:panel?panel.style.display:'-', clase:panel?panel.className:'-', rect:r?[Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]:null, oculto:window.__mcdrOculto||null, clics:window.__mcdrBtnClicks||0}; },
+    panelRect: function () { var r = panelRect(); return r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null; },
+    colocar: function () { colocarPanel(); return true; },
     motivo: function () { return ultimoMotivo; }
   };
 
