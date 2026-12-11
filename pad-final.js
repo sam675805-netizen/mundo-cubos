@@ -160,7 +160,6 @@
         return;
       }
       if (k === 'voz' && window.__vozGrabar) { window.__vozGrabar(!!on); return; }
-      if (!on) return;
       if (k === 'correr') {
         // Igual que el Modo Correr "Auto" de Free Fire: un toque corre y sigue corriendo
         // aunque sueltes; otro toque vuelve a caminar.
