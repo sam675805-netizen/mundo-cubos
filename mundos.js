@@ -385,6 +385,24 @@ M.mobs={
   aldeano:{k:'villager',n:'Aldeano del cielo',t:0xd8e4f4}}
 };
 
+/* ================== QUE ANIMALES VIVEN EN CADA MUNDO ======================
+   El motor solo crea los bichos de la lista de su mundo. Un mundo con lista
+   vacia no tiene animales: ni cerdos, ni vacas, ni ovejas, ni aldeanos.
+   Los mundos con generador propio (desierto, nieve, flotantes, pueblo) ya
+   crean los suyos en M.mobs, asi que aqui van vacios y mobsMotor los marca. */
+M.animales={
+ principal:['pig','cow','sheep','villager','unicorn','zombie','spider','dragon'],
+ plano:['pig','cow','sheep','villager'],
+ islas:['pig','cow','sheep','villager','unicorn'],
+ pueblo:[],
+ desierto:[],nieve:[],flotantes:[],
+ dragonball:[],pocoyo:[],harry:[],panales:[],backyardigans:[]
+};
+M.animalesDe=function(mundo){
+ var a=M.animales[mundo];
+ return a?a:[];
+};
+
 function teñir(m,hex){
  if(!m||!m.mats||!window.THREE)return;
  var c=new THREE.Color(hex);
