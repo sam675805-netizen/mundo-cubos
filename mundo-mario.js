@@ -807,13 +807,16 @@ function crearHud(){
   '<div style="margin-top:4px;display:flex;gap:10px;align-items:center;justify-content:center">'+
   '<span id="mkVel" style="font-weight:900;font-size:13px;color:#fff;text-shadow:0 2px 4px #000">0 km/h</span>'+
   '<span id="mkBest" style="font-weight:900;font-size:12px;color:#ffe066;text-shadow:0 2px 3px #000">MEJOR —</span></div>'+
-  '<div id="mkMsg" style="position:fixed;left:0;right:0;top:30%;font-weight:900;font-size:46px;color:#ffe066;text-shadow:0 4px 0 #b06a00,0 0 18px #000;opacity:0;transition:opacity .2s"></div>';
+  '<div id="mkMsg" style="position:fixed;left:0;right:0;top:30%;font-weight:900;font-size:46px;font-size:clamp(24px,8.2vw,46px);color:#ffe066;text-shadow:0 4px 0 #b06a00,0 0 18px #000;opacity:0;transition:opacity .2s"></div>';
  document.body.appendChild(hud);
  msgEl=hud.querySelector('#mkMsg');
 }
 function grande(t,ms){
  if(!msgEl)return;
- msgEl.textContent=t;msgEl.style.opacity='1';
+ /* 11 dic 2026 (probador): al bajarse del kart se pone #mkMsg en
+    display:none (linea de salida) y nada lo volvia a poner, asi que el aviso
+    solo se veia la primera vez de la sesion. */
+ msgEl.textContent=t;msgEl.style.display='block';msgEl.style.opacity='1';
  clearTimeout(msgT);msgT=setTimeout(function(){msgEl.style.opacity='0'},ms||1200);
 }
 function fmt(ms){
