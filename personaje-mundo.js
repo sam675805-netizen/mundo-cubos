@@ -189,15 +189,14 @@
     var f = P.mune;
     if (!f || f === a.obj) return;
 
-    // mientras hay un emote, los huesos los mueve emotes-panel.js
-    if (ahora() - P.tEmote > 150) {
-      P.tEmote = ahora();
-      try {
-        var e = window.__emotes && window.__emotes.estado ? window.__emotes.estado() : null;
-        P.emote = !!(e && e.emote);
-      } catch (x) {}
-    }
-    if (P.emote) return;
+    /* Mientras hay un emote NO se sale: el clip lo reproduce MOVS en el articulado
+       (que es para quien esta hecho) y aqui se sigue espejando la pose, brazos y
+       piernas, igual que en la caminata. Antes se salia y el emote lo hacia
+       emotes-panel.js copiandole los cuaterniones al muñeco con una correccion de
+       pose de reposo que en los muñecos de la biblioteca salia mal: los brazos se
+       le metian dentro del torso y las manos desaparecian. El torso se queda como
+       esta porque MOVS anula userData.q0 mientras dura el clip y copiarLocal no
+       tiene de donde corregir; para un saludo de pie y de frente es lo que se quiere. */
 
     girarModelo(f);
     var d = a.obj;
