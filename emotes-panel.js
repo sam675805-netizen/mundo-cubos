@@ -214,6 +214,12 @@
      escena al que va pegado al jugador (misma x/z que me) y no es el avatar articulado. */
   function buscarMune() {
     var A = window.__samAvatar, m = mundo();
+    /* personaje.js ya expone el muñeco que tiene puesto: ese es el bueno */
+    try {
+      var PJ = window.PERSONAJE;
+      var r = PJ && PJ.muneco3D ? PJ.muneco3D() : null;
+      if (r) return r;
+    } catch (e) {}
     if (!A || !A.escena || !m) return null;
     var mejor = null, mejorD = 0.6;
     var hijos = A.escena.children || [];
