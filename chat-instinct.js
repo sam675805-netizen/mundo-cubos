@@ -525,7 +525,7 @@
     u.innerHTML = '';
     u.appendChild(cabecera('Chat', null));
     var cuerpo = document.createElement('div');
-    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto';
+    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain';
     var nombres = Object.keys(convos).filter(function (n) { return (convos[n] || []).length; });
     var personas = [], bots = [];
     nombres.forEach(function (n) { (window.__mcChat.esBotNombre(n) ? bots : personas).push(n); });
@@ -559,7 +559,7 @@
     u.innerHTML = '';
     u.appendChild(cabecera(nombre + (esBot ? ' · bot' : ''), lista));
     var cuerpo = document.createElement('div');
-    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;padding:5px;display:flex;flex-direction:column;gap:4px';
+    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;padding:5px;display:flex;flex-direction:column;gap:4px;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain';
     (convos[nombre] || []).forEach(function (m) {
       var d = document.createElement('div');
       var mio = m.de === 'yo';
@@ -625,13 +625,10 @@
     if (u) { u.style.setProperty('display', 'flex', 'important'); }
   }
   window.__mcOcultaBarra = ocultaBarra;
-  // la barra nativa del juego nunca debe quedarse abierta encima de la ventana flotante
-  setInterval(function () {
-    if (!document.getElementById('mcChatUI')) return;
-    var i = document.getElementById('chatIn');
-    var bar = i ? i.parentElement : null;
-    if (bar && getComputedStyle(bar).display !== 'none') { bar.style.setProperty('display', 'none', 'important'); }
-  }, 400);
+  // Sam (11 dic, 01:26): este guardian cada 400 ms rompia el chat del mundo:
+  // INSTINCT no podia contestar, y la lista de usuarios y el hilo no se dejaban
+  // deslizar ni seleccionar. Se quita: la barra nativa solo aparece si se abre a
+  // proposito, y su boton ya esta oculto.
 
   function enviar(nombre, texto) {
     texto = (texto || '').trim();
