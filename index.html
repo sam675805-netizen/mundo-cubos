@@ -3768,7 +3768,7 @@ addEventListener('pagehide',()=>{try{for(let i=0;i<bots.length;i++)pub(PFX+'/p/b
 <script src="elevador.js?v=3"></script>
 <script src="golpeBots.js?v=3"></script><script src="combate.js?v=3"></script><script src="combate-hud.js?v=4"></script>
 <script src="vigilancia.js?v=3"></script>
-<script src="drones.js?v=9"></script><script>(function(){var n=0;function k(){try{var w=window.__w;if(!w||!w.me){if(++n<400)setTimeout(k,300);return}var W=new URLSearchParams(location.search).get('w')||'principal';var M=window.MUNDOS;var cfg=M&&M.drones&&M.drones[W];if(cfg&&window.CUBOS_DRONES&&window.CUBOS_DRONES.estado&&window.CUBOS_DRONES.estado().drones===0){window.CUBOS_DRONES.montar({})}if(window.CUBOS_DRONES&&!window.DRONES){window.DRONES={montar:function(t){return window.CUBOS_DRONES.llamar(t||'recreativo')},bajar:function(){try{window.CUBOS_DRONES.parar()}catch(e){}},estado:function(){return window.CUBOS_DRONES.estado()}}}}catch(e){}}setTimeout(k,1500)})();</script>
+<script src="drones.js?v=10"></script><script>(function(){var n=0;function k(){try{var w=window.__w;if(!w||!w.me){if(++n<400)setTimeout(k,300);return}var W=new URLSearchParams(location.search).get('w')||'principal';var M=window.MUNDOS;var cfg=M&&M.drones&&M.drones[W];if(cfg&&window.CUBOS_DRONES&&window.CUBOS_DRONES.estado&&window.CUBOS_DRONES.estado().drones===0){window.CUBOS_DRONES.montar({})}if(window.CUBOS_DRONES&&!window.DRONES){window.DRONES={montar:function(t){return window.CUBOS_DRONES.llamar(t||'recreativo')},bajar:function(){try{window.CUBOS_DRONES.parar()}catch(e){}},estado:function(){return window.CUBOS_DRONES.estado()}}}}catch(e){}}setTimeout(k,1500)})();</script>
 <script>
 /* barra de vida sobre la cabeza de cada bot y de cada jugador (solo lee vida y posiciones) */
 try{
