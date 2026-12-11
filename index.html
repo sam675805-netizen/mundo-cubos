@@ -2971,7 +2971,7 @@ function press(el,down,up){let ts=0;
  el.addEventListener('mouseup',()=>{if(performance.now()-lastTouch<800)return;up()});
  el.addEventListener('mouseleave',()=>{if(performance.now()-lastTouch<800)return;up()})}
 var jLatchT=-1e9,dLatchT=-1e9;let lastJ=0;
-press($('bJump'),()=>{keys['Space']=true;jLatchT=performance.now();const n=performance.now();if(n-lastJ<320)toggleFly();lastJ=n},()=>{keys['Space']=false});
+press($('bJump'),()=>{keys['Space']=true;jLatchT=performance.now();const n=performance.now();if(me.mode==='creative'&&n-lastJ<320)toggleFly();lastJ=n},()=>{keys['Space']=false});
 press($('bDown'),()=>{keys['_down']=true;dLatchT=performance.now()},()=>{keys['_down']=false});
 $('bFly').addEventListener('click',()=>{if(performance.now()-lastTouch<10)return;toggleFly()});
 if(isTouch){var _pm=(typeof window.__montarPad==='function');if(_pm){try{window.__montarPad()}catch(e){}}stick.style.display=_pm?'none':'block';['bInv','bMic'].forEach(i=>$(i).style.display='flex');try{window.__montarPad&&window.__montarPad()}catch(e){}}
