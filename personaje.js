@@ -281,6 +281,8 @@
     if (id === 'buho') { caja(0.12, 0.16, 0.10, c2, -0.12, 0.50, 0); caja(0.12, 0.16, 0.10, c2, 0.12, 0.50, 0); }
     else { caja(0.12, 0.12, 0.06, c1, -0.11, 0.50, 0); caja(0.12, 0.12, 0.06, c1, 0.11, 0.50, 0); }
     caja(0.10, 0.26, 0.10, c2, -0.10, 0.06, 0); caja(0.10, 0.26, 0.10, c2, 0.10, 0.06, 0);
+    g.traverse(function (o) { o.raycast = function () {}; });   // no intercepta toques ni rayos
+    g.userData.noPick = true;
     a.escena.add(g);
     mascotaObj = g;
     if (id === 'buho') {
@@ -310,8 +312,11 @@
       muñeco.position.y = me.y + Math.abs(Math.sin(ahora / 260)) * 0.06;
     }
     if (mascotaObj) {
-      var bx = me.x + Math.sin(yaw) * 1.3 + Math.cos(yaw) * 0.55 + Math.cos(ahora / 700) * 0.18;
-      var bz = me.z + Math.cos(yaw) * 1.3 - Math.sin(yaw) * 0.55 + Math.sin(ahora / 700) * 0.18;
+      // detras y a la derecha del jugador, nunca delante de la camara.
+      // distancia fija 3 bloques: 2.75 atras + 1.2 al lado -> 3.0
+      var atras = 2.75, lado = 1.2;
+      var bx = me.x - Math.sin(yaw) * atras + Math.cos(yaw) * lado + Math.cos(ahora / 700) * 0.12;
+      var bz = me.z - Math.cos(yaw) * atras - Math.sin(yaw) * lado + Math.sin(ahora / 700) * 0.12;
       mascotaObj.position.set(bx, me.y + 0.04 + Math.sin(ahora / 380) * 0.05, bz);
       mascotaObj.rotation.y = yaw;
     }
