@@ -632,7 +632,7 @@
 (function () {
   if (window.__padCarro) return; window.__padCarro = 1;
 
-  var CAR = { tipo: '', acel: 0, freno: 0, giro: 0, cerca: false };
+  var CAR = { tipo: '', acel: 0, freno: 0, giro: 0, cerca: false, muerto: false };
   var vol = null, raya = null, peri = null, itemBtn = null, pillBajar = null, pillManejar = null;
 
   function css() {
@@ -677,7 +677,7 @@
       'box-shadow:0 3px 12px rgba(0,0,0,.45);-webkit-tap-highlight-color:transparent;touch-action:none}',
       '#pcBajar{border-color:rgba(255,210,120,.9);background:rgba(130,90,30,.85)}',
       '#pcManejar{border-color:rgba(160,230,180,.9);background:rgba(24,84,44,.9)}',
-      '#pcManejar{position:fixed;z-index:9;left:50%;right:auto;bottom:calc(6px + env(safe-area-inset-bottom));transform:translateX(-50%)}'
+      '#pcManejar{position:fixed;z-index:9;left:50%;right:auto;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center}'
     ].join('');
     document.head.appendChild(st);
   }
@@ -693,27 +693,81 @@
      debajo del mapa, alineado con MOCHILA/CHAT, sin tapar mapa, lista de
      conectados, pastillas ni HUD. Se mide en cada tamano y se coloca ahi; si
      no cabe antes de MOCHILA, se pega a ella por arriba. */
+  /* Sam (11 dic 04:17): EMOTES ya no va en la columna izquierda (ahi estorba):
+     va arriba a un lado, sin tapar el mapa ni la lista de usuarios. Se prueban
+     varios sitios de la banda de arriba y se queda el primero que no choque
+     con nada; si ninguno queda libre, se aparta a la derecha del mapa. */
+  function caja(e) { try { var r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 ? r : null; } catch (x) { return null; } }
+  function choca(a, b) {
+    return !(a.right + 4 <= b.left || a.left >= b.right + 4 || a.bottom + 4 <= b.top || a.top >= b.bottom + 4);
+  }
   function colocarEmotes() {
     var e = document.querySelector('#padF [data-k="emotes"]');
     if (!e) return;
     var W = window.innerWidth, H = window.innerHeight;
     var r = e.getBoundingClientRect();
-    var w = r.width || 34, h = r.height || 44;
-    var mo = document.querySelector('#padF [data-k="mochila"]');
-    var x = 8, bajo = 0;
-    if (mo) { var a2 = mo.getBoundingClientRect(); if (a2.width > 4) x = Math.round(a2.left); }
-    var mm = document.getElementById('mm');
-    if (mm) { var b2 = mm.getBoundingClientRect(); if (b2.width > 4) bajo = Math.max(bajo, b2.bottom); }
-    var pl = document.getElementById('plist');
-    if (pl) { var c2 = pl.getBoundingClientRect(); if (c2.width > 4 && c2.left < W * 0.5) bajo = Math.max(bajo, c2.bottom); }
-    var y = Math.round(bajo + 6);
-    if (mo) {
-      var rm = mo.getBoundingClientRect();
-      if (rm.width > 4 && y + h > rm.top - 4) y = Math.max(4, Math.round(rm.top - 4 - h));
+    var w = Math.max(30, Math.round(r.width || 34)), h = Math.max(40, Math.round(r.height || 44));
+    var occ = [];
+    /* el HUD del kart no entra: es pointer-events:none y su contenido va centrado,
+       asi EMOTES no salta de sitio al montarse en el kart */
+    var ids = ['mm', 'plist', 'hud', 'bar', 'bFS', 'pcManejar', 'pcBajar', 'verTag'];
+    for (var i = 0; i < ids.length; i++) {
+      var el2 = document.getElementById(ids[i]);
+      if (!el2 || getComputedStyle(el2).display === 'none') continue;
+      var q = caja(el2); if (q) occ.push(q);
     }
-    if (y + h > H - 4) y = Math.max(4, H - 4 - h);
-    e.style.left = Math.round(x + w / 2) + 'px';
-    e.style.top = Math.round(y + h / 2) + 'px';
+    var ch = document.querySelectorAll('[id^="mcChat"]');
+    for (i = 0; i < ch.length; i++) { var qc = caja(ch[i]); if (qc) occ.push(qc); }
+    var pf = document.querySelectorAll('#padF .pf');
+    for (i = 0; i < pf.length; i++) { if (pf[i] === e) continue; var qp = caja(pf[i]); if (qp) occ.push(qp); }
+
+    /* Sam (11 dic 04:26): EMOTES va ARRIBA y a un lado del mapa, no en la
+       columna de botones de la izquierda (estaba debajo de MOCHILA) y sin
+       tapar la lista de conectados. El racimo de arriba a la izquierda es
+       mapa + barra de vida + lista: se mide su borde derecho y EMOTES se pega
+       ahi, alineado con el borde de arriba del mapa. */
+    var mm = caja(document.getElementById('mm'));
+    var pl = caja(document.getElementById('plist'));
+    var hu = caja(document.getElementById('hud'));
+    var arriba = mm ? mm.top : 6;
+    var der = mm ? mm.right : 6;
+    if (hu && hu.top < H * 0.3) der = Math.max(der, hu.right);
+    if (pl && pl.top < H * 0.3) der = Math.max(der, pl.right);
+    var cands = [];
+    cands.push([der + 8, arriba]);                            // arriba, a un lado del mapa
+    cands.push([der + 8, arriba + Math.round(h * 0.6)]);      // a un lado, algo mas abajo
+    cands.push([der + 8 + w + 8, arriba]);                    // siguiente hueco a la derecha
+    cands.push([W - w - 10, 10]);                             // esquina de arriba derecha
+    cands.push([Math.round(W * 0.5 - w / 2), 8]);             // arriba al centro
+    cands.push([mm ? mm.left : 8, (mm ? mm.bottom : 40) + 8]); // ultimo recurso: bajo el mapa
+    var elegido = null;
+    for (i = 0; i < cands.length && !elegido; i++) {
+      var x = Math.max(4, Math.min(W - w - 4, Math.round(cands[i][0])));
+      var y = Math.max(4, Math.min(H - h - 4, Math.round(cands[i][1])));
+      var caja2 = { left: x, top: y, right: x + w, bottom: y + h };
+      var libre = true;
+      for (var j = 0; j < occ.length; j++) { if (choca(caja2, occ[j])) { libre = false; break; } }
+      if (libre) elegido = caja2;
+    }
+    if (!elegido) {
+      var mx = mm ? mm.right + 10 : 84;
+      elegido = { left: Math.round(mx), top: 6, right: Math.round(mx) + w, bottom: 6 + h };
+    }
+    /* Dos cosas que explicaban que EMOTES nunca quedara donde se le mandaba:
+       (1) #padF es position:fixed con top 64 px (medido en 390x844), asi que
+       sus hijos absolute se cuentan desde ahi y el boton caia 64 px mas abajo;
+       (2) #padF tiene overflow:hidden, o sea que por encima de y=64 lo recorta
+       y ni se ve ni se puede tocar. EMOTES pasa a position:fixed, que el
+       overflow de un ancestro sin transform no recorta, y se coloca en
+       coordenadas de pantalla. */
+    if (e.style.position !== 'fixed') { e.style.position = 'fixed'; e.style.zIndex = '9'; }
+    /* ya es position:fixed, o sea que ahora entra en el barrido de
+       conectar.js: se marca para que no lo apague (medido: sin la marca lo
+       dejaba en display:none) */
+    e.__padOculto = 1;
+    if (e.style.display !== 'flex') e.style.setProperty('display', 'flex', 'important');
+    e.style.left = Math.round(elegido.left + w / 2) + 'px';
+    e.style.top = Math.round(elegido.top + h / 2) + 'px';
   }
   window.__padEmotes = colocarEmotes;
 
@@ -797,9 +851,17 @@
     pillBajar.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); bajar(); });
     z.appendChild(pillBajar);
 
+    /* Sam (11 dic 04:17): sin carro cerca no hay boton, y en vez de la palabra
+       lleva un volante dibujado (los emoji salen como cuadros vacios). */
     pillManejar = el('button', 'pcManejar', 'pill');
     pillManejar.type = 'button';
-    pillManejar.textContent = 'MANEJAR';
+    pillManejar.setAttribute('aria-label', 'Manejar');
+    pillManejar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" ' +
+      'style="width:62%;height:62%;display:block;fill:none;stroke:#fff;stroke-width:2;' +
+      'stroke-linecap:round;stroke-linejoin:round">' +
+      '<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="2.6"/>' +
+      '<path d="M3.5 10.2h6M14.5 10.2h6M12 14.6V21"/></svg>';
+    pillManejar.style.setProperty('display', 'none', 'important');
     pillManejar.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); manejar(); });
     /* fuera de #padCarro: tiene que verse a pie, cuando hay un coche cerca */
     pillManejar.__padOculto = 1;
@@ -809,6 +871,12 @@
        esta marca; el pad de a pie se defiende igual (__padOculto). */
     z.__padOculto = 1;
     document.body.appendChild(z);
+    /* si alguien toca el style del boton o del pad, se repone en el acto */
+    try {
+      var mo = new MutationObserver(function () { afirmar(); });
+      mo.observe(pillManejar, { attributes: true, attributeFilter: ['style'] });
+      mo.observe(z, { attributes: true, attributeFilter: ['style'] });
+    } catch (e) {}
     medir();
     try { colocarEmotes(); } catch (e) {}
   }
@@ -888,8 +956,29 @@
       if (window.__conducir && window.__conducir.bajar) { window.__conducir.bajar(); return; }
     } catch (e) {}
   }
+  /* Sam (11 dic 04:20): el boton se veia y se dejaba tocar pero el pad del
+     carro no salia. Dos causas reales: (1) en el mundo Mario el vehiculo es el
+     kart y lo lleva __mkPuente, no __conducir, asi que alternar() ahi no hacia
+     nada; (2) con el avatar caido subir() se planta y solo deja un aviso
+     arriba. Ahora MANEJAR sube al kart de Mario si esta a la vista, y si no
+     logra subir lo dice donde se toco. */
   function manejar() {
-    try { if (window.__conducir && window.__conducir.alternar) { window.__conducir.alternar(); return; } } catch (e) {}
+    var kart = document.getElementById('mkSubir');
+    var kartCerca = false;
+    try { kartCerca = !!(kart && getComputedStyle(kart).display !== 'none'); } catch (e) {}
+    if (kartCerca) { try { kart.click(); return; } catch (e) {} }
+    var caido = false;
+    try { caido = !!(window.__w && window.__w.me && window.__w.me.dead); } catch (e) {}
+    if (caido) { aviso('Estas caido: espera a reaparecer'); return; }
+    try {
+      if (window.__conducir && window.__conducir.alternar) {
+        window.__conducir.alternar();
+        var e2 = window.__conducir.estadoCompleto ? window.__conducir.estadoCompleto() : null;
+        if (e2 && !e2.conduciendo) aviso(e2.coches ? 'Acercate mas al coche' : 'Pon un coche de la biblioteca');
+        return;
+      }
+    } catch (e) {}
+    aviso('No hay nada que manejar aqui');
   }
 
   function aviso(txt) {
@@ -954,6 +1043,28 @@
     if (antes !== tipo && tipo) aviso(tipo === 'kart' ? 'Kart: volante y A/B' : 'Coche: volante y A/B');
   }
 
+  /* Deja el boton y el pad en el display que les toca. Se llama desde el
+     observador y desde detectar(): lobby.js (hideHud) y conectar.js
+     (limpiarHud) barren todo lo position:fixed y lo dejan en display:none a
+     su manera, y con solo el temporizador de 250 ms el boton se pasaba ratos
+     invisible: medido 1.2 s seguidos en none con el coche al lado, y el toque
+     caia en la zona del joystick, o sea "lo toco y no pasa nada". */
+  function afirmar() {
+    try {
+      if (pillManejar) {
+        var quiero = (!CAR.tipo && CAR.cerca && !CAR.muerto) ? 'block' : 'none';
+        if (pillManejar.style.display !== quiero) {
+          if (quiero === 'block') colocarManejar();
+          pillManejar.style.setProperty('display', quiero, 'important');
+        }
+      }
+      if (CAR.tipo) {
+        var zp = document.getElementById('padCarro');
+        if (zp && zp.style.display !== 'block') { zp.style.setProperty('display', 'block', 'important'); medir(); }
+      }
+    } catch (e) {}
+  }
+
   function detectar() {
     var tipo = '';
     try {
@@ -962,16 +1073,19 @@
       else if (!p && document.body.classList.contains('mk-conduciendo')) tipo = 'kart';
       else if (window.__conducir && window.__conducir.conduciendo) tipo = 'coche';
     } catch (e) {}
-    var cerca = false;
+    var cerca = false, muerto = false;
     try {
       var e2 = window.__conducir && window.__conducir.estadoCompleto ? window.__conducir.estadoCompleto() : null;
       cerca = !!(e2 && e2.cerca);
     } catch (e) {}
-    if (cerca !== CAR.cerca) {
-      CAR.cerca = cerca;
-      colocarManejar();
-      if (pillManejar) pillManejar.style.setProperty('display', (CAR.tipo || !cerca) ? 'none' : 'block', 'important');
-    }
+    try { muerto = !!(window.__w && window.__w.me && window.__w.me.dead); } catch (e) {}
+    CAR.muerto = muerto;
+    if (cerca !== CAR.cerca) { CAR.cerca = cerca; colocarManejar(); }
+    /* El display se re-afirma en cada vuelta y no solo al cambiar de estado:
+       lobby.js (hideHud) y conectar.js (limpiarHud) barren todo lo
+       position:fixed por su cuenta y dejan el boton o el pad en display:none
+       sin avisar (medido: coche al lado, cerca=true y el boton en none). */
+    afirmar();
     if (tipo !== CAR.tipo) cambiar(tipo);
     else cuidarMario(tipo);
   }
