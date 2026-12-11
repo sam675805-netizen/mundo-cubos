@@ -285,12 +285,34 @@
     var d = M.datos[nombre];
     if (!d || !d.bones || !d.times) { P.porque = 'sin datos del clip ' + nombre; return false; }
     var huesos = huesosDe(mune), tr = [], usados = 0, total = 0;
+    // El clip esta hecho para el esqueleto del articulado. Si el muñeco tiene otra
+    // pose de reposo, copiar el cuaternion tal cual lo deja torcido: se corrige con
+    // q = reposoMuñeco * (reposoArticulado^-1 * qClip), que es fijo y se calcula una vez.
+    var reposo = {};
+    try {
+      var doll = window.__samAvatar && window.__samAvatar.obj;
+      if (doll) doll.traverse(function (q) { if (q.isBone) { var k = normHueso(q.name); if (k && !reposo[k]) reposo[k] = q.quaternion.clone(); } });
+    } catch (e) {}
     for (var h in d.bones) {
       total++;
-      var b = huesos[normHueso(h)];
+      var k2 = normHueso(h), b = huesos[k2];
       if (!b) continue;
       usados++;
-      tr.push(new T3.QuaternionKeyframeTrack(b.name + '.quaternion', d.times, d.bones[h]));
+      var vals = d.bones[h], rs = reposo[k2];
+      if (rs) {
+        var inv = rs.clone();
+        if (inv.invert) inv.invert(); else if (inv.inverse) inv.inverse();
+        var rm = b.quaternion.clone(), tmp = new T3.Quaternion();
+        var out = new Float32Array(vals.length);
+        for (var i2 = 0; i2 + 3 < vals.length; i2 += 4) {
+          tmp.set(vals[i2], vals[i2 + 1], vals[i2 + 2], vals[i2 + 3]);
+          tmp.premultiply(inv);   // reposoArticulado^-1 * q
+          tmp.premultiply(rm);    // reposoMuñeco * eso
+          out[i2] = tmp.x; out[i2 + 1] = tmp.y; out[i2 + 2] = tmp.z; out[i2 + 3] = tmp.w;
+        }
+        vals = out;
+      }
+      tr.push(new T3.QuaternionKeyframeTrack(b.name + '.quaternion', d.times, vals));
     }
     if (usados < 8) { P.porque = 'huesos ' + usados + '/' + total; return false; }   // no es el mismo tipo de esqueleto
     pararClipMune();
@@ -302,6 +324,7 @@
       act.setLoop(bucle ? T3.LoopRepeat : T3.LoopOnce, bucle ? Infinity : 1);
       act.clampWhenFinished = false;
       act.play();
+      P.act = act;
       P.mxT = ahora();
     } catch (e) { P.mx = null; return false; }
     P.clipNombre = nombre;
@@ -397,6 +420,14 @@
     return M.tocar(nombre, { bucle: !!em.bucle, max: em.seg }).catch(function () { return false; });
   }
 
+  /* El reloj del emote arranca cuando el clip ya se esta moviendo: la primera vez
+     los paquetes de clips tardan en cargar y si no, el emote se cortaba solo. */
+  function arrancado() {
+    P.t0 = ahora();
+    var m = mundo();
+    if (m) { P.refX = m.x; P.refY = m.y; P.refZ = m.z; }
+  }
+
   function restaurarPostura() {
     // MOVS deja de tocar el clip al parar y el muñeco vuelve a la pose base;
     // se le devuelve el clip de su postura (de pie / agachado / acostado).
@@ -432,7 +463,9 @@
     if (!P.lib) {
       tocarClip(em).then(function (ok) {
         P.cargando = false;
-        if (!ok && P.em === em) aviso('Sin movimiento para este emote: solo el globo');
+        if (P.em !== em) return;
+        if (ok) arrancado();
+        else aviso('Sin movimiento para este emote: solo el globo');
       });
     } else {
       // el muñeco de la biblioteca: se le toca el mismo clip sobre su esqueleto
@@ -442,7 +475,7 @@
         var huesos = false;
         try { huesos = empezarClipMune(P.clipNombre, !!em.bucle); } catch (e) { huesos = false; }
         // si no se pudo hueso por hueso, se queda el movimiento entero (P.local)
-        if (huesos) P.local = null;
+        if (huesos) { P.local = null; arrancado(); }
         if (!ok && !huesos) aviso('Sin movimiento para este emote: solo el globo');
       });
     }
@@ -829,7 +862,16 @@
       return false;
     },
     parar: parar,
-    estado: function () { return { abierto: P.abierto, emote: P.em ? P.em.id : null, cargando: P.cargando, clips: clips().length, remotos: Object.keys(P.remotos).length, canal: canal() + '/em', mune: !!P.mune, huesos: P.mx ? (P.clipNombre || 'si') : '', porque: P.porque || '' }; },
+    estado: function () { return { abierto: P.abierto, emote: P.em ? P.em.id : null, cargando: P.cargando, clips: clips().length, remotos: Object.keys(P.remotos).length, canal: canal() + '/em', mune: !!P.mune, huesos: P.mx ? (P.clipNombre || 'si') : '', porque: P.porque || '', dur: P.dur, edad: P.t0 ? Math.round(ahora() - P.t0) : -1 }; },
+    /* solo para pruebas: deja el clip congelado en un instante exacto (segundos) */
+    fijar: function (t) {
+      if (!P.act) return false;
+      P.act.paused = true;
+      P.act.time = Math.max(0, +t || 0);
+      try { P.mx.update(0); } catch (e) { return false; }
+      return true;
+    },
+    seguir: function () { if (P.act) P.act.paused = false; return !!P.act; },
     lista: function () { return EMOTES.map(function (e) { return { id: e.id, n: e.n, clip: e.clip }; }); },
     depurar: function () {
       var A = window.__samAvatar, m = mundo(), out = [];
