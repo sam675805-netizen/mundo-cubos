@@ -1520,39 +1520,13 @@
     if (bar) bar.style.setProperty('display', 'none', 'important');
     var pad = document.getElementById('padF');
     if (pad) pad.style.display = '';
-    if (!pw) { avisoPwInline(); return; }
+    if (!pw) { avisa('Pon una contrasena para usar el chat.'); abrePanel(); return; }
     if (!clave) { avisa('Preparando el cifrado, espera un momento.'); return; }
     if (!cli) { avisa('Sin conexion: el mensaje no salio.'); return; }
     var ok = await manda(texto);
     if (!ok) { avisa('No se pudo mandar el mensaje.'); return; }
     if (!eco && window.__mcChat && window.__mcChat.recibir) window.__mcChat.recibir('Mundo', texto, true);
   }
-  // Sam (11 dic): el cuadro de la contrasena no puede saltar a la cara cada vez que se
-  // usa el chat. Si no hay contrasena se avisa DENTRO del panel, con un boton para
-  // ponerla; el cuadro solo se abre si el jugador lo pide (ese boton o el candado).
-  function avisoPwInline() {
-    avisa('Sin contrasena el chat no manda nada. Toca el candado para ponerla.');
-    var u = document.getElementById('mcChatUI');
-    if (!u) return;
-    if (document.getElementById('mcPwAvisoFila')) return;
-    var f = document.createElement('div');
-    f.id = 'mcPwAvisoFila';
-    f.style.cssText = 'flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:6px 8px;' +
-      'background:rgba(120,80,0,.45);border-bottom:1px solid #7a5a1f;color:#ffe9b0;font:700 10px/1.25 system-ui';
-    var t = document.createElement('span');
-    t.style.cssText = 'flex:1 1 auto';
-    t.textContent = 'Sin contrasena: el chat no manda nada.';
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = 'Poner';
-    b.style.cssText = 'flex:0 0 auto;padding:5px 9px;border-radius:7px;border:1px solid #7a5a1f;' +
-      'background:#8a5a00;color:#fff;font:800 10px system-ui;cursor:pointer';
-    b.onclick = function (e) { if (e) e.stopPropagation(); abrePanel(); };
-    f.appendChild(t); f.appendChild(b);
-    var cab = u.firstElementChild;
-    if (cab && cab.nextSibling) u.insertBefore(f, cab.nextSibling); else u.appendChild(f);
-  }
-
   function engancha() {
     var g = document.getElementById('chatGo');
     if (g && !g.__mcCif) { g.__mcCif = true; g.addEventListener('click', intercepta, true); }
