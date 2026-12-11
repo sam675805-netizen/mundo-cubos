@@ -109,7 +109,7 @@ Necesitas la página del juego abierta en otra pestaña, en el mismo mundo y en 
     estado('Conectando…', false);
 
     E.cli = mqtt.connect(BROKER, {
-      clientId: 'mc2_' + E.id, clean: true, connectTimeout: 8000, reconnectPeriod: 2000,
+      clientId: 'mc2_' + E.id + '_' + Math.random().toString(36).slice(2,7), clean: true, connectTimeout: 8000, reconnectPeriod: 2000,
       will: { topic: topico, payload: '', qos: 0, retain: false }
     });
 
