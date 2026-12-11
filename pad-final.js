@@ -485,6 +485,21 @@
       var tam = parseFloat(BOT[i].s) * q.s;
       d.style.width = tam + 'px'; d.style.height = tam + 'px';
     }
+    /* Sam (11 dic 06:00): en vertical los botones de la izquierda se salian por
+       el borde (MOCHILA y MIC OFF con el borde en x=-9: su centro caia en
+       x=15 y el circulo mide 48). Cada boton se empuja lo justo para que su
+       caja quede dentro, con 5 px de margen. En horizontal no se toca nada. */
+    var W = window.innerWidth;
+    for (var j = 0; j < ns.length; j++) {
+      ns[j].style.marginLeft = '0px';
+      /* EMOTES lo coloca colocarEmotes() midiendo el mapa: no se toca aqui */
+      if (ns[j].dataset.k === 'emotes') continue;
+      var rb = ns[j].getBoundingClientRect();
+      var corr = 0;
+      if (rb.left < 5) corr = 5 - rb.left;
+      else if (rb.right > W - 5) corr = (W - 5) - rb.right;
+      if (corr) ns[j].style.marginLeft = Math.round(corr) + 'px';
+    }
   }
 
   function arrancar() {
@@ -841,6 +856,7 @@
       if (e.style.position !== 'fixed') { e.style.position = 'fixed'; e.style.zIndex = '9'; }
       e.__padOculto = 1;
       if (e.style.display !== 'flex') e.style.setProperty('display', 'flex', 'important');
+      e.style.marginLeft = '0px';
       e.style.left = Math.round(c.left + w / 2) + 'px';
       e.style.top = Math.round(c.top + h / 2) + 'px';
     };
