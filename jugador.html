@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instinct en Mundo Cubos</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; background:#10161d; color:#e9eef5; padding:18px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  p.sub { margin:0 0 16px; color:#93a4b8; font-size:13px; }
+  .fila { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:10px; }
+  label { display:flex; flex-direction:column; font-size:12px; color:#93a4b8; gap:4px; }
+  input, select { background:#1b2430; color:#e9eef5; border:2px solid #2d3a49; border-radius:8px; padding:8px; font:14px system-ui, sans-serif; }
+  input[type=number] { width:88px; }
+  button { border:0; border-radius:10px; padding:12px 18px; font:800 15px system-ui, sans-serif; cursor:pointer; }
+  #entrar { background:#2f9e44; color:#fff; }
+  #salir { background:#a33b3b; color:#fff; }
+  #estado { margin:14px 0 8px; font-weight:700; }
+  #log { background:#0a0f14; border:1px solid #222d3a; border-radius:8px; padding:10px; height:220px; overflow:auto; font:12px/1.5 ui-monospace, monospace; white-space:pre-wrap; }
+  .ok { color:#5fd07a; } .mal { color:#e07a7a; }
+</style>
+</head>
+<body>
+<h1>Instinct en Mundo Cubos</h1>
+<p class="sub">Entra al mundo como un jugador más: aparece con cuerpo, nombre encima de la cabeza y camina.
+Necesitas la página del juego abierta en otra pestaña, en el mismo mundo y en el mismo canal.</p>
+
+<div class="fila">
+  <label>Nombre visible <input id="nombre" value="INSTINCT" maxlength="14" size="12"></label>
+  <label>Mundo
+    <select id="mundo">
+      <option value="principal">Mundo principal</option>
+      <option value="pueblo">Pueblo de Cubos</option>
+      <option value="plano">Mundo plano</option>
+      <option value="islas">Islas</option>
+      <option value="desierto">Desierto</option>
+      <option value="nieve">Nieve</option>
+      <option value="flotantes">Islas flotantes</option>
+      <option value="bob">Bikini</option>
+      <option value="mario">Mario</option>
+      <option value="harry">Harry</option>
+      <option value="dragonball">Dragon Ball</option>
+      <option value="fortnite">Fortnite</option>
+      <option value="pocoyo">Pocoyo</option>
+      <option value="backyardigans">Backyardigans</option>
+      <option value="canyon">Cañón</option>
+      <option value="highland">Highland</option>
+      <option value="futurista">Futurista</option>
+      <option value="inframundo">Inframundo</option>
+      <option value="montanas">Montañas</option>
+      <option value="panales">Pañales</option>
+      <option value="re">Resident Evil</option>
+    </select>
+  </label>
+  <label>Color (0-359) <input id="hue" type="number" min="0" max="359" value="275"></label>
+  <label>Id (vacío = al azar) <input id="idf" size="10" placeholder="zzinst01"></label>
+  <label>Pegarse a (nombre) <input id="seguir" size="10" placeholder="Sam"></label>
+  <label>Bloques a cada lado <input id="largo" type="number" min="1" max="30" value="5"></label>
+  <label>Velocidad <input id="vel" type="number" min="0.5" max="6" step="0.1" value="2.2"></label>
+</div>
+
+<div class="fila">
+  <button id="entrar">Entrar al mundo</button>
+  <button id="salir" disabled>Salir</button>
+</div>
+
+<div id="estado">Sin conectar.</div>
+<div id="log"></div>
+
+<script src="https://sam675805-netizen.github.io/mundo-cubos/mqtt.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var BROKER = 'wss://broker.hivemq.com:8884/mqtt';
+  var PREFIJO = 'mundocubos-sam675805-v3';   // + '-' + mundo si el mundo no es 'principal'
+  var E = { activo: false, cli: null, reloj: null, id: null, x: 0, y: 0, z: 0, yaw: 0, fase: 0, sentido: 1, k: 0,
+            ancla: null, ejeX: 1, ejeZ: 0, publicados: 0, humanos: {}, cfg: null };
+
+  function log(t, mal) {
+    var d = document.createElement('div');
+    if (mal) d.className = 'mal';
+    d.textContent = new Date().toLocaleTimeString() + '  ' + t;
+    $('log').appendChild(d);
+    $('log').scrollTop = $('log').scrollHeight;
+  }
+  function estado(t, ok) { $('estado').textContent = t; $('estado').className = ok ? 'ok' : ''; }
+
+  function prefijo(mundo) { return PREFIJO + (mundo === 'principal' ? '' : '-' + mundo); }
+
+  function entrar() {
+    if (E.activo) return;
+    var mundo = $('mundo').value;
+    var nombre = ($('nombre').value || 'INSTINCT').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 14) || 'INSTINCT';
+    var hue = Math.max(0, Math.min(359, parseInt($('hue').value, 10) || 0));
+    var idf = ($('idf').value || '').replace(/[^a-z0-9]/gi, '').slice(0, 12);
+    var seguir = ($('seguir').value || '').trim().toLowerCase();
+    var largo = Math.max(1, Math.min(30, parseFloat($('largo').value) || 5));
+    var vel = Math.max(0.5, Math.min(6, parseFloat($('vel').value) || 2.2));
+    if (typeof mqtt === 'undefined') { estado('No cargó la librería MQTT (revisa la conexión).', false); log('falta mqtt.min.js', true); return; }
+
+    E.id = idf || Math.random().toString(36).slice(2, 10);
+    var topico = prefijo(mundo) + '/p/' + E.id;
+    E.cfg = { nombre: nombre, hue: hue, seguir: seguir, largo: largo, vel: vel, topico: topico };
+    E.fase = 0; E.sentido = 1; E.k = 0; E.publicados = 0; E.humanos = {}; E.ancla = null;
+
+    log('conectando a ' + BROKER + ' como mc2_' + E.id);
+    estado('Conectando…', false);
+
+    E.cli = mqtt.connect(BROKER, {
+      clientId: 'mc2_' + E.id, clean: true, connectTimeout: 8000, reconnectPeriod: 2000,
+      will: { topic: topico, payload: '', qos: 0, retain: false }
+    });
+
+    E.cli.on('connect', function () {
+      E.activo = true;
+      $('entrar').disabled = true; $('salir').disabled = false;
+      estado('En línea en ' + mundo + ' · canal ' + prefijo(mundo), true);
+      log('conectado. Publico en ' + topico);
+      E.cli.subscribe(prefijo(mundo) + '/p/+', { qos: 0 });
+    });
+    E.cli.on('reconnect', function () { estado('Reconectando…', false); log('reconectando'); });
+    E.cli.on('error', function (e) { estado('Error de red: ' + e.message, false); log('error de red: ' + e.message, true); });
+    E.cli.on('close', function () { if (E.activo) estado('Sin conexión.', false); });
+
+    E.cli.on('message', function (tema, buf) {
+      var p = tema.split('/');
+      if (p[1] !== 'p') return;
+      var quien = p[2];
+      if (quien === E.id || /^bot\d+$/.test(quien)) return;
+      if (!buf || buf.length === 0) { delete E.humanos[quien]; return; }
+      var d; try { d = JSON.parse(buf.toString()); } catch (e) { return; }
+      if (typeof d.x !== 'number' || typeof d.z !== 'number') return;
+      E.humanos[quien] = { n: d.n, x: d.x, y: d.y, z: d.z, t: Date.now() };
+      var sigo = !E.cfg.seguir || String(d.n || '').toLowerCase() === E.cfg.seguir;
+      if (!sigo) return;
+      if (!E.ancla) anclar(d);
+      else {
+        var dd = Math.hypot(E.ancla.x - d.x, E.ancla.z - d.z);
+        if (dd > 12) { log('se alejó a ' + dd.toFixed(0) + ' bloques: me pongo delante otra vez'); anclar(d); }
+      }
+    });
+
+    E.reloj = setInterval(paso, 150);
+  }
+
+  function anclar(d) {
+    var r = d.r || 0, dist = 4;                      // su mirada es (-sin r, -cos r)
+    E.ancla = { x: d.x - Math.sin(r) * dist, y: d.y, z: d.z - Math.cos(r) * dist };
+    E.ejeX = Math.cos(r); E.ejeZ = -Math.sin(r);     // camino de lado a su mirada
+    E.x = E.ancla.x; E.y = E.ancla.y; E.z = E.ancla.z;
+    E.fase = 0; E.sentido = 1;
+    log('aparezco delante de ' + (d.n || 'un jugador') + ' en ' + E.x.toFixed(1) + ', ' + E.y.toFixed(1) + ', ' + E.z.toFixed(1));
+  }
+
+  var ultimo = Date.now();
+  function paso() {
+    if (!E.activo || !E.cfg) return;
+    var ahora = Date.now(), dt = Math.min(0.5, (ahora - ultimo) / 1000);
+    ultimo = ahora;
+    if (!E.ancla) {
+      // todavía no hay nadie en el canal: espero de pie donde caiga
+      if (!E.publicados) log('nadie más en el canal todavía; publico mi posición de espera');
+      if (!E.publicados) { E.x = 50.5; E.y = 30; E.z = 50.5; }
+    } else {
+      E.fase += E.sentido * E.cfg.vel * dt;
+      if (E.fase > E.cfg.largo) { E.fase = E.cfg.largo; E.sentido = -1; E.k++; }
+      if (E.fase < -E.cfg.largo) { E.fase = -E.cfg.largo; E.sentido = 1; E.k++; }
+      var nx = E.ancla.x + E.ejeX * E.fase, nz = E.ancla.z + E.ejeZ * E.fase;
+      var dx = nx - E.x, dz = nz - E.z;
+      E.x = nx; E.z = nz; E.y = E.ancla.y;
+      if (Math.abs(dx) + Math.abs(dz) > 0.0001) E.yaw = Math.atan2(dx, dz);
+    }
+    try {
+      E.cli.publish(E.cfg.topico, JSON.stringify({
+        dv: 'instinct-web-' + E.id, n: E.cfg.nombre, h: E.cfg.hue,
+        x: +E.x.toFixed(2), y: +E.y.toFixed(2), z: +E.z.toFixed(2),
+        r: +E.yaw.toFixed(2), q: 0, k: E.k, v: 4, hp: 20, mx: 20, mu: 0, ts: Date.now()
+      }), { qos: 0, retain: false });
+      E.publicados++;
+      if (E.publicados % 40 === 0) log('publicando… ' + E.publicados + ' posiciones, ' + Object.keys(E.humanos).length + ' jugador(es) vistos');
+    } catch (e) {}
+  }
+
+  function salir() {
+    if (!E.activo) return;
+    E.activo = false;
+    clearInterval(E.reloj); E.reloj = null;
+    try { E.cli.publish(E.cfg.topico, '', { qos: 0, retain: false }); } catch (e) {}
+    setTimeout(function () { try { E.cli.end(true); } catch (e) {} }, 400);
+    $('entrar').disabled = false; $('salir').disabled = true;
+    estado('Salí del mundo.', false);
+    log('salí: avisé con un mensaje vacío en ' + E.cfg.topico);
+  }
+
+  $('entrar').addEventListener('click', entrar);
+  $('salir').addEventListener('click', salir);
+  addEventListener('pagehide', function () { if (E.activo) { try { E.cli.publish(E.cfg.topico, '', { qos: 0, retain: false }); } catch (e) {} } });
+})();
+</script>
+</body>
+</html>
