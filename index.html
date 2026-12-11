@@ -1229,7 +1229,7 @@ function onMsg(topic,buf){
 }
 function connect(){
  if(typeof mqtt==='undefined'){netStatus('sin red (solo local)',false);return}
- client=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mc2_'+me.id,reconnectPeriod:2000,connectTimeout:8000,clean:true,browserBufferSize:Number.MAX_SAFE_INTEGER,
+ client=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mc2_'+me.id+'_'+Math.random().toString(36).slice(2,7),reconnectPeriod:2000,connectTimeout:8000,clean:true,browserBufferSize:Number.MAX_SAFE_INTEGER,
   will:{topic:PFX+'/p/'+me.id,payload:'',qos:0,retain:false}});
  client.on('connect',()=>{connected=true;connT=performance.now();netStatus('en línea',true);setTimeout(()=>{try{purgeGhosts()}catch(e){}},9000);client.subscribe([PFX+'/b/#',PFX+'/c/#',PFX+'/s/#',PFX+'/m',PFX+'/mh',PFX+'/mk',PFX+'/d',PFX+'/p/+',PFX+'/voz/+',PFX+'/rtc/'+me.id,PFX+'/ph/'+me.id,PFX+'/ch'],{qos:0})});
  client.on('reconnect',()=>{connected=false;netStatus('reconectando…',false)});
@@ -1237,6 +1237,7 @@ function connect(){
  client.on('error',()=>{netStatus('error de red',false)});
  client.on('close',()=>{connected=false;netStatus('sin conexión',false)});
  client.on('message',onMsg);
+ setTimeout(()=>{try{if(!connected&&client){client.end(true);connect()}}catch(e){}},8000);
 }
 
 
@@ -3004,7 +3005,7 @@ async function recStart(){
  if(typeof MediaRecorder==='undefined'||!renderer.domElement.captureStream){showTip('Este navegador no puede grabar video');return}
  try{
   const cs=renderer.domElement.captureStream(30);let tracks=[...cs.getVideoTracks()];
-  try{const ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});tracks=tracks.concat(ms.getAudioTracks());recMic=ms}catch(e){}
+  try{const ms=await Promise.race([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}),new Promise(r=>setTimeout(()=>r(null),1500))]);if(ms){tracks=tracks.concat(ms.getAudioTracks());recMic=ms}}catch(e){}
   recStream=new MediaStream(tracks);recChunks=[];
   const conAudio=recStream.getAudioTracks().length>0;
   const cands=conAudio?['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']:['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
