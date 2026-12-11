@@ -395,7 +395,7 @@ var inp={izq:0,der:0,acel:0,freno:0};
 /* 11 dic 2026: puente para el pad principal (pad-final.js). El teclado de kart
    vive ahora dentro del pad, asi que el pad necesita mover inp y llamar al
    item y a Bajarte. Solo expone eso: no cambia ninguna regla del juego. */
-try{win.__mkPuente={inp:inp,estado:function(){return estado},usarItem:function(){usarItem()},bajar:function(){bajar()}}}catch(e){}
+try{win.__mkPuente={inp:inp,estado:function(){return estado},usarItem:function(){usarItem()},bajar:function(){bajar()},recolocar:function(){try{return recolocar(karts[0])}catch(e){return false}}}}catch(e){}
 var autoJugador=false;
 var W=null;            // window.__w del motor
 var escena=null;
@@ -417,6 +417,14 @@ function choca(m,x,z,yaw){
  return false;
 }
 // física arcade del kart: acelera, frena, gira, rebota en la valla
+function recolocar(k){
+ var mm=PISTA&&PISTA.m; if(!mm||!mm.length) return false;
+ var p=mm[k.si]||mm[0], n=mm[(k.si+1)%PISTA.N]||p;
+ k.x=p.x; k.z=p.z; k.v=0; k.turbo=0; k.slow=0; k.tFuera=0; k.tClavado=0;
+ k.yaw=Math.atan2(-(n.x-p.x),-(n.z-p.z));
+ try{ grande('Kart recolocado en la pista',1200) }catch(e){}
+ return true;
+}
 function pasoKart(k,dt,i,m){
  var acel=i.acel?1:0,freno=i.freno?1:0;
  var giro=(i.giro!==undefined&&i.giro!==0)?i.giro:((i.der?1:0)-(i.izq?1:0));
@@ -425,10 +433,18 @@ function pasoKart(k,dt,i,m){
  if(k.turbo>0){k.turbo-=dt;vmax+=14}
  if(k.slow>0){k.slow-=dt;vmax=Math.min(vmax,6.5);acel=0}
  if(acel)k.v+=(k.v<0?26:(13+(k.turbo>0?11:0)))*dt;
- if(freno)k.v-=(k.v>0?30:9)*dt;
+ /* frenar frena: no mete marcha atras (Sam: frenar no deberia empujarte
+    hacia atras; para salir de un atasco esta recolocar) */
+ if(freno){ if(k.v>0.15)k.v=Math.max(0,k.v-30*dt); else k.v=0; }
  if(!acel&&!freno){var fr=4.2*dt;if(k.v>0)k.v=Math.max(0,k.v-fr);else if(k.v<0)k.v=Math.min(0,k.v+fr)}
  if(k.v>vmax)k.v=Math.max(vmax,k.v-14*dt);
  if(k.v<-6)k.v=-6;
+ /* rescate: si se sale de la pista o se queda clavado, se vuelve a poner
+    en el ultimo punto de la pista (Sam: me quedo atrapado en una
+    carrera que no puedo terminar) */
+ if(sup==='hierba'){ k.tFuera=(k.tFuera||0)+dt; } else { k.tFuera=0; }
+ if(acel&&Math.abs(k.v)<0.25){ k.tClavado=(k.tClavado||0)+dt; } else { k.tClavado=0; }
+ if(k.tFuera>4||k.tClavado>2.5){ k.tFuera=0; k.tClavado=0; recolocar(k); return; }
  var vr=Math.min(1,Math.abs(k.v)/2.4);
  var turn=2.55*vr*(k.v<0?-1:1);
  k.yaw-=giro*turn*dt;
