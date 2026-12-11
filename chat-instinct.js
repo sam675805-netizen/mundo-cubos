@@ -78,10 +78,12 @@
     var horiz = w >= h, s = {};
     if (horiz) {
       var teclado = h < 220;                       // con el teclado arriba el pad queda tapado: cabe todo
-      s.ancho = teclado ? w - 16 : Math.min(240, Math.round(w * 0.3));
-      s.izq = teclado ? 8 : Math.max(8, Math.round((w - s.ancho) / 2) - 40);
+      // Sam: el registro del chat del tamano de la lista de jugadores activos, al lado
+      // de ARMA pero sin pegarse: mas al centro. 96 = lo que mide el HUD de jugadores.
+      s.ancho = teclado ? w - 16 : 96;
+      s.izq = teclado ? 8 : Math.max(8, Math.round(w * 0.75) - 96);
       s.barraTop = 4;
-      s.panelAltoMax = 112;                        // 4 renglones
+      s.panelAltoMax = teclado ? 112 : 96;
     } else {
       var mm = rect(el('mm'));
       var arriba = mm ? Math.round(mm.bottom) + 6 : 114;
@@ -436,9 +438,16 @@
     var vv = window.visualViewport;
     var w = innerWidth, h = vv ? Math.round(vv.height) : innerHeight;
     var horiz = w >= h;
-    u.style.cssText = 'position:fixed;left:' + (horiz ? 8 : 8) + 'px;top:4px;width:' + (w - 16) + 'px;height:' + (h - 8) +
-      'px;background:rgba(6,10,18,.94);border:2px solid #2c3a52;border-radius:12px;z-index:60;display:flex;' +
-      'flex-direction:column;font:600 14px/1.3 system-ui,sans-serif;color:#fff;box-sizing:border-box;overflow:hidden;pointer-events:auto';
+    var teclado = h < 220;
+    // Sam: al abrir el chat, ventana flotante chica estilo WhatsApp, no pantalla completa.
+    var fw = horiz && !teclado ? Math.min(320, w - 40) : (w - 16);
+    var fh = horiz && !teclado ? Math.min(240, h - 40) : (h - 8);
+    var fx = horiz && !teclado ? Math.round((w - fw) / 2) : 8;
+    var fy = horiz && !teclado ? Math.round((h - fh) / 2) : 4;
+    u.style.cssText = 'position:fixed;left:' + fx + 'px;top:' + fy + 'px;width:' + fw + 'px;height:' + fh +
+      'px;background:rgba(6,10,18,.96);border:2px solid #2c3a52;border-radius:14px;z-index:60;display:flex;' +
+      'flex-direction:column;font:600 13px/1.3 system-ui,sans-serif;color:#fff;box-sizing:border-box;overflow:hidden;pointer-events:auto;' +
+      'box-shadow:0 10px 30px rgba(0,0,0,.65)';
     u.__padOculto = true;
   }
 
