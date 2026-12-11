@@ -37,7 +37,8 @@
   var M = window.__monturas = {
     v: 2, listo: false, montado: null, cerca: null, alto: 0, lomo: 0,
     error: null, monturas: [],
-    subir: subir, bajar: bajar, alternar: alternar, estado: estado, lista: lista
+    subir: subir, bajar: bajar, alternar: alternar, estado: estado, lista: lista,
+    montura: montura
   };
 
   var RADIO = 3.6;
@@ -260,6 +261,7 @@
     var p = ME();
     // montado: el boton de bajarse NO se apaga nunca (ni un cuadro)
     if (M.montado) { ensenar(true); return; }
+    ponerIcono('subir');                       // si se cayo la montura, el icono vuelve a montar
     var cerca = !!(M.cerca && p && !p.dead && enJuego() && !cocheCerca() && !kartCerca());
     ensenar(cerca);
   }
@@ -322,6 +324,7 @@
       M.monturas.length = 0;
       M.montado = null; M.alto = 0; M.lomo = 0;
       quitarVel();
+      btnEstado = '';
       mundoCargado = w.WORLD;
     }
     if (M.monturas.length) return;
@@ -515,6 +518,9 @@
     ultimo = ahora;
     M.listo = true;
     asegurarMonturas();
+    if (M.montado && M.monturas.indexOf(M.montado) < 0) {
+      M.montado = null; M.alto = 0; M.lomo = 0; quitarVel(); btnEstado = '';
+    }
     if (M.montado) pegar(); else sueltas(dt);
     if (M.montado) { pintar(); return; }
     if (ahora - ultimoBusca > 150) { ultimoBusca = ahora; M.cerca = cercano(RADIO); }
@@ -542,6 +548,11 @@
     return out;
   }
 
+  /* para el agente del personaje: cuanto subir el muñeco cuando va montado */
+  function montura() {
+    return M.montado ? { tipo: M.montado.tipo, subir: +(M.lomo - 0.62).toFixed(2), lomo: M.lomo } : null;
+  }
+
   function estado() {
     var w = W(), p = ME();
     var anfitrion = true;
@@ -554,6 +565,11 @@
       anfitrion: anfitrion,
       barridoMotor: (w && w.mobs ? w.mobs.length : -1),
       pos: p ? { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) } : null,
+      camView: w ? w.camView : null,
+      cuerpoY: (function () { var c = cuerpo(); return c ? +c.position.y.toFixed(2) : null; })(),
+      monturaY: M.montado ? +M.montado.y.toFixed(2) : null,
+      vx: p && isFinite(p.vx) ? +p.vx.toFixed(2) : String(p && p.vx),
+      vz: p && isFinite(p.vz) ? +p.vz.toFixed(2) : String(p && p.vz),
       montadoRef: !!M.montado,
       boton: btn ? { visible: btn.style.display !== 'none', left: btn.style.left, top: btn.style.top, bottom: btn.style.bottom } : null,
 
