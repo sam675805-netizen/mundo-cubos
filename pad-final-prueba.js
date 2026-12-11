@@ -22,41 +22,32 @@
     { k: 'cuerpo',    n: 'CUERPO',x: 1300, y: 630, s: 96,  ic: 'cuerpo' },
   ];
 
-  /* Sam (11 dic 08:48): acomodo tipo Free Fire, por zonas:
-     - armas ARRIBA A LA DERECHA (la banda aprobada, sin bajarla),
-     - MOCHILA y objetos en columna a la IZQUIERDA,
-     - palanca grande abajo a la izquierda y CORRER a su derecha,
-     - CURAR abajo al CENTRO, junto a la barra de vida y a las casillas,
-     - DISPARAR grande abajo a la DERECHA,
-     - el resto de acciones en dos filas a la derecha, sin tocar DRON ni
-       EVOLUCION (abajo casi al centro, ya aprobados).
-     Coordenadas en la caja de 800x360. */
   var PAISAJE = [
-    { k: 'emotes',     n: 'EMOTES',    x: 207, y: 26,  s: 38, ic: 'emote' },
-    { k: 'inventario', n: 'MOCHILA',   x: 32,  y: 128, s: 38, ic: 'mochila' },
-    { k: 'chat',       n: 'CHAT',      x: 32,  y: 178, s: 38, ic: 'chat' },
-    { k: 'voz',        n: 'BOCINA',    x: 32,  y: 228, s: 38, ic: 'bocina' },
-    { k: 'mover',      n: 'MOVERSE',   x: 62,  y: 290, s: 62, ic: 'mover' },
-    { k: 'correr',     n: 'CORRER',    x: 130, y: 292, s: 36, ic: 'correr' },
-    /* 11 dic 09:12: el boton de pantalla completa (#bFS, 718-752) tapaba el PICO
-       (702-738) y el toque abria pantalla completa en vez de coger el pico. La
-       fila entera se corre 40 px a la izquierda: PICO acaba en 662-698 y quedan
-       20 px de aire hasta #bFS. */
-    { k: 'w1',         n: 'PICO',      x: 680, y: 32,  s: 36, ic: 'pico' },
-    { k: 'w2',         n: 'HACHA',     x: 638, y: 32,  s: 36, ic: 'hacha' },
-    { k: 'w3',         n: 'PALA',      x: 596, y: 32,  s: 36, ic: 'pala' },
-    { k: 'w4',         n: 'PUNO',      x: 554, y: 32,  s: 36, ic: 'puno' },
-    { k: 'camara',     n: 'CAMARA',    x: 594, y: 158, s: 36, ic: 'cam1' },
-    { k: 'apuntar',    n: 'MIRILLA',   x: 638, y: 158, s: 36, ic: 'mira' },
-    { k: 'saltar',     n: 'SALTAR',    x: 682, y: 158, s: 36, ic: 'saltar' },
-    { k: 'agacharse',  n: 'AGACHADO',  x: 726, y: 158, s: 36, ic: 'agachar' },
-    { k: 'recargar',   n: 'RECARGAR',  x: 594, y: 200, s: 36, ic: 'recargar' },
-    { k: 'marcar',     n: 'MARCAR',    x: 638, y: 200, s: 36, ic: 'marcar' },
-    { k: 'picar',      n: 'PICAR',     x: 682, y: 200, s: 36, ic: 'picar' },
-    { k: 'cuerpo',     n: 'CUERPO',    x: 726, y: 200, s: 36, ic: 'cuerpo' },
-    { k: 'evolucion',  n: 'EVOLUCION', x: 612, y: 246, s: 34, ic: 'evolucion' },
-    { k: 'curar',      n: 'CURAR',     x: 600, y: 332, s: 36, ic: 'curar' },
-    { k: 'disparar',   n: 'DISPARAR',  x: 752, y: 310, s: 68, ic: 'fuego' }
+    { k: 'emotes',    n: 'EMOTES',         x: 229,  y: 67,  s: 34,  ic: 'emote' },
+    { k: 'inventario',n: 'MOCHILA',        x: 90,   y: 130, s: 34,  ic: 'mochila' },
+    { k: 'chat',      n: 'CHAT',           x: 153,  y: 166, s: 34,  ic: 'chat' },
+    { k: 'voz',       n: 'BOCINA',         x: 89,   y: 198, s: 34,  ic: 'bocina' },
+    { k: 'correr',    n: 'CORRER',         x: 153,  y: 234, s: 34,  ic: 'correr' },
+    { k: 'mover',     n: 'MOVERSE',        x: 108,  y: 288, s: 40,  ic: 'mover' },
+    /* Sam (11 dic 08:01): en horizontal las armas van ARRIBA A LA DERECHA,
+       como en su captura: de 78% a 97% del ancho y de 13% a 25% del alto.
+       En su captura estaban ahi y se movieron al centro por error mio. */
+    { k: 'w1',        n: 'PICO',              x: 721,  y: 34,  s: 30,  ic: 'pico' },
+    { k: 'w2',        n: 'HACHA',              x: 681,  y: 34,  s: 30,  ic: 'hacha' },
+    { k: 'w3',        n: 'PALA',              x: 641,  y: 34,  s: 30,  ic: 'pala' },
+    { k: 'w4',        n: 'PUNO',              x: 601,  y: 34,  s: 30,  ic: 'puno' },
+    { k: 'camara',    n: 'CAMARA',        x: 508,  y: 166, s: 34,  ic: 'cam1' },
+    { k: 'apuntar',   n: 'MIRILLA',        x: 558,  y: 166, s: 34,  ic: 'mira' },
+    { k: 'saltar',    n: 'SALTAR',         x: 625,  y: 166, s: 34,  ic: 'saltar' },
+    { k: 'marcar',    n: 'MARCAR',         x: 567,  y: 243, s: 34,  ic: 'marcar' },
+    { k: 'recargar',  n: 'RECARGAR',       x: 625,  y: 243, s: 34,  ic: 'recargar' },
+    /* Sam (11 dic 08:12): EVOLUCION baja junto al DRON, abajo casi al centro */
+    { k: 'evolucion', n: 'EVOLUCION',      x: 527,  y: 251, s: 34,  ic: 'evolucion' },
+    { k: 'agacharse', n: 'AGACHADO',       x: 688,  y: 211, s: 34,  ic: 'agachar' },
+    { k: 'curar',     n: 'CURAR',          x: 508,  y: 301, s: 34,  ic: 'curar' },
+    { k: 'picar',     n: 'PICAR',          x: 567,  y: 301, s: 34,  ic: 'picar' },
+    { k: 'cuerpo',    n: 'CUERPO',         x: 626,  y: 301, s: 34,  ic: 'cuerpo' },
+    { k: 'disparar',  n: 'DISPARAR',       x: 693,  y: 288, s: 40,  ic: 'fuego' }
   ];
   var RETRATO = [
     { k: 'emotes',    n: 'EMOTES',         x: 35, y: 980,  s: 112, ic: 'emote' },
@@ -110,11 +101,7 @@
     mira:     '<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
     /* Sam (11 dic 07:45): un boton de camara en el pad. Tres vistas: 1a, 3a
        detras y 3a delante. El dibujo cambia con la vista. */
-    /* v53: CAMARA. El ojo no decia "camara". Ahora el boton usa el mismo dibujo
-       de persona con flecha que ya se usaba en 3a. La vista en la que estas sale
-       en el aviso al tocarlo ("Vista 1a" / "3a detras" / "3a delante"), no en
-       el dibujo. */
-    cam1:     '<circle cx="9" cy="8" r="2.6"/><path d="M9 11c-2.6 0-4.5 1.6-4.5 4v3h9v-3c0-2.4-1.9-4-4.5-4z"/><path d="M15.5 12h5M18 9.5l2.5 2.5L18 14.5"/>',
+    cam1:     '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>',
     cam3a:    '<circle cx="9" cy="8" r="2.6"/><path d="M9 11c-2.6 0-4.5 1.6-4.5 4v3h9v-3c0-2.4-1.9-4-4.5-4z"/><path d="M15.5 12h5M18 9.5l2.5 2.5L18 14.5"/>',
     cam3d:    '<circle cx="9" cy="8" r="2.6"/><path d="M9 11c-2.6 0-4.5 1.6-4.5 4v3h9v-3c0-2.4-1.9-4-4.5-4z"/><path d="M20.5 12h-5M18 9.5L15.5 12 18 14.5"/>',
     marcar:   '<path d="M12 21s6-6.5 6-11a6 6 0 10-12 0c0 4.5 6 11 6 11z"/><circle cx="12" cy="10" r="2"/>',
@@ -122,12 +109,8 @@
     evolucion:'<path d="M12 3l2.6 5.6L21 9.6l-4.6 4.2 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.6l6.4-1z"/>',
     agachar:  '<path d="M12 4v15"/><path d="M6 13l6 6 6-6"/>',
     curar:    '<path d="M12 5v14M5 12h14"/>',
-    /* v53: PICAR ya no lleva el mismo pico que la casilla del arma PICO:
-       ahora es un bloque partido por la mitad. */
-    picar:    '<path d="M4 4h6l-2 4 2 2-2 10H4z"/><path d="M12 4h8v6l-3 1 1 3-6 1z"/>',
-    /* v53: CUERPO a tierra. Antes era una flecha encima de una raya y se leia
-       como "avanzar"; ahora es una persona tumbada sobre el suelo. */
-    cuerpo:   '<circle cx="5" cy="8.6" r="2.2"/><path d="M7.4 9.2h7.4"/><path d="M14.8 9.2l3.4-1.6"/><path d="M14.8 9.2l3.2 2"/><path d="M2.5 14.8h19"/>',
+    picar:    '<path d="M5 19L17 7"/><path d="M13 4c4 0 7 3 7 7-3-2-6-2-9 0"/>',
+    cuerpo:   '<path d="M4 8h10"/><path d="M4 14h16"/><path d="M16 5l4 3-4 3"/>',
     saltar:   '<path d="M12 4v10"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/>',
     fuego:    '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'
   };
@@ -167,27 +150,7 @@
       '#padF .pf.off .d{opacity:.38;box-shadow:0 0 0 3px rgba(255,255,255,.22)}',
       '#padF .pf.off .t{opacity:.45}',
       '#padF .pf.fijo .d{background:rgba(255,214,10,.92);box-shadow:0 0 0 3px rgba(255,214,10,.85),0 0 12px rgba(255,214,10,.7)}',
-      '#padF .pf.fijo .d svg{stroke:#111}',
-      /* ---- Sam (11 dic 08:48): LOOK tipo Free Fire. Icono DENTRO del boton,
-         fondo semitransparente y borde suave. Nada de circulos pelones con el
-         nombre debajo: en horizontal la etiqueta se va. ---- */
-      '#padF.hudff .pf .t{display:none!important}',
-      '#padF.hudff .pf .d{border-radius:26%;background:linear-gradient(180deg,rgba(30,38,50,.40),rgba(6,10,16,.52));',
-      'box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.34),inset 0 1px 0 rgba(255,255,255,.20),0 2px 7px rgba(0,0,0,.38);',
-      '-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}',
-      '#padF.hudff .pf .d svg{width:60%;height:60%;stroke-width:1.9}',
-      '#padF.hudff .pf.mover .d{border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.07),rgba(0,0,0,.34))}',
-      '#padF.hudff .pf.grande .d{border-radius:50%;',
-      'background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.30),rgba(190,40,30,.46) 62%,rgba(40,8,8,.55));',
-      'box-shadow:inset 0 0 0 2px rgba(255,255,255,.42),0 0 16px rgba(255,70,50,.22),0 3px 9px rgba(0,0,0,.42)}',
-      '#padF.hudff .pf.grande .d svg{width:54%;height:54%}',
-      '#padF.hudff .pf.on .d{background:rgba(255,255,255,.74);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9),0 0 10px rgba(255,255,255,.35)}',
-      '#padF.hudff .pf.on .d svg{stroke:#0d1116}',
-      '#padF.hudff .pf.off .d{opacity:.34}',
-      '#padF.hudff .pf.fijo .d{background:rgba(255,206,40,.86);box-shadow:inset 0 0 0 2px rgba(255,220,90,.95),0 0 14px rgba(255,206,40,.45)}',
-      '#padF.hudff .pf.fijo .d svg{stroke:#141414}',
-      '#padF.hudff .pf.grande.on .d{background:rgba(255,255,255,.88)}',
-      '#padF.hudff .pf.grande.on .d svg{stroke:#b3261e}'
+      '#padF .pf.fijo .d svg{stroke:#111}'
     ].join('');
     document.head.appendChild(st);
   }
@@ -630,24 +593,6 @@
     return out;
   };
 
-  /* Sam (11 dic 08:48): CURAR va abajo al centro, pegado a la barra de vida y a
-     las casillas. Esa barra (#bar) la pone el index y su ancho es fijo, asi que
-     la posicion de CURAR se DERIVA de su rect real (barra + 12 px) en vez de un
-     x fijo: a 720 de ancho la barra acaba en 530 y un x fijo la pisaba. */
-  function ajustaCurar() {
-    var e = document.querySelector('#padF [data-k="curar"]');
-    if (!e) return;
-    /* en vertical no se toca: montar() ya le puso su % (limpiar el estilo aqui
-       le borraria la posicion) */
-    if (modo() !== 'paisaje') return;
-    var bar = document.getElementById('bar');
-    var r = bar ? bar.getBoundingClientRect() : null;
-    if (!r || r.width < 40 || r.height < 10) return;
-    var q = e.getBoundingClientRect();
-    e.style.left = Math.round(r.right + 12 + q.width / 2) + 'px';
-    e.style.top = Math.round(r.top + r.height / 2) + 'px';
-  }
-
   function montar() {
     css();
     var m = modo();
@@ -655,9 +600,6 @@
     if (m === 'retrato') { BOT = RETRATO; VW = 900; VH = 1800; } else { BOT = PAISAJE; VW = 1600; VH = 720; }
     var z = document.getElementById('padF');
     if (!z) { z = document.createElement('div'); z.id = 'padF'; document.body.appendChild(z); }
-    /* el look Free Fire (icono dentro, fondo translucido, sin nombre debajo) es
-       SOLO para horizontal: el vertical aprobado se queda como estaba */
-    if (m === 'paisaje') z.classList.add('hudff'); else z.classList.remove('hudff');
     z.innerHTML = '';
     BOT.forEach(function (b) {
       var w = document.createElement('div');
@@ -666,9 +608,12 @@
       if (b.k === 'disparar' && !(window.__accion && window.__accion.disparar)) w.className += ' off';
       var esc = (m === 'paisaje');
       var bx = b.x;
-      /* 11 dic 08:48: en horizontal ya no se corre ningun grupo: las posiciones
-         de PAISAJE son absolutas (acomodo Free Fire). Los corrimientos -70/+85
-         eran un parche del acomodo viejo y descuadraban el nuevo. */
+      if (esc) {
+        // Sam: la columna izquierda al ras del borde izquierdo y la derecha al ras
+        // del borde derecho, a la misma altura, corriendo el grupo completo.
+        if (GRUPO_IZQ.indexOf(b.k) >= 0) bx += -70;
+        else if (GRUPO_DER.indexOf(b.k) >= 0) bx += 85;
+      }
       w.style.left = (esc ? (bx / 800 * 100) + 'vw' : (b.x / VW * 100) + '%');
       w.style.top  = (esc ? (b.y / 360 * 100) + 'vh' : (b.y / VH * 100) + '%');
       w.style.fontSize = esc ? '1.05vw' : (b.s * 0.16) + 'px';
@@ -680,15 +625,11 @@
       d.style.minWidth = '30px'; d.style.minHeight = '30px';
       if (b.k === 'mover') d.innerHTML = '<span class="kn" style="position:absolute;width:34%;height:34%;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 1px 4px rgba(0,0,0,.6);transition:transform .05s"></span>';
       else d.innerHTML = '<svg viewBox="0 0 24 24">' + ICO[b.ic] + '</svg>';
-      /* 11 dic 09:12: un boton APAGADO (DISPARAR mientras no exista la accion)
-         se come el toque: nada de que se cuele al mundo. Va en captura y sin
-         stopImmediatePropagation, para que el pad siga avisando al tocarlo. */
+      /* un boton APAGADO se come su propio toque, en burbuja */
       if (w.className.indexOf('off') >= 0) {
         d.style.pointerEvents = 'auto';
         ['pointerdown','pointerup','pointercancel','pointermove','touchstart','touchmove','touchend','mousedown','mouseup','click','contextmenu'].forEach(function (tn) {
-          d.addEventListener(tn, function (e) {
-            e.preventDefault(); e.stopPropagation();
-          }, false);
+          d.addEventListener(tn, function (e) { e.preventDefault(); e.stopPropagation(); }, false);
         });
       }
       var t = document.createElement('div');
@@ -706,10 +647,10 @@
         accion(b.k, 1);
       });
       var fin = function (e) {
-        /* 11 dic 09:12: el pointerup no se cortaba y subia hasta el documento,
-           donde el juego lo lee como un toque en el mundo (rompia un bloque).
-           Se corta aqui, igual que el pointerdown. */
-        if (e) { try { e.preventDefault(); e.stopPropagation(); } catch (x) {} }
+        /* el pointerup no se cortaba y subia hasta el documento, donde el juego
+           lo lee como un toque en el mundo. Se corta SOLO cuando el evento es
+           del propio boton: fin tambien cuelga de otros sitios. */
+        if (e && e.currentTarget === d) { try { e.preventDefault(); e.stopPropagation(); } catch (x) {} }
         if (!w.classList.contains('on')) return;
         w.classList.remove('on');
         accion(b.k, 0);
@@ -740,9 +681,11 @@
         });
         d.addEventListener('pointermove', function (e) { if (w.classList.contains('on')) { e.preventDefault(); e.stopPropagation(); joy(e); } });
         var soltar = function (e) {
-          /* 11 dic 09:15: el pointerup de la palanca tampoco cortaba y subia al
-             documento, donde el juego lo lee como un picar. Se corta igual. */
-          if (e) { try { e.preventDefault(); e.stopPropagation(); } catch (x) {} }
+          /* la palanca tampoco cortaba su pointerup. OJO: soltar cuelga tambien
+             del documento en captura, asi que el corte va solo cuando el evento
+             es del propio joystick. Si se cortara desde el documento, se comeria
+             TODOS los pointerup de la pagina (asi se rompio la mochila). */
+          if (e && e.currentTarget === d) { try { e.preventDefault(); e.stopPropagation(); } catch (x) {} }
           w.classList.remove('on');
           joyTocado = false;
           var j = window.__joy; if (j) { j.x = 0; j.y = 0; }
@@ -772,33 +715,14 @@
       z.appendChild(w);
     });
     colocar();
-    try { ajustaCurar(); } catch (e) {}
-    /* 11 dic 09:12: la pasada que corta los toques del pad (__mcAislar) corria a
-       los 0,8/2,5 s y cada 3 s. Los botones recien montados se quedaban sin
-       aislar hasta 3 s, y en esos segundos el toque llegaba al mundo. Se aísla
-       aqui, en el acto. */
-    try { if (window.__mcAislar) window.__mcAislar(); } catch (e) {}
-    /* 11 dic 09:33: la guardia anterior iba en CAPTURA sobre #padF y eso mata el
-       pad: cortar la propagacion en un ANCESTRO durante la captura impide que el
-       evento llegue al boton, asi que ningun boton respondia. Ahora va en burbuja
-       (despues de que el boton ya hizo lo suyo): corta el evento cuando sale del
-       pad, no antes de entrar. */
-    try {
-      if (!z.__padGuardia) {
-        z.__padGuardia = 1;
-        ['pointerdown','pointerup','pointercancel','pointermove','touchstart','touchmove','touchend','touchcancel','mousedown','mouseup','click'].forEach(function (tn) {
-          z.addEventListener(tn, function (e) {
-            e.stopPropagation();
-          }, false);
-        });
-      }
-    } catch (e) {}
     try { colocarEmotes(); } catch (e) {}
-    /* 11 dic 09:34: red de seguridad por DELEGACION en #padF. Si un boton se
-       repinta y su manejador propio no llega a engancharse, el toque no se
-       pierde: lo recoge #padF y hace la accion. Solo actua cuando el manejador
-       bueno NO corrio (defaultPrevented sigue en false), asi que nunca dispara
-       dos veces. */
+    /* los botones recien montados se aislan ya: antes habia hasta 3 s en los que
+       el toque llegaba al mundo */
+    try { if (window.__mcAislar) window.__mcAislar(); } catch (e) {}
+    /* red de seguridad por DELEGACION, en BURBUJA (nunca en captura: cortar en
+       un ancestro durante la captura deja al boton sin evento y mata el pad).
+       Solo actua si el manejador bueno no corrio (defaultPrevented false), asi
+       que nunca dispara dos veces. */
     try {
       if (!z.__padDelegado) {
         z.__padDelegado = 1;
@@ -835,7 +759,7 @@
     if (!z) return;
     // En paisaje el pad ya esta en vw/vh desde montar(): escalar aqui en px lo
     // encogia a 30 y rompia la proporcion que pide Sam. No se toca.
-    if (m === 'paisaje') { z.style.top = '0px'; z.style.height = '100%'; try { ajustaCurar(); } catch (e) {} return; }
+    if (m === 'paisaje') { z.style.top = '0px'; z.style.height = '100%'; return; }
     var q = zona();
     z.style.top = q.y0 + 'px';
     z.style.height = (VH * q.s) + 'px';
@@ -920,9 +844,6 @@
     apartaVoz();
     setInterval(function () { try { pintarCamara(); } catch (e) {} }, 1000);
     setInterval(function () { try { aplicarVoz(); } catch (e) {} }, 1200);
-    /* CURAR se deriva del rect de la barra de casillas: si al montar la barra
-       todavia no estaba, se recoloca aqui. Es idempotente, no salta. */
-    setInterval(function () { try { ajustaCurar(); } catch (e) {} }, 1200);
     /* si Sam cambia la vista con la tecla V, la etiqueta del pad lo sigue */
     window.addEventListener('keydown', function (e) {
       if (!e || e.code !== 'KeyV') return;
@@ -1041,7 +962,7 @@
     b.id = 'bFS';
     b.textContent = '\u26F6';
     b.title = 'Pantalla completa';
-    b.style.cssText = 'position:fixed;top:6px;right:6vw;z-index:2147483000;width:34px;height:34px;' +
+    b.style.cssText = 'position:fixed;top:6px;right:6vw;z-index:7;width:34px;height:34px;' +
       'border-radius:9px;background:rgba(0,0,0,.55);color:#fff;font:700 17px/34px system-ui,sans-serif;' +
       'text-align:center;pointer-events:auto;touch-action:manipulation;user-select:none;' +
       'box-shadow:0 1px 3px rgba(0,0,0,.5)';
@@ -1106,9 +1027,17 @@
     var bar = document.getElementById('bar');
     if (!bar) return;
     var bs = bar.querySelectorAll('button');
-    /* 11 dic 08:48: el PUÑO se dibujaba con un emoji ✊ en un canvas y en el
-       telefono de Sam el emoji sale como cuadro vacio. Se queda el icono SVG
-       del pad, que si se ve. */
+    var d4 = document.querySelector('#padF [data-k="w4"] .d');
+    if (d4 && !d4.querySelector('canvas')) {
+      var c4 = document.createElement('canvas');
+      c4.width = 48; c4.height = 48;
+      c4.style.cssText = 'width:100%;height:100%;display:block';
+      var g4 = c4.getContext('2d');
+      g4.font = '34px serif'; g4.textAlign = 'center'; g4.textBaseline = 'middle';
+      g4.fillText('\u270A', 24, 26);
+      d4.innerHTML = '';
+      d4.appendChild(c4);
+    }
     for (var i = 0; i < 3; i++) {
       var destino = document.querySelector('#padF [data-k="w' + (i + 1) + '"] .d');
       if (destino && bs[i]) {
