@@ -34,6 +34,7 @@
     { k: 'w2',        n: 'HACHA',              x: 380,  y: 72,  s: 30,  ic: 'hacha' },
     { k: 'w3',        n: 'PALA',              x: 340,  y: 72,  s: 30,  ic: 'pala' },
     { k: 'w4',        n: 'PUNO',              x: 300,  y: 72,  s: 30,  ic: 'puno' },
+    { k: 'camara',    n: 'CAMARA',        x: 508,  y: 166, s: 34,  ic: 'cam1' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 558,  y: 166, s: 34,  ic: 'mira' },
     { k: 'saltar',    n: 'SALTAR',         x: 625,  y: 166, s: 34,  ic: 'saltar' },
     { k: 'marcar',    n: 'MARCAR',         x: 567,  y: 243, s: 34,  ic: 'marcar' },
@@ -64,6 +65,8 @@
     { k: 'w3',        n: 'PALA',           x: 429, y: -100, s: 62, ic: 'pala' },
     { k: 'w4',        n: 'PUNO',           x: 346, y: -100, s: 62, ic: 'puno' },
     { k: 'arma',      n: 'ARMA',   x: 567, y: 930,  s: 112, ic: 'arma' },
+    /* hueco libre a la derecha de ARMA y encima de MARCAR */
+    { k: 'camara',    n: 'CAMARA',         x: 745, y: 930,  s: 112, ic: 'cam1' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 585, y: 1060, s: 112, ic: 'mira' },
     { k: 'marcar',    n: 'MARCAR',         x: 745, y: 1060, s: 112, ic: 'marcar' },
     { k: 'recargar',  n: 'RECARGAR',       x: 585, y: 1190, s: 112, ic: 'recargar' },
@@ -76,7 +79,7 @@
     { k: 'disparar',  n: 'DISPARAR',       x: 675, y: 1580, s: 210, ic: 'fuego' }
   ];
   var GRUPO_IZQ = ['inventario', 'chat', 'voz', 'correr', 'mover'];
-  var GRUPO_DER = ['apuntar', 'saltar', 'marcar', 'recargar',
+  var GRUPO_DER = ['camara', 'apuntar', 'saltar', 'marcar', 'recargar',
                    'evolucion', 'agacharse', 'curar', 'picar', 'cuerpo', 'disparar'];
   var BOT = PAISAJE, VW = 1600, VH = 720;
 
@@ -93,6 +96,11 @@
     pala:     '<path d="M7 21l5-5"/><path d="M11 6l7 7-4 4-7-7z"/>',
     puno:     '<circle cx="12" cy="14" r="4.6"/><path d="M9 10V6M12 10V5M15 10V6"/>',    arma:     '<path d="M4 9h13l3 3-3 3H4z"/><path d="M8 15v4"/><path d="M17 6l3-3"/>',
     mira:     '<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+    /* Sam (11 dic 07:45): un boton de camara en el pad. Tres vistas: 1a, 3a
+       detras y 3a delante. El dibujo cambia con la vista. */
+    cam1:     '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>',
+    cam3a:    '<circle cx="9" cy="8" r="2.6"/><path d="M9 11c-2.6 0-4.5 1.6-4.5 4v3h9v-3c0-2.4-1.9-4-4.5-4z"/><path d="M15.5 12h5M18 9.5l2.5 2.5L18 14.5"/>',
+    cam3d:    '<circle cx="9" cy="8" r="2.6"/><path d="M9 11c-2.6 0-4.5 1.6-4.5 4v3h9v-3c0-2.4-1.9-4-4.5-4z"/><path d="M20.5 12h-5M18 9.5L15.5 12 18 14.5"/>',
     marcar:   '<path d="M12 21s6-6.5 6-11a6 6 0 10-12 0c0 4.5 6 11 6 11z"/><circle cx="12" cy="10" r="2"/>',
     recargar: '<path d="M4 12a8 8 0 0113.7-5.7"/><path d="M18 3v4h-4"/><path d="M20 12a8 8 0 01-13.7 5.7"/><path d="M6 21v-4h4"/>',
     evolucion:'<path d="M12 3l2.6 5.6L21 9.6l-4.6 4.2 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.6l6.4-1z"/>',
@@ -190,7 +198,51 @@
     miraEl.style.setProperty('display', on ? 'block' : 'none', 'important');
   }
 
+  /* Sam (11 dic 07:45): el pad no tenia boton de camara; el selector vivia
+     enterrado en Ajustes. cycleCam() y setCamView() son del index (camView 0 =
+     1a persona, 1 = 3a detras, 2 = 3a delante). El dibujo y la etiqueta del
+     boton dicen en cual esta, y se repintan solos por si la vista cambia con
+     la tecla V. */
+  var camLocal = 0;
+  function vistaCam() { return camLocal; }
+  /* cycleCam() y setCamView() viven dentro del cierre del index: no estan en
+     window, asi que no se pueden llamar desde el pad. Pero la tecla V del
+     juego si: su manejador escucha keydown en window y llama a cycleCam(). El
+     pad manda esa misma tecla, y se sincroniza leyendo el aviso que el juego
+     escribe ("Camara: 1a persona" / "3a persona detras" / "3a persona delante"). */
+  function leerTipCamara() {
+    var t = document.getElementById('tip');
+    var s = t ? (t.textContent || '') : '';
+    if (s.indexOf('persona') < 0) return -1;
+    if (s.indexOf('delante') >= 0) return 2;
+    if (s.indexOf('detr') >= 0) return 1;   /* "detrás", con acento */
+    return 0;
+  }
+  function cambiaCamara() {
+    camLocal = (camLocal + 1) % 3;
+    try {
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV', key: 'v', bubbles: true, cancelable: true }));
+    } catch (e) {}
+    var v = leerTipCamara();
+    if (v >= 0) camLocal = v;
+    pintarCamara();
+  }
+  function pintarCamara() {
+    var w = document.querySelector('#padF [data-k="camara"]');
+    if (!w) return;
+    var v = vistaCam();
+    camLocal = v;
+    var d = w.querySelector('.d'), t = w.querySelector('.t');
+    if (d) d.innerHTML = '<svg viewBox="0 0 24 24">' + (v === 0 ? ICO.cam1 : (v === 1 ? ICO.cam3a : ICO.cam3d)) + '</svg>';
+    if (t) t.textContent = v === 0 ? '1a' : (v === 1 ? '3a atras' : '3a delante');
+  }
+
   function accion(k, on) {
+    if (k === 'camara') {
+      if (!on) return;
+      cambiaCamara();
+      return;
+    }
     var a = window.__accion || {}, j = window.__juego, cam = window.__samAvatar && window.__samAvatar.camara;
     try {
       if (k === 'saltar') {
@@ -407,6 +459,17 @@
     if (b) { b.click(); aviso(nombre); } else aviso(nombre);
   }
 
+  /* las reglas del micro valen en vertical; en horizontal el pad ocupa la
+     derecha, asi que ahi el micro se queda donde lo pone el index */
+  function aplicarVoz() {
+    var st = document.getElementById('padVozLugar');
+    if (!st) return;
+    st.textContent = (modo() === 'retrato')
+      ? '#vozDock{right:8px!important;top:132px!important}' +
+        '#bVoice{right:120px!important;left:auto!important;top:132px!important}'
+      : '';
+  }
+
   function montar() {
     css();
     var m = modo();
@@ -501,6 +564,7 @@
 
   function colocar() {
     var m = modo();
+    try { aplicarVoz(); } catch (e) {}
     if (m !== modoActual) {
       modoActual = m;
       if (m === 'retrato') { BOT = RETRATO; VW = 900; VH = 1800; }
@@ -588,14 +652,19 @@
        CONTROL propio va de 84 a 122 y el micro estaba en 126: 4 px de aire que
        se ven como si se tocaran. El micro baja a 132 y quedan 10 px con CONTROL.
        Media y CONTROL no se tocan: son de ambiente.js y de capa-comun.js. */
-    st.textContent = '#vozDock{right:8px!important;top:132px!important}' +
-      '#bVoice{right:120px!important;left:auto!important;top:132px!important}';
     (document.head || document.documentElement).appendChild(st);
+    aplicarVoz();
   }
 
   function arrancar() {
     montar();
     apartaVoz();
+    setInterval(function () { try { pintarCamara(); } catch (e) {} }, 1000);
+    /* si Sam cambia la vista con la tecla V, la etiqueta del pad lo sigue */
+    window.addEventListener('keydown', function (e) {
+      if (!e || e.code !== 'KeyV') return;
+      setTimeout(function () { try { var v = leerTipCamara(); if (v >= 0) camLocal = v; pintarCamara(); } catch (x) {} }, 40);
+    });
     window.addEventListener('resize', colocar);
     window.addEventListener('orientationchange', function () { setTimeout(colocar, 150); });
     if (window.visualViewport) window.visualViewport.addEventListener('resize', colocar);
