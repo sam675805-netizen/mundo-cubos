@@ -28,6 +28,7 @@
     maxPersonas: 3,
     maxBots: 2,
     avisoMs: 4500,
+    registroOculto: false,   // el jugador cerro el registro con su ✕
     sonido: localStorage.getItem(LS) !== '0'
   };
 
@@ -169,8 +170,25 @@
     return d;
   }
 
+  /* Cierra el registro de mensajes que se dibuja encima del juego. Su ✕ va a la
+     IZQUIERDA a proposito: la esquina superior derecha es del boton de salir. */
+  function cerrarRegistro() {
+    P.registroOculto = true;
+    var p = el(PID);
+    if (p) p.style.setProperty('display', 'none', 'important');
+  }
+  function abrirRegistro() {
+    P.registroOculto = false;
+    var p = el(PID);
+    if (p) p.style.removeProperty('display');
+    pinta();
+  }
+  window.__mcChatCerrarRegistro = cerrarRegistro;
+  window.__mcChatAbrirRegistro = abrirRegistro;
+
   function pinta() {
     var p = panel(), ahora = Date.now();
+    if (P.registroOculto) { p.style.setProperty('display', 'none', 'important'); return; }
     personas = personas.filter(function (x) { return x.fijo || ahora - x.t < P.personaMs; });
     if (personas.length > 60) personas = personas.slice(-60);
     bots = bots.filter(function (x) { return ahora - x.t < P.botMs; });
@@ -182,13 +200,31 @@
     // Sam (11 dic, 01:55): el registro tiene que poder deslizarse hacia arriba y hacia
     // abajo para leer lo que llego. Se pintan todos los mensajes recientes (hasta 60) y
     // el panel se queda en el ultimo.
+    // ✕ del registro: a la izquierda del todo, chiquita y siempre visible
+    // La ✕ va fija sobre el panel (no dentro del contenido que se desliza), si no
+    // el registro se baja solo al ultimo mensaje y la ✕ se va para arriba, fuera de vista.
+    var bx = document.getElementById('mcChatRegX');
+    if (!bx) {
+      bx = document.createElement('button');
+      bx.id = 'mcChatRegX';
+      bx.textContent = '\u2715';
+      bx.setAttribute('aria-label', 'Cerrar registro de chat');
+      bx.onclick = function (e) { if (e) { e.preventDefault(); e.stopPropagation(); } cerrarRegistro(); };
+    }
+    bx.style.cssText = 'position:absolute;left:3px;top:2px;z-index:2;pointer-events:auto;width:22px;height:22px;' +
+      'border-radius:6px;border:1px solid #3a4a66;background:rgba(10,16,26,.92);color:#fff;' +
+      'font:800 12px system-ui;padding:0;cursor:pointer';
+    if (bx.parentNode !== p) p.appendChild(bx);
     var filas = [];
     personas.forEach(function (x) { filas.push(['p', x]); });
     bots.forEach(function (x) { filas.push(['b', x]); });
     filas.sort(function (a, b) { return (a[1].t || 0) - (b[1].t || 0); });
     filas = filas.slice(-8); // solo los ultimos: el registro no debe crecer sobre el HUD
-    filas.forEach(function (f) {
-      p.appendChild(f[0] === 'p' ? bloquePersona(f[1]) : bloqueBot(f[1]));
+    filas.forEach(function (f, i) {
+      var b = f[0] === 'p' ? bloquePersona(f[1]) : bloqueBot(f[1]);
+      // la primera fila deja libre la esquina de la ✕ (26 px), si no la tapa
+      if (i === 0) { b.style.marginLeft = '26px'; b.style.marginTop = '2px'; }
+      p.appendChild(b);
     });
     try {
       p.style.setProperty('overflow-y', 'auto', 'important');
@@ -929,6 +965,7 @@
   }
 
   function abrirHilo(nombre, esBot) {
+    if (window.__mcChatAbrirRegistro) window.__mcChatAbrirRegistro();
     ocultaBarra();
     abiertoHilo = nombre;
     sinLeer[nombre] = 0;
@@ -936,6 +973,7 @@
   }
 
   function abrirLista(soloContactos) {
+    if (window.__mcChatAbrirRegistro) window.__mcChatAbrirRegistro();
     ocultaBarra();
     abiertoHilo = null;
     lista(!!soloContactos);
@@ -946,6 +984,15 @@
     var u = document.getElementById('mcChatUI');
     if (u) u.remove();
   }
+
+  // tocar fuera del registro lo cierra (el registro no bloquea: va en pointer-events:none)
+  document.addEventListener('pointerdown', function (e) {
+    var p = document.getElementById(PID);
+    if (!p || getComputedStyle(p).display === 'none') return;
+    var t = e.target;
+    if (t && t.closest && t.closest('#' + PID)) return;
+    if (window.__mcChatCerrarRegistro) window.__mcChatCerrarRegistro();
+  }, true);
 
   // el aviso ✉ y el botón CHAT abren la conversación / la lista
   document.addEventListener('click', function (e) {
