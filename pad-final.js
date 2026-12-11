@@ -30,10 +30,13 @@
     { k: 'voz',       n: 'BOCINA',         x: 89,   y: 198, s: 34,  ic: 'bocina' },
     { k: 'correr',    n: 'CORRER',         x: 153,  y: 234, s: 34,  ic: 'correr' },
     { k: 'mover',     n: 'MOVERSE',        x: 108,  y: 288, s: 40,  ic: 'mover' },
-    { k: 'w1',        n: 'PICO',              x: 420,  y: 72,  s: 30,  ic: 'pico' },
-    { k: 'w2',        n: 'HACHA',              x: 380,  y: 72,  s: 30,  ic: 'hacha' },
-    { k: 'w3',        n: 'PALA',              x: 340,  y: 72,  s: 30,  ic: 'pala' },
-    { k: 'w4',        n: 'PUNO',              x: 300,  y: 72,  s: 30,  ic: 'puno' },
+    /* Sam (11 dic 08:01): en horizontal las armas van ARRIBA A LA DERECHA,
+       como en su captura: de 78% a 97% del ancho y de 13% a 25% del alto.
+       En su captura estaban ahi y se movieron al centro por error mio. */
+    { k: 'w1',        n: 'PICO',              x: 761,  y: 67,  s: 30,  ic: 'pico' },
+    { k: 'w2',        n: 'HACHA',              x: 720,  y: 67,  s: 30,  ic: 'hacha' },
+    { k: 'w3',        n: 'PALA',              x: 680,  y: 67,  s: 30,  ic: 'pala' },
+    { k: 'w4',        n: 'PUNO',              x: 639,  y: 67,  s: 30,  ic: 'puno' },
     { k: 'camara',    n: 'CAMARA',        x: 508,  y: 166, s: 34,  ic: 'cam1' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 558,  y: 166, s: 34,  ic: 'mira' },
     { k: 'saltar',    n: 'SALTAR',         x: 625,  y: 166, s: 34,  ic: 'saltar' },
@@ -459,16 +462,104 @@
     if (b) { b.click(); aviso(nombre); } else aviso(nombre);
   }
 
-  /* las reglas del micro valen en vertical; en horizontal el pad ocupa la
-     derecha, asi que ahi el micro se queda donde lo pone el index */
-  function aplicarVoz() {
+  /* Sam (11 dic 07:56): en horizontal el micro no puede llevar un top fijo,
+     porque la fila de armas no esta siempre en el mismo sitio segun el tamano
+     de pantalla. Ahora su posicion se DERIVA del rect real de las armas: se
+     mide donde quedaron y el micro va fuera de esa caja con 8 px de aire. Si no
+     se encuentran las armas, no se toca nada y el micro se queda donde el index
+     lo puso (nunca peor que antes). En vertical se mantiene la columna aprobada
+     en la v46. */
+  function rectArmas() {
+    var els = document.querySelectorAll('#padF [data-k="w1"],#padF [data-k="w2"],#padF [data-k="w3"],#padF [data-k="w4"]');
+    if (!els.length) els = document.querySelectorAll('#padF [data-k^="w"]');
+    var l = 1e9, t = 1e9, r = -1e9, b = -1e9, n = 0;
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i], st2 = getComputedStyle(e);
+      if (st2.display === 'none' || st2.visibility === 'hidden') continue;
+      var q = e.getBoundingClientRect();
+      if (q.width < 4 || q.height < 4) continue;
+      n++;
+      if (q.left < l) l = q.left;
+      if (q.top < t) t = q.top;
+      if (q.right > r) r = q.right;
+      if (q.bottom > b) b = q.bottom;
+    }
+    return n ? { left: l, top: t, right: r, bottom: b } : null;
+  }
+  function chocaZona(z) {
+    var W = window.innerWidth, H = window.innerHeight;
+    if (z.left < 4 || z.top < 4 || z.right > W - 4 || z.bottom > H - 4) return true;
+    var cruza = function (q) { return !(z.right <= q.left || z.left >= q.right || z.bottom <= q.top || z.top >= q.bottom); };
+    var pf = document.querySelectorAll('#padF .pf');
+    for (var i = 0; i < pf.length; i++) {
+      var s2 = getComputedStyle(pf[i]);
+      if (s2.display === 'none' || s2.visibility === 'hidden') continue;
+      var q = pf[i].getBoundingClientRect();
+      if (q.width < 4 || q.height < 4) continue;
+      if (cruza(q)) return true;
+    }
+    /* bMicYo NO va en la lista: es el boton de dentro de #vozDock, y si se
+       mira, el propio micro bloquea el hueco al que se quiere mover. */
+    var ids = ['mcSalir2', 'mcCtrl', 'ambQ', 'hud', 'plist', 'mm'];
+    for (var j = 0; j < ids.length; j++) {
+      var e2 = document.getElementById(ids[j]);
+      if (!e2 || getComputedStyle(e2).display === 'none') continue;
+      var q2 = e2.getBoundingClientRect();
+      if (q2.width < 4 || q2.height < 4) continue;
+      if (cruza(q2)) return true;
+    }
+    return false;
+  }
+  function colocaMicro() {
     var st = document.getElementById('padVozLugar');
     if (!st) return;
-    st.textContent = (modo() === 'retrato')
-      ? '#vozDock{right:8px!important;top:132px!important}' +
-        '#bVoice{right:120px!important;left:auto!important;top:132px!important}'
-      : '';
+    if (modo() === 'retrato') {
+      st.textContent = '#vozDock{right:8px!important;top:132px!important}' +
+        '#bVoice{right:120px!important;left:auto!important;top:132px!important}';
+      return;
+    }
+    var A = rectArmas();
+    if (!A) { st.textContent = ''; return; }
+    var W = window.innerWidth, H = window.innerHeight;
+    var MW = 104, MH = 39, GAP = 8, BOT = 48;
+    var cands = [
+      [A.left, A.bottom + GAP], [A.left + (A.right - A.left) / 2 - MW / 2, A.bottom + GAP], [A.right - MW, A.bottom + GAP],
+      [A.left, A.top - GAP - MH], [A.right - MW, A.top - GAP - MH],
+      [A.left - GAP - MW, A.top]
+    ];
+    for (var i = 0; i < cands.length; i++) {
+      var x = Math.round(cands[i][0]), y = Math.round(cands[i][1]);
+      /* la zona incluye el naranja de la voz, que va a la izquierda del micro */
+      var z = { left: x - GAP - BOT, top: y, right: x + MW, bottom: y + MH };
+      if (chocaZona(z)) continue;
+      /* CONTROL propio tambien sale de la banda de las armas: se pone a su
+         izquierda, centrado con la fila. Es de capa-comun.js, no del pad, pero
+         si no se aparta se queda debajo de las armas. */
+      var ctlY = Math.round(A.top + (A.bottom - A.top) / 2 - 19);
+      st.textContent = '#vozDock{right:' + Math.round(W - (x + MW)) + 'px!important;top:' + y + 'px!important}' +
+        '#bVoice{right:' + Math.round(W - (x - GAP)) + 'px!important;left:auto!important;top:' + y + 'px!important}' +
+        '#mcCtrl{right:' + Math.round(W - (A.left - GAP)) + 'px!important;left:auto!important;top:' + ctlY + 'px!important}';
+      return;
+    }
+    st.textContent = '';   /* no cabe en ningun hueco: se queda como el index */
   }
+  function aplicarVoz() { try { colocaMicro(); } catch (e) {} }
+  window.__padMicroDebug = function () {
+    var A = rectArmas(), out = { modo: modo(), armas: A, regla: (document.getElementById('padVozLugar') || {}).textContent || '', cands: [] };
+    if (!A) return out;
+    var W = window.innerWidth, H = window.innerHeight, MW = 104, MH = 39, GAP = 8, BOT = 48;
+    var cs = [
+      [A.left, A.bottom + GAP], [A.left + (A.right - A.left) / 2 - MW / 2, A.bottom + GAP], [A.right - MW, A.bottom + GAP],
+      [A.left, A.top - GAP - MH], [A.right - MW, A.top - GAP - MH], [A.left - GAP - MW, A.top]
+    ];
+    for (var i = 0; i < cs.length; i++) {
+      var x = Math.round(Math.max(6, Math.min(W - MW - 6, cs[i][0])));
+      var y = Math.round(Math.max(6, Math.min(H - MH - 6, cs[i][1])));
+      var z = { left: x - GAP - BOT, top: y, right: x + MW, bottom: y + MH };
+      out.cands.push({ i: i, z: z, choca: chocaZona(z) });
+    }
+    return out;
+  };
 
   function montar() {
     css();
@@ -660,13 +751,14 @@
     montar();
     apartaVoz();
     setInterval(function () { try { pintarCamara(); } catch (e) {} }, 1000);
+    setInterval(function () { try { aplicarVoz(); } catch (e) {} }, 1200);
     /* si Sam cambia la vista con la tecla V, la etiqueta del pad lo sigue */
     window.addEventListener('keydown', function (e) {
       if (!e || e.code !== 'KeyV') return;
       setTimeout(function () { try { var v = leerTipCamara(); if (v >= 0) camLocal = v; pintarCamara(); } catch (x) {} }, 40);
     });
-    window.addEventListener('resize', colocar);
-    window.addEventListener('orientationchange', function () { setTimeout(colocar, 150); });
+    window.addEventListener('resize', function () { colocar(); setTimeout(aplicarVoz, 80); });
+    window.addEventListener('orientationchange', function () { setTimeout(colocar, 150); setTimeout(aplicarVoz, 260); });
     if (window.visualViewport) window.visualViewport.addEventListener('resize', colocar);
     function enJuego() {
       // nunca encima del lobby: solo dentro del mundo
