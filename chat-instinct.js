@@ -186,7 +186,7 @@
     personas.forEach(function (x) { filas.push(['p', x]); });
     bots.forEach(function (x) { filas.push(['b', x]); });
     filas.sort(function (a, b) { return (a[1].t || 0) - (b[1].t || 0); });
-    filas = filas.slice(-60); // historialLargo
+    filas = filas.slice(-8); // solo los ultimos: el registro no debe crecer sobre el HUD
     filas.forEach(function (f) {
       p.appendChild(f[0] === 'p' ? bloquePersona(f[1]) : bloqueBot(f[1]));
     });
@@ -197,9 +197,9 @@
       p.style.setProperty('display', 'flex', 'important');
       p.style.setProperty('flex-direction', 'column', 'important');
       p.style.setProperty('gap', '3px', 'important');
-      p.style.setProperty('pointer-events', 'auto', 'important');
-      p.style.setProperty('cursor', 'grab', 'important');
-      arrastraSi(p);
+      // el registro NO se come toques: si no, tapa botones del HUD (Subir al kart).
+      // Solo lo que de verdad se toca lleva pointer-events:auto (campo y ✕ del panel).
+      p.style.setProperty('pointer-events', 'none', 'important');
       if (estabaAbajo) {
         p.scrollTop = p.scrollHeight;
         setTimeout(function () { try { p.scrollTop = p.scrollHeight; } catch (e) {} }, 40);
@@ -503,16 +503,18 @@
       b.onclick = alVolver;
       h.appendChild(b);
     }
+    // La ✕ va a la IZQUIERDA del encabezado: a la derecha caia sobre la ✕ de
+    // salir del mundo (365,20 contra 372,18) y cerrar el chat sacaba del mundo.
+    var x = document.createElement('button');
+    x.textContent = '✕';
+    x.setAttribute('aria-label', 'Cerrar chat');
+    x.style.cssText = 'flex:0 0 auto;width:22px;height:22px;border-radius:6px;border:1px solid #3a4a66;background:#1b2637;color:#fff;font:800 12px system-ui;cursor:pointer;padding:0';
+    x.onclick = cerrar;
+    h.appendChild(x);
     var t = document.createElement('div');
     t.textContent = titulo;
     t.style.cssText = 'flex:1 1 auto;font:800 10px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     h.appendChild(t);
-    var x = document.createElement('button');
-    x.textContent = '✕';
-    x.setAttribute('aria-label', 'Cerrar');
-    x.style.cssText = 'flex:0 0 auto;width:22px;height:22px;border-radius:6px;border:1px solid #3a4a66;background:#1b2637;color:#fff;font:800 12px system-ui;cursor:pointer;padding:0';
-    x.onclick = cerrar;
-    h.appendChild(x);
     return h;
   }
 
