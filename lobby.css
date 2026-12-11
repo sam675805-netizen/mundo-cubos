@@ -203,37 +203,3 @@
 #lbPanel5 .eqfila b{font-size:1.9vh;font-weight:900}
 #lbPanel5 .eqfila s{text-decoration:none;font-size:1.5vh;opacity:.7;flex:1}
 #lbPanel5 .eqfila .unir{background:#2a5db0;border-radius:.5vh;padding:.6vh 1.2vh;font-weight:900;font-size:1.7vh}
-
-/* --- lista de juegos por categoria --- */
-#lbMundos{display:block;padding-bottom:.6vh}
-#lbMundos .cat-m{position:sticky;top:0;z-index:2;background:#0e1626;color:#f5c211;font-weight:900;
-  font-size:1.9vh;letter-spacing:.08em;padding:.8vh .2vh;margin:.6vh 0;border-bottom:.14vh solid #33405c}
-#lbMundos .grilla{display:grid;grid-template-columns:1fr 1fr;gap:.8vh}
-#lbMundos .mun{display:flex;align-items:center;gap:.8vh;background:#141d31;border:.14vh solid #2a3752;
-  border-radius:.6vh;padding:.8vh;min-height:7vh}
-#lbMundos .mun .ic{width:4.6vh;height:4.6vh;border-radius:.5vh;display:flex;align-items:center;justify-content:center;
-  background:#1d2942;color:#9fc2ff;flex:0 0 auto}
-#lbMundos .mun .ic svg{width:3vh;height:3vh}
-#lbMundos .mun .tx{min-width:0;flex:1}
-#lbMundos .mun .tx b{display:block;font-size:1.8vh;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#lbMundos .mun .tx s{display:block;text-decoration:none;font-size:1.35vh;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#lbMundos .mun .tx em.est{font-style:normal;color:#7ce2a5;font-weight:800}
-#lbMundos .mun i{flex:0 0 auto}
-#lbMundos .mun i.pt{width:1.5vh;height:1.5vh;border-radius:50%;background:#3ecf7a;box-shadow:0 0 1vh #3ecf7a99}
-#lbMundos .mun i.no{font-style:normal;font-size:1.15vh;font-weight:900;border-radius:1vh;padding:.2vh .6vh;background:#5a1f1f;color:#ffe6e6}
-@media (max-width:520px){#lbMundos .grilla{grid-template-columns:1fr}}
-/* en vertical el panel termina arriba de MODO y avisa que hay mas */
-@media (orientation:portrait){
- #lbPanel{width:92vw !important;max-height:56vh !important;overflow-y:auto !important;
-  top:5vh !important;transform:translateX(-50%) !important;
-  -webkit-overflow-scrolling:touch;padding-bottom:3.2vh !important}
- #lbPanel:after{content:'';position:sticky;display:block;bottom:0;height:3vh;margin-top:-3vh;
-  background:linear-gradient(180deg,#0a112000,#0a1120ee);pointer-events:none}
- #lbPanel h4{position:static;background:#131c2e;padding:.4vh 0}
-}
-
-#lbPanel #wsel{display:none !important}
-/* horizontal: la lista no tapa MODO ni INICIAR */
-@media (orientation:landscape){
- #lbPanel{max-height:66vh !important;top:4vh !important;transform:translateX(-50%) !important;overflow-y:auto !important}
-}
