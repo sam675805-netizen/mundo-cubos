@@ -106,7 +106,9 @@
       '#padF .pf.grande .d{box-shadow:0 0 0 4px rgba(255,255,255,.75),inset 0 0 0 1px rgba(255,255,255,.3)}',
       '#padF .pf.mover .d{background:rgba(0,0,0,.35)}',
       '#padF .pf.off .d{opacity:.38;box-shadow:0 0 0 3px rgba(255,255,255,.22)}',
-      '#padF .pf.off .t{opacity:.45}'
+      '#padF .pf.off .t{opacity:.45}',
+      '#padF .pf.fijo .d{background:rgba(255,214,10,.92);box-shadow:0 0 0 3px rgba(255,214,10,.85),0 0 12px rgba(255,214,10,.7)}',
+      '#padF .pf.fijo .d svg{stroke:#111}'
     ].join('');
     document.head.appendChild(st);
   }
@@ -149,15 +151,22 @@
       if (k === 'picar') { if (on && a.picar) a.picar(); else if (on && j && j.minar) j.minar(); return; }
       if (k === 'hablar') { if (window.__vozGrabar) window.__vozGrabar(!!on); return; }
       if (k === 'correr') {
-        // Causa del boton muerto: physics() recalcula me.vx/me.vz en cada cuadro desde
-        // teclas+joystick, asi que empujar() se borraba en el siguiente frame (~16 ms).
+        // Igual que el Modo Correr "Auto" de Free Fire: un toque corre y sigue corriendo
+        // aunque sueltes; otro toque vuelve a caminar.
+        // Causa del boton muerto original: physics() recalcula me.vx/me.vz cada cuadro
+        // desde teclas+joystick, asi que empujar() se borraba en el frame siguiente.
         // Se usa la misma tecla que ya da carrera en el juego: ControlLeft.
+        if (!on) return;                      // soltar no cambia nada: el modo es de un toque
+        corriendoAuto = !corriendoAuto;
         try {
-          window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup',
+          window.dispatchEvent(new KeyboardEvent(corriendoAuto ? 'keydown' : 'keyup',
             { code: 'ControlLeft', key: 'Control', bubbles: true }));
         } catch (e) {}
-        if (corriendo) { clearInterval(corriendo); corriendo = 0; }
-        return aviso(on ? 'Corriendo' : 'Caminando');
+        try {
+          var be = document.querySelector('#padF [data-k="correr"]');
+          if (be) { if (corriendoAuto) be.classList.add('fijo'); else be.classList.remove('fijo'); }
+        } catch (e) {}
+        return aviso(corriendoAuto ? 'Corriendo: otro toque para parar' : 'Caminando');
       }
       if (!on) return;
       if (k === 'arma') {
@@ -205,7 +214,7 @@
       if (k === 'mover') return;
     } catch (e) { aviso('Error: ' + (e && e.message)); }
   }
-  var apuntando = false, corriendo = 0;
+  var apuntando = false, corriendo = 0, corriendoAuto = false;
   function pulsar(id, nombre) {
     var b = document.getElementById(id);
     if (b) { b.click(); aviso(nombre); } else aviso(nombre);
@@ -375,6 +384,16 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(pedir, 200); });
     return { pedir: pedir, enFS: enFS };
   })();
+
+  // si la pestana pierde el foco o se oculta, se suelta la carrera para que no quede pegada
+  function soltarCorrer() {
+    if (!corriendoAuto) return;
+    corriendoAuto = false;
+    try { window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ControlLeft', key: 'Control', bubbles: true })); } catch (e) {}
+    try { var be = document.querySelector('#padF [data-k="correr"]'); if (be) be.classList.remove('fijo'); } catch (e) {}
+  }
+  window.addEventListener('blur', soltarCorrer);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) soltarCorrer(); });
 
   function botonPantalla() {
     if (document.getElementById('bFS')) return;
