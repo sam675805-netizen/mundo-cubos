@@ -146,9 +146,22 @@
         } catch (e) {}
         return;
       }
-      if (k === 'agacharse' && a.abajo) return a.abajo(!!on);
+      if (k === 'agacharse') {
+        if (!on) return;
+        var P = window.__postura;
+        if (!P) { if (a.abajo) a.abajo(true); return; }
+        var p0 = P.get();
+        if (p0 === 1) { P.set(0); } else { P.set(1); }
+        var bA = document.querySelector('#padF [data-k="agacharse"]');
+        if (bA) { if (P.get() === 1) bA.classList.add('fijo'); else bA.classList.remove('fijo'); }
+        return aviso(P.get() === 1 ? 'Agachado' : 'De pie');
+      }
       if (k === 'disparar') { if (on && a.disparar) a.disparar(); else if (on) aviso('Disparar no esta en este build'); return; }
-      if (k === 'picar') { if (on && a.picar) a.picar(); else if (on && j && j.minar) j.minar(); return; }
+      if (k === 'picar') {
+        if (a.picar) return a.picar(!!on);
+        if (on && j && j.minar) j.minar();
+        return;
+      }
       if (k === 'hablar') { if (window.__vozGrabar) window.__vozGrabar(!!on); return; }
       if (k === 'correr') {
         // Igual que el Modo Correr "Auto" de Free Fire: un toque corre y sigue corriendo
@@ -196,42 +209,32 @@
         } catch (e) {}
         return aviso('Inventario');
       }
-      if (k === 'chat') {
-        // No se usa bChat.click(): el handler del juego es un toggle puro y en tactil
-        // el toque puede entrar dos veces (pointerdown + click), abriendo y cerrando
-        // en el mismo instante. Aqui se decide una sola vez por toque, leyendo si la
-        // barra esta visible.
-        var ci = document.getElementById('chatIn');
-        var bar = ci && ci.parentElement;
-        if (!bar) return pulsar('bChat', 'Chat');
-        var visible = false;
-        try {
-          var cs = getComputedStyle(bar);
-          visible = (bar.style.display !== 'none') && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0';
-        } catch (e) { visible = bar.style.display !== 'none'; }
-        if (visible) {
-          bar.style.display = 'none';
-          try { ci.blur(); } catch (e) {}
-          return aviso('Chat cerrado');
-        }
-        bar.style.display = 'flex';
-        try { ci.focus(); } catch (e) {}
-        return aviso('Chat abierto');
-      }
+      if (k === 'chat') return pulsar('bChat', 'Chat');
       if (k === 'voz') return pulsar('bVoice', 'Voz');
-      if (k === 'emotes') return aviso('Emotes');
+      if (k === 'emotes') { if (window.__emote) { window.__emote(); return aviso('Emote'); } return aviso('Emotes: sin accion en este build'); }
       if (k === 'curar') {
         var W2 = window.__w;
         if (W2 && W2.me && typeof W2.me.hp === 'number') {
-          W2.me.hp = Math.min(20, W2.me.hp + 5);
+          var mx = W2.me.hpMax || 20;
+          if (W2.me.hp >= mx) return aviso('Vida al maximo (' + W2.me.hp + '/' + mx + ')');
+          W2.me.hp = Math.min(mx, W2.me.hp + 5);
+          try { if (W2.drawHearts) W2.drawHearts(); } catch (e) {}
           if (W2.refreshBar) { try { W2.refreshBar(); } catch (e) {} }
-          return aviso('Curado +5');
+          return aviso('Curado +5 (' + W2.me.hp + '/' + mx + ')');
         }
         return aviso('Curar');
       }
-      if (k === 'recargar') { if (window.__recargar) window.__recargar(); return aviso('Recargando'); }
-      if (k === 'evolucion') { if (window.__evolucion) window.__evolucion(); return aviso('Evolucion'); }
-      if (k === 'cuerpo') { if (a.abajo) a.abajo(true); setTimeout(function () { if (a.abajo) a.abajo(false); }, 900); return aviso('Cuerpo a tierra'); }
+      if (k === 'recargar') { if (window.__recargar) { window.__recargar(); return aviso('Recargando'); } return aviso('Recargar: sin accion en este build'); }
+      if (k === 'evolucion') { if (window.__evolucion) { window.__evolucion(); return aviso('Evolucion'); } return aviso('Evolucion: sin accion en este build'); }
+      if (k === 'cuerpo') {
+        if (!on) return;
+        var P3 = window.__postura;
+        if (!P3) return aviso('Cuerpo a tierra');
+        if (P3.get() === 2) { P3.ciclo(); } else { P3.set(2); }
+        var bC = document.querySelector('#padF [data-k="cuerpo"]');
+        if (bC) { if (P3.get() === 2) bC.classList.add('fijo'); else bC.classList.remove('fijo'); }
+        return aviso(P3.get() === 2 ? 'Cuerpo a tierra' : 'De pie');
+      }
       if (k === 'mover') return;
     } catch (e) { aviso('Error: ' + (e && e.message)); }
   }
