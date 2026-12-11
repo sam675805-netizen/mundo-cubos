@@ -373,7 +373,7 @@
     };
     setTimeout(vig, 1200);
     var st = document.createElement('style');
-    st.textContent = '#bJump,#bDown,#bFly,#bInv,#bMic,#bChat,#bSet,#bBuild,#bMenu,#mcSalir,#stick,#padDer button,#padMira,#padPanel{display:none !important}';
+    st.textContent = '#bJump,#bDown,#bFly,#bInv,#bMic,#bChat,#bSet,#bBuild,#bMenu,#mcSalir,#stick,#padDer button,#padMira,#padPanel,#bPadEdit,#bPadHud{display:none !important}';
     document.head.appendChild(st);
   }
 
