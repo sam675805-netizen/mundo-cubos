@@ -38,10 +38,14 @@
     { k: 'voz',        n: 'BOCINA',    x: 32,  y: 228, s: 38, ic: 'bocina' },
     { k: 'mover',      n: 'MOVERSE',   x: 62,  y: 290, s: 62, ic: 'mover' },
     { k: 'correr',     n: 'CORRER',    x: 130, y: 292, s: 36, ic: 'correr' },
-    { k: 'w1',         n: 'PICO',      x: 720, y: 32,  s: 36, ic: 'pico' },
-    { k: 'w2',         n: 'HACHA',     x: 678, y: 32,  s: 36, ic: 'hacha' },
-    { k: 'w3',         n: 'PALA',      x: 636, y: 32,  s: 36, ic: 'pala' },
-    { k: 'w4',         n: 'PUNO',      x: 594, y: 32,  s: 36, ic: 'puno' },
+    /* 11 dic 09:12: el boton de pantalla completa (#bFS, 718-752) tapaba el PICO
+       (702-738) y el toque abria pantalla completa en vez de coger el pico. La
+       fila entera se corre 40 px a la izquierda: PICO acaba en 662-698 y quedan
+       20 px de aire hasta #bFS. */
+    { k: 'w1',         n: 'PICO',      x: 680, y: 32,  s: 36, ic: 'pico' },
+    { k: 'w2',         n: 'HACHA',     x: 638, y: 32,  s: 36, ic: 'hacha' },
+    { k: 'w3',         n: 'PALA',      x: 596, y: 32,  s: 36, ic: 'pala' },
+    { k: 'w4',         n: 'PUNO',      x: 554, y: 32,  s: 36, ic: 'puno' },
     { k: 'camara',     n: 'CAMARA',    x: 594, y: 158, s: 36, ic: 'cam1' },
     { k: 'apuntar',    n: 'MIRILLA',   x: 638, y: 158, s: 36, ic: 'mira' },
     { k: 'saltar',     n: 'SALTAR',    x: 682, y: 158, s: 36, ic: 'saltar' },
@@ -106,7 +110,11 @@
     mira:     '<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
     /* Sam (11 dic 07:45): un boton de camara en el pad. Tres vistas: 1a, 3a
        detras y 3a delante. El dibujo cambia con la vista. */
-    cam1:     '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>',
+    /* v53: CAMARA. El ojo no decia "camara". Ahora el boton usa el mismo dibujo
+       de persona con flecha que ya se usaba en 3a. La vista en la que estas sale
+       en el aviso al tocarlo ("Vista 1a" / "3a detras" / "3a delante"), no en
+       el dibujo. */
+    cam1:     '<circle cx="9" cy="8" r="2.6"/><path d="M9 11c-2.6 0-4.5 1.6-4.5 4v3h9v-3c0-2.4-1.9-4-4.5-4z"/><path d="M15.5 12h5M18 9.5l2.5 2.5L18 14.5"/>',
     cam3a:    '<circle cx="9" cy="8" r="2.6"/><path d="M9 11c-2.6 0-4.5 1.6-4.5 4v3h9v-3c0-2.4-1.9-4-4.5-4z"/><path d="M15.5 12h5M18 9.5l2.5 2.5L18 14.5"/>',
     cam3d:    '<circle cx="9" cy="8" r="2.6"/><path d="M9 11c-2.6 0-4.5 1.6-4.5 4v3h9v-3c0-2.4-1.9-4-4.5-4z"/><path d="M20.5 12h-5M18 9.5L15.5 12 18 14.5"/>',
     marcar:   '<path d="M12 21s6-6.5 6-11a6 6 0 10-12 0c0 4.5 6 11 6 11z"/><circle cx="12" cy="10" r="2"/>',
@@ -114,8 +122,12 @@
     evolucion:'<path d="M12 3l2.6 5.6L21 9.6l-4.6 4.2 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.6l6.4-1z"/>',
     agachar:  '<path d="M12 4v15"/><path d="M6 13l6 6 6-6"/>',
     curar:    '<path d="M12 5v14M5 12h14"/>',
-    picar:    '<path d="M5 19L17 7"/><path d="M13 4c4 0 7 3 7 7-3-2-6-2-9 0"/>',
-    cuerpo:   '<path d="M4 8h10"/><path d="M4 14h16"/><path d="M16 5l4 3-4 3"/>',
+    /* v53: PICAR ya no lleva el mismo pico que la casilla del arma PICO:
+       ahora es un bloque partido por la mitad. */
+    picar:    '<path d="M4 4h6l-2 4 2 2-2 10H4z"/><path d="M12 4h8v6l-3 1 1 3-6 1z"/>',
+    /* v53: CUERPO a tierra. Antes era una flecha encima de una raya y se leia
+       como "avanzar"; ahora es una persona tumbada sobre el suelo. */
+    cuerpo:   '<circle cx="5" cy="8.6" r="2.2"/><path d="M7.4 9.2h7.4"/><path d="M14.8 9.2l3.4-1.6"/><path d="M14.8 9.2l3.2 2"/><path d="M2.5 14.8h19"/>',
     saltar:   '<path d="M12 4v10"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/>',
     fuego:    '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'
   };
@@ -668,6 +680,17 @@
       d.style.minWidth = '30px'; d.style.minHeight = '30px';
       if (b.k === 'mover') d.innerHTML = '<span class="kn" style="position:absolute;width:34%;height:34%;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 1px 4px rgba(0,0,0,.6);transition:transform .05s"></span>';
       else d.innerHTML = '<svg viewBox="0 0 24 24">' + ICO[b.ic] + '</svg>';
+      /* 11 dic 09:12: un boton APAGADO (DISPARAR mientras no exista la accion)
+         se come el toque: nada de que se cuele al mundo. Va en captura y sin
+         stopImmediatePropagation, para que el pad siga avisando al tocarlo. */
+      if (w.className.indexOf('off') >= 0) {
+        d.style.pointerEvents = 'auto';
+        ['pointerdown','pointerup','pointercancel','pointermove','touchstart','touchmove','touchend','mousedown','mouseup','click','contextmenu'].forEach(function (tn) {
+          d.addEventListener(tn, function (e) {
+            e.preventDefault(); e.stopPropagation();
+          }, true);
+        });
+      }
       var t = document.createElement('div');
       t.className = 't'; t.textContent = b.n;
       w.appendChild(d); w.appendChild(t);
@@ -683,6 +706,10 @@
         accion(b.k, 1);
       });
       var fin = function (e) {
+        /* 11 dic 09:12: el pointerup no se cortaba y subia hasta el documento,
+           donde el juego lo lee como un toque en el mundo (rompia un bloque).
+           Se corta aqui, igual que el pointerdown. */
+        if (e) { try { e.preventDefault(); e.stopPropagation(); } catch (x) {} }
         if (!w.classList.contains('on')) return;
         w.classList.remove('on');
         accion(b.k, 0);
@@ -743,6 +770,11 @@
     });
     colocar();
     try { ajustaCurar(); } catch (e) {}
+    /* 11 dic 09:12: la pasada que corta los toques del pad (__mcAislar) corria a
+       los 0,8/2,5 s y cada 3 s. Los botones recien montados se quedaban sin
+       aislar hasta 3 s, y en esos segundos el toque llegaba al mundo. Se aísla
+       aqui, en el acto. */
+    try { if (window.__mcAislar) window.__mcAislar(); } catch (e) {}
     try { colocarEmotes(); } catch (e) {}
   }
 
@@ -845,6 +877,9 @@
     apartaVoz();
     setInterval(function () { try { pintarCamara(); } catch (e) {} }, 1000);
     setInterval(function () { try { aplicarVoz(); } catch (e) {} }, 1200);
+    /* CURAR se deriva del rect de la barra de casillas: si al montar la barra
+       todavia no estaba, se recoloca aqui. Es idempotente, no salta. */
+    setInterval(function () { try { ajustaCurar(); } catch (e) {} }, 1200);
     /* si Sam cambia la vista con la tecla V, la etiqueta del pad lo sigue */
     window.addEventListener('keydown', function (e) {
       if (!e || e.code !== 'KeyV') return;
