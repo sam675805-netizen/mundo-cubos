@@ -1,164 +1,228 @@
-/* INSTINCT · chat legible para Mundo Cubos  (v2)
-   El registro original del juego queda abajo, tapado por los botones, y se corta.
-   Aquí se sustituye por un panel propio arriba de la pantalla, a lo ancho, con
-   los mensajes de personas fijos y los de bots desvaneciéndose.
-   No cambia el juego: lee las líneas que el juego añade a su registro.
+/* INSTINCT · chat legible para Mundo Cubos (v2)
+   Qué hace, encima del chat que ya trae el juego:
+     - un registro propio ARRIBA, ancho, fondo oscuro al 75% y texto blanco: 4 renglones
+       · los mensajes de personas van arriba, con nombre y hora, y duran 90 s
+       · el último que llega se queda fijo hasta que llegue otro
+       · los de bots van abajo, en gris, y duran 9 s
+     - aviso discreto: sobre ✉ y el nombre, sin el texto; al tocarlo abre el chat del mundo
+     - contador de no leídos sobre el botón CHAT del pad
+     - pitido, con botón 🔊/🔇 guardado en el navegador
+     - la barra de escribir, arriba, para que el teclado no la tape
+     - el chat del lobby (#lbChat, el del icono de gente) desaparece: confunde
+
+   Se pega al final del body, después del script del juego:
      <script src="chat-instinct.js?v=2"></script>
 */
 (function () {
-  if (window.__mcChat && window.__mcChat.v === 2) return;
+  if (window.__mcChat) return;
 
   var LS = 'mc_chatson';
   var P = {
-    durPersona: 120000,   // un mensaje de persona dura 2 minutos
-    durBot: 9000,
-    maxLineas: 5,
+    personaMs: 90000,   // cuánto dura un mensaje de persona
+    botMs: 9000,        // cuánto dura uno de bot
+    maxRenglones: 4,    // renglones en total: personas arriba, bots abajo
+    maxPersonas: 3,
+    maxBots: 2,
+    avisoMs: 4500,
     sonido: localStorage.getItem(LS) !== '0'
   };
 
-  var NOMBRES_BOT = ['Alien','Taco','Astro','Cactus','Samurái','Samurai','Cyber','Panda Alegre','Oso Veloz','Koala Audaz','Furia','Nube','Rayo','Chispa'];
-  var log = null, panel = null, noLeidos = 0, propio = null;
+  var PID = 'mcChatPanel' + (window.__mcPanelN = (window.__mcPanelN || 0) + 1);
+  var reparaciones = 0, quiere = false, noLeidos = 0, logJuego = null, ultimaFirma = '', vencimiento = 0;
+  var personas = [], bots = [], nombresBot = {};
 
   function el(id) { return document.getElementById(id); }
   function barra() { var i = el('chatIn'); return i ? i.parentElement : null; }
   function abierto() { var b = barra(); return !!b && getComputedStyle(b).display !== 'none'; }
-  function hora() { var d = new Date(); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+  function hora() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function rect(e) { return e ? e.getBoundingClientRect() : null; }
 
-  // ---------- panel propio ----------
-  function creaPanel() {
-    if (panel && document.body.contains(panel)) return panel;
-    panel = document.createElement('div');
-    panel.id = 'mcLog';
-    panel.style.cssText = [
-      'position:fixed','left:8px','right:8px','z-index:34','pointer-events:none',
-      'display:none','flex-direction:column','justify-content:flex-end','gap:2px',
-      'max-height:132px','overflow:hidden','box-sizing:border-box',
-      'background:rgba(0,0,0,.78)','border-radius:10px','padding:6px 9px',
-      'font:600 13px/1.3 system-ui,-apple-system,sans-serif','color:#fff',
-      'text-shadow:0 1px 2px rgba(0,0,0,.9)','box-shadow:0 2px 10px rgba(0,0,0,.45)'
-    ].join(';');
-    panel.__padOculto = true;
-    document.body.appendChild(panel);
-    return panel;
-  }
-
-  function ponTop() {
-    // el HUD del mundo principal ocupa arriba: se coloca debajo, y si el teclado
-    // se abre el bloque se queda pegado arriba, que es lo único visible.
-    var vv = window.visualViewport;
-    var alto = vv ? vv.height : window.innerHeight;
-    var top = Math.round(Math.max(8, (alto < 520 ? 44 : 96)));
-    var b = barra();
-    if (b) {
-      b.__padOculto = true;
-      b.style.setProperty('position','fixed','important');
-      b.style.setProperty('left','8px','important');
-      b.style.setProperty('right','8px','important');
-      b.style.setProperty('bottom','auto','important');
-      b.style.setProperty('top', top + 'px','important');
-      b.style.setProperty('z-index','33','important');
+  // ---------- quién es bot ----------
+  // No hay lista escrita a mano: los nombres salen del propio juego (window.__w.bots) y se
+  // recuerdan, para que un nombre que ya se vio como bot no vuelva a colarse como persona.
+  function enListaDeJugadores(nombre) {
+    var pl = el('plist');
+    if (!pl) return false;
+    var t = (pl.textContent || '');
+    var trozos = t.split('●');
+    for (var i = 0; i < trozos.length; i++) {
+      var n = trozos[i].replace(/\(tú\)/g, '').trim();
+      if (n === nombre) return true;
     }
-    if (panel) {
-      panel.style.top = (top + 58) + 'px';
-      panel.style.maxHeight = (alto < 520 ? 88 : 132) + 'px';
-    }
+    return false;
   }
 
-  // ---------- el registro original: se oculta ----------
-  function buscaLog() {
-    if (log && document.body.contains(log)) return log;
-    var ds = document.body.children;
-    for (var i = 0; i < ds.length; i++) {
-      var d = ds[i];
-      if (d.tagName !== 'DIV' || d.id === 'mcLog') continue;
-      var st = d.getAttribute('style') || '';
-      if (st.indexOf('30vh') >= 0 || st.indexOf('210px') >= 0 || st.indexOf('rgba(0,0,0,.55)') >= 0 || st.indexOf('rgba(0, 0, 0, 0.55)') >= 0) { log = d; return log; }
-    }
-    return null;
-  }
-  function tapaOriginal() {
-    var r = buscaLog(); if (!r) return;
-    r.__padOculto = true;
-    r.style.setProperty('display','none','important');
-  }
-
-  // ---------- líneas ----------
-  function esLinea(n) {
-    if (!n || n.nodeType !== 1 || n.tagName !== 'DIV') return false;
-    var s = n.firstChild;
-    if (!s || s.nodeType !== 1 || s.tagName !== 'SPAN') return false;
-    if (!/:\s*$/.test(s.textContent)) return false;
-    var st = n.getAttribute('style') || '';
-    return st.indexOf('rgba(0,0,0,.55)') >= 0 || st.indexOf('rgba(0, 0, 0, 0.55)') >= 0 || st.indexOf('background') >= 0;
-  }
   function esBot(nombre) {
+    if (nombresBot[nombre]) return true;
+    var yo = '';
+    try { yo = (window.__w && window.__w.me && window.__w.me.name) || ''; } catch (e) {}
+    if (nombre === yo) return false;
+    // 1) los bots vivos del mundo, tal como los tiene el juego
     try {
       var bs = (window.__w && window.__w.bots) || [];
-      for (var i = 0; i < bs.length; i++) { if (bs[i] && bs[i].name === nombre) return true; }
+      for (var i = 0; i < bs.length; i++) {
+        if (bs[i] && bs[i].name === nombre) { nombresBot[nombre] = true; return true; }
+      }
     } catch (e) {}
-    return NOMBRES_BOT.indexOf(nombre) >= 0;
+    // 2) el resto: si no está en la lista de jugadores del HUD, no es una persona
+    if (!enListaDeJugadores(nombre)) { nombresBot[nombre] = true; return true; }
+    return false;
   }
 
-  function pinta(nombre, texto, esPropio, bot) {
-    var p = creaPanel();
-    var fila = document.createElement('div');
-    fila.style.cssText = 'white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;' +
-      (bot ? 'color:#b9c2cc;font-weight:500;' : 'color:#fff;font-weight:700;');
-    var n = document.createElement('span');
-    n.textContent = nombre + ' ' + hora() + ' ';
-    n.style.cssText = bot ? 'color:#8fa0b0;' : (esPropio ? 'color:#8f8;' : 'color:#ffd75e;');
-    var t = document.createElement('span');
-    t.textContent = texto;
-    t.style.cssText = bot ? '' : 'color:#fff;font-weight:600;';
-    fila.appendChild(n); fila.appendChild(t);
-    p.appendChild(fila);
+  // ---------- dónde cabe el registro ----------
+  // En vertical: debajo del minimapa. En horizontal: arriba al centro, entre el pad izquierdo
+  // y el derecho, que es el único hueco libre de 800x360. Nunca encima de los controles.
+  function sitio() {
+    var vv = window.visualViewport;
+    var w = innerWidth, h = vv ? Math.round(vv.height) : innerHeight;
+    var horiz = w >= h, s = {};
+    if (horiz) {
+      var teclado = h < 220;                       // con el teclado arriba el pad queda tapado: cabe todo
+      s.ancho = teclado ? w - 16 : Math.min(240, Math.round(w * 0.3));
+      s.izq = teclado ? 8 : Math.max(8, Math.round((w - s.ancho) / 2) - 40);
+      s.barraTop = 4;
+      s.panelAltoMax = 112;                        // 4 renglones
+    } else {
+      var mm = rect(el('mm'));
+      var arriba = mm ? Math.round(mm.bottom) + 6 : 114;
+      var tope = h;
+      try {
+        var bs = document.querySelectorAll('#padF .pf');
+        for (var i = 0; i < bs.length; i++) { var r = bs[i].getBoundingClientRect(); if (r.height > 0 && r.top > arriba + 80) { tope = Math.min(tope, r.top); } }
+      } catch (e) {}
+      s.izq = 8;
+      s.ancho = w - 16;
+      s.barraTop = arriba;
+      s.panelAltoMax = Math.max(72, Math.min(172, Math.round(tope - 8 - (arriba + 44))));
+    }
+    s.alto = h;
+    return s;
+  }
 
-    var vida = bot ? P.durBot : P.durPersona;
-    setTimeout(function () {
-      fila.style.transition = 'opacity .4s'; fila.style.opacity = '0';
-      setTimeout(function () { if (fila.parentNode) fila.parentNode.removeChild(fila); pinta(); }, 420);
-    }, vida);
+  // la barra y el registro van pegados: el registro empieza donde acaba la barra
+  function coloca() {
+    var s = sitio(), b = barra();
+    if (b) {
+      b.__padOculto = true;
+      b.style.setProperty('position', 'fixed', 'important');
+      b.style.setProperty('left', s.izq + 'px', 'important');
+      b.style.setProperty('right', 'auto', 'important');
+      b.style.setProperty('width', s.ancho + 'px', 'important');
+      b.style.setProperty('bottom', 'auto', 'important');
+      b.style.setProperty('top', s.barraTop + 'px', 'important');
+    }
+    var cerrada = !b || getComputedStyle(b).display === 'none';
+    var base = cerrada ? s.barraTop + 40 : Math.round(b.getBoundingClientRect().bottom);
+    var top = base + 4;
+    var vv = window.visualViewport;
+    var vh = vv ? Math.round(vv.height) : innerHeight;
+    var alto = Math.max(28, Math.min(s.panelAltoMax, vh - top - 4));
+    var p = el(PID);
+    if (p) {
+      p.style.cssText = 'position:fixed;left:' + s.izq + 'px;top:' + top + 'px;width:' + s.ancho +
+        'px;max-height:' + alto + 'px;overflow:hidden;display:flex;flex-direction:column;gap:3px;' +
+        'pointer-events:none;z-index:33';
+      p.__padOculto = true;
+    }
+  }
 
-    while (p.children.length > P.maxLineas) p.removeChild(p.firstChild);
-    pinta();
+  // ---------- panel del registro ----------
+  function panel() {
+    var p = el(PID);
+    if (p) return p;
+    p = document.createElement('div');
+    p.id = PID;
+    p.__padOculto = true;               // el barrido de conectar.js esconde lo fijo
+    document.body.appendChild(p);
     return p;
   }
+
+  function bloquePersona(x) {
+    var d = document.createElement('div');
+    d.style.cssText = 'background:rgba(0,0,0,.78);border-left:3px solid ' + (x.mio ? '#8f8' : '#fd5') +
+      ';border-radius:8px;padding:3px 8px;color:#fff;font:600 12.5px/1.28 sans-serif;text-shadow:1px 1px 0 #000;' +
+      'overflow:hidden;box-sizing:border-box';
+    var n = document.createElement('span');
+    n.textContent = x.n;
+    n.style.cssText = 'color:' + (x.mio ? '#8f8' : '#fd5') + ';font-weight:800;margin-right:5px';
+    var h = document.createElement('span');
+    h.textContent = x.h;
+    h.style.cssText = 'color:#c8c8c8;font-weight:700;font-size:11px;margin-right:5px';
+    var t = document.createElement('span');
+    t.textContent = x.x;
+    t.style.cssText = 'white-space:normal;overflow-wrap:anywhere;word-break:break-word';
+    d.appendChild(n); d.appendChild(h); d.appendChild(t);
+    return d;
+  }
+
+  function bloqueBot(x) {
+    var d = document.createElement('div');
+    d.style.cssText = 'background:rgba(0,0,0,.55);border-radius:6px;padding:3px 8px;color:#b8b8b8;' +
+      'font:600 12px/1.25 sans-serif;white-space:normal;overflow-wrap:anywhere;word-break:break-word;box-sizing:border-box';
+    d.textContent = x.n + ': ' + x.x;
+    return d;
+  }
+
   function pinta() {
-    if (!panel) return;
-    panel.style.display = panel.children.length ? 'flex' : 'none';
+    var p = panel(), ahora = Date.now();
+    personas = personas.filter(function (x) { return x.fijo || ahora - x.t < P.personaMs; });
+    bots = bots.filter(function (x) { return ahora - x.t < P.botMs; });
+    p.innerHTML = '';
+    var filas = [];
+    personas.slice(-P.maxPersonas).forEach(function (x) { filas.push(['p', x]); });
+    bots.slice(-P.maxBots).forEach(function (x) { filas.push(['b', x]); });
+    filas.slice(0, P.maxRenglones).forEach(function (f) {
+      p.appendChild(f[0] === 'p' ? bloquePersona(f[1]) : bloqueBot(f[1]));
+    });
   }
 
-  function miraLinea(n) {
-    if (!esLinea(n)) return;
-    if (!log && n.parentElement) { log = n.parentElement; tapaOriginal(); }
-    var s = n.firstChild;
-    var color = s.style.color || '';
-    var esPropio = color.indexOf('#8f8') >= 0 || color.indexOf('136, 255, 136') >= 0;
-    var nombre = s.textContent.replace(/:\s*$/,'').trim();
-    var texto = n.textContent.slice(s.textContent.length).trim();
-    if (!nombre || !texto) return;
-    var bot = esBot(nombre);
-    pinta(nombre, texto, esPropio, bot);
-    if (!esPropio && !bot && !abierto()) { noLeidos++; pintaContador(); pitar(); }
-  }
-
-  // ---------- contador ----------
-  function ancla() { return document.querySelector('#padF .pf[data-k="chat"]') || el('bChat'); }
-  function pintaContador() {
-    var a = ancla(); if (!a) return;
-    var b = el('mcContador');
-    if (!b) {
-      b = document.createElement('div'); b.id = 'mcContador';
-      b.style.cssText = 'position:fixed;min-width:20px;height:20px;border-radius:10px;background:#e33;color:#fff;font:800 12px sans-serif;display:none;align-items:center;justify-content:center;padding:0 5px;z-index:36;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.6)';
-      b.__padOculto = true; document.body.appendChild(b);
+  // ---------- aviso: un indicador discreto, sin el texto ----------
+  function aviso(nombre) {
+    if (abierto()) return;
+    var d = el('mcAviso');
+    if (!d) {
+      d = document.createElement('div');
+      d.id = 'mcAviso';
+      d.__padOculto = true;
+      d.onclick = function () { var n = d.__nombre || nombre; if (window.__mcChat && window.__mcChat.abrirHilo) window.__mcChat.abrirHilo(n, esBot(n)); else irAlChat(); };
+      document.body.appendChild(d);
     }
-    if (noLeidos > 0) {
-      var r = a.getBoundingClientRect();
-      b.style.left = Math.round(r.right - 10) + 'px';
-      b.style.top = Math.round(r.top - 8) + 'px';
-      b.textContent = noLeidos > 9 ? '9+' : String(noLeidos);
-      b.style.display = 'flex';
-    } else b.style.display = 'none';
+    var s = sitio();
+    var pv = el(PID), pr = pv ? pv.getBoundingClientRect() : null;
+    var topAviso = pr ? Math.round(pr.bottom) + 4 : s.barraTop + 48;
+    var vv2 = window.visualViewport, vh2 = vv2 ? Math.round(vv2.height) : innerHeight;
+    if (topAviso > vh2 - 40) topAviso = Math.max(s.barraTop + 40, vh2 - 40);
+    d.style.cssText = 'position:fixed;left:' + s.izq + 'px;top:' + topAviso + 'px;max-width:' + Math.min(200, s.ancho) +
+      'px;height:34px;box-sizing:border-box;display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.85);' +
+      'border-left:4px solid #fd5;border-radius:10px;padding:0 9px;font:700 12.5px/1 sans-serif;color:#fff;' +
+      'text-shadow:1px 1px 0 #000;box-shadow:0 2px 8px rgba(0,0,0,.5);z-index:35;pointer-events:auto;cursor:pointer;' +
+      'opacity:0;transition:opacity .18s';
+    d.__padOculto = true;
+    d.__nombre = nombre;
+    d.innerHTML = '';
+    var ic = document.createElement('span');
+    ic.textContent = '✉';
+    ic.style.cssText = 'font-size:15px;line-height:1';
+    var nm = document.createElement('span');
+    nm.textContent = nombre;
+    nm.style.cssText = 'color:#fd5;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    d.appendChild(ic); d.appendChild(nm);
+    d.style.display = 'flex';
+    requestAnimationFrame(function () { d.style.opacity = '1'; });
+    clearTimeout(d.__t);
+    d.__t = setTimeout(function () {
+      d.style.opacity = '0';
+      setTimeout(function () { if (d.parentNode) d.style.display = 'none'; }, 220);
+    }, P.avisoMs);
+  }
+
+  // la notificación lleva al chat del mundo, nunca al lobby
+  function irAlChat() {
+    var lb = el('lbChat'); if (lb) lb.style.setProperty('display', 'none', 'important');
+    var b = el('bChat'); if (b) b.click();
+    var i = el('chatIn'); if (i) { try { i.focus(); } catch (e) {} }
+    noLeidos = 0; pintaContador();
+    var c = el('mcAviso'); if (c) c.style.display = 'none';
   }
 
   // ---------- pitido ----------
@@ -173,8 +237,35 @@
       g.gain.setValueAtTime(0.0001, ctx.currentTime);
       g.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.01);
       g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
-      o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.2);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.2);
     } catch (e) {}
+  }
+
+  // ---------- contador sobre el botón CHAT del pad ----------
+  function ancla() { return document.querySelector('#padF .pf[data-k="chat"]') || el('bChat'); }
+  function pintaContador() {
+    var a = ancla(); if (!a) return;
+    var b = el('mcContador');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'mcContador';
+      b.__padOculto = true;
+      b.style.cssText = 'position:fixed;min-width:20px;height:20px;border-radius:10px;background:#e33;color:#fff;' +
+        'font:800 12px sans-serif;display:none;align-items:center;justify-content:center;padding:0 5px;z-index:36;' +
+        'pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.6)';
+      document.body.appendChild(b);
+    }
+    b.__padOculto = true;
+    if (noLeidos > 0) {
+      var r = a.getBoundingClientRect();
+      b.style.left = Math.round(r.right - 10) + 'px';
+      b.style.top = Math.round(r.top - 8) + 'px';
+      b.textContent = noLeidos > 9 ? '9+' : String(noLeidos);
+      b.style.display = 'flex';
+    } else {
+      b.style.display = 'none';
+    }
   }
 
   function botonSilencio() {
@@ -182,43 +273,354 @@
     var b = barra(); if (!b) return;
     var m = document.createElement('button');
     m.id = 'mcMute';
-    m.style.cssText = 'flex:0 0 auto;width:50px;height:52px;border-radius:10px;border:2px solid #444;background:rgba(0,0,0,.8);color:#fff;font-size:20px';
+    m.__padOculto = true;
+    m.style.cssText = 'flex:0 0 auto;width:44px;height:44px;border-radius:10px;border:2px solid #444;' +
+      'background:rgba(0,0,0,.8);color:#fff;font-size:18px';
     m.textContent = P.sonido ? '🔊' : '🔇';
-    m.onclick = function () { P.sonido = !P.sonido; localStorage.setItem(LS, P.sonido ? '1' : '0'); m.textContent = P.sonido ? '🔊' : '🔇'; if (P.sonido) pitar(); };
+    m.onclick = function () {
+      P.sonido = !P.sonido;
+      localStorage.setItem(LS, P.sonido ? '1' : '0');
+      m.textContent = P.sonido ? '🔊' : '🔇';
+      if (P.sonido) pitar();
+    };
     b.appendChild(m);
+  }
+
+  // ---------- el registro del juego se oculta: el panel lo sustituye ----------
+  function pareceLog(d) {
+    if (!d || d.nodeType !== 1 || d.tagName !== 'DIV') return false;
+    var st = d.getAttribute('style') || '';
+    return st.indexOf('pointer-events: none') >= 0 && st.indexOf('flex-direction: column') >= 0;
+  }
+  function ocultaLogJuego() {
+    // se oculta sin tocar `display`: el registro del juego tiene que seguir recibiendo sus
+    // líneas para que las veamos; si lo sacáramos del DOM dejarían de llegar.
+    if (!logJuego || !document.body.contains(logJuego)) {
+      var ds = document.body.children;
+      for (var i = 0; i < ds.length; i++) if (pareceLog(ds[i])) { logJuego = ds[i]; break; }
+    }
+    if (!logJuego) return;
+    logJuego.__padOculto = true;
+    logJuego.style.setProperty('visibility', 'hidden', 'important');
+    logJuego.style.setProperty('opacity', '0', 'important');
+    logJuego.style.setProperty('pointer-events', 'none', 'important');
+  }
+
+  // ---------- líneas que llegan ----------
+  function miraLinea(n) {
+    if (!n || n.nodeType !== 1 || n.tagName !== 'DIV') return;
+    var s = n.firstChild;
+    if (!s || s.nodeType !== 1 || s.tagName !== 'SPAN') return;
+    if (!/:\s*$/.test(s.textContent)) return;
+    var padre = n.parentElement;
+    if (!pareceLog(padre)) return;
+    logJuego = padre;
+    ocultaLogJuego();
+    var color = s.style.color || '';
+    var mio = color.indexOf('#8f8') >= 0 || color.indexOf('136, 255, 136') >= 0;
+    var nombre = s.textContent.replace(/:\s*$/, '').trim();
+    var texto = n.textContent.slice(s.textContent.length).trim();
+    if (!nombre) return;
+    var t = Date.now();
+    if (mio || !esBot(nombre)) {
+      personas.forEach(function (x) { x.fijo = false; });        // el último nunca se borra
+      personas.push({ n: nombre, x: texto, h: hora(), t: t, fijo: true, mio: mio });
+      if (!mio) { aviso(nombre); if (!abierto()) { noLeidos++; pintaContador(); pitar(); } }
+    } else {
+      bots.push({ n: nombre, x: texto, t: t });
+    }
+    pinta();
+    // sin relojes: cada mensaje programa su propio vencimiento
+    clearTimeout(vencimiento);
+    vencimiento = setTimeout(pinta, (mio || !esBot(nombre)) ? P.personaMs + 50 : P.botMs + 50);
+  }
+
+  function escondeLobbyChat() {
+    var lb = el('lbChat');
+    if (lb && lb.style.getPropertyValue('display') !== 'none') lb.style.setProperty('display', 'none', 'important');
   }
 
   function engancha() {
     var b = barra();
     if (!b) { setTimeout(engancha, 300); return; }
-    creaPanel(); ponTop(); botonSilencio(); tapaOriginal();
+    coloca();
+    botonSilencio();
+    ocultaLogJuego();
+    panel();
+    coloca();
+    pinta();
+    escondeLobbyChat();
 
     new MutationObserver(function (ms) {
-      for (var i = 0; i < ms.length; i++)
-        for (var j = 0; j < ms[i].addedNodes.length; j++) miraLinea(ms[i].addedNodes[j]);
+      var toca = false;
+      for (var i = 0; i < ms.length; i++) {
+        for (var j = 0; j < ms[i].addedNodes.length; j++) {
+          var n = ms[i].addedNodes[j];
+          if (n && n.nodeType === 1 && (n.id === 'lbChat' || pareceLog(n))) toca = true;
+          miraLinea(n);
+        }
+      }
+      if (toca) { ocultaLogJuego(); escondeLobbyChat(); coloca(); }
     }).observe(document.body, { childList: true, subtree: true });
 
-    new MutationObserver(function () { ponTop(); tapaOriginal(); if (abierto()) { noLeidos = 0; pintaContador(); } })
-      .observe(b, { attributes: true, attributeFilter: ['style'] });
+    new MutationObserver(function () {
+      var a = abierto();
+      if (b.style.getPropertyPriority('display') !== 'important') quiere = a;
+      coloca();
+      if (a) { noLeidos = 0; pintaContador(); var c = el('mcAviso'); if (c) c.style.display = 'none'; }
+    }).observe(b, { attributes: true, attributeFilter: ['style'] });
 
-    setInterval(function () {
-      var bb = barra(); if (!bb) return;
-      bb.__padOculto = true;
-      ponTop(); tapaOriginal(); pintaContador();
-      if (abierto()) { noLeidos = 0; pintaContador(); }
-    }, 600);
+    // nada de relojes: el registro del juego se vuelve a ocultar cuando el DOM cambia,
+    // y la barra se recoloca cuando cambia ella o la ventana (ver observers y eventos abajo)
+    (function enganchaChatBtn() {
+      var a = ancla();
+      if (!a) { setTimeout(enganchaChatBtn, 800); return; }
+      if (a.__mcLista) return;
+      a.__mcLista = true;
+      a.addEventListener('click', function () {
+        setTimeout(function () { if (window.__mcChat && window.__mcChat.abrirLista) window.__mcChat.abrirLista(); }, 30);
+      });
+    })();
 
-    window.addEventListener('resize', ponTop);
-    if (window.visualViewport) { window.visualViewport.addEventListener('resize', ponTop); window.visualViewport.addEventListener('scroll', ponTop); }
+    window.addEventListener('resize', function () { coloca(); pintaContador(); pinta(); });
+    window.addEventListener('orientationchange', function () { setTimeout(function () { coloca(); pinta(); }, 400); });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', function () { coloca(); pinta(); });
+      window.visualViewport.addEventListener('scroll', function () { coloca(); });
+    }
     pintaContador();
   }
 
   window.__mcChat = {
-    v: 2,
+    aviso: function (nombre) { return aviso(nombre); },
     abierto: abierto,
     noLeidos: function () { return noLeidos; },
-    sonido: function (v) { P.sonido = !!v; localStorage.setItem(LS, P.sonido ? '1' : '0'); }
+    reparaciones: function () { return reparaciones; },
+    sonido: function (v) { P.sonido = !!v; localStorage.setItem(LS, P.sonido ? '1' : '0'); },
+    personas: function () { return personas.map(function (x) { return x.n + ': ' + x.x; }); },
+    bots: function () { return bots.map(function (x) { return x.n + ': ' + x.x; }); },
+    panelId: PID,
+    esBotNombre: function (n) { return esBot(n); },
+    coloca: coloca,
+    sitio: sitio
   };
 
-  if (document.body) engancha(); else window.addEventListener('DOMContentLoaded', engancha);
+  engancha();
+  return 'chat-instinct v2 listo';
+})();
+
+/* ---------- v3: conversaciones por persona (como WhatsApp) ---------- */
+(function () {
+  if (!window.__mcChat || window.__mcChat.convOS) return;
+  var LS = 'mc_convos';
+  var convos = {};
+  try { convos = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { convos = {}; }
+  var sinLeer = {};
+  var abiertoHilo = null;
+  var PID = window.__mcChat.panelId;
+
+  function guarda() { try { localStorage.setItem(LS, JSON.stringify(convos)); } catch (e) {} }
+  function hora() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+
+  function ui() {
+    var u = document.getElementById('mcChatUI');
+    if (u) return u;
+    u = document.createElement('div');
+    u.id = 'mcChatUI';
+    u.__padOculto = true;
+    document.body.appendChild(u);
+    return u;
+  }
+
+  function estiloBase(u) {
+    var vv = window.visualViewport;
+    var w = innerWidth, h = vv ? Math.round(vv.height) : innerHeight;
+    var horiz = w >= h;
+    u.style.cssText = 'position:fixed;left:' + (horiz ? 8 : 8) + 'px;top:4px;width:' + (w - 16) + 'px;height:' + (h - 8) +
+      'px;background:rgba(6,10,18,.94);border:2px solid #2c3a52;border-radius:12px;z-index:60;display:flex;' +
+      'flex-direction:column;font:600 14px/1.3 system-ui,sans-serif;color:#fff;box-sizing:border-box;overflow:hidden;pointer-events:auto';
+    u.__padOculto = true;
+  }
+
+  function cabecera(titulo, alVolver) {
+    var h = document.createElement('div');
+    h.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(255,255,255,.06);border-bottom:1px solid #2c3a52';
+    if (alVolver) {
+      var b = document.createElement('button');
+      b.textContent = '← Volver';
+      b.style.cssText = 'flex:0 0 auto;padding:8px 12px;border-radius:8px;border:2px solid #3a4a66;background:#1b2637;color:#fff;font:800 13px system-ui;cursor:pointer';
+      b.onclick = alVolver;
+      h.appendChild(b);
+    }
+    var t = document.createElement('div');
+    t.textContent = titulo;
+    t.style.cssText = 'flex:1 1 auto;font:800 15px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    h.appendChild(t);
+    var x = document.createElement('button');
+    x.textContent = '✕';
+    x.setAttribute('aria-label', 'Cerrar');
+    x.style.cssText = 'flex:0 0 auto;width:36px;height:36px;border-radius:8px;border:2px solid #3a4a66;background:#1b2637;color:#fff;font:800 16px system-ui;cursor:pointer';
+    x.onclick = cerrar;
+    h.appendChild(x);
+    return h;
+  }
+
+  function fila(nombre, esBot) {
+    var m = convos[nombre] || [];
+    var ult = m.length ? m[m.length - 1] : { t: '', h: '' };
+    var d = document.createElement('div');
+    d.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #1c2534;cursor:pointer;' +
+      (esBot ? 'opacity:.72' : '');
+    var ini = document.createElement('div');
+    ini.textContent = nombre.slice(0, 1).toUpperCase();
+    ini.style.cssText = 'flex:0 0 auto;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;' +
+      'background:' + (esBot ? '#3a3f46' : '#2f5d8a') + ';font:800 15px system-ui';
+    var c = document.createElement('div');
+    c.style.cssText = 'flex:1 1 auto;min-width:0';
+    var n = document.createElement('div');
+    n.textContent = nombre;
+    n.style.cssText = 'font:800 14px system-ui;color:' + (esBot ? '#b8b8b8' : '#fff');
+    var t = document.createElement('div');
+    t.textContent = (ult.de === 'yo' ? 'Yo: ' : '') + ult.t;
+    t.style.cssText = 'font:600 12px system-ui;color:#9fb0c7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    c.appendChild(n); c.appendChild(t);
+    var der = document.createElement('div');
+    der.style.cssText = 'flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px';
+    var hh = document.createElement('div');
+    hh.textContent = ult.h || '';
+    hh.style.cssText = 'font:600 11px system-ui;color:#7d8ea6';
+    der.appendChild(hh);
+    if (sinLeer[nombre]) {
+      var b = document.createElement('div');
+      b.textContent = sinLeer[nombre] > 9 ? '9+' : String(sinLeer[nombre]);
+      b.style.cssText = 'min-width:20px;height:20px;border-radius:10px;background:#e33;color:#fff;font:800 11px system-ui;display:flex;align-items:center;justify-content:center;padding:0 5px';
+      der.appendChild(b);
+    }
+    d.appendChild(ini); d.appendChild(c); d.appendChild(der);
+    d.onclick = function () { abrirHilo(nombre, esBot); };
+    return d;
+  }
+
+  function lista() {
+    var u = ui();
+    estiloBase(u);
+    u.innerHTML = '';
+    u.appendChild(cabecera('Conversaciones', null));
+    var cuerpo = document.createElement('div');
+    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto';
+    var nombres = Object.keys(convos).filter(function (n) { return (convos[n] || []).length; });
+    var personas = [], bots = [];
+    nombres.forEach(function (n) { (window.__mcChat.esBotNombre(n) ? bots : personas).push(n); });
+    var orden = function (a, b) {
+      var ma = convos[a] || [], mb = convos[b] || [];
+      return (mb.length ? mb[mb.length - 1].ts || 0 : 0) - (ma.length ? ma[ma.length - 1].ts || 0 : 0);
+    };
+    personas.sort(orden); bots.sort(orden);
+    if (!nombres.length) {
+      var v = document.createElement('div');
+      v.textContent = 'Todavía no hay conversaciones. Escribe en el chat del mundo y aquí aparecerán por persona.';
+      v.style.cssText = 'padding:16px;color:#9fb0c7;font:600 13px system-ui';
+      cuerpo.appendChild(v);
+    }
+    personas.forEach(function (n) { cuerpo.appendChild(fila(n, false)); });
+    if (bots.length) {
+      var sep = document.createElement('div');
+      sep.textContent = 'BOTS';
+      sep.style.cssText = 'padding:8px 12px 4px;font:800 11px system-ui;color:#7d8ea6;letter-spacing:.08em';
+      cuerpo.appendChild(sep);
+      bots.forEach(function (n) { cuerpo.appendChild(fila(n, true)); });
+    }
+    u.appendChild(cuerpo);
+  }
+
+  function hilo(nombre, esBot) {
+    var u = ui();
+    estiloBase(u);
+    u.innerHTML = '';
+    u.appendChild(cabecera(nombre + (esBot ? ' · bot' : ''), lista));
+    var cuerpo = document.createElement('div');
+    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px';
+    (convos[nombre] || []).forEach(function (m) {
+      var d = document.createElement('div');
+      var mio = m.de === 'yo';
+      d.style.cssText = 'max-width:78%;padding:6px 10px;border-radius:10px;font:600 13px/1.3 system-ui;word-break:break-word;' +
+        (mio ? 'align-self:flex-end;background:#2f5d8a;color:#fff' : 'align-self:flex-start;background:#1e2735;color:#e8eef7');
+      var t = document.createElement('div');
+      t.textContent = m.t;
+      var h = document.createElement('div');
+      h.textContent = m.h || '';
+      h.style.cssText = 'font:600 10px system-ui;color:rgba(255,255,255,.55);margin-top:2px';
+      d.appendChild(t); d.appendChild(h);
+      cuerpo.appendChild(d);
+    });
+    u.appendChild(cuerpo);
+    var pie = document.createElement('div');
+    pie.style.cssText = 'display:flex;gap:8px;padding:8px;border-top:1px solid #2c3a52;background:rgba(255,255,255,.04)';
+    var inp = document.createElement('input');
+    inp.id = 'mcConvIn';
+    inp.placeholder = 'Escribe a ' + nombre + '…';
+    inp.style.cssText = 'flex:1 1 auto;min-width:0;padding:10px;border-radius:8px;border:2px solid #3a4a66;background:#0f1622;color:#fff;font:600 14px system-ui';
+    var go = document.createElement('button');
+    go.textContent = 'Enviar';
+    go.style.cssText = 'flex:0 0 auto;padding:10px 14px;border-radius:8px;border:2px solid #3a4a66;background:#2c7a3f;color:#fff;font:800 13px system-ui;cursor:pointer';
+    go.onclick = function () { enviar(nombre, inp.value); };
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); enviar(nombre, inp.value); } });
+    pie.appendChild(inp); pie.appendChild(go);
+    u.appendChild(pie);
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60);
+  }
+
+  function enviar(nombre, texto) {
+    texto = (texto || '').trim();
+    if (!texto) return;
+    var b = document.getElementById('bChat'), bar = document.getElementById('chatIn') ? document.getElementById('chatIn').parentElement : null;
+    if (bar) {
+      if (getComputedStyle(bar).display === 'none') b.click();
+      setTimeout(function () {
+        var i = document.getElementById('chatIn');
+        if (i) { i.value = texto; var g = document.getElementById('chatGo'); if (g) g.click(); }
+      }, 250);
+    }
+    apunta(nombre, 'yo', texto);
+    hilo(nombre, window.__mcChat.esBotNombre(nombre));
+  }
+
+  function apunta(nombre, de, texto) {
+    if (!convos[nombre]) convos[nombre] = [];
+    convos[nombre].push({ de: de, t: texto, h: hora(), ts: Date.now() });
+    if (convos[nombre].length > 60) convos[nombre].shift();
+    guarda();
+    if (de === 'el' && abiertoHilo !== nombre) sinLeer[nombre] = (sinLeer[nombre] || 0) + 1;
+  }
+
+  function abrirHilo(nombre, esBot) {
+    abiertoHilo = nombre;
+    sinLeer[nombre] = 0;
+    hilo(nombre, esBot);
+  }
+
+  function abrirLista() {
+    abiertoHilo = null;
+    lista();
+  }
+
+  function cerrar() {
+    abiertoHilo = null;
+    var u = document.getElementById('mcChatUI');
+    if (u) u.remove();
+  }
+
+  // el aviso ✉ y el botón CHAT abren la conversación / la lista
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t && t.id === 'mcAviso') { e.stopPropagation(); }
+  }, true);
+
+  window.__mcChat.abrirLista = abrirLista;
+  window.__mcChat.abrirHilo = abrirHilo;
+  window.__mcChat.cerrarUI = cerrar;
+  window.__mcChat.convOS = true;
+  window.__mcChat.recibir = function (nombre, texto, mio) { apunta(nombre, mio ? 'yo' : 'el', texto); if (abiertoHilo === nombre) hilo(nombre, window.__mcChat.esBotNombre(nombre)); };
+  window.__mcChat.conversaciones = function () { var o = {}; Object.keys(convos).forEach(function (k) { o[k] = convos[k].length; }); return o; };
+  window.__mcChat.esBotNombre = window.__mcChat.esBotNombre || function (n) { return false; };
 })();
