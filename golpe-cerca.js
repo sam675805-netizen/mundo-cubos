@@ -1,7 +1,8 @@
 /* Golpe cercano para el boton PICAR del pad de Mundo Cubos.
    Que hace:
-   - Si tienes un bot delante a menos de 2,5 bloques y apuntas a el, el boton
-     PICAR le pega en vez de romper un bloque.
+   - El bloque SIEMPRE gana: PICAR rompe el bloque aunque haya un bot delante.
+     Al bot solo se le pega con el puño o un arma (nunca con pico ni hacha) y
+     solo si el rayo cae sobre su cuerpo y no hay ningun bloque igual de cerca.
    - Si no hay nadie delante, rompe el bloque como siempre.
    - Dano segun lo que lleves en la mano: pico o hacha 5, piedra 4, lo demas 3
      (los mismos numeros que ya usa el golpe sostenido del juego).
@@ -30,6 +31,27 @@
     } catch (e) { return 3; }
   }
 
+  // con pico o hacha no se le pega a nadie: el bloque siempre gana
+  function herramienta() {
+    try {
+      var w = window.__w;
+      var t = (w.TYPES || [])[w.me.hot[w.me.slot]] || {};
+      return t.tool || '';
+    } catch (e) { return ''; }
+  }
+
+  // si hay un bloque igual de cerca o mas cerca que el bot, el bloque gana
+  function bloqueDelante(dBot) {
+    var w = window.__w;
+    if (typeof w.raycast !== 'function') return true;      // sin datos, gana el bloque
+    var b = null;
+    try { b = w.raycast(3.8); } catch (e) { return true; }
+    if (!b) return false;                                  // no hay bloque: el bot puede recibir
+    var me = w.me;
+    var dBlq = Math.hypot((b.x + 0.5) - me.x, (b.z + 0.5) - me.z);
+    return dBlq <= dBot + 0.2;
+  }
+
   function objetivo() {
     var w = window.__w;
     if (!w || !w.mobTarget) return null;
@@ -37,7 +59,11 @@
     try { t = w.mobTarget(); } catch (e) { return null; }
     if (!t || !t.bot) return null;
     var me = w.me;
-    if (Math.hypot(t.x - me.x, t.z - me.z) > ALCANCE) return null;
+    var dBot = Math.hypot(t.x - me.x, t.z - me.z);
+    if (dBot > ALCANCE) return null;
+    var h = herramienta();
+    if (h === 'pick' || h === 'axe') return null;           // el bloque siempre gana
+    if (bloqueDelante(dBot)) return null;                   // el bloque siempre gana
     return t;
   }
 
