@@ -724,11 +724,15 @@
       '#mcEmotes .pista{flex:1;min-width:0;font:600 clamp(6px,1.35vh,10px)/1.15 system-ui,sans-serif;color:#ffffff8f;text-align:right;white-space:normal}',
       '#mcEmotes .x{width:3.4vh;height:3.4vh;min-width:22px;min-height:22px;border-radius:50%;border:0;',
       'background:#ffffff26;color:#fff;font:800 clamp(8px,1.7vh,12px)/1 system-ui,sans-serif;padding:0}',
-      '#mcEmotes .rej{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}',
+      /* 4 columnas y no 6: con 6 cada boton quedaba en 34 px y los nombres
+         largos se cortaban por los dos lados (SALUDAR se leia "ALUDA"). */
+      '#mcEmotes .rej{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}',
       '#mcEmotes .em{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;',
-      'aspect-ratio:1/1;border-radius:9px;border:1px solid rgba(255,255,255,.16);',
-      'background:linear-gradient(180deg,#22314a,#16202f);color:#fff;padding:2px 0;',
-      'font:800 clamp(6px,1.45vh,10px)/1.05 system-ui,sans-serif;letter-spacing:.01em;touch-action:manipulation;overflow:hidden}',
+      'min-height:clamp(30px,4.6vh,42px);border-radius:9px;border:1px solid rgba(255,255,255,.16);',
+      'background:linear-gradient(180deg,#22314a,#16202f);color:#fff;padding:3px 2px;',
+      'font:800 clamp(6.5px,1.5vh,9px)/1.05 system-ui,sans-serif;letter-spacing:.01em;touch-action:manipulation;overflow:hidden}',
+      '#mcEmotes .em span:last-child{display:block;max-width:100%;text-align:center;',
+      'white-space:normal;overflow-wrap:break-word;word-break:normal;hyphens:none}',
       '#mcEmotes .em .ic{display:block;width:clamp(11px,2.3vh,17px);height:clamp(11px,2.3vh,17px);margin-bottom:1px}',
       '#mcEmotes .em .ic svg{width:100%;height:100%;display:block;fill:none;stroke:#eaf2ff;',
       'stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}',
@@ -738,13 +742,13 @@
       'background:#7a1f1f;color:#fff;font:800 clamp(7px,1.6vh,11px)/1 system-ui,sans-serif;min-height:26px}',
       '#mcEmotes .cancelar[disabled]{background:#2b3341;color:#ffffff5c}',
       '#mcEmotes .estado{font:600 clamp(6px,1.3vh,10px)/1.2 system-ui,sans-serif;color:#ffd60a;min-height:1.2vh;text-align:right}',
-      '#mcEmotes.retrato .rej{grid-template-columns:repeat(6,1fr);gap:4px}',
+      '#mcEmotes.retrato .rej{grid-template-columns:repeat(4,1fr);gap:4px}',
       '#mcEmotes.retrato{padding:6px 8px 7px}',
       '#mcEmotes.retrato .em{aspect-ratio:auto;height:clamp(24px,3.9vh,36px)}',
       '#mcEmotes.retrato .cab{margin-bottom:4px}',
       '#mcEmotes.retrato .pie{margin-top:5px}',
       '#mcEmotes.retrato .em .ic{width:clamp(12px,2.6vh,18px);height:clamp(12px,2.6vh,18px)}',
-      '#mcEmotes.retrato .em span:last-child{font-size:clamp(5px,1.1vh,8px)}'
+      '#mcEmotes.retrato .em span:last-child{font-size:clamp(6px,1.2vh,8.5px);line-height:1.05}'
     ].join('');
     document.head.appendChild(st);
   }
