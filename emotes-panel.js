@@ -62,7 +62,13 @@
     dispararEnganchado: false,
     cli: null,          // conexion propia al mismo broker, solo para el canal /em
     remotos: {},        // id del jugador -> {em, t0, dur, globo}
-    renderEnganchado: false
+    mune: null,         // el muñeco de la biblioteca que Sam personalizó (si usa uno)
+    lib: false,         // true cuando el personaje elegido NO es el articulado 'sam'
+    renderEnganchado: false,
+    mx: null,           // mezclador que mueve los huesos del muñeco de la biblioteca
+    mxT: 0,
+    rest: null,         // pose de reposo de esos huesos, para devolverla al terminar
+    clipNombre: ''
   };
 
   function $(id) { return document.getElementById(id); }
@@ -190,20 +196,178 @@
   }
 
   /* ---------- camara: que se vea el personaje ---------- */
+  /* ---------- que personaje eligio Sam (solo se lee, no se toca el editor) ---------- */
+  function avatarCfg() {
+    try { if (window.PERSONAJE && window.PERSONAJE.leer) return window.PERSONAJE.leer(); } catch (e) {}
+    try {
+      var g = JSON.parse(localStorage.getItem('mc_avatar') || 'null');
+      if (g && typeof g.personaje === 'string') return g;
+    } catch (e) {}
+    return null;
+  }
+  function esBiblioteca() {
+    var c = avatarCfg();
+    return !!(c && c.personaje && c.personaje !== 'sam');
+  }
+
+  /* El muñeco de la biblioteca lo pone personaje.js y no lo expone: se busca en la
+     escena al que va pegado al jugador (misma x/z que me) y no es el avatar articulado. */
+  function buscarMune() {
+    var A = window.__samAvatar, m = mundo();
+    if (!A || !A.escena || !m) return null;
+    var mejor = null, mejorD = 0.6;
+    var hijos = A.escena.children || [];
+    for (var i = 0; i < hijos.length; i++) {
+      var o = hijos[i];
+      if (!o || o === A.obj || o.isSprite || o.isLight || o.isCamera || o.isPoints || o.isLine) continue;
+      if (!(o.isMesh || o.isGroup || o.type === 'Object3D' || o.type === 'Scene')) continue;
+      if (!o.scale || o.scale.x < 0.01) continue;         // el articulado queda a 0.0001
+      var d = Math.hypot(o.position.x - m.x, o.position.z - m.z);
+      if (d > mejorD) continue;
+      // el muñeco de la biblioteca es el unico que trae piel y huesos; asi no se
+      // confunde con la camara, la mascota ni el globo del emote
+      var piel = 0, huesos = 0;
+      try { o.traverse(function (q) { if (q.isSkinnedMesh) piel++; if (q.isBone) huesos++; }); } catch (e) {}
+      if (!piel || huesos < 6) continue;
+      mejor = o; mejorD = d;
+    }
+    return mejor;
+  }
+
+  /* ---------- el muñeco de la biblioteca tambien tiene esqueleto ----------
+     Los modelos de biblioteca/models/av-*.glb vienen con esqueleto Mixamo (Hips,
+     LeftArm...), el mismo tipo de huesos que los clips de window.MOVS. Asi que el
+     emote se le puede tocar de verdad, hueso por hueso, igual que al articulado:
+     se copian los nombres (quitando el prefijo "mixamorig:") y el clip se reproduce
+     sobre su esqueleto. Si el esqueleto no cuadra, queda el movimiento entero de abajo. */
+  /* glTFLoader borra los ':' de los nombres, asi que 'mixamorig:Hips' llega como
+     'mixamorigHips' y el clip lo llama 'Hips'. Se comparan sin prefijo ni mayusculas. */
+  function normHueso(n) {
+    var s = String(n || '').toLowerCase();
+    s = s.replace(/^[^:]*:/, '');
+    var i = s.lastIndexOf('mixamorig');
+    if (i >= 0) s = s.slice(i + 9);   // 'mixamorig' mide 9 letras
+    return s;
+  }
+
+  function huesosDe(mune) {
+    var map = {};
+    try {
+      mune.traverse(function (q) {
+        if (!q.isBone) return;
+        var k = normHueso(q.name);
+        if (k && !map[k]) map[k] = q;
+      });
+    } catch (e) {}
+    return map;
+  }
+
+  function pararClipMune() {
+    if (P.mx) {
+      try { P.mx.stopAllAction(); P.mx.uncacheRoot(P.mx.getRoot()); } catch (e) {}
+      P.mx = null; P.mxT = 0;
+    }
+    if (P.rest) {
+      for (var i = 0; i < P.rest.length; i++) {
+        try { P.rest[i].b.quaternion.copy(P.rest[i].q); } catch (e) {}
+      }
+      P.rest = null;
+    }
+    P.clipNombre = '';
+  }
+
+  function empezarClipMune(nombre, bucle) {
+    var T3 = window.THREE, M = window.MOVS;
+    if (!T3 || !M || !M.datos || !nombre) return false;
+    var mune = P.mune || buscarMune();
+    if (!mune) { P.porque = 'sin muneco'; return false; }
+    P.mune = mune;
+    var d = M.datos[nombre];
+    if (!d || !d.bones || !d.times) { P.porque = 'sin datos del clip ' + nombre; return false; }
+    var huesos = huesosDe(mune), tr = [], usados = 0, total = 0;
+    for (var h in d.bones) {
+      total++;
+      var b = huesos[normHueso(h)];
+      if (!b) continue;
+      usados++;
+      tr.push(new T3.QuaternionKeyframeTrack(b.name + '.quaternion', d.times, d.bones[h]));
+    }
+    if (usados < 8) { P.porque = 'huesos ' + usados + '/' + total; return false; }   // no es el mismo tipo de esqueleto
+    pararClipMune();
+    P.rest = [];
+    try { mune.traverse(function (q) { if (q.isBone) P.rest.push({ b: q, q: q.quaternion.clone() }); }); } catch (e) { P.rest = null; }
+    try {
+      P.mx = new T3.AnimationMixer(mune);
+      var act = P.mx.clipAction(new T3.AnimationClip(nombre, d.dur, tr));
+      act.setLoop(bucle ? T3.LoopRepeat : T3.LoopOnce, bucle ? Infinity : 1);
+      act.clampWhenFinished = false;
+      act.play();
+      P.mxT = ahora();
+    } catch (e) { P.mx = null; return false; }
+    P.clipNombre = nombre;
+    P.porque = 'huesos ' + usados + '/' + total;
+    return true;
+  }
+
+  function pasoClipMune() {
+    if (!P.mx) return;
+    var t = ahora();
+    var dt = P.mxT ? Math.min(0.06, (t - P.mxT) / 1000) : 0.016;
+    P.mxT = t;
+    try { P.mx.update(dt); } catch (e) {}
+  }
+
+  /* Movimiento entero del muñeco de la biblioteca (plan B si el esqueleto no cuadra).
+     personaje.js le reescribe posicion y giro cada 40 ms, asi que aqui se suma encima. */
+  function posarMune() {
+    if (P.mx) return;                  // el clip ya le esta moviendo los huesos
+    var r = P.local;
+    if (!r || !P.mune) return;
+    var m = mundo(); if (!m) return;
+    var o = P.mune;
+    if (!o.parent) { P.mune = buscarMune(); if (!P.mune) return; o = P.mune; }
+    var s = (ahora() - r.t0) / 1000, k = r.em.id;
+    var yaw = typeof m.yaw === 'number' ? m.yaw : 0;
+    var bob = 0, giro = 0, tilt = 0, hundir = 0;
+    if (k === 'saludar')      { bob = Math.abs(Math.sin(s * 6)) * 0.12; tilt = Math.sin(s * 6) * 0.12; }
+    else if (k === 'bailar' || k === 'salsa' || k === 'breakdance') {
+      bob = Math.abs(Math.sin(s * 5)) * 0.16; giro = Math.sin(s * 2.4) * 1.2; tilt = Math.sin(s * 5) * 0.16;
+    }
+    else if (k === 'reir')    { bob = Math.abs(Math.sin(s * 11)) * 0.07; tilt = Math.sin(s * 11) * 0.06; }
+    else if (k === 'pensar')  { tilt = 0.14; giro = Math.sin(s * 1.4) * 0.2; }
+    else if (k === 'enojado') { giro = Math.sin(s * 9) * 0.16; bob = Math.abs(Math.sin(s * 9)) * 0.05; }
+    else if (k === 'senalar') { tilt = 0.1; bob = Math.abs(Math.sin(s * 4)) * 0.06; }
+    else if (k === 'sentarse'){ hundir = 0.34; tilt = -0.12; }
+    else if (k === 'flexiones'){ bob = Math.abs(Math.sin(s * 6)) * 0.22 - 0.1; tilt = 0.2; }
+    else if (k === 'voltereta'){ tilt = Math.min(1, s / 1.1) * Math.PI * 2; bob = Math.abs(Math.sin(s * 4)) * 0.1; }
+    else if (k === 'llorar')  { giro = Math.sin(s * 3) * 0.1; hundir = 0.06; tilt = 0.08; }
+    o.rotation.y = yaw + Math.PI + giro;
+    o.rotation.z = tilt;
+    o.position.y = m.y + bob - hundir;
+  }
+
+  function soltarMune() {
+    pararClipMune();
+    if (P.mune) { try { P.mune.rotation.z = 0; } catch (e) {} }
+    P.mune = null;
+  }
+
   function verPersonaje() {
     var A = window.__samAvatar;
     if (!A || typeof A.modo !== 'number') return;
     if (A.modo === 0) {
       P.modoPrev = 0;
-      A.modo = 1;                       // 1 = tercera persona detras
+      // con el personaje articulado: tercera persona detras; con un muñeco de la
+      // biblioteca: de frente, que es donde se ve entero el muñeco elegido
+      A.modo = P.lib ? 2 : 1;
       var b = $('bVistaSam');
-      if (b) b.textContent = '3\u00AA'; // el boton de vista del avatar dice lo mismo
+      if (b) b.textContent = P.lib ? '\u21C4' : '3\u00AA';
     }
   }
   function volverCamara() {
     var A = window.__samAvatar;
     if (!A || P.modoPrev === null) return;
-    if (A.modo === 1) {
+    if (A.modo === 1 || A.modo === 2) {
       A.modo = 0;
       var b = $('bVistaSam');
       if (b) b.textContent = '1\u00AA';
@@ -229,6 +393,7 @@
       var alt = em.bucle ? ['CMU_Dance_A', 'Dance_Loop', 'CMU_Happy_A'] : ['CMU_Wave_A', 'CMU_Happy_A'];
       for (var i = 0; i < alt.length; i++) { if (clipValido(alt[i])) { nombre = alt[i]; break; } }
     }
+    P.clipNombre = nombre;
     return M.tocar(nombre, { bucle: !!em.bucle, max: em.seg }).catch(function () { return false; });
   }
 
@@ -249,6 +414,12 @@
     P.em = em; P.t0 = ahora(); P.dur = em.seg;
     var m = mundo();
     if (m) { P.refX = m.x; P.refY = m.y; P.refZ = m.z; }
+    // el emote lo hace el personaje que Sam personalizo: si es uno de la biblioteca
+    // (robot, calavera, rana, osito, tiburon) el articulado esta escondido y el que
+    // se mueve es ese muñeco; si es 'sam', el articulado pintado con su ropa.
+    P.lib = esBiblioteca();
+    P.mune = P.lib ? buscarMune() : null;
+    P.local = { em: em, t0: P.t0 };
     verPersonaje();
     ponerGlobo(em);
     lineaChat(m ? m.name : 'Tú', em.txt);
@@ -257,11 +428,24 @@
     mandar(em);            // que lo vean los demas
     engancharRender();
     aviso('Emote: ' + em.n.toLowerCase());
-    P.cargando = true;
-    tocarClip(em).then(function (ok) {
-      P.cargando = false;
-      if (!ok && P.em === em) aviso('Sin movimiento para este emote: solo el globo');
-    });
+    P.cargando = !P.lib;
+    if (!P.lib) {
+      tocarClip(em).then(function (ok) {
+        P.cargando = false;
+        if (!ok && P.em === em) aviso('Sin movimiento para este emote: solo el globo');
+      });
+    } else {
+      // el muñeco de la biblioteca: se le toca el mismo clip sobre su esqueleto
+      tocarClip(em).then(function (ok) {
+        P.cargando = false;
+        if (P.em !== em) return;
+        var huesos = false;
+        try { huesos = empezarClipMune(P.clipNombre, !!em.bucle); } catch (e) { huesos = false; }
+        // si no se pudo hueso por hueso, se queda el movimiento entero (P.local)
+        if (huesos) P.local = null;
+        if (!ok && !huesos) aviso('Sin movimiento para este emote: solo el globo');
+      });
+    }
     vigilar();
   }
 
@@ -269,8 +453,14 @@
     if (!P.em) { quitarGlobo(); marcarBoton(false); return; }
     P.em = null;
     P.cargando = false;
-    try { if (window.MOVS && window.MOVS.parar) window.MOVS.parar(); } catch (e) {}
-    restaurarPostura();
+    P.local = null;
+    P.motivo = motivo || 'fin';
+    soltarMune();
+    if (!P.lib) {
+      try { if (window.MOVS && window.MOVS.parar) window.MOVS.parar(); } catch (e) {}
+      restaurarPostura();
+    }
+    P.lib = false;
     quitarGlobo();
     volverCamara();
     marcarBoton(false);
@@ -403,6 +593,8 @@
     var orig = A.renderer.render.bind(A.renderer);
     A.renderer.render = function (esc, cam) {
       try { posarRemotos(); } catch (e) {}
+      try { pasoClipMune(); } catch (e) {}
+      try { posarMune(); } catch (e) {}
       return orig(esc, cam);
     };
     A.renderer.__mcEmoteHook = true;
@@ -637,8 +829,20 @@
       return false;
     },
     parar: parar,
-    estado: function () { return { abierto: P.abierto, emote: P.em ? P.em.id : null, cargando: P.cargando, clips: clips().length, remotos: Object.keys(P.remotos).length, canal: canal() + '/em' }; },
-    lista: function () { return EMOTES.map(function (e) { return { id: e.id, n: e.n, clip: e.clip }; }); }
+    estado: function () { return { abierto: P.abierto, emote: P.em ? P.em.id : null, cargando: P.cargando, clips: clips().length, remotos: Object.keys(P.remotos).length, canal: canal() + '/em', mune: !!P.mune, huesos: P.mx ? (P.clipNombre || 'si') : '', porque: P.porque || '' }; },
+    lista: function () { return EMOTES.map(function (e) { return { id: e.id, n: e.n, clip: e.clip }; }); },
+    depurar: function () {
+      var A = window.__samAvatar, m = mundo(), out = [];
+      if (!A || !A.escena || !m) return { err: 'sin escena o sin jugador' };
+      (A.escena.children || []).forEach(function (o) {
+        var d = Math.hypot(o.position.x - m.x, o.position.z - m.z);
+        if (d > 2) return;
+        var piel = 0, huesos = 0;
+        try { o.traverse(function (q) { if (q.isSkinnedMesh) piel++; if (q.isBone) huesos++; }); } catch (e) {}
+        out.push({ t: o.type, s: +(o.scale ? o.scale.x : 0).toFixed(3), d: +d.toFixed(2), piel: piel, huesos: huesos, esObj: o === A.obj, hueso0: (function(){var n='';o.traverse(function(q){if(!n&&q.isBone)n=q.name;});return n;})() });
+      });
+      return { n: out.length, out: out, mune: !!buscarMune() };
+    }
   };
 
   /* si el jugador sale del mundo, se corta todo */
