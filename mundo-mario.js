@@ -1220,7 +1220,7 @@ function crearEscenaMario(){
  btnSubir=document.createElement('button');
  btnSubir.id='mkSubir';
  btnSubir.textContent='🏎  Subir al kart';
- btnSubir.style.cssText='position:fixed;left:8px;right:auto;top:8px;bottom:auto;transform:none;z-index:12;display:none;padding:12px 16px;border:4px solid #fff;border-radius:14px;background:#d42a2a;color:#fff;font:900 15px system-ui;box-shadow:0 4px 0 #7a1010;touch-action:manipulation;white-space:nowrap';
+ btnSubir.style.cssText='position:fixed;left:8px;right:auto;top:8px;bottom:auto;transform:none;z-index:60;display:none;padding:12px 16px;border:4px solid #fff;border-radius:14px;background:#d42a2a;color:#fff;font:900 15px system-ui;box-shadow:0 4px 0 #7a1010;touch-action:manipulation;white-space:nowrap';
  btnSubir.addEventListener('click',function(e){e.preventDefault();montar()});
  document.body.appendChild(btnSubir);
 }
