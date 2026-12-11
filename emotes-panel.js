@@ -743,9 +743,37 @@
     document.head.appendChild(st);
   }
 
+  /* Un panel a la vez: si el inventario del juego esta abierto, se cierra al abrir
+     el de emotes; y cualquier toque fuera del panel (otro boton del pad incluido)
+     lo cierra. Asi no quedan dos paneles montados uno sobre otro. */
+  function cerrarOtrosPaneles() {
+    try {
+      var inv = document.getElementById('inv');
+      if (!inv || inv.clientWidth < 3) return;
+      if (getComputedStyle(inv).display === 'none') return;
+      var x = document.getElementById('invclose');
+      if (x) x.click();
+    } catch (e) {}
+  }
+
+  function vigilarToques() {
+    if (P.vigilaToques) return;
+    P.vigilaToques = true;
+    document.addEventListener('pointerdown', function (e) {
+      if (!P.abierto) return;
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('#mcEmotes')) return;                  // dentro del panel: no se cierra
+      if (t.closest('#padF [data-k="emotes"]')) return;    // su propio boton lo apaga solo
+      cerrar();
+    }, true);
+  }
+
   function abrir() {
     if (!enJuego()) { aviso('Entra al mundo para usar emotes'); return; }
     estilo();
+    cerrarOtrosPaneles();
+    vigilarToques();
     var caja = $('mcEmotes');
     if (!caja) {
       caja = document.createElement('div');
@@ -799,7 +827,8 @@
     can.id = 'mcEmoteCancelar';
     can.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();
-      if (P.em) parar('Emote cancelado'); else aviso('No hay emote corriendo');
+      if (P.em) parar('Emote cancelado');
+      cerrar();                       // CANCELAR cierra el panel, como en Free Fire
     });
     var est = document.createElement('div'); est.className = 'estado'; est.id = 'mcEmoteEstado';
     est.textContent = 'se cortan si te mueves';
