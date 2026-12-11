@@ -218,8 +218,11 @@ var ws=document.getElementById('wsel');if(ws)host.appendChild(ws);
 var nmIn=document.getElementById('nmIn');if(nmIn)pname.appendChild(nmIn);
 /* tocar fuera de un panel lo cierra: antes el de TU PERSONAJE se quedaba encima */
 L.addEventListener('click',function(e){
- if(e.target.closest('#lbPanel,#lbPanel2,#lbPanel3,#lbPanel4,#lbPanel5,#lbMisVentana'))return;
- if(e.target.closest('#lbProf,.bar,#lbBottom,#lbMode,#lbSlot,#lbList,#lbTopR'))return;
+ var t=e.target;
+ /* si el panel se redibujo (pestanas, filas), el nodo tocado ya no cuelga de nada */
+ if(!t||!t.isConnected)return;
+ if(t.closest('#lbPanel,#lbPanel2,#lbPanel3,#lbPanel4,#lbPanel5,#lbMisVentana'))return;
+ if(t.closest('#lbProf,.bar,#lbBottom,#lbMode,#lbSlot,#lbList,#lbTopR'))return;
  closeP();
 });
 var nm=document.getElementById('nm');if(nm)nm.style.display='none';
