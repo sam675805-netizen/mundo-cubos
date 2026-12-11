@@ -329,6 +329,9 @@
     }
     var z = document.getElementById('padF');
     if (!z) return;
+    // En paisaje el pad ya esta en vw/vh desde montar(): escalar aqui en px lo
+    // encogia a 30 y rompia la proporcion que pide Sam. No se toca.
+    if (m === 'paisaje') { z.style.top = '0px'; z.style.height = '100%'; return; }
     var q = zona();
     z.style.top = q.y0 + 'px';
     z.style.height = (VH * q.s) + 'px';
