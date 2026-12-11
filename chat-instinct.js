@@ -1,4 +1,10 @@
-/* INSTINCT · chat legible para Mundo Cubos (v2)
+/* INSTINCT · chat legible para Mundo Cubos (v2 · v31 11 dic 2026)
+   11 dic 07:3x — Sam: "el chat se supone que se ajusta su tamano manualmente... solo
+   hazlo semi transparente pero no tanto". En esta version:
+     - el fondo del panel baja de 96% a 84% de opacidad; el campo de escribir va casi opaco
+     - el tirador para cambiar el tamano pasa a 30 px y se muda a la esquina de arriba a la
+       derecha (el viejo, de 18 px abajo, caia encima de Contactos y del micro)
+     - el tamano se guarda mientras se arrastra (mcChatBox) y ya no se recorta al 78%
    Qué hace, encima del chat que ya trae el juego:
      - un registro propio ARRIBA, ancho, fondo oscuro al 75% y texto blanco: 4 renglones
        · los mensajes de personas van arriba, con nombre y hora, y duran 90 s
@@ -518,15 +524,23 @@
     // quedaba demasiado apretado para el teclado.
     var caja = null;
     try { caja = JSON.parse(localStorage.getItem('mcChatBox') || 'null'); } catch (e) { caja = null; }
-    if (caja && caja.w > 120 && caja.h > 80 && caja.x >= 0 && caja.y >= 0 && caja.x < w - 40 && caja.y < h - 40) {
-      fw = Math.round(caja.w); fh = Math.round(caja.h);
-      fx = Math.round(caja.x); fy = Math.round(caja.y);
+    if (caja && caja.w > 120 && caja.h > 80) {
+      // Sam (11 dic, 07:3x): el tamano que el eligio a mano manda, pero se mete en la
+      // pantalla: si lo guardo en una pantalla mas grande, no puede salirse de esta.
+      fw = Math.round(Math.max(220, Math.min(caja.w, w - 8)));
+      fh = Math.round(Math.max(200, Math.min(caja.h, h - 8)));
+      fx = Math.round(Math.max(4, Math.min(caja.x, w - fw - 4)));
+      fy = Math.round(Math.max(4, Math.min(caja.y, h - fh - 4)));
     }
+    // Sam (11 dic, 07:36): "solo hazlo semi transparente pero no tanto". 84% de fondo:
+    // el mundo se deja entrever y el texto blanco sigue con contraste de sobra.
     u.style.cssText = 'position:fixed;left:' + fx + 'px;top:' + fy + 'px;width:' + fw + 'px;height:' + fh +
-      'px;background:rgba(6,10,18,.96);border:2px solid #2c3a52;border-radius:14px;z-index:60;display:flex;' +
+      'px;background:rgba(6,10,18,.84);border:2px solid #2c3a52;border-radius:14px;z-index:60;display:flex;' +
       'flex-direction:column;font:600 10px/1.25 system-ui,sans-serif;color:#fff;box-sizing:border-box;overflow:hidden;pointer-events:auto;' +
       'box-shadow:0 10px 30px rgba(0,0,0,.65)';
     u.__padOculto = true;
+    // el tirador se vuelve a poner en el acto: el panel se repinta con cada mensaje
+    try { if (window.__mcEngancha) window.__mcEngancha(); } catch (e) {}
   }
 
   function cabecera(titulo, alVolver) {
@@ -725,7 +739,7 @@
     u.appendChild(cabecera(soloContactos ? 'Contactos' : 'Chat', null));
     var cuerpo = document.createElement('div');
     cuerpo.id = 'mcListaCuerpo';
-    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain';
+    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-right:22px';
     var nombres = Object.keys(convos).filter(function (n) { return (convos[n] || []).length; });
     var personas = [], bots = [];
     nombres.forEach(function (n) { (window.__mcChat.esBotNombre(n) ? bots : personas).push(n); });
@@ -825,7 +839,7 @@
     u.appendChild(cabecera(nombre + (esBot ? ' · bot' : ''), lista));
     var cuerpo = document.createElement('div');
     cuerpo.id = 'mcHiloCuerpo';
-    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;padding:5px;display:flex;flex-direction:column;gap:4px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain';
+    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;padding:5px 26px 5px 5px;display:flex;flex-direction:column;gap:4px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain';
     (convos[nombre] || []).forEach(function (m) {
       var d = document.createElement('div');
       var mio = m.de === 'yo';
@@ -860,7 +874,8 @@
     var inp = document.createElement('input');
     inp.id = 'mcConvIn';
     inp.placeholder = 'Escribe a ' + nombre + '…';
-    inp.style.cssText = 'flex:1 1 auto;min-width:0;padding:4px;border-radius:6px;border:1px solid #3a4a66;background:#0f1622;color:#fff;font:600 10px system-ui';
+    // El campo donde escribe va casi opaco, para que se lea sobre cualquier fondo.
+    inp.style.cssText = 'flex:1 1 auto;min-width:0;padding:4px;border-radius:6px;border:1px solid #3a4a66;background:rgba(10,17,28,.98);color:#fff;font:600 10px system-ui';
     var go = document.createElement('button');
     go.id = 'mcConvGo';
     go.setAttribute('aria-label', 'Enviar');
@@ -1141,8 +1156,11 @@
     pie.parentNode.insertBefore(kb, pie.nextSibling);
 
     if (!u.__altoBase) { u.__altoBase = Math.round(u.getBoundingClientRect().height); }
-    var alto = Math.min(u.__altoBase + kb.offsetHeight + 8, Math.round(innerHeight * 0.78));
-    u.style.setProperty('height', alto + 'px', 'important');
+    // Sam (11 dic, 07:3x): aqui se recortaba el alto al 78% de la pantalla y se perdia
+    // el tamano elegido a mano. Ya no se recorta: solo se limita a la pantalla.
+    var altoAct = Math.round(u.getBoundingClientRect().height);
+    var altoMax = Math.round(innerHeight - 8);
+    if (altoAct > altoMax) { u.style.setProperty('height', altoMax + 'px', 'important'); }
   }
   setInterval(monta, 700);
 })();
@@ -1164,8 +1182,9 @@
 
   function pone(u, x, y, w, h) {
     var vw = innerWidth, vh = innerHeight;
-    w = Math.max(150, Math.min(w, vw - 8));
-    h = Math.max(80, Math.min(h, vh - 8));
+    // Sam (11 dic, 07:3x): ni encogerse hasta desaparecer ni salirse de la pantalla.
+    w = Math.max(220, Math.min(w, vw - 4));
+    h = Math.max(200, Math.min(h, vh - 4));
     x = Math.max(2, Math.min(x, vw - w - 2));
     y = Math.max(2, Math.min(y, vh - h - 2));
     u.style.setProperty('left', Math.round(x) + 'px', 'important');
@@ -1178,11 +1197,18 @@
     var r = u.getBoundingClientRect();
     var x0 = e.clientX, y0 = e.clientY, x = r.x, y = r.y, w = r.width, h = r.height;
     var movio = false;
+    var ultimoGuardo = 0;
     function mv(ev) {
       var dx = ev.clientX - x0, dy = ev.clientY - y0;
       if (Math.abs(dx) > 2 || Math.abs(dy) > 2) movio = true;
       if (modo === 'mover') pone(u, x + dx, y + dy, w, h);
       else pone(u, x, y, w + dx, h + dy);
+      // Sam (11 dic, 07:3x): si el chat se repinta en medio del arrastre (llega un
+      // mensaje), el tamano se perdia. Se guarda mientras se arrastra, no solo al soltar.
+      if (movio) {
+        var ahora = Date.now();
+        if (ahora - ultimoGuardo > 150) { ultimoGuardo = ahora; guarda(u); }
+      }
     }
     function fin() {
       document.removeEventListener('pointermove', mv, true);
@@ -1199,11 +1225,24 @@
     var u = document.getElementById('mcChatUI');
     if (!u) return;
     if (!u.querySelector('#mcGrip')) {
+      // Sam (11 dic, 07:3x): el tirador viejo eran 18 px en la esquina de abajo, justo
+      // encima del boton Contactos y del micro: con el dedo no se podia tomar. Ahora es
+      // un boton de 30 px en la esquina de arriba a la derecha, con su flecha visible.
+      // La esquina de arriba a la derecha es del boton de salir del mundo (mcSalir2),
+      // y la de abajo la pisan Contactos y el micro. Va en el borde derecho, a media
+      // altura: 26x64, cabe el dedo y no se encima con ningun boton.
       var g = document.createElement('div');
       g.id = 'mcGrip';
-      g.style.cssText = 'position:absolute;right:2px;bottom:2px;width:18px;height:18px;z-index:5;cursor:nwse-resize;' +
-        'background:linear-gradient(135deg,transparent 45%,#5a6f92 45%,#5a6f92 55%,transparent 55%,transparent 70%,#5a6f92 70%,#5a6f92 80%,transparent 80%);' +
-        'border-bottom-right-radius:12px;touch-action:none';
+      g.setAttribute('aria-label', 'Cambiar tamano del chat');
+      g.title = 'Arrastra para cambiar el tamano';
+      g.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#cfe0f5" ' +
+        'stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M12 4v16"/><path d="M8.5 7.5 12 4l3.5 3.5"/><path d="M8.5 16.5 12 20l3.5-3.5"/></svg>';
+      g.style.cssText = 'position:absolute;right:2px;top:50%;transform:translateY(-50%);' +
+        'width:26px;height:64px;z-index:9;display:flex;align-items:center;justify-content:center;' +
+        'box-sizing:border-box;border-radius:9px;border:1px solid #3a4a66;background:rgba(27,38,55,.94);' +
+        'cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;' +
+        'box-shadow:0 1px 4px rgba(0,0,0,.5)';
       g.addEventListener('pointerdown', function (e) {
         e.preventDefault(); e.stopPropagation();
         try { g.setPointerCapture(e.pointerId); } catch (x) {}
@@ -1224,5 +1263,6 @@
       }, true);
     }
   }
-  setInterval(engancha, 500);
+  window.__mcEngancha = engancha;
+  setInterval(engancha, 400);
 })();
