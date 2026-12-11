@@ -30,7 +30,10 @@
     { k: 'voz',       n: 'BOCINA',         x: 89,   y: 198, s: 34,  ic: 'bocina' },
     { k: 'correr',    n: 'CORRER',         x: 153,  y: 234, s: 34,  ic: 'correr' },
     { k: 'mover',     n: 'MOVERSE',        x: 108,  y: 288, s: 40,  ic: 'mover' },
-    { k: 'arma',      n: 'ARMA',           x: 777,  y: 62,  s: 34,  ic: 'arma' },
+    { k: 'w1',        n: '1',              x: 760,  y: 72,  s: 30,  ic: 'arma' },
+    { k: 'w2',        n: '2',              x: 722,  y: 72,  s: 30,  ic: 'arma' },
+    { k: 'w3',        n: '3',              x: 684,  y: 72,  s: 30,  ic: 'arma' },
+    { k: 'w4',        n: '4',              x: 646,  y: 72,  s: 30,  ic: 'arma' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 558,  y: 166, s: 34,  ic: 'mira' },
     { k: 'saltar',    n: 'SALTAR',         x: 625,  y: 166, s: 34,  ic: 'saltar' },
     { k: 'marcar',    n: 'MARCAR',         x: 567,  y: 243, s: 34,  ic: 'marcar' },
@@ -185,6 +188,17 @@
       if (k === 'arma') {
         if (j && j.slot && j.slotActual) { var n = j.slot((j.slotActual() + 1) % 9); aviso('Arma ' + (n + 1)); }
         else aviso('Cambiar arma'); return;
+      }
+      if (/^w[1-4]$/.test(k)) {
+        // Sam: las armas se eligen directo, sin ir ciclando con un solo boton.
+        var idx = parseInt(k.charAt(1), 10) - 1;
+        if (j && j.slot) {
+          j.slot(idx);
+          var todos = document.querySelectorAll('#padF [data-k^="w"]');
+          for (var wi = 0; wi < todos.length; wi++) todos[wi].classList.toggle('fijo', wi === idx);
+          return aviso('Arma ' + (idx + 1));
+        }
+        return aviso('Arma ' + (idx + 1) + ': sin juego');
       }
       if (k === 'apuntar') {
         apuntando = !apuntando;
