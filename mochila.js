@@ -75,6 +75,19 @@
     return true;
   }
 
+  /* ---------- tocar fuera cierra, caiga donde caiga el toque ----------
+     En la pagina el toque en el fondo no llega a #inv: arriba hay pad y HUD.
+     Se escucha en document y se cierra salvo que el toque sea dentro de la
+     tarjeta o en el boton MOCHILA (ese lo maneja enganchaPad). */
+  document.addEventListener('pointerdown', function (e) {
+    if (!abierta()) return;
+    var t = e.target;
+    if (!t || !t.isConnected || !t.closest) return;
+    if (t.closest('#inv .box,#invclose,.close')) return;
+    if (t.closest('#padF [data-k="inventario"]')) return;
+    cierra();
+  }, true);
+
   /* ---------- el boton MOCHILA tambien cierra ---------- */
   function enganchaPad() {
     var b = document.querySelector('#padF [data-k="inventario"]');
@@ -98,9 +111,14 @@
     if (vis && abierta()) cierra();
   }
 
-  document.addEventListener('keydown', function (e) {
-    if ((e.key === 'Escape' || e.key === 'Esc') && abierta()) { e.preventDefault(); cierra(); }
-  }, true);
+  /* Escape: el juego y el pad escuchan en document; en window (captura) se
+     corre antes que ellos, que es lo que faltaba. */
+  function esc(e) {
+    if (!abierta()) return;
+    if (e.key === 'Escape' || e.key === 'Esc' || e.keyCode === 27) { e.preventDefault(); cierra(); }
+  }
+  window.addEventListener('keydown', esc, true);
+  window.addEventListener('keyup', esc, true);
 
   estilo();
   setInterval(function () { engancha(); enganchaPad(); vigilaChat(); }, 400);
