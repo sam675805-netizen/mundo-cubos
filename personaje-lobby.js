@@ -68,6 +68,8 @@
         o.updateMatrixWorld(true);
         var c2 = new T.Box3().setFromObject(o);
         o.position.y -= c2.min.y;                      // pies en y = 0
+        o.position.x -= (c2.min.x + c2.max.x) / 2;     // centrado en horizontal
+        o.position.z -= (c2.min.z + c2.max.z) / 2;
         o.traverse(function (m) { if (m.isMesh) m.frustumCulled = false; });
         bajarBrazos(o, T);
         o.updateMatrixWorld(true);
@@ -87,19 +89,41 @@
   }
 
   /* La pose de reposo de los av-*.glb es una T. Se bajan los brazos para que
-     el personaje se vea de pie, como el muñeco de bloques del lobby. */
+     el personaje se vea de pie, como el muñeco de bloques del lobby.
+     No se gira "a ojo" sobre un eje: se mide a donde apunta el brazo en el mundo
+     (hombro -> codo) y se le pide que apunte hacia abajo. Asi da igual como este
+     orientado el hueso en cada modelo. */
   function bajarBrazos(o, T) {
-    var brazos = { leftarm: 1, rightarm: 1, leftforearm: 1, rightforearm: 1 };
+    var huesos = {};
+    o.updateMatrixWorld(true);
     o.traverse(function (q) {
       if (!q.isBone) return;
       var k = norm(q.name);
-      if (!brazos[k]) return;
-      var izq = k.indexOf('left') === 0;
-      var ang = k.indexOf('forearm') >= 0 ? (izq ? 0.18 : -0.18) : (izq ? 1.22 : -1.22);
-      var q0 = q.quaternion.clone();
-      var giro = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), ang);
-      q.quaternion.copy(q0).multiply(giro);
+      if (k && !huesos[k]) huesos[k] = q;
     });
+    var v1 = new T.Vector3(), v2 = new T.Vector3();
+    function bajar(h, c, izq) {
+      var b = huesos[h], hijo = huesos[c];
+      if (!b || !hijo || !b.parent) return;
+      b.getWorldPosition(v1); hijo.getWorldPosition(v2);
+      var act = v2.clone().sub(v1);
+      if (act.lengthSq() < 1e-9) return;
+      act.normalize();
+      var quiere = new T.Vector3(izq ? 0.20 : -0.20, -1, 0.04).normalize();
+      var giro = new T.Quaternion().setFromUnitVectors(act, quiere);
+      var mundo = new T.Quaternion();
+      b.getWorldQuaternion(mundo);
+      var nuevo = giro.multiply(mundo);
+      var padre = new T.Quaternion();
+      b.parent.getWorldQuaternion(padre).invert();
+      b.quaternion.copy(padre.multiply(nuevo));
+      b.updateMatrixWorld(true);
+    }
+    bajar('leftarm', 'leftforearm', true);
+    bajar('rightarm', 'rightforearm', false);
+    bajar('leftforearm', 'lefthand', true);
+    bajar('rightforearm', 'righthand', false);
+    o.updateMatrixWorld(true);
   }
 
   /* pinta el elegido en el canvas 2D del lobby.
@@ -123,9 +147,9 @@
 
     var cx = w * 0.5;
     ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,.28)';
+    ctx.fillStyle = 'rgba(0,0,0,.22)';
     ctx.beginPath();
-    ctx.ellipse(cx, feet + alto * 0.012, ancho * 0.34, alto * 0.035, 0, 0, 6.3);
+    ctx.ellipse(cx, feet + alto * 0.008, ancho * 0.30, alto * 0.026, 0, 0, 6.3);
     ctx.fill();
     ctx.drawImage(P.ren.domElement, cx - ancho / 2, feet - alto, ancho, alto);
     ctx.restore();
