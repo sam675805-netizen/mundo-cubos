@@ -209,7 +209,12 @@
         } catch (e) {}
         return aviso('Inventario');
       }
-      if (k === 'chat') return pulsar('bChat', 'Chat');
+      if (k === 'chat') {
+        // Sam: el boton CHAT abre la ventana de conversaciones propia, no la barra
+        // nativa del juego (que se come la pantalla con el teclado).
+        if (window.__mcChat && window.__mcChat.abrirLista) { window.__mcChat.abrirLista(); return aviso('Chat'); }
+        return pulsar('bChat', 'Chat');
+      }
       if (k === 'voz') return pulsar('bVoice', 'Voz');
       if (k === 'emotes') { if (window.__emote) { window.__emote(); return aviso('Emote'); } return aviso('Emotes: sin accion en este build'); }
       if (k === 'curar') {
