@@ -6,7 +6,7 @@
   var VW = 1600, VH = 720;
 
   var BOT_VIEJO = [
-    { k: 'emotes',    n: 'EMOTES',         x: 420,  y: 110, s: 96,  ic: 'emote' },
+    { k: 'emotes',    n: 'EMOTES',         x: 250,  y: 250, s: 96,  ic: 'emote' },
     { k: 'inventario',n: 'MOCHILA',        x: 110,  y: 250, s: 96,  ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 250,  y: 330, s: 96,  ic: 'chat' },
     { k: 'voz',       n: 'BOCINA',         x: 110,  y: 400, s: 96,  ic: 'bocina' },
@@ -24,7 +24,7 @@
   ];
 
   var PAISAJE = [
-    { k: 'emotes',    n: 'EMOTES',         x: 229,  y: 67,  s: 34,  ic: 'emote' },
+    { k: 'emotes',    n: 'EMOTES',         x: 220,  y: 130, s: 34,  ic: 'emote' },
     { k: 'inventario',n: 'MOCHILA',        x: 90,   y: 130, s: 34,  ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 153,  y: 166, s: 34,  ic: 'chat' },
     { k: 'voz',       n: 'BOCINA',         x: 89,   y: 198, s: 34,  ic: 'bocina' },
