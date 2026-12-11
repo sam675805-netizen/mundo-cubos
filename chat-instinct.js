@@ -18,8 +18,8 @@
 
   var LS = 'mc_chatson';
   var P = {
-    personaMs: 90000,   // cuánto dura un mensaje de persona
-    botMs: 9000,        // cuánto dura uno de bot
+    personaMs: 1800000, // Sam (11 dic, 01:55): media hora, para poder releer lo que llego
+    botMs: 600000,      // diez minutos: los bots tambien se pueden releer
     maxRenglones: 4,    // renglones en total: personas arriba, bots abajo
     maxPersonas: 3,
     maxBots: 2,
@@ -168,14 +168,39 @@
   function pinta() {
     var p = panel(), ahora = Date.now();
     personas = personas.filter(function (x) { return x.fijo || ahora - x.t < P.personaMs; });
+    if (personas.length > 60) personas = personas.slice(-60);
     bots = bots.filter(function (x) { return ahora - x.t < P.botMs; });
+    // Sam (11 dic, 01:58): el registro no recibia el dedo porque estaba en pointer-events:none.
+    // Se hace tocable para poder deslizarlo, y solo baja al ultimo si ya estabas abajo.
+    var estabaAbajo = true;
+    try { estabaAbajo = (p.scrollHeight - p.scrollTop - p.clientHeight) < 28; } catch (e) {}
     p.innerHTML = '';
+    // Sam (11 dic, 01:55): el registro tiene que poder deslizarse hacia arriba y hacia
+    // abajo para leer lo que llego. Se pintan todos los mensajes recientes (hasta 60) y
+    // el panel se queda en el ultimo.
     var filas = [];
-    personas.slice(-P.maxPersonas).forEach(function (x) { filas.push(['p', x]); });
-    bots.slice(-P.maxBots).forEach(function (x) { filas.push(['b', x]); });
-    filas.slice(0, P.maxRenglones).forEach(function (f) {
+    personas.forEach(function (x) { filas.push(['p', x]); });
+    bots.forEach(function (x) { filas.push(['b', x]); });
+    filas.sort(function (a, b) { return (a[1].t || 0) - (b[1].t || 0); });
+    filas = filas.slice(-60); // historialLargo
+    filas.forEach(function (f) {
       p.appendChild(f[0] === 'p' ? bloquePersona(f[1]) : bloqueBot(f[1]));
     });
+    try {
+      p.style.setProperty('overflow-y', 'auto', 'important');
+      p.style.setProperty('overflow-x', 'hidden', 'important');
+      p.style.setProperty('-webkit-overflow-scrolling', 'touch', 'important');
+      p.style.setProperty('display', 'flex', 'important');
+      p.style.setProperty('flex-direction', 'column', 'important');
+      p.style.setProperty('gap', '3px', 'important');
+      p.style.setProperty('pointer-events', 'auto', 'important');
+      p.style.setProperty('cursor', 'grab', 'important');
+      arrastraDedo(p);
+      if (estabaAbajo) {
+        p.scrollTop = p.scrollHeight;
+        setTimeout(function () { try { p.scrollTop = p.scrollHeight; } catch (e) {} }, 40);
+      }
+    } catch (e) {}
   }
 
   // ---------- aviso: un indicador discreto, sin el texto ----------
@@ -799,6 +824,23 @@
       if (c) setTimeout(function () { try { c.scrollTop = c.scrollHeight; } catch (x) {} }, 40);
     }, true);
   }
+
+  // Sam (11 dic, 01:55): la lista de jugadores del HUD tambien se desliza. Se engancha
+  // el mismo arrastre manual y se sube hasta el ultimo nombre.
+  setInterval(function () {
+    var pl = document.getElementById('plist');
+    if (!pl) return;
+    pl.style.setProperty('overflow-y', 'auto', 'important');
+    pl.style.setProperty('max-height', Math.round(innerHeight * 0.34) + 'px', 'important');
+    arrastraDedo(pl);
+    pl.__mcLista = true; // plistArrastre
+    var pv = document.querySelector('[id^=mcChatPanel]');
+    if (pv) {
+      pv.style.setProperty('pointer-events', 'auto', 'important');
+      pv.style.setProperty('overflow-y', 'auto', 'important');
+      arrastraDedo(pv);
+    }
+  }, 1200);
   function monta() {
     var inp = document.getElementById('mcConvIn');
     if (!inp || inp.__tec) return;
