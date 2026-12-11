@@ -15,6 +15,10 @@
 */
 (function () {
   if (window.__mcChat) return;
+  // El arrastre con el dedo vive en el otro bloque del archivo; aqui se usa por puente.
+  function arrastraSi(e) {
+    try { if (e && window.__mcArrastraDedo) window.__mcArrastraDedo(e); } catch (x) {}
+  }
 
   var LS = 'mc_chatson';
   var P = {
@@ -195,7 +199,7 @@
       p.style.setProperty('gap', '3px', 'important');
       p.style.setProperty('pointer-events', 'auto', 'important');
       p.style.setProperty('cursor', 'grab', 'important');
-      arrastraDedo(p);
+      arrastraSi(p);
       if (estabaAbajo) {
         p.scrollTop = p.scrollHeight;
         setTimeout(function () { try { p.scrollTop = p.scrollHeight; } catch (e) {} }, 40);
@@ -599,6 +603,62 @@
     });
     return n;
   }
+
+  // Sam (11 dic, 02:42): en Contactos van TODOS los conectados, con buscador, y cada uno
+  // con su boton de mensaje y su boton de llamada.
+  function nombresContactos() {
+    var out = [], yo = '';
+    try { yo = (window.__w && window.__w.me && window.__w.me.name) || ''; } catch (e) {}
+    function mete(n) {
+      if (!n || n === yo) return;
+      if (out.indexOf(n) >= 0) return;
+      out.push(n);
+    }
+    try {
+      var ps = window.__w && window.__w.peers;
+      if (ps && ps.forEach) ps.forEach(function (p) { if (p && p.name) mete(p.name); });
+    } catch (e) {}
+    try {
+      var pl = document.getElementById('plist');
+      if (pl) [].forEach.call(pl.children, function (d) {
+        // cada jugador es un div que empieza con el punto; el resto es el encabezado
+        var t = (d.textContent || '').trim();
+        if (t.charAt(0) !== '\u25cf') return;
+        var n = t.slice(1).replace(/\(t\u00fa\)/g, '').replace(/\s+/g, ' ').trim();
+        if (n) mete(n);
+      });
+    } catch (e) {}
+    Object.keys(convos).forEach(function (n) { if (n !== 'Mundo') mete(n); });
+    out.sort(function (a, b) { return a.localeCompare(b); });
+    return out;
+  }
+  function filaContacto(n) {
+    var d = document.createElement('div');
+    d.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid #1c2534';
+    var i = document.createElement('div');
+    i.textContent = n.slice(0, 1).toUpperCase();
+    i.style.cssText = 'flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#2f5d8a;font:800 14px system-ui';
+    var c = document.createElement('div');
+    c.textContent = n;
+    c.style.cssText = 'flex:1 1 auto;min-width:0;font:800 13px system-ui;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    var bm = document.createElement('button');
+    bm.setAttribute('aria-label', 'Mensaje');
+    bm.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#cfe0f5" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 01-8 8H7l-4 3V12a8 8 0 018-8h2a8 8 0 018 8z"/></svg>';
+    bm.style.cssText = 'flex:0 0 auto;width:26px;height:26px;border-radius:6px;border:1px solid #3a4a66;background:#1b2637;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0';
+    bm.onclick = function (e) { if (e) e.stopPropagation(); abrirHilo(n, false); };
+    var bl = document.createElement('button');
+    bl.setAttribute('aria-label', 'Llamada');
+    bl.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#9be3a8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.3 1.8.6 2.6a2 2 0 01-.5 2.1L8.1 9.5a16 16 0 006 6l1.1-1.1a2 2 0 012.1-.5c.8.3 1.7.5 2.6.6a2 2 0 011.7 2z"/></svg>';
+    bl.style.cssText = 'flex:0 0 auto;width:26px;height:26px;border-radius:6px;border:1px solid #3a4a66;background:#1b2637;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0';
+    bl.onclick = function (e) {
+      if (e) e.stopPropagation();
+      var v = document.getElementById('bVoice');
+      if (v) { try { v.click(); } catch (x) {} }
+      cerrar();
+    };
+    d.appendChild(i); d.appendChild(c); d.appendChild(bm); d.appendChild(bl);
+    return d;
+  }
   function lista(soloContactos) {
     var u = ui();
     estiloBase(u);
@@ -639,7 +699,32 @@
         });
       }
     } catch (e) {}
-    if (enMundo.length) {
+    if (soloContactos) {
+      var busc = document.createElement('div');
+      busc.style.cssText = 'flex:0 0 auto;padding:4px;border-bottom:1px solid #2c3a52';
+      var bi = document.createElement('input');
+      bi.id = 'mcBusca';
+      bi.placeholder = 'Buscar contacto';
+      bi.style.cssText = 'width:100%;box-sizing:border-box;padding:4px 6px;border-radius:6px;border:1px solid #3a4a66;background:#0f1622;color:#fff;font:600 11px system-ui';
+      busc.appendChild(bi);
+      u.appendChild(busc);
+      var todosC = nombresContactos();
+      var pintaFiltro = function (f) {
+        cuerpo.innerHTML = '';
+        var q = (f || '').toLowerCase().trim();
+        var lista2 = todosC.filter(function (n) { return !q || n.toLowerCase().indexOf(q) >= 0; });
+        if (!lista2.length) {
+          var v0 = document.createElement('div');
+          v0.textContent = todosC.length ? 'Nadie con ese nombre' : 'Todavia no hay nadie conectado';
+          v0.style.cssText = 'padding:10px;color:#9fb0c7;font:600 11px system-ui';
+          cuerpo.appendChild(v0);
+          return;
+        }
+        lista2.forEach(function (n) { cuerpo.appendChild(filaContacto(n)); });
+      };
+      bi.addEventListener('input', function () { pintaFiltro(bi.value); });
+      pintaFiltro('');
+    } else if (enMundo.length) {
       var sepM = document.createElement('div');
       sepM.textContent = 'EN EL MUNDO';
       sepM.style.cssText = 'padding:8px 12px 4px;font:800 11px system-ui;color:#7d8ea6;letter-spacing:.08em';
@@ -670,6 +755,7 @@
       bots.forEach(function (n) { cuerpo.appendChild(fila(n, true)); });
     }
     u.appendChild(cuerpo);
+    u.appendChild(barraNav());
     arrastraDedo(cuerpo);
   }
 
@@ -687,7 +773,22 @@
       d.style.cssText = 'max-width:78%;padding:6px 10px;border-radius:10px;font:600 13px/1.3 system-ui;word-break:break-word;' +
         (mio ? 'align-self:flex-end;background:#2f5d8a;color:#fff' : 'align-self:flex-start;background:#1e2735;color:#e8eef7');
       var t = document.createElement('div');
-      t.textContent = m.t;
+      var url = /(https?:\/\/[^\s]+)/.exec(m.t || '');
+      if (url) {
+        // Sam (02:42): el enlace de ubicacion tiene que poder tocarse para abrir el mapa.
+        var antes = m.t.slice(0, url.index), despues = m.t.slice(url.index + url[1].length);
+        if (antes) t.appendChild(document.createTextNode(antes));
+        var a = document.createElement('a');
+        a.href = url[1];
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = 'Abrir en el mapa';
+        a.style.cssText = 'color:#8fd0ff;text-decoration:underline;font-weight:800';
+        t.appendChild(a);
+        if (despues) t.appendChild(document.createTextNode(despues));
+      } else {
+        t.textContent = m.t;
+      }
       var h = document.createElement('div');
       h.textContent = m.h || '';
       h.style.cssText = 'font:600 10px system-ui;color:rgba(255,255,255,.55);margin-top:2px';
@@ -737,9 +838,23 @@
     ubi.setAttribute('aria-label', 'Enviar mi ubicacion');
     ubi.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11a7 7 0 10-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
     ubi.style.cssText = 'flex:0 0 auto;width:24px;border-radius:6px;border:1px solid #3a4a66;background:#1b2637;color:#fff;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center';
+    // Sam (11 dic, 02:42): la ubicacion va con enlace al mapa, que al tocarlo abra el mapa
+    // y la ruta. Si el telefono da la posicion real, se manda esa; si no, la del mundo.
     ubi.onclick = function (e) {
       if (e) { e.preventDefault(); e.stopPropagation(); }
-      enviar(nombre, 'Estoy en ' + posicion());
+      function manda(t) { enviar(nombre, t); }
+      try {
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(function (p) {
+            var la = p.coords.latitude.toFixed(5), lo = p.coords.longitude.toFixed(5);
+            manda('\uD83D\uDCCD Mi ubicacion: https://maps.google.com/?q=' + la + ',' + lo);
+          }, function () {
+            manda('\uD83D\uDCCD Estoy en el mundo en ' + posicion());
+          }, { timeout: 6000, maximumAge: 60000 });
+          return;
+        }
+      } catch (x) {}
+      manda('\uD83D\uDCCD Estoy en el mundo en ' + posicion());
     };
     pie.appendChild(inp); pie.appendChild(go); pie.appendChild(ubi); pie.appendChild(mic);
     u.appendChild(pie);
@@ -816,7 +931,41 @@
   }, true);
 
   window.__mcChat.abrirLista = abrirLista;
+
+  // Sam (11 dic, 02:24): la lista de conectados se repinta todo el tiempo y el arrastre
+  // pegado al elemento no aguantaba. Se escucha en el documento y se filtra por zona:
+  // asi funciona aunque el HUD se repinte o reemplace el elemento.
+  (function arrastrePlistDoc() {
+    if (window.__mcArrastrePlistDoc) return;
+    window.__mcArrastrePlistDoc = true;
+    var y0 = 0, st0 = 0, activo = false;
+    function enLista(t) {
+      var pl = document.getElementById('plist');
+      if (!pl || !t) return null;
+      var r = pl.getBoundingClientRect();
+      if (t.clientX < r.left || t.clientX > r.right || t.clientY < r.top || t.clientY > r.bottom) return null;
+      return pl;
+    }
+    document.addEventListener('touchstart', function (e) {
+      var t = e.touches && e.touches[0];
+      var pl = enLista(t);
+      if (!pl) { activo = false; return; }
+      activo = true; y0 = t.clientY; st0 = pl.scrollTop;
+    }, { passive: true, capture: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!activo) return;
+      var t = e.touches && e.touches[0];
+      var pl = document.getElementById('plist');
+      if (!t || !pl) return;
+      if (e.cancelable) e.preventDefault();
+      pl.scrollTop = st0 - (t.clientY - y0);
+    }, { passive: false, capture: true });
+    document.addEventListener('touchend', function () { activo = false; }, { passive: true, capture: true });
+    document.addEventListener('touchcancel', function () { activo = false; }, { passive: true, capture: true });
+  })();
   window.__mcChat.apunta = apunta;
+  window.__mcArrastraDedo = arrastraDedo;
+  window.__mcAlFondo = alFondo;
   window.__mcChat.abrirHilo = abrirHilo;
   window.__mcChat.cerrarUI = cerrar;
   window.__mcChat.convOS = true;
@@ -871,23 +1020,7 @@
 
   // Sam (11 dic, 01:55): la lista de jugadores del HUD tambien se desliza. Se engancha
   // el mismo arrastre manual y se sube hasta el ultimo nombre.
-  setInterval(function () {
-    var pl = document.getElementById('plist');
-    if (!pl) return;
-    pl.style.setProperty('overflow-y', 'auto', 'important');
-    pl.style.setProperty('max-height', Math.round(innerHeight * 0.34) + 'px', 'important');
-    // Sam (02:19): el dedo no llegaba a la lista de conectados porque el HUD va en
-    // pointer-events:none. Se hace tocable para poder deslizarla.
-    pl.style.setProperty('pointer-events', 'auto', 'important');
-    arrastraDedo(pl);
-    pl.__mcLista = true; // plistArrastre
-    var pv = document.querySelector('[id^=mcChatPanel]');
-    if (pv) {
-      pv.style.setProperty('pointer-events', 'auto', 'important');
-      pv.style.setProperty('overflow-y', 'auto', 'important');
-      arrastraDedo(pv);
-    }
-  }, 1200);
+
 
   // Sam (11 dic, 02:11): sin barras de deslizamiento a la vista. Se desliza igual con el dedo.
   (function () {
