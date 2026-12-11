@@ -98,7 +98,9 @@
       '#padF .pf.on .d{background:rgba(255,255,255,.85);transform:scale(.93)}',
       '#padF .pf.on .d svg{stroke:#111}',
       '#padF .pf.grande .d{box-shadow:0 0 0 4px rgba(255,255,255,.75),inset 0 0 0 1px rgba(255,255,255,.3)}',
-      '#padF .pf.mover .d{background:rgba(0,0,0,.35)}'
+      '#padF .pf.mover .d{background:rgba(0,0,0,.35)}',
+      '#padF .pf.off .d{opacity:.38;box-shadow:0 0 0 3px rgba(255,255,255,.22)}',
+      '#padF .pf.off .t{opacity:.45}'
     ].join('');
     document.head.appendChild(st);
   }
@@ -132,7 +134,7 @@
     try {
       if (k === 'saltar' && a.salto) return a.salto(!!on);
       if (k === 'agacharse' && a.abajo) return a.abajo(!!on);
-      if (k === 'disparar') { if (on && a.disparar) a.disparar(); return; }
+      if (k === 'disparar') { if (on && a.disparar) a.disparar(); else if (on) aviso('Disparar no esta en este build'); return; }
       if (k === 'picar') { if (on && a.picar) a.picar(); else if (on && j && j.minar) j.minar(); return; }
       if (!on) return;
       if (k === 'correr') { if (j && j.empujar) j.empujar(0.35); return aviso('Corriendo'); }
@@ -187,6 +189,7 @@
       var w = document.createElement('div');
       w.className = 'pf' + (b.k === 'disparar' ? ' grande' : '') + (b.k === 'mover' ? ' mover' : '');
       w.dataset.k = b.k;
+      if (b.k === 'disparar' && !(window.__accion && window.__accion.disparar)) w.className += ' off';
       w.style.left = (b.x / VW * 100) + '%';
       w.style.top = (b.y / VH * 100) + '%';
       w.style.fontSize = (b.s * 0.30) + 'px';
