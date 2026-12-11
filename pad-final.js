@@ -22,37 +22,32 @@
     { k: 'cuerpo',    n: 'CUERPO',x: 1300, y: 630, s: 96,  ic: 'cuerpo' },
   ];
 
-  /* Sam (11 dic 08:48): acomodo tipo Free Fire, por zonas:
-     - armas ARRIBA A LA DERECHA (la banda aprobada, sin bajarla),
-     - MOCHILA y objetos en columna a la IZQUIERDA,
-     - palanca grande abajo a la izquierda y CORRER a su derecha,
-     - CURAR abajo al CENTRO, junto a la barra de vida y a las casillas,
-     - DISPARAR grande abajo a la DERECHA,
-     - el resto de acciones en dos filas a la derecha, sin tocar DRON ni
-       EVOLUCION (abajo casi al centro, ya aprobados).
-     Coordenadas en la caja de 800x360. */
   var PAISAJE = [
-    { k: 'emotes',     n: 'EMOTES',    x: 207, y: 26,  s: 38, ic: 'emote' },
-    { k: 'inventario', n: 'MOCHILA',   x: 32,  y: 128, s: 38, ic: 'mochila' },
-    { k: 'chat',       n: 'CHAT',      x: 32,  y: 178, s: 38, ic: 'chat' },
-    { k: 'voz',        n: 'BOCINA',    x: 32,  y: 228, s: 38, ic: 'bocina' },
-    { k: 'mover',      n: 'MOVERSE',   x: 62,  y: 290, s: 62, ic: 'mover' },
-    { k: 'correr',     n: 'CORRER',    x: 130, y: 292, s: 36, ic: 'correr' },
-    { k: 'w1',         n: 'PICO',      x: 720, y: 32,  s: 36, ic: 'pico' },
-    { k: 'w2',         n: 'HACHA',     x: 678, y: 32,  s: 36, ic: 'hacha' },
-    { k: 'w3',         n: 'PALA',      x: 636, y: 32,  s: 36, ic: 'pala' },
-    { k: 'w4',         n: 'PUNO',      x: 594, y: 32,  s: 36, ic: 'puno' },
-    { k: 'camara',     n: 'CAMARA',    x: 594, y: 158, s: 36, ic: 'cam1' },
-    { k: 'apuntar',    n: 'MIRILLA',   x: 638, y: 158, s: 36, ic: 'mira' },
-    { k: 'saltar',     n: 'SALTAR',    x: 682, y: 158, s: 36, ic: 'saltar' },
-    { k: 'agacharse',  n: 'AGACHADO',  x: 726, y: 158, s: 36, ic: 'agachar' },
-    { k: 'recargar',   n: 'RECARGAR',  x: 594, y: 200, s: 36, ic: 'recargar' },
-    { k: 'marcar',     n: 'MARCAR',    x: 638, y: 200, s: 36, ic: 'marcar' },
-    { k: 'picar',      n: 'PICAR',     x: 682, y: 200, s: 36, ic: 'picar' },
-    { k: 'cuerpo',     n: 'CUERPO',    x: 726, y: 200, s: 36, ic: 'cuerpo' },
-    { k: 'evolucion',  n: 'EVOLUCION', x: 612, y: 246, s: 34, ic: 'evolucion' },
-    { k: 'curar',      n: 'CURAR',     x: 600, y: 332, s: 36, ic: 'curar' },
-    { k: 'disparar',   n: 'DISPARAR',  x: 752, y: 310, s: 68, ic: 'fuego' }
+    { k: 'emotes',    n: 'EMOTES',         x: 229,  y: 67,  s: 34,  ic: 'emote' },
+    { k: 'inventario',n: 'MOCHILA',        x: 90,   y: 130, s: 34,  ic: 'mochila' },
+    { k: 'chat',      n: 'CHAT',           x: 153,  y: 166, s: 34,  ic: 'chat' },
+    { k: 'voz',       n: 'BOCINA',         x: 89,   y: 198, s: 34,  ic: 'bocina' },
+    { k: 'correr',    n: 'CORRER',         x: 153,  y: 234, s: 34,  ic: 'correr' },
+    { k: 'mover',     n: 'MOVERSE',        x: 108,  y: 288, s: 40,  ic: 'mover' },
+    /* Sam (11 dic 08:01): en horizontal las armas van ARRIBA A LA DERECHA,
+       como en su captura: de 78% a 97% del ancho y de 13% a 25% del alto.
+       En su captura estaban ahi y se movieron al centro por error mio. */
+    { k: 'w1',        n: 'PICO',              x: 721,  y: 34,  s: 30,  ic: 'pico' },
+    { k: 'w2',        n: 'HACHA',              x: 681,  y: 34,  s: 30,  ic: 'hacha' },
+    { k: 'w3',        n: 'PALA',              x: 641,  y: 34,  s: 30,  ic: 'pala' },
+    { k: 'w4',        n: 'PUNO',              x: 601,  y: 34,  s: 30,  ic: 'puno' },
+    { k: 'camara',    n: 'CAMARA',        x: 508,  y: 166, s: 34,  ic: 'cam1' },
+    { k: 'apuntar',   n: 'MIRILLA',        x: 558,  y: 166, s: 34,  ic: 'mira' },
+    { k: 'saltar',    n: 'SALTAR',         x: 625,  y: 166, s: 34,  ic: 'saltar' },
+    { k: 'marcar',    n: 'MARCAR',         x: 567,  y: 243, s: 34,  ic: 'marcar' },
+    { k: 'recargar',  n: 'RECARGAR',       x: 625,  y: 243, s: 34,  ic: 'recargar' },
+    /* Sam (11 dic 08:12): EVOLUCION baja junto al DRON, abajo casi al centro */
+    { k: 'evolucion', n: 'EVOLUCION',      x: 527,  y: 251, s: 34,  ic: 'evolucion' },
+    { k: 'agacharse', n: 'AGACHADO',       x: 688,  y: 211, s: 34,  ic: 'agachar' },
+    { k: 'curar',     n: 'CURAR',          x: 508,  y: 301, s: 34,  ic: 'curar' },
+    { k: 'picar',     n: 'PICAR',          x: 567,  y: 301, s: 34,  ic: 'picar' },
+    { k: 'cuerpo',    n: 'CUERPO',         x: 626,  y: 301, s: 34,  ic: 'cuerpo' },
+    { k: 'disparar',  n: 'DISPARAR',       x: 693,  y: 288, s: 40,  ic: 'fuego' }
   ];
   var RETRATO = [
     { k: 'emotes',    n: 'EMOTES',         x: 35, y: 980,  s: 112, ic: 'emote' },
@@ -155,27 +150,7 @@
       '#padF .pf.off .d{opacity:.38;box-shadow:0 0 0 3px rgba(255,255,255,.22)}',
       '#padF .pf.off .t{opacity:.45}',
       '#padF .pf.fijo .d{background:rgba(255,214,10,.92);box-shadow:0 0 0 3px rgba(255,214,10,.85),0 0 12px rgba(255,214,10,.7)}',
-      '#padF .pf.fijo .d svg{stroke:#111}',
-      /* ---- Sam (11 dic 08:48): LOOK tipo Free Fire. Icono DENTRO del boton,
-         fondo semitransparente y borde suave. Nada de circulos pelones con el
-         nombre debajo: en horizontal la etiqueta se va. ---- */
-      '#padF.hudff .pf .t{display:none!important}',
-      '#padF.hudff .pf .d{border-radius:26%;background:linear-gradient(180deg,rgba(30,38,50,.40),rgba(6,10,16,.52));',
-      'box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.34),inset 0 1px 0 rgba(255,255,255,.20),0 2px 7px rgba(0,0,0,.38);',
-      '-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}',
-      '#padF.hudff .pf .d svg{width:60%;height:60%;stroke-width:1.9}',
-      '#padF.hudff .pf.mover .d{border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.07),rgba(0,0,0,.34))}',
-      '#padF.hudff .pf.grande .d{border-radius:50%;',
-      'background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.30),rgba(190,40,30,.46) 62%,rgba(40,8,8,.55));',
-      'box-shadow:inset 0 0 0 2px rgba(255,255,255,.42),0 0 16px rgba(255,70,50,.22),0 3px 9px rgba(0,0,0,.42)}',
-      '#padF.hudff .pf.grande .d svg{width:54%;height:54%}',
-      '#padF.hudff .pf.on .d{background:rgba(255,255,255,.74);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9),0 0 10px rgba(255,255,255,.35)}',
-      '#padF.hudff .pf.on .d svg{stroke:#0d1116}',
-      '#padF.hudff .pf.off .d{opacity:.34}',
-      '#padF.hudff .pf.fijo .d{background:rgba(255,206,40,.86);box-shadow:inset 0 0 0 2px rgba(255,220,90,.95),0 0 14px rgba(255,206,40,.45)}',
-      '#padF.hudff .pf.fijo .d svg{stroke:#141414}',
-      '#padF.hudff .pf.grande.on .d{background:rgba(255,255,255,.88)}',
-      '#padF.hudff .pf.grande.on .d svg{stroke:#b3261e}'
+      '#padF .pf.fijo .d svg{stroke:#111}'
     ].join('');
     document.head.appendChild(st);
   }
@@ -618,24 +593,6 @@
     return out;
   };
 
-  /* Sam (11 dic 08:48): CURAR va abajo al centro, pegado a la barra de vida y a
-     las casillas. Esa barra (#bar) la pone el index y su ancho es fijo, asi que
-     la posicion de CURAR se DERIVA de su rect real (barra + 12 px) en vez de un
-     x fijo: a 720 de ancho la barra acaba en 530 y un x fijo la pisaba. */
-  function ajustaCurar() {
-    var e = document.querySelector('#padF [data-k="curar"]');
-    if (!e) return;
-    /* en vertical no se toca: montar() ya le puso su % (limpiar el estilo aqui
-       le borraria la posicion) */
-    if (modo() !== 'paisaje') return;
-    var bar = document.getElementById('bar');
-    var r = bar ? bar.getBoundingClientRect() : null;
-    if (!r || r.width < 40 || r.height < 10) return;
-    var q = e.getBoundingClientRect();
-    e.style.left = Math.round(r.right + 12 + q.width / 2) + 'px';
-    e.style.top = Math.round(r.top + r.height / 2) + 'px';
-  }
-
   function montar() {
     css();
     var m = modo();
@@ -643,9 +600,6 @@
     if (m === 'retrato') { BOT = RETRATO; VW = 900; VH = 1800; } else { BOT = PAISAJE; VW = 1600; VH = 720; }
     var z = document.getElementById('padF');
     if (!z) { z = document.createElement('div'); z.id = 'padF'; document.body.appendChild(z); }
-    /* el look Free Fire (icono dentro, fondo translucido, sin nombre debajo) es
-       SOLO para horizontal: el vertical aprobado se queda como estaba */
-    if (m === 'paisaje') z.classList.add('hudff'); else z.classList.remove('hudff');
     z.innerHTML = '';
     BOT.forEach(function (b) {
       var w = document.createElement('div');
@@ -654,9 +608,12 @@
       if (b.k === 'disparar' && !(window.__accion && window.__accion.disparar)) w.className += ' off';
       var esc = (m === 'paisaje');
       var bx = b.x;
-      /* 11 dic 08:48: en horizontal ya no se corre ningun grupo: las posiciones
-         de PAISAJE son absolutas (acomodo Free Fire). Los corrimientos -70/+85
-         eran un parche del acomodo viejo y descuadraban el nuevo. */
+      if (esc) {
+        // Sam: la columna izquierda al ras del borde izquierdo y la derecha al ras
+        // del borde derecho, a la misma altura, corriendo el grupo completo.
+        if (GRUPO_IZQ.indexOf(b.k) >= 0) bx += -70;
+        else if (GRUPO_DER.indexOf(b.k) >= 0) bx += 85;
+      }
       w.style.left = (esc ? (bx / 800 * 100) + 'vw' : (b.x / VW * 100) + '%');
       w.style.top  = (esc ? (b.y / 360 * 100) + 'vh' : (b.y / VH * 100) + '%');
       w.style.fontSize = esc ? '1.05vw' : (b.s * 0.16) + 'px';
@@ -742,7 +699,6 @@
       z.appendChild(w);
     });
     colocar();
-    try { ajustaCurar(); } catch (e) {}
     try { colocarEmotes(); } catch (e) {}
   }
 
@@ -760,7 +716,7 @@
     if (!z) return;
     // En paisaje el pad ya esta en vw/vh desde montar(): escalar aqui en px lo
     // encogia a 30 y rompia la proporcion que pide Sam. No se toca.
-    if (m === 'paisaje') { z.style.top = '0px'; z.style.height = '100%'; try { ajustaCurar(); } catch (e) {} return; }
+    if (m === 'paisaje') { z.style.top = '0px'; z.style.height = '100%'; return; }
     var q = zona();
     z.style.top = q.y0 + 'px';
     z.style.height = (VH * q.s) + 'px';
@@ -1028,9 +984,17 @@
     var bar = document.getElementById('bar');
     if (!bar) return;
     var bs = bar.querySelectorAll('button');
-    /* 11 dic 08:48: el PUÑO se dibujaba con un emoji ✊ en un canvas y en el
-       telefono de Sam el emoji sale como cuadro vacio. Se queda el icono SVG
-       del pad, que si se ve. */
+    var d4 = document.querySelector('#padF [data-k="w4"] .d');
+    if (d4 && !d4.querySelector('canvas')) {
+      var c4 = document.createElement('canvas');
+      c4.width = 48; c4.height = 48;
+      c4.style.cssText = 'width:100%;height:100%;display:block';
+      var g4 = c4.getContext('2d');
+      g4.font = '34px serif'; g4.textAlign = 'center'; g4.textBaseline = 'middle';
+      g4.fillText('\u270A', 24, 26);
+      d4.innerHTML = '';
+      d4.appendChild(c4);
+    }
     for (var i = 0; i < 3; i++) {
       var destino = document.querySelector('#padF [data-k="w' + (i + 1) + '"] .d');
       if (destino && bs[i]) {
