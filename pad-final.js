@@ -45,24 +45,25 @@
     { k: 'disparar',  n: 'DISPARAR',       x: 1450, y: 600, s: 124, ic: 'fuego' }
   ];
   var RETRATO = [
-    { k: 'emotes',    n: 'EMOTES',         x: 90,  y: 980,  s: 112, ic: 'emote' },
-    { k: 'inventario',n: 'MOCHILA',        x: 90,  y: 1110, s: 112, ic: 'mochila' },
-    { k: 'chat',      n: 'CHAT',           x: 215, y: 1190, s: 112, ic: 'chat' },
-    { k: 'voz',       n: 'BOCINA',         x: 90,  y: 1245, s: 112, ic: 'bocina' },
+    { k: 'emotes',    n: 'EMOTES',         x: 35, y: 980,  s: 112, ic: 'emote' },
+    { k: 'inventario',n: 'MOCHILA',        x: 35, y: 1125, s: 112, ic: 'mochila' },
+    { k: 'chat',      n: 'CHAT',           x: 160, y: 1125, s: 112, ic: 'chat' },
+    { k: 'voz',       n: 'BOCINA',         x: 35, y: 1270, s: 112, ic: 'bocina' },
+    { k: 'hablar',    n: 'HABLAR',         x: 160,  y: 980,  s: 112, ic: 'bocina' },
     { k: 'hablar',    n: 'HABLAR',         x: 215, y: 1110, s: 112, ic: 'bocina' },
-    { k: 'correr',    n: 'CORRER',         x: 215, y: 1345, s: 112, ic: 'correr' },
-    { k: 'mover',     n: 'MOVERSE',        x: 160, y: 1610, s: 300, ic: 'mover' },
-    { k: 'arma',      n: 'CAMBIAR ARMA',   x: 640, y: 900,  s: 112, ic: 'arma' },
-    { k: 'apuntar',   n: 'MIRILLA',        x: 640, y: 1035, s: 112, ic: 'mira' },
-    { k: 'marcar',    n: 'MARCAR',         x: 800, y: 1035, s: 112, ic: 'marcar' },
-    { k: 'recargar',  n: 'RECARGAR',       x: 640, y: 1170, s: 112, ic: 'recargar' },
-    { k: 'evolucion', n: 'EVOLUCION',      x: 800, y: 1170, s: 112, ic: 'evolucion' },
-    { k: 'agacharse', n: 'AGACHADO',       x: 640, y: 1305, s: 112, ic: 'agachar' },
-    { k: 'curar',     n: 'CURAR',          x: 800, y: 1305, s: 112, ic: 'curar' },
-    { k: 'picar',     n: 'PICAR',          x: 640, y: 1440, s: 112, ic: 'picar' },
-    { k: 'cuerpo',    n: 'CUERPO A TIERRA',x: 800, y: 1440, s: 112, ic: 'cuerpo' },
-    { k: 'saltar',    n: 'SALTAR',         x: 640, y: 780,  s: 112, ic: 'saltar' },
-    { k: 'disparar',  n: 'DISPARAR',       x: 780, y: 1660, s: 210, ic: 'fuego' }
+    { k: 'correr',    n: 'CORRER',         x: 160, y: 1270, s: 112, ic: 'correr' },
+    { k: 'mover',     n: 'MOVERSE',        x: 10, y: 1430, s: 300, ic: 'mover' },
+    { k: 'arma',      n: 'CAMBIAR ARMA',   x: 567, y: 930,  s: 112, ic: 'arma' },
+    { k: 'apuntar',   n: 'MIRILLA',        x: 585, y: 1060, s: 112, ic: 'mira' },
+    { k: 'marcar',    n: 'MARCAR',         x: 745, y: 1060, s: 112, ic: 'marcar' },
+    { k: 'recargar',  n: 'RECARGAR',       x: 585, y: 1190, s: 112, ic: 'recargar' },
+    { k: 'evolucion', n: 'EVOLUCION',      x: 745, y: 1190, s: 112, ic: 'evolucion' },
+    { k: 'agacharse', n: 'AGACHADO',       x: 585, y: 1320, s: 112, ic: 'agachar' },
+    { k: 'curar',     n: 'CURAR',          x: 745, y: 1320, s: 112, ic: 'curar' },
+    { k: 'picar',     n: 'PICAR',          x: 585, y: 1450, s: 112, ic: 'picar' },
+    { k: 'cuerpo',    n: 'CUERPO A TIERRA',x: 715, y: 1450, s: 112, ic: 'cuerpo' },
+    { k: 'saltar',    n: 'SALTAR',         x: 585, y: 800,  s: 112, ic: 'saltar' },
+    { k: 'disparar',  n: 'DISPARAR',       x: 675, y: 1580, s: 210, ic: 'fuego' }
   ];
   var BOT = PAISAJE, VW = 1600, VH = 720;
 
