@@ -150,58 +150,178 @@
     try { ultimo.mundo = (new URL(location.href)).searchParams.get('w') || 'principal'; } catch (e) { ultimo.mundo = 'principal'; }
     if (mAnt !== ultimo.mundo) { ultimo.inv = null; ultimo.x = null; ultimo.z = null; }
   }
-  setInterval(muestrear, 500);
+  setInterval(function(){ muestrear(); engancharBoton(); }, 500);
 
-  /* ---------- dibujo ---------- */
-  var caja = null;
-  function estiloTarjeta() {
-    return 'background:#2b2b2b;border:4px solid #373737;border-radius:10px;padding:10px 12px;' +
-      'display:flex;flex-direction:column;gap:6px;text-align:left';
+  /* la ventana flotante con el mismo aire que la pantalla de entrada */
+  function estiloPanel() {
+    if (document.getElementById('lbMisPanelEstilo')) return;
+    var st = document.createElement('style');
+    st.id = 'lbMisPanelEstilo';
+    st.textContent =
+      '#lbPanel{width:min(96vw,900px) !important;box-sizing:border-box}' +
+      '#lbPanel h4{font-size:3.2vh !important;font-weight:900 !important;letter-spacing:.03em !important;margin:0 0 1vh !important;color:#fff !important}' +
+      '#lbPanel #wsel{max-width:100% !important;width:100% !important}' +
+      '#lbPanel #wsel div[style*="grid-template-columns:1fr 1fr"] button[id^="w_"]{height:136px !important}' +
+      '#wsel button[id^="w_"]{height:136px !important}' +
+      '#wsel button[id^="w_"] > div:nth-child(2){max-height:74% !important;overflow:hidden !important}' +
+      '#wsel button[id^="w_"] > div:nth-child(2) > div:first-child{display:-webkit-box !important;-webkit-line-clamp:2 !important;-webkit-box-orient:vertical;overflow:hidden}' +
+      '#wsel button[id^="w_"] > div:nth-child(2) > div:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '#wsel button[id^="w_"] > div[style*="top:6px"]{left:auto !important;right:6px !important}' +
+      '@media (orientation:portrait){#lbPanel{max-height:56vh !important;top:5vh !important;transform:translateX(-50%) !important}}';
+    document.head.appendChild(st);
+  }
+  estiloPanel();
+  /* el alto se fuerza tambien en el elemento, por si alguna regla lo pisa */
+  function tarjetasGrandes() {
+    var ws = document.getElementById('wsel');
+    if (!ws) return;
+    var cards = ws.querySelectorAll('button[id^="w_"]');
+    for (var i = 0; i < cards.length; i++) {
+      var b = cards[i];
+      if (b.style.getPropertyValue('height') !== '136px') b.style.setProperty('height', '136px', 'important');
+      var cap = b.children[1];
+      if (cap && cap.style) {
+        cap.style.setProperty('position', 'absolute', 'important');
+        cap.style.setProperty('left', '0', 'important');
+        cap.style.setProperty('right', '0', 'important');
+        cap.style.setProperty('bottom', '0', 'important');
+        cap.style.setProperty('max-height', '74%', 'important');
+        cap.style.setProperty('overflow', 'hidden', 'important');
+        var nom = cap.children[0], sub = cap.children[1];
+        if (nom) {
+          nom.style.setProperty('display', '-webkit-box', 'important');
+          nom.style.setProperty('-webkit-line-clamp', '2', 'important');
+          nom.style.setProperty('-webkit-box-orient', 'vertical', 'important');
+          nom.style.setProperty('overflow', 'hidden', 'important');
+          nom.style.setProperty('font-size', '15px', 'important');
+        }
+        if (sub) {
+          sub.style.setProperty('white-space', 'nowrap', 'important');
+          sub.style.setProperty('overflow', 'hidden', 'important');
+          sub.style.setProperty('text-overflow', 'ellipsis', 'important');
+        }
+      }
+      var tg = b.children[2];
+      if (tg && tg.style && /Destacado|Nuevo/.test(tg.textContent || '')) {
+        tg.style.setProperty('left', 'auto', 'important');
+        tg.style.setProperty('right', '6px', 'important');
+      }
+    }
+  }
+  setInterval(tarjetasGrandes, 800);
+
+
+  /* ---------- dibujo: tarjetas iguales a las de mundo, dentro de la ventana ---------- */
+  var caja = null, portadas = Object.create(null);
+  function lienzo(dib) {
+    var cv = document.createElement('canvas'); cv.width = 320; cv.height = 150;
+    var g = cv.getContext('2d');
+    var gr = g.createLinearGradient(0, 0, 0, 150);
+    gr.addColorStop(0, '#2b4a70'); gr.addColorStop(.62, '#7fa6c9'); gr.addColorStop(.63, '#2f4a2c'); gr.addColorStop(1, '#1d2f1c');
+    g.fillStyle = gr; g.fillRect(0, 0, 320, 150);
+    dib(g);
+    return cv.toDataURL('image/jpeg', .78);
+  }
+  function portadaMision(id) {
+    if (portadas['p_' + id]) return portadas['p_' + id];
+    var d = {
+      constructor: function (g) { /* pila de bloques */
+        var cs = ['#8a6a3f', '#9a9a9a', '#6f9a4a'], k = 0;
+        for (var y = 0; y < 3; y++) for (var x = 0; x < 3 - y; x++) {
+          g.fillStyle = cs[(x + y) % 3];
+          g.fillRect(120 + x * 30 - y * 15, 118 - y * 26, 28, 24);
+        }
+        g.fillStyle = '#f5c211'; g.fillRect(120, 92, 28, 24);
+      },
+      minero: function (g) { /* pico */
+        g.strokeStyle = '#c9d3de'; g.lineWidth = 8; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(130, 118); g.lineTo(178, 66); g.stroke();
+        g.strokeStyle = '#8a939e'; g.lineWidth = 10;
+        g.beginPath(); g.moveTo(160, 46); g.quadraticCurveTo(190, 52, 206, 74); g.stroke();
+        g.strokeStyle = '#c9d3de'; g.beginPath(); g.moveTo(158, 50); g.quadraticCurveTo(186, 56, 200, 76); g.stroke();
+        g.fillStyle = '#5c5c5c'; g.beginPath(); g.arc(150, 100, 16, 0, 6.3); g.fill();
+      },
+      caminante: function (g) { /* huellas */
+        g.fillStyle = '#e8eef5';
+        [[130, 60], [166, 78], [140, 96], [176, 114]].forEach(function (p, i) {
+          g.beginPath(); g.ellipse(p[0], p[1], 9, 13, i % 2 ? .3 : -.3, 0, 6.3); g.fill();
+        });
+        g.fillStyle = '#f5c211'; g.fillRect(150, 20, 4, 110);
+      },
+      piloto: function (g) { /* cuadricoptero */
+        g.strokeStyle = '#1b2430'; g.lineWidth = 6; g.beginPath();
+        g.moveTo(150, 70); g.lineTo(112, 52); g.moveTo(170, 70); g.lineTo(208, 52);
+        g.moveTo(150, 80); g.lineTo(112, 98); g.moveTo(170, 80); g.lineTo(208, 98); g.stroke();
+        g.fillStyle = '#1b2430'; [[112, 52], [208, 52], [112, 98], [208, 98]].forEach(function (p) {
+          g.beginPath(); g.ellipse(p[0], p[1], 18, 5, 0, 0, 6.3); g.fill();
+        });
+        g.fillRect(142, 66, 36, 20); g.fillStyle = '#3ecf7a'; g.fillRect(156, 71, 10, 7);
+      },
+      explorador: function (g) { /* brujula */
+        g.fillStyle = '#e8eef5'; g.beginPath(); g.arc(160, 78, 34, 0, 6.3); g.fill();
+        g.fillStyle = '#2b4a70'; g.beginPath(); g.arc(160, 78, 27, 0, 6.3); g.fill();
+        g.fillStyle = '#c62828'; g.beginPath(); g.moveTo(160, 56); g.lineTo(170, 82); g.lineTo(160, 78); g.closePath(); g.fill();
+        g.fillStyle = '#e8eef5'; g.beginPath(); g.moveTo(160, 100); g.lineTo(150, 74); g.lineTo(160, 78); g.closePath(); g.fill();
+      }
+    }[id];
+    portadas['p_' + id] = d ? lienzo(d) : lienzo(function () {});
+    return portadas['p_' + id];
   }
   function pinta() {
-    if (!caja || !caja.isConnected) return;
+    if (!caja) return;
     var h = '';
     for (var i = 0; i < LISTA.length; i++) {
       var m = LISTA[i], p = +S.p[m.id], hecha = S.hechas[m.id] === true;
       if (!isFinite(p) || p < 0) p = 0;
       var pct = Math.max(0, Math.min(100, Math.round(p / m.meta * 100)));
-      var val = m.unidad === 'm' ? Math.round(p) + ' m de ' + m.meta + ' m'
-        : m.unidad === 'min' ? Math.round(p) + ' min de ' + m.meta + ' min'
-          : Math.round(p) + ' de ' + m.meta + ' ' + m.unidad;
-      h += '<div style="' + estiloTarjeta() + '">' +
-        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">' +
-        '<b style="font:800 15px system-ui;color:#fff">' + m.nombre + '</b>' +
-        '<span style="font:800 11px system-ui;color:' + (hecha ? '#7ce2a5' : '#f5c211') + '">' + (hecha ? 'CUMPLIDA' : pct + '%') + '</span></div>' +
-        '<div style="font:600 12px system-ui;color:#d8d8d8">' + m.que + '</div>' +
-        '<div style="height:8px;background:#141414;border-radius:4px;overflow:hidden">' +
-        '<div style="height:100%;width:' + pct + '%;background:' + (hecha ? '#3ecf7a' : '#f5c211') + '"></div></div>' +
-        '<div style="font:700 11px system-ui;color:#9fb3c8">' + val + '</div>' +
-        '<div style="font:800 11px system-ui;color:' + (hecha ? '#7ce2a5' : '#8a8a8a') + '">' +
-        (hecha ? 'Desbloqueado: ' + m.r.dice : 'Recompensa: ' + m.r.dice) + '</div>' +
-        '</div>';
+      var prog = m.unidad === 'm' ? Math.round(p) + ' de ' + m.meta + ' m'
+        : m.unidad === 'min' ? Math.round(p) + ' de ' + m.meta + ' min'
+          : Math.round(p) + ' de ' + m.meta;
+      h += '<div style="position:relative;height:136px;border:4px solid #373737;border-radius:10px;overflow:hidden;background:#222">' +
+        '<img src="' + portadaMision(m.id) + '" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' +
+        '<div style="position:absolute;left:0;right:0;bottom:0;padding:7px 9px;background:linear-gradient(180deg,#0000,#000d);color:#fff">' +
+        '<div style="font:800 16px system-ui;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + m.nombre + '</div>' +
+        '<div style="font:600 12px system-ui;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + m.que + ' &middot; ' + prog + '</div>' +
+        '<div style="height:5px;background:#ffffff33;border-radius:3px;margin:4px 0 3px">' +
+        '<div style="height:100%;width:' + pct + '%;background:' + (hecha ? '#3ecf7a' : '#f5c211') + ';border-radius:2px"></div></div>' +
+        '<div style="display:flex;justify-content:space-between;gap:6px;font:800 10.5px system-ui;color:' + (hecha ? '#7ce2a5' : '#e6d9a8') + '">' +
+        '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (hecha ? 'Desbloqueado: ' : 'Recompensa: ') + m.r.dice + '</span>' +
+        '<span style="color:#fff">' + (hecha ? 'LISTA' : pct + '%') + '</span></div>' +
+        '</div></div>';
     }
-    caja.innerHTML =
-      '<div style="grid-column:1/-1;font:800 13px system-ui;color:#fff;opacity:.92;margin-top:10px">MISIONES v4</div>' +
-      '<div style="grid-column:1/-1;font:600 11px system-ui;color:#9fb3c8;margin-bottom:2px">Se cuentan jugando y se guardan. La recompensa se abre en TU PERSONAJE.</div>' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + h + '</div>';
+    caja.innerHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + h + '</div>' +
+      '<div style="height:34px;margin-top:6px;background:linear-gradient(180deg,#0a112000,#0a1120);border-radius:0 0 8px 8px"></div>';
   }
-
   function montar() {
     var panel = document.getElementById('lbPanel');
     if (!panel) return false;
     if (caja && caja.isConnected) return true;
+    var sec = document.createElement('div');
+    sec.style.cssText = 'grid-column:1/-1;font:800 13px system-ui;color:#fff;opacity:.92;margin-top:10px';
+    sec.textContent = 'MISIONES';
     caja = document.createElement('div');
     caja.id = 'lbMisiones';
     caja.style.cssText = 'display:block;width:100%;max-width:520px;margin:0 auto';
+    panel.appendChild(sec);
     panel.appendChild(caja);
     pinta();
     return true;
   }
-  var espera = setInterval(function () {
-    if (montar()) { clearInterval(espera); aplicarDesbloqueos(); }
-  }, 600);
+  function abrir() {
+    var modo = document.getElementById('lbMode');
+    if (modo) modo.click();
+    return new Promise(function (res) {
+      setTimeout(function () {
+        if (!montar()) { res(false); return; }
+        pinta();
+        try { caja.scrollIntoView({ block: 'start' }); } catch (e) {}
+        res(true);
+      }, 260);
+    });
+  }
+  function cerrar() { var p = document.getElementById('lbPanel'); if (p) p.style.display = 'none'; }
 
-  /* el boton MISIONES de la izquierda: sin "pronto" y abriendo esta seccion */
+  /* el boton MISIONES de la izquierda: sin "pronto" y abriendo su ventana */
   function engancharBoton() {
     var b = document.querySelector('[data-p="MISIONES"]');
     if (!b || b.__mcMis) return !!b;
@@ -211,20 +331,16 @@
     if (em && em.parentNode) em.parentNode.removeChild(em);
     b.addEventListener('click', function (ev) {
       ev.preventDefault(); ev.stopPropagation();
-      var modo = document.getElementById('lbMode');
-      if (modo) modo.click();
-      setTimeout(function () {
-        if (!montar()) { aviso('Las misiones todavía se están cargando'); return; }
-        caja.scrollIntoView({ block: 'start' });
-      }, 260);
+      abrir().then(function (ok) { if (!ok) aviso('Las misiones todavía se están cargando'); });
     }, true);
     return true;
   }
   var eb = setInterval(function () { if (engancharBoton()) clearInterval(eb); }, 700);
   document.addEventListener('DOMContentLoaded', function () { engancharBoton(); montar(); aplicarDesbloqueos(); });
+  var espera = setInterval(function () { if (window.PERSONAJE) { aplicarDesbloqueos(); clearInterval(espera); } }, 800);
 
   window.MISIONES = {
-    lista: LISTA, estado: S, pinta: pinta, montar: montar, desbloqueos: desbloqueos,
+    lista: LISTA, estado: S, pinta: pinta, montar: montar, abrir: abrir, cerrar: cerrar, desbloqueos: desbloqueos,
     reiniciar: function () { S = { v: 1, p: {}, hechas: {} }; guardar(); pinta(); }
   };
 })();
