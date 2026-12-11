@@ -61,6 +61,9 @@
     { k: 'saltar',    n: 'SALTAR',         x: 585, y: 800,  s: 112, ic: 'saltar' },
     { k: 'disparar',  n: 'DISPARAR',       x: 675, y: 1580, s: 210, ic: 'fuego' }
   ];
+  var GRUPO_IZQ = ['inventario', 'chat', 'voz', 'correr', 'mover'];
+  var GRUPO_DER = ['arma', 'apuntar', 'saltar', 'marcar', 'recargar',
+                   'evolucion', 'agacharse', 'curar', 'picar', 'cuerpo', 'disparar'];
   var BOT = PAISAJE, VW = 1600, VH = 720;
 
   var ICO = {
@@ -255,7 +258,14 @@
       w.dataset.k = b.k;
       if (b.k === 'disparar' && !(window.__accion && window.__accion.disparar)) w.className += ' off';
       var esc = (m === 'paisaje');
-      w.style.left = (esc ? (b.x / 800 * 100) + 'vw' : (b.x / VW * 100) + '%');
+      var bx = b.x;
+      if (esc) {
+        // Sam: la columna izquierda al ras del borde izquierdo y la derecha al ras
+        // del borde derecho, a la misma altura, corriendo el grupo completo.
+        if (GRUPO_IZQ.indexOf(b.k) >= 0) bx += -70;
+        else if (GRUPO_DER.indexOf(b.k) >= 0) bx += 85;
+      }
+      w.style.left = (esc ? (bx / 800 * 100) + 'vw' : (b.x / VW * 100) + '%');
       w.style.top  = (esc ? (b.y / 360 * 100) + 'vh' : (b.y / VH * 100) + '%');
       w.style.fontSize = esc ? '1.05vw' : (b.s * 0.16) + 'px';
       var d = document.createElement('div');
