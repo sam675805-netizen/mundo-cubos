@@ -697,6 +697,8 @@ function engancharBarra(E) {
   const pinta = () => {
     [...bar.children].forEach((bt, i) => {
       const t = E.me.hot[i];
+      /* casilla vacia: se deja vacia de verdad, sin numero ni icono */
+      if (!t) { if (bt.innerHTML) bt.innerHTML = ''; if (bt.style.display !== 'none') bt.style.display = 'none'; return; }
       if (!ES.has(t)) return;
       if (bt.dataset.mcx === String(t) && bt.querySelector('canvas.mcxi')) return;
       bt.innerHTML = '';
@@ -706,10 +708,13 @@ function engancharBarra(E) {
       bt.dataset.mcx = String(t);
       if (E.me.mode !== 'creative') {
         const n = E.me.inv[t] || 0;
-        const d = document.createElement('div');
-        d.textContent = n;
-        d.style.cssText = 'position:absolute;right:3px;bottom:1px;font:800 12px sans-serif;color:#fff;text-shadow:1px 1px 0 #000';
-        bt.style.position = 'relative'; bt.appendChild(d);
+        /* sin cantidad no se pinta un "0": la casilla se ve apagada y limpia */
+        if (n > 0) {
+          const d = document.createElement('div');
+          d.textContent = n;
+          d.style.cssText = 'position:absolute;right:3px;bottom:1px;font:800 12px sans-serif;color:#fff;text-shadow:1px 1px 0 #000';
+          bt.style.position = 'relative'; bt.appendChild(d);
+        }
         bt.style.opacity = n ? 1 : .45;
       }
     });
