@@ -196,7 +196,28 @@
         } catch (e) {}
         return aviso('Inventario');
       }
-      if (k === 'chat') return pulsar('bChat', 'Chat');
+      if (k === 'chat') {
+        // No se usa bChat.click(): el handler del juego es un toggle puro y en tactil
+        // el toque puede entrar dos veces (pointerdown + click), abriendo y cerrando
+        // en el mismo instante. Aqui se decide una sola vez por toque, leyendo si la
+        // barra esta visible.
+        var ci = document.getElementById('chatIn');
+        var bar = ci && ci.parentElement;
+        if (!bar) return pulsar('bChat', 'Chat');
+        var visible = false;
+        try {
+          var cs = getComputedStyle(bar);
+          visible = (bar.style.display !== 'none') && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0';
+        } catch (e) { visible = bar.style.display !== 'none'; }
+        if (visible) {
+          bar.style.display = 'none';
+          try { ci.blur(); } catch (e) {}
+          return aviso('Chat cerrado');
+        }
+        bar.style.display = 'flex';
+        try { ci.focus(); } catch (e) {}
+        return aviso('Chat abierto');
+      }
       if (k === 'voz') return pulsar('bVoice', 'Voz');
       if (k === 'emotes') return aviso('Emotes');
       if (k === 'curar') {
