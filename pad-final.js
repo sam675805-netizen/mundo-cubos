@@ -176,6 +176,7 @@
        glifo del v51, que es SVG puro (path), asi que no depende de ninguna
        fuente ni de emojis y no puede salir vacio en el telefono. */
     arma:     '<path d="M4 9h13l3 3-3 3H4z"/><path d="M8 15v4"/><path d="M17 6l3-3"/>',
+
     mira:     '<circle cx="12" cy="12" r="7.4" stroke-width="2.1"/>' +
               '<circle cx="12" cy="12" r="1.6" ' + F + '/>' +
               '<path d="M12 1.6v4.4M12 18v4.4M1.6 12h4.4M18 12h4.4" stroke-width="2.1"/>',
@@ -1090,6 +1091,34 @@
   function esquivaPantalla() {
     try {
       var ids = ['w1', 'w2', 'w3', 'w4'], i, e;
+      /* 1) ALTURA: la fila va en la misma fila que la X de cerrar (Sam). Se mide
+         la X y se centra la fila con ella. Va ANTES del esquive de #bFS porque
+         si #bFS no existe no hay que salir sin alinear. */
+      var xs = document.getElementById('mcSalir');
+      if (xs) {
+        var cs2 = getComputedStyle(xs);
+        if (cs2.display !== 'none' && cs2.visibility !== 'hidden') {
+          var rx = xs.getBoundingClientRect();
+          if (rx.width > 4) {
+            var cy = rx.top + rx.height / 2;
+            for (i = 0; i < ids.length; i++) {
+              e = document.querySelector('#padF [data-k="' + ids[i] + '"]');
+              if (!e) continue;
+              /* correccion iterativa: se mide donde quedo el boton y se mueve
+                 la diferencia. Converge en dos o tres pasadas y no depende de
+                 saber la escala ni el margen del contenedor. !important porque
+                 colocar() reescribe top en % en cada pasada. */
+              var q0 = e.getBoundingClientRect();
+              if (q0.height < 4) continue;
+              var t0 = parseFloat(getComputedStyle(e).top) || 0;
+              var nuevo = Math.round(t0 + (cy - (q0.top + q0.height / 2)));
+              if (Math.abs(nuevo - t0) >= 1) e.style.setProperty('top', nuevo + 'px', 'important');
+            }
+          }
+        }
+      }
+      /* 2) HORIZONTAL: si #bFS esta, la fila se corre a la izquierda lo justo.
+         Se mide con el corrimiento puesto y solo se aumenta si todavia toca. */
       var fs = document.getElementById('bFS');
       if (!fs) { window.__padEsquiva = 0; for (i = 0; i < ids.length; i++) { e = document.querySelector('#padF [data-k="' + ids[i] + '"]'); if (e) e.style.transform = ''; } return; }
       var cf = getComputedStyle(fs);
@@ -1098,8 +1127,6 @@
       if (r.width < 4 || r.height < 4) return;
       var GAP = 8;
       var off = window.__padEsquiva || 0;
-      /* se mide CON el corrimiento puesto y solo se aumenta si todavia toca:
-         asi converge en dos pasadas y no se come solo como antes. */
       var peor = 0;
       for (i = 0; i < ids.length; i++) {
         e = document.querySelector('#padF [data-k="' + ids[i] + '"]');
