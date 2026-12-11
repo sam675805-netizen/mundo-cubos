@@ -2834,10 +2834,10 @@ stick.addEventListener('touchmove',e=>{lastTouch=performance.now();for(const t o
 const jEnd=e=>{lastTouch=performance.now();for(const t of e.changedTouches)if(t.identifier===jId)stickEnd()};
 stick.addEventListener('touchend',jEnd);stick.addEventListener('touchcancel',jEnd);
 const HOLD_MS=560,MOVE_PX=12;
-zone.addEventListener('touchstart',e=>{lastTouch=performance.now();resumeAudio();if(lookT)return;const t=e.changedTouches[0];
+zone.addEventListener('touchstart',e=>{lastTouch=performance.now();resumeAudio();if(lookT){let _v=false;for(const _t of e.touches)if(_t.identifier===lookT.id)_v=true;if(!_v){clearTimeout(lookT.timer);try{brk.holding=false}catch(x){}try{setAim(null)}catch(x){}lookT=null}}if(lookT)return;const t=e.changedTouches[0];
  lookT={id:t.identifier,x:t.clientX,y:t.clientY,sx:t.clientX,sy:t.clientY,t0:performance.now(),mode:'wait',timer:null};setAim(t.clientX,t.clientY);
  lookT.timer=setTimeout(()=>{if(lookT&&lookT.mode==='wait'){lookT.mode='break';brk.holding=true}},HOLD_MS)});
-zone.addEventListener('touchmove',e=>{lastTouch=performance.now();if(!lookT)return;const _lid=lookT.id;for(const t of e.changedTouches)if(t.identifier===_lid){
+zone.addEventListener('touchmove',e=>{lastTouch=performance.now();if(!lookT)return;{let _v=false;for(const _t of e.touches)if(_t.identifier===lookT.id)_v=true;if(!_v){clearTimeout(lookT.timer);try{brk.holding=false}catch(x){}try{setAim(null)}catch(x){}lookT=null;return}}const _lid=lookT.id;for(const t of e.changedTouches)if(t.identifier===_lid){
  const mv=Math.hypot(t.clientX-lookT.sx,t.clientY-lookT.sy);
  if(lookT.mode==='wait'&&mv>MOVE_PX){lookT.mode='look';clearTimeout(lookT.timer);setAim(null)}
  if(lookT.mode==='look')look(t.clientX-lookT.x,t.clientY-lookT.y,LOOK_T);else setAim(t.clientX,t.clientY);
@@ -2846,7 +2846,7 @@ const lEnd=e=>{lastTouch=performance.now();if(!lookT)return;const _lid=lookT.id;
  clearTimeout(lookT.timer);
  if(lookT.mode==='wait'&&performance.now()-lookT.t0<HOLD_MS+60)doPlace();
  if(lookT.mode==='break')brk.holding=false;
- setAim(null);lookT=null}};
+ setAim(null);lookT=null}if(e.touches&&e.touches.length===0&&lookT){clearTimeout(lookT.timer);try{brk.holding=false}catch(x){}setAim(null);lookT=null}};
 zone.addEventListener('touchend',lEnd);zone.addEventListener('touchcancel',lEnd);
 // boton saltar (toque doble = volar). Botones reales.
 function press(el,down,up){let ts=0;
