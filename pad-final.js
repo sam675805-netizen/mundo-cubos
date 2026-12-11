@@ -49,8 +49,7 @@
     { k: 'inventario',n: 'MOCHILA',        x: 35, y: 1125, s: 112, ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 160, y: 1125, s: 112, ic: 'chat' },
     { k: 'voz',       n: 'BOCINA',         x: 35, y: 1270, s: 112, ic: 'bocina' },
-    { k: 'hablar',    n: 'HABLAR',         x: 160,  y: 980,  s: 112, ic: 'bocina' },
-    { k: 'hablar',    n: 'HABLAR',         x: 215, y: 1110, s: 112, ic: 'bocina' },
+    { k: 'hablar',    n: 'HABLAR',         x: 160, y: 980, s: 112, ic: 'bocina' },
     { k: 'correr',    n: 'CORRER',         x: 160, y: 1270, s: 112, ic: 'correr' },
     { k: 'mover',     n: 'MOVERSE',        x: 10, y: 1430, s: 300, ic: 'mover' },
     { k: 'arma',      n: 'CAMBIAR ARMA',   x: 567, y: 930,  s: 112, ic: 'arma' },
@@ -149,7 +148,6 @@
       if (k === 'disparar') { if (on && a.disparar) a.disparar(); else if (on) aviso('Disparar no esta en este build'); return; }
       if (k === 'picar') { if (on && a.picar) a.picar(); else if (on && j && j.minar) j.minar(); return; }
       if (k === 'hablar') { if (window.__vozGrabar) window.__vozGrabar(!!on); return; }
-      if (!on) return;
       if (k === 'correr') {
         // Causa del boton muerto: physics() recalcula me.vx/me.vz en cada cuadro desde
         // teclas+joystick, asi que empujar() se borraba en el siguiente frame (~16 ms).
@@ -338,6 +336,79 @@
     st.textContent = '#bJump,#bDown,#bFly,#bInv,#bMic,#bChat,#bSet,#bBuild,#bMenu,#mcSalir,#stick,#padDer button,#padMira,#padPanel{display:none !important}';
     document.head.appendChild(st);
   }
+
+
+  // ===== Pantalla completa + horizontal =====
+  // El juego pide fullscreen dentro del click de nmGo, pero ese mismo click redirige
+  // con ?w= y ?v= (location.href) y la recarga se lleva el gesto: al volver ya no hay
+  // gesto de usuario y requestFullscreen falla en silencio. Se vuelve a pedir en el
+  // primer toque real sobre la pagina, que si es gesto valido.
+  var FS = (function () {
+    var pedido = 0;
+    function enFS() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+    }
+    function pedir() {
+      if (enFS()) return;
+      var el = document.documentElement;
+      try {
+        var r = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' })
+              : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
+        if (r && r.catch) r.catch(function () {});
+      } catch (e) {}
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          var q = screen.orientation.lock('landscape');
+          if (q && q.catch) q.catch(function () {});
+        }
+      } catch (e) {}
+    }
+    function reintentar() { setTimeout(pedir, 260); setTimeout(pedir, 900); }
+    // primer toque en cualquier parte: gesto valido, se pide una sola vez por carga
+    document.addEventListener('pointerdown', function () {
+      if (pedido) return;
+      pedido = 1;
+      pedir(); reintentar();
+    }, { capture: true, passive: true });
+    // al girar o volver a la pestana, el lock se pierde: se vuelve a pedir
+    window.addEventListener('orientationchange', function () { setTimeout(pedir, 320); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(pedir, 200); });
+    return { pedir: pedir, enFS: enFS };
+  })();
+
+  function botonPantalla() {
+    if (document.getElementById('bFS')) return;
+    var b = document.createElement('div');
+    b.id = 'bFS';
+    b.textContent = '\u26F6';
+    b.title = 'Pantalla completa';
+    b.style.cssText = 'position:fixed;top:6px;right:6px;z-index:2147483000;width:34px;height:34px;' +
+      'border-radius:9px;background:rgba(0,0,0,.55);color:#fff;font:700 17px/34px system-ui,sans-serif;' +
+      'text-align:center;pointer-events:auto;touch-action:manipulation;user-select:none;' +
+      'box-shadow:0 1px 3px rgba(0,0,0,.5)';
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); });
+    b.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var d = document;
+      if (FS.enFS()) {
+        try { (d.exitFullscreen || d.webkitExitFullscreen || d.msExitFullscreen).call(d); } catch (x) {}
+        return;
+      }
+      FS.pedir();
+      setTimeout(function () {
+        try {
+          if (screen.orientation && screen.orientation.lock) {
+            var q = screen.orientation.lock('landscape'); if (q && q.catch) q.catch(function () {});
+          }
+        } catch (x) {}
+      }, 120);
+    });
+    document.body.appendChild(b);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', botonPantalla);
+  else botonPantalla();
+  setTimeout(botonPantalla, 1500);
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrancar);
   else arrancar();
