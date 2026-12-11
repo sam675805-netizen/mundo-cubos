@@ -440,9 +440,14 @@
     if (mascotaObj) mascotaObj.visible = cfg.visible !== false;
     var yaw = typeof me.yaw === 'number' ? me.yaw : 0;
     if (muñeco) {
-      muñeco.position.x = me.x; muñeco.position.z = me.z; muñeco.position.y = me.y + (me.vy ? 0 : 0);
+      muñeco.position.x = me.x; muñeco.position.z = me.z;
       muñeco.rotation.y = yaw + Math.PI;
-      muñeco.position.y = me.y + Math.abs(Math.sin(ahora / 260)) * 0.06;
+      /* Montado: el elegido se sube al lomo de la montura (monturas.js le dice
+         la altura del lomo). Sin montura: camina en el suelo como siempre. */
+      var mon = null;
+      try { mon = window.__monturas && window.__monturas.montado ? window.__monturas : null; } catch (e) {}
+      if (mon) muñeco.position.y = me.y + (mon.lomo || 1.3) - 0.95;
+      else muñeco.position.y = me.y + Math.abs(Math.sin(ahora / 260)) * 0.06;
     }
     if (mascotaObj) {
       // detras y a la derecha del jugador, nunca delante de la camara.
