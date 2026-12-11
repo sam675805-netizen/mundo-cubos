@@ -23,7 +23,11 @@
   ];
 
   var PAISAJE = [
-    { k: 'emotes',    n: 'EMOTES',         x: 229,  y: 67,  s: 34,  ic: 'emote' },
+    /* Sam (11 dic 10:21): EMOTES va ARRIBA DE CHAT, con coordenada fija. Se
+       apunta aqui tambien para que, mientras colocarEmotes() no ha corrido
+       (justo despues de un remontaje), el boton ya este en su sitio y no se
+       vea saltar. 66-100 / 99-143 a 800x360: 1 px con el mapa y 1 px con CHAT. */
+    { k: 'emotes',    n: 'EMOTES',         x: 83,   y: 121, s: 34,  ic: 'emote' },
     { k: 'inventario',n: 'MOCHILA',        x: 90,   y: 130, s: 34,  ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 153,  y: 166, s: 34,  ic: 'chat' },
     { k: 'voz',       n: 'BOCINA',         x: 89,   y: 198, s: 34,  ic: 'bocina' },
@@ -47,7 +51,12 @@
     { k: 'curar',     n: 'CURAR',          x: 508,  y: 301, s: 34,  ic: 'curar' },
     { k: 'picar',     n: 'PICAR',          x: 567,  y: 301, s: 34,  ic: 'picar' },
     { k: 'cuerpo',    n: 'CUERPO',         x: 626,  y: 301, s: 34,  ic: 'cuerpo' },
-    { k: 'disparar',  n: 'DISPARAR',       x: 693,  y: 288, s: 40,  ic: 'fuego' }
+    { k: 'disparar',  n: 'DISPARAR',       x: 693,  y: 288, s: 40,  ic: 'fuego' },
+    /* Sam (11 dic 11:25-11:27): CINCO controles NUEVOS con el patron del juego,
+       en huecos libres medidos a 800x360. No tocan ninguno de los 21. */
+    { k: 'caja',        n: 'CAJA',         x: 165,  y: 127, s: 34,  ic: 'caja' },
+    { k: 'pistola',     n: 'PISTOLA',      x: 620,  y: 70,  s: 34,  ic: 'pistola' },
+    { k: 'cambiarArma', n: 'CAMBIAR',      x: 562,  y: 29,  s: 34,  ic: 'cambiar' }
   ];
   var RETRATO = [
     { k: 'emotes',    n: 'EMOTES',         x: 35, y: 980,  s: 112, ic: 'emote' },
@@ -86,33 +95,84 @@
                    'evolucion', 'agacharse', 'curar', 'picar', 'cuerpo', 'disparar'];
   var BOT = PAISAJE, VW = 1600, VH = 720;
 
-  var ICO = {
-    emote:    '<circle cx="12" cy="12" r="8"/><path d="M9 10h.01M15 10h.01"/><path d="M8.5 14.5c1.6 1.6 5.4 1.6 7 0"/>',
-    mochila:  '<rect x="5" y="8" width="14" height="12" rx="2"/><path d="M9 8V6a3 3 0 016 0v2"/><path d="M9 14h6"/>',
-    chat:     '<path d="M4 5h16v11H9l-5 4z"/>',
-    bocina:   '<path d="M4 10v4h3l5 4V6L7 10H4z"/><path d="M16 9a4 4 0 010 6"/>',
-    correr:   '<circle cx="15" cy="5" r="2"/><path d="M8 21l3-5 3 2 2-6"/><path d="M5 12l4-3 4 1"/>',
-    mover:    '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+  /* Sam (11 dic 11:26): los iconos aprobados viven como ARCHIVOS en
+     iconos/ff/ del repo y el pad los carga por URL. El SVG ya trae su circulo
+     (negro 10,2%), su anillo blanco y su glifo, asi que en esos botones se
+     apaga el fondo del pad para no pintar dos circulos.
+     11 sustituciones + 3 controles nuevos + RECARGAR (que ya existia).
+     El pin (09) NO se usa: el mapa ya esta en pantalla y el boton MAPA se queda
+     como esta. El 06 (mover) tampoco: el joystick se queda con su perilla limpia. */
+  var FFICO = {
+    inventario: '01-mochila.svg',
+    chat:       '02-chat.svg',
+    caja:       '03-caja.svg',
+    pistola:    '04-pistola.svg',
+    correr:     '05-correr.svg',
+    emotes:     '07-carita.svg',
+    apuntar:    '08-mira.svg',
+    saltar:     '10-saltar.svg',
+    cambiarArma:'11-cambiar-arma.svg',
+    recargar:   '12-recargar.svg',
+    curar:      '13-curar.svg',
+    cuerpo:     '14-cuerpo-a-tierra.svg',
+    evolucion:  '15-evolucion.svg',
+    agacharse:  '16-agachado.svg',
+    w4:         '17-puno.svg'
+  };
 
+  /* Sam (11 dic 10:21): los pictogramas de dentro, FIGURATIVOS como los de Free
+     Fire. Solo cambia el dibujo: el fondo sigue siendo el solido de la v51, el
+     nombre debajo se queda y las posiciones y tamanos no se tocan. Todo dibujado
+     a mano en SVG (nada de emoji: en el telefono de Sam un emoji sale como
+     cuadro vacio). F = relleno blanco; los huecos van en el color del fondo. */
+  var F = 'style="fill:#fff;stroke:none"';
+  var H = 'style="fill:#0b0f14;stroke:none"';
+  var ICO = {
+    emote:    '<circle cx="12" cy="12" r="9.2" ' + F + '/>' +
+              '<circle cx="8.7" cy="9.6" r="1.55" ' + H + '/>' +
+              '<circle cx="15.3" cy="9.6" r="1.55" ' + H + '/>' +
+              '<path d="M7.2 13.4h9.6c-.6 3.3-2.7 5.2-4.8 5.2s-4.2-1.9-4.8-5.2z" ' + H + '/>',
+    mochila:  '<rect x="9.1" y="2.9" width="5.8" height="3.6" rx="1.8" ' + F + '/>' +
+              '<rect x="5.2" y="6" width="13.6" height="15.4" rx="4.2" ' + F + '/>' +
+              '<rect x="7.9" y="12.8" width="8.2" height="6.6" rx="2.2" ' + H + '/>',
+    chat:     '<path d="M4.4 3.8h15.2a2.9 2.9 0 0 1 2.9 2.9v7.4a2.9 2.9 0 0 1-2.9 2.9H10l-4.8 3.6v-3.6H4.4a2.9 2.9 0 0 1-2.9-2.9V6.7a2.9 2.9 0 0 1 2.9-2.9z" ' + F + '/>' +
+              '<circle cx="8" cy="10.4" r="1.45" ' + H + '/>' +
+              '<circle cx="12" cy="10.4" r="1.45" ' + H + '/>' +
+              '<circle cx="16" cy="10.4" r="1.45" ' + H + '/>',
+    bocina:   '<path d="M3.6 9.2h3.6L12.8 4.4v15.2L7.2 14.8H3.6z" ' + F + '/>' +
+              '<path d="M15.4 8.6a5.2 5.2 0 0 1 0 6.8M18.4 5.6a9.2 9.2 0 0 1 0 12.8" stroke-width="2.1"/>',
+    correr:   '<circle cx="15.2" cy="4.4" r="2.3" ' + F + '/>' +
+              '<path d="M13.4 7.4L10.6 12.6M13.4 7.4l3.6 1.6M10.6 12.6L6.2 15.4M10.6 12.6l3.4 2.6-1.4 4.6M14 15.2l3.8 1.4" stroke-width="2.7"/>',
+    mover:    '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
     pico:     '<path d="M5 19L17 7"/><path d="M13 4c4 0 7 3 7 7-3-2-6-2-9 0"/>',
     hacha:    '<path d="M6 20L14 9"/><path d="M12 4c3 0 6 2 8 5-3 1-5 3-6 5-2-2-4-3-6-3z"/>',
     pala:     '<path d="M7 21l5-5"/><path d="M11 6l7 7-4 4-7-7z"/>',
-    puno:     '<circle cx="12" cy="14" r="4.6"/><path d="M9 10V6M12 10V5M15 10V6"/>',    arma:     '<path d="M4 9h13l3 3-3 3H4z"/><path d="M8 15v4"/><path d="M17 6l3-3"/>',
-    mira:     '<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
-    /* Sam (11 dic 07:45): un boton de camara en el pad. Tres vistas: 1a, 3a
-       detras y 3a delante. El dibujo cambia con la vista. */
+    puno:     '<path d="M6.6 10.4h1.8V7.6a1.5 1.5 0 0 1 3 0v2.2h1.2V6.4a1.5 1.5 0 0 1 3 0v3.4h1.2V8.2a1.4 1.4 0 0 1 2.8 0v6.4c0 3.2-2.4 5.6-5.6 5.6h-1.6c-2 0-3.4-1-4.4-2.8l-2.2-3.8a1.5 1.5 0 0 1 1.4-2.2z" ' + F + '/>',
     cam1:     '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>',
     cam3a:    '<circle cx="9" cy="8" r="2.6"/><path d="M9 11c-2.6 0-4.5 1.6-4.5 4v3h9v-3c0-2.4-1.9-4-4.5-4z"/><path d="M15.5 12h5M18 9.5l2.5 2.5L18 14.5"/>',
     cam3d:    '<circle cx="9" cy="8" r="2.6"/><path d="M9 11c-2.6 0-4.5 1.6-4.5 4v3h9v-3c0-2.4-1.9-4-4.5-4z"/><path d="M20.5 12h-5M18 9.5L15.5 12 18 14.5"/>',
-    marcar:   '<path d="M12 21s6-6.5 6-11a6 6 0 10-12 0c0 4.5 6 11 6 11z"/><circle cx="12" cy="10" r="2"/>',
-    recargar: '<path d="M4 12a8 8 0 0113.7-5.7"/><path d="M18 3v4h-4"/><path d="M20 12a8 8 0 01-13.7 5.7"/><path d="M6 21v-4h4"/>',
-    evolucion:'<path d="M12 3l2.6 5.6L21 9.6l-4.6 4.2 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.6l6.4-1z"/>',
-    agachar:  '<path d="M12 4v15"/><path d="M6 13l6 6 6-6"/>',
-    curar:    '<path d="M12 5v14M5 12h14"/>',
+    mira:     '<circle cx="12" cy="12" r="7.4" stroke-width="2.1"/>' +
+              '<circle cx="12" cy="12" r="1.6" ' + F + '/>' +
+              '<path d="M12 1.6v4.4M12 18v4.4M1.6 12h4.4M18 12h4.4" stroke-width="2.1"/>',
+    marcar:   '<path d="M12 21.6s7-7.4 7-12.2A7 7 0 0 0 5 9.4c0 4.8 7 12.2 7 12.2z" ' + F + '/>' +
+              '<circle cx="12" cy="9.2" r="2.7" ' + H + '/>',
+    recargar: '<path d="M9.4 2.6h5.2l1.8 6.4H7.6z" ' + F + '/>' +
+              '<rect x="6.4" y="9.6" width="11.2" height="11.8" rx="2.4" ' + F + '/>' +
+              '<path d="M9.2 13.4h5.6M9.2 16.4h5.6" stroke="#0b0f14" stroke-width="1.7"/>',
+    evolucion:'<path d="M12 2.6l2.9 6.1 6.7.9-4.9 4.6 1.2 6.6L12 17.7l-5.9 3.1 1.2-6.6L2.4 9.6l6.7-.9z" ' + F + '/>',
+    agachar:  '<circle cx="9.4" cy="4.8" r="2.5" ' + F + '/>' +
+              '<path d="M10.6 8h3.6a3.8 3.8 0 0 1 3.6 4.9l-1 2.7h-6.6a3.8 3.8 0 0 1-3.6-4.9z" ' + F + '/>' +
+              '<path d="M4.6 17.6h14.8v2.6H4.6z" ' + F + '/>',
+    curar:    '<path d="M9.2 2.8h5.6v6.4h6.4v5.6h-6.4v6.4H9.2v-6.4H2.8V9.2h6.4z" ' + F + '/>',
     picar:    '<path d="M5 19L17 7"/><path d="M13 4c4 0 7 3 7 7-3-2-6-2-9 0"/>',
-    cuerpo:   '<path d="M4 8h10"/><path d="M4 14h16"/><path d="M16 5l4 3-4 3"/>',
-    saltar:   '<path d="M12 4v10"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/>',
-    fuego:    '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'
+    cuerpo:   '<circle cx="5.4" cy="9.4" r="2.9" ' + F + '/>' +
+              '<path d="M8.4 7.8h8.2a1.9 1.9 0 0 1 0 3.8H8.4a1.9 1.9 0 0 1 0-3.8z" ' + F + '/>' +
+              '<path d="M16 8.2l4.6-2.6v3.4L16 11.6z" ' + F + '/>' +
+              '<path d="M3.4 15.6h17.2v1.8H3.4z" ' + F + '/>',
+    saltar:   '<circle cx="12" cy="4.4" r="2.3" ' + F + '/>' +
+              '<path d="M12 7.4v6.4M12 7.8L7.6 4.2M12 7.8l4.4-3.6M12 13.8l-3.4 6M12 13.8l3.4 6" stroke-width="2.7"/>',
+    fuego:    '<path d="M2.6 11.2h9.6V8.6h3.2V6.2h4.4v3.2h1.6v5.4h-1.6v2.2h-4.4v-2.2h-2.6v-2.4H2.6z" ' + F + '/>' +
+              '<path d="M2.6 9.6h4.4v1.6H2.6z" ' + F + '/>'
   };
 
   function css() {
@@ -150,7 +210,14 @@
       '#padF .pf.off .d{opacity:.38;box-shadow:0 0 0 3px rgba(255,255,255,.22)}',
       '#padF .pf.off .t{opacity:.45}',
       '#padF .pf.fijo .d{background:rgba(255,214,10,.92);box-shadow:0 0 0 3px rgba(255,214,10,.85),0 0 12px rgba(255,214,10,.7)}',
-      '#padF .pf.fijo .d svg{stroke:#111}'
+      '#padF .pf.fijo .d svg{stroke:#111}',
+      /* los botones con icono del paquete usan el MISMO circulo y el MISMO aro del
+         pad. El SVG solo trae el glifo: le quite su circulo negro y su anillo
+         blanco para que los 24 botones tengan el mismo tono (Sam, 11 dic: "no
+         tienen el mismo tono de los otros"). */
+      '#padF .pf.svgico .d img{width:72%;height:72%;display:block;pointer-events:none;',
+      'filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}',
+      '#padF .pf.svgico.on .d img{filter:brightness(0)}'
     ].join('');
     document.head.appendChild(st);
   }
@@ -241,6 +308,7 @@
     if (t) t.textContent = v === 0 ? '1a' : (v === 1 ? '3a atras' : '3a delante');
   }
 
+  var cambiarArmaN = 0;
   function accion(k, on) {
     if (k === 'camara') {
       if (!on) return;
@@ -295,8 +363,17 @@
       }
       if (k === 'disparar') { if (on && a.disparar) a.disparar(); else if (on) aviso('Disparar no esta en este build'); return; }
       if (k === 'picar') {
-        if (a.picar) return a.picar(!!on);
-        if (on && j && j.minar) j.minar();
+        /* 11 dic 10:56: PICAR parecia muerto con un bot cerca. El camino real
+           del golpe sostenido es brk.holding, la misma bandera que pone el dedo
+           apoyado en el mundo: updateBreaking() la mira cada cuadro y decide
+           solo (rompe el bloque de la mira y, si delante hay un mob del motor,
+           le pega). El pad llamaba a __accion.picar y NUNCA ponia brk.holding:
+           parche-picar lo ponia solo cuando NO habia bot delante, asi que con
+           un bot a 3 m no se rompia nada. Ahora se pone aqui, que es el boton,
+           y se quita al soltar. */
+        if (a.picar) { try { a.picar(!!on); } catch (e) {} }
+        else if (on && j && j.minar) { try { j.minar(); } catch (e) {} }
+        try { var wb = window.__w; if (wb && wb.brk) wb.brk.holding = !!on; } catch (e) {}
         return;
       }
       // Sam (11 dic): BOCINA ahora abre el panel de voz (microfono y escuchar,
@@ -455,6 +532,31 @@
         if (bC) { if (P3.get() === 2) bC.classList.add('fijo'); else bC.classList.remove('fijo'); }
         return aviso(P3.get() === 2 ? 'Cuerpo a tierra' : 'De pie');
       }
+      /* Sam (11 dic 11:25): los controles nuevos. CAJA abre la mochila,
+         PISTOLA dispara, SALTAR y RECARGAR hacen lo mismo que los de siempre y
+         CAMBIAR va rotando de arma. */
+      if (k === 'caja') {
+        if (!on) return;
+        try {
+          var Wc = window.__w;
+          if (Wc && Wc.buildInv) Wc.buildInv();
+          var invc = document.getElementById('inv');
+          if (invc) invc.style.display = 'flex';
+        } catch (e) {}
+        return aviso('Mochila');
+      }
+      if (k === 'pistola') {
+        if (!on) return;
+        if (a.disparar) { try { a.disparar(); } catch (e) {} return aviso('Disparar'); }
+        return aviso('Pistola: sin accion en este build');
+      }
+      if (k === 'cambiarArma') {
+        if (!on) return;
+        cambiarArmaN = (cambiarArmaN + 1) % 4;
+        var kk = ['w1', 'w2', 'w3', 'w4'][cambiarArmaN];
+        try { accion(kk, 1); } catch (e) {}
+        return aviso('Arma ' + (cambiarArmaN + 1));
+      }
       if (k === 'mover') return;
     } catch (e) { aviso('Error: ' + (e && e.message)); }
   }
@@ -546,8 +648,36 @@
       }).observe(t, { childList: true, characterData: true, subtree: true });
     } catch (e) {}
   }
+  /* Sam (11 dic 10:24): el boton del DRON lleva la FIGURA de un dron, no la
+     palabra. El boton es de drones.js: aqui solo se le cambia el contenido, sin
+     tocar tamano (56x44), posicion, color ni su click, que abre el panel. */
+  function figuraDron() {
+    var dr = document.querySelector('[aria-label^="Drones"]');
+    if (!dr || dr.__dronFig) return;
+    dr.__dronFig = 1;
+    /* pictograma del dron tal cual lo mando coordinacion (dron-icono.svg,
+       viewBox 0 0 44 44, trazo blanco 2,8): cuatro helices, dos brazos en aspa
+       y cuerpo central. Se mete dentro del mismo boton, sin tocar su tamano, su
+       posicion ni su click. */
+    var fig = '<g fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round">' +
+      '<path d="M13.5 13.5 30.5 30.5M30.5 13.5 13.5 30.5"/>' +
+      '<circle cx="10.6" cy="10.6" r="5.1"/>' +
+      '<circle cx="33.4" cy="10.6" r="5.1"/>' +
+      '<circle cx="10.6" cy="33.4" r="5.1"/>' +
+      '<circle cx="33.4" cy="33.4" r="5.1"/></g>' +
+      '<rect x="14.6" y="18.4" width="14.8" height="7.2" rx="2.3" fill="#fff"/>';
+    dr.innerHTML = '<svg viewBox="0 0 44 44" width="32" height="32" style="display:block;overflow:visible">' + fig + '</svg>';
+    dr.style.padding = '0';
+    dr.style.minWidth = '0';
+    dr.style.width = '56px';
+    dr.style.display = 'flex';
+    dr.style.alignItems = 'center';
+    dr.style.justifyContent = 'center';
+  }
+
   function colocaMicro() {
     arreglaAvisoVoz();
+    try { figuraDron(); } catch (e) {}
     var st = document.getElementById('padVozLugar');
     if (!st) return;
     /* el naranja de voz ya no hace falta: el microfono de verdad es el chip rojo */
@@ -556,10 +686,16 @@
        hoja con important. Pegado a la izquierda de EVOLUCION, abajo casi al
        centro, con 12 px de aire. */
     var drCss = '';
-    var evo = document.querySelector('#padF [data-k="evolucion"]');
+    /* Sam (11 dic 10:03): el DRON va pegado a la IZQUIERDA DEL BOTON CURAR.
+       Antes se colgaba de EVOLUCION. Se mide el CIRCULO de CURAR (no su caja
+       con la etiqueta) y se pone a 12 px a su izquierda, con el mismo alto; si
+       asi se metiera debajo de la barra de casillas, se sube lo justo para
+       dejar 8 px de aire con la barra. */
+    var cur = document.querySelector('#padF [data-k="curar"]');
     var dr = document.querySelector('[aria-label^="Drones"]');
-    if (evo) {
-      var re = evo.getBoundingClientRect();
+    if (cur) {
+      var cdd = cur.querySelector('.d') || cur;
+      var re = cdd.getBoundingClientRect();
       /* el boton del dron mide 56, no 44: se mide su ancho REAL y se reserva
          ese, o el aire de 12 px se lo come el boton. */
       var dw = 56, dh = 44;
@@ -569,9 +705,38 @@
         if (r0.height > 4) dh = Math.round(r0.height);
       }
       if (re.width > 4) {
-        drCss = '[aria-label^="Drones"]{left:' + Math.round(re.left - 12 - dw) + 'px!important;' +
-          'top:' + Math.round(re.top + (re.height - dh) / 2) + 'px!important;' +
-          'right:auto!important;bottom:auto!important}';
+        /* 11 dic 10:32: en VERTICAL la formula de "a la izquierda de CURAR"
+           caia encima de la columna del medio (RECARGAR). Ahora el hueco se
+           COMPRUEBA antes de escribir la regla, con chocaZona(), que ya mira
+           todos los botones del pad, la barra, el mapa y los chips. Se prueban
+           unos cuantos huecos alrededor de CURAR y, si ninguno esta libre, no
+           se escribe la regla y el boton se queda donde lo pone drones.js. */
+        var W2 = window.innerWidth, H2 = window.innerHeight;
+        var cabe = function (l, t) {
+          if (l < 4 || t < 4 || l + dw > W2 - 4 || t + dh > H2 - 4) return false;
+          try { return !chocaZona({ left: l, top: t, right: l + dw, bottom: t + dh }); } catch (e) { return false; }
+        };
+        var barra = document.getElementById('bar');
+        var rb2 = barra ? barra.getBoundingClientRect() : null;
+        var L0 = Math.round(re.left - 12 - dw);
+        var T0 = Math.round(re.top + (re.height - dh) / 2);
+        if (rb2 && rb2.width > 40 && T0 + dh > rb2.top - 8) T0 = Math.round(rb2.top - 8 - dh);
+        var cands = [
+          [L0, T0],
+          [L0, T0 - dh - 8],
+          [L0, T0 + dh + 8],
+          [Math.round(re.left), Math.round(re.top - dh - 8)],
+          [Math.round(re.left), Math.round(re.bottom + 8)],
+          [Math.round(re.left - 12 - dw), Math.round(re.top - dh - 8)]
+        ];
+        for (var ci = 0; ci < cands.length; ci++) {
+          if (cabe(cands[ci][0], cands[ci][1])) {
+            drCss = '[aria-label^="Drones"]{left:' + cands[ci][0] + 'px!important;' +
+              'top:' + cands[ci][1] + 'px!important;' +
+              'right:auto!important;bottom:auto!important}';
+            break;
+          }
+        }
       }
     }
     st.textContent = '#vozDock{display:none!important}' + drCss;
@@ -623,8 +788,22 @@
       d.style.width = lado;
       d.style.height = lado;
       d.style.minWidth = '30px'; d.style.minHeight = '30px';
-      if (b.k === 'mover') d.innerHTML = '<span class="kn" style="position:absolute;width:34%;height:34%;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 1px 4px rgba(0,0,0,.6);transition:transform .05s"></span>';
-      else d.innerHTML = '<svg viewBox="0 0 24 24">' + ICO[b.ic] + '</svg>';
+      var ff = FFICO[b.k];
+      if (ff) {
+        w.classList.add('svgico');
+        d.innerHTML = '<img src="iconos/ff/' + ff + '" alt="">';
+      } else if (b.k === 'mover') {
+        d.innerHTML = '<span class="kn" style="position:absolute;width:34%;height:34%;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 1px 4px rgba(0,0,0,.6);transition:transform .05s"></span>';
+      } else {
+        d.innerHTML = '<svg viewBox="0 0 24 24">' + ICO[b.ic] + '</svg>';
+      }
+      /* un boton APAGADO se come su propio toque, en burbuja */
+      if (w.className.indexOf('off') >= 0) {
+        d.style.pointerEvents = 'auto';
+        ['pointerdown','pointerup','pointercancel','pointermove','touchstart','touchmove','touchend','mousedown','mouseup','click','contextmenu'].forEach(function (tn) {
+          d.addEventListener(tn, function (e) { e.preventDefault(); e.stopPropagation(); }, false);
+        });
+      }
       var t = document.createElement('div');
       t.className = 't'; t.textContent = b.n;
       w.appendChild(d); w.appendChild(t);
@@ -640,6 +819,10 @@
         accion(b.k, 1);
       });
       var fin = function (e) {
+        /* el pointerup no se cortaba y subia hasta el documento, donde el juego
+           lo lee como un toque en el mundo. Se corta SOLO cuando el evento es
+           del propio boton: fin tambien cuelga de otros sitios. */
+        if (e && e.currentTarget === d) { try { e.preventDefault(); e.stopPropagation(); } catch (x) {} }
         if (!w.classList.contains('on')) return;
         w.classList.remove('on');
         accion(b.k, 0);
@@ -668,8 +851,13 @@
           try { d.setPointerCapture(e.pointerId); } catch (x) {}
           joy(e);
         });
-        d.addEventListener('pointermove', function (e) { if (w.classList.contains('on')) { e.preventDefault(); joy(e); } });
-        var soltar = function () {
+        d.addEventListener('pointermove', function (e) { if (w.classList.contains('on')) { e.preventDefault(); e.stopPropagation(); joy(e); } });
+        var soltar = function (e) {
+          /* la palanca tampoco cortaba su pointerup. OJO: soltar cuelga tambien
+             del documento en captura, asi que el corte va solo cuando el evento
+             es del propio joystick. Si se cortara desde el documento, se comeria
+             TODOS los pointerup de la pagina. */
+          if (e && e.currentTarget === d) { try { e.preventDefault(); e.stopPropagation(); } catch (x) {} }
           w.classList.remove('on');
           joyTocado = false;
           var j = window.__joy; if (j) { j.x = 0; j.y = 0; }
@@ -700,6 +888,32 @@
     });
     colocar();
     try { colocarEmotes(); } catch (e) {}
+    /* los botones recien montados se aislan ya: antes habia hasta 3 s en los que
+       el toque llegaba al mundo */
+    try { if (window.__mcAislar) window.__mcAislar(); } catch (e) {}
+    /* red de seguridad por DELEGACION, en BURBUJA (nunca en captura: cortar en
+       un ancestro durante la captura deja al boton sin evento y mata el pad).
+       Solo actua si el manejador bueno no corrio (defaultPrevented false). */
+    try {
+      if (!z.__padDelegado) {
+        z.__padDelegado = 1;
+        z.addEventListener('pointerdown', function (e) {
+          if (e.defaultPrevented) return;
+          var t2 = (e.target && e.target.closest) ? e.target.closest('[data-k]') : null;
+          if (!t2) return;
+          var k = t2.dataset.k;
+          try { e.preventDefault(); } catch (x) {}
+          t2.classList.add('on');
+          try { accion(k, 1); } catch (x) {}
+          var suelta = function () {
+            t2.classList.remove('on');
+            try { accion(k, 0); } catch (x) {}
+          };
+          document.addEventListener('pointerup', suelta, { once: true, capture: true });
+          document.addEventListener('pointercancel', suelta, { once: true, capture: true });
+        }, false);
+      }
+    } catch (e) {}
   }
 
   function colocar() {
@@ -919,7 +1133,11 @@
     b.id = 'bFS';
     b.textContent = '\u26F6';
     b.title = 'Pantalla completa';
-    b.style.cssText = 'position:fixed;top:6px;right:6vw;z-index:2147483000;width:34px;height:34px;' +
+    /* Sam (11 dic 10:10): pantalla completa va DEBAJO de la X, en la misma
+       columna de la esquina (la X vive en right:6px, 760-794 a 800 de ancho, y
+       mide 34: acaba en y=40). #bFS mide 34 igual: 44-78. El z-index se queda
+       como estaba en la v51: al irse abajo ya no se cruza con el pico. */
+    b.style.cssText = 'position:fixed;top:44px;right:6px;z-index:2147483000;width:34px;height:34px;' +
       'border-radius:9px;background:rgba(0,0,0,.55);color:#fff;font:700 17px/34px system-ui,sans-serif;' +
       'text-align:center;pointer-events:auto;touch-action:manipulation;user-select:none;' +
       'box-shadow:0 1px 3px rgba(0,0,0,.5)';
@@ -984,17 +1202,9 @@
     var bar = document.getElementById('bar');
     if (!bar) return;
     var bs = bar.querySelectorAll('button');
-    var d4 = document.querySelector('#padF [data-k="w4"] .d');
-    if (d4 && !d4.querySelector('canvas')) {
-      var c4 = document.createElement('canvas');
-      c4.width = 48; c4.height = 48;
-      c4.style.cssText = 'width:100%;height:100%;display:block';
-      var g4 = c4.getContext('2d');
-      g4.font = '34px serif'; g4.textAlign = 'center'; g4.textBaseline = 'middle';
-      g4.fillText('\u270A', 24, 26);
-      d4.innerHTML = '';
-      d4.appendChild(c4);
-    }
+    /* 11 dic 10:22: el PUÑO se dibujaba con un emoji en un canvas y en el
+       telefono de Sam el emoji sale como cuadro vacio. Se quita: queda el SVG
+       del pad, que si se ve. */
     for (var i = 0; i < 3; i++) {
       var destino = document.querySelector('#padF [data-k="w' + (i + 1) + '"] .d');
       if (destino && bs[i]) {
@@ -1116,6 +1326,25 @@
   function colocarEmotes() {
     var e = document.querySelector('#padF [data-k="emotes"]');
     if (!e) return;
+    /* Sam (11 dic 10:21): EMOTES va ARRIBA DE CHAT con coordenada FIJA. Cabe
+       justo (1 px con el mapa y 1 px con CHAT) y Sam lo acepto. Se calcula del
+       rect de CHAT, que depende solo del tamano de pantalla, asi que NO baila
+       entre cargas y no lo mueve el esquiva-choques. */
+    if (modo() === 'paisaje') {
+      var chf = document.querySelector('#padF [data-k="chat"]');
+      var lf = 66, tf = 99, hf = Math.max(40, Math.round(e.getBoundingClientRect().height) || 44);
+      if (chf) {
+        var rcf = chf.getBoundingClientRect();
+        if (rcf.width > 4) { lf = Math.round(rcf.left); tf = Math.round(rcf.top - hf - 1); }
+      }
+      e.__padOculto = 1;
+      if (e.style.position !== 'fixed') { e.style.position = 'fixed'; e.style.zIndex = '9'; }
+      if (e.style.display !== 'flex') e.style.setProperty('display', 'flex', 'important');
+      e.style.marginLeft = '0px';
+      e.style.left = Math.round(lf + 17) + 'px';
+      e.style.top = Math.round(tf + hf / 2) + 'px';
+      return;
+    }
     var W = window.innerWidth, H = window.innerHeight;
     var r = e.getBoundingClientRect();
     var w = Math.max(30, Math.round(r.width || 34)), h = Math.max(40, Math.round(r.height || 44));
