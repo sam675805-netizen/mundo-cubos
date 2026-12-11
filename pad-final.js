@@ -189,6 +189,21 @@
         if (j && j.slot && j.slotActual) { var n = j.slot((j.slotActual() + 1) % 9); aviso('Arma ' + (n + 1)); }
         else aviso('Cambiar arma'); return;
       }
+      if (k === 'w4') {
+        // Sam: la cuarta no es la puerta, es el PUNO. Se elige una casilla vacia.
+        var meP = window.__w && window.__w.me;
+        if (meP && meP.hot && j && j.slot) {
+          for (var pi = 8; pi >= 0; pi--) {
+            if (!meP.hot[pi]) {
+              j.slot(pi);
+              var tw = document.querySelectorAll('#padF [data-k^="w"]');
+              for (var wi2 = 0; wi2 < tw.length; wi2++) tw[wi2].classList.toggle('fijo', tw[wi2].getAttribute('data-k') === 'w4');
+              return aviso('Puno');
+            }
+          }
+        }
+        return aviso('Puno: sin casilla libre');
+      }
       if (/^w[1-4]$/.test(k)) {
         // Sam: las armas se eligen directo, sin ir ciclando con un solo boton.
         var idx = parseInt(k.charAt(1), 10) - 1;
@@ -528,7 +543,18 @@
     var bar = document.getElementById('bar');
     if (!bar) return;
     var bs = bar.querySelectorAll('button');
-    for (var i = 0; i < 4; i++) {
+    var d4 = document.querySelector('#padF [data-k="w4"] .d');
+    if (d4 && !d4.querySelector('canvas')) {
+      var c4 = document.createElement('canvas');
+      c4.width = 48; c4.height = 48;
+      c4.style.cssText = 'width:100%;height:100%;display:block';
+      var g4 = c4.getContext('2d');
+      g4.font = '34px serif'; g4.textAlign = 'center'; g4.textBaseline = 'middle';
+      g4.fillText('\u270A', 24, 26);
+      d4.innerHTML = '';
+      d4.appendChild(c4);
+    }
+    for (var i = 0; i < 3; i++) {
       var destino = document.querySelector('#padF [data-k="w' + (i + 1) + '"] .d');
       if (destino && bs[i]) {
         var src = bs[i].querySelector('canvas');
