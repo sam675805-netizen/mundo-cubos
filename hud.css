@@ -45,17 +45,17 @@
 
 /* --- mapa: a la izquierda, fuera de la columna --- */
 #mm {
-  left: 4px !important;
+  left: 0.25vw !important;
   right: auto !important;
-  top: 4px !important;
+  top: 0.25vw !important;
   bottom: auto !important;
-  width: 112px !important;
-  height: 112px !important;
+  width: 7vw !important;
+  height: 7vw !important;
 }
 
 /* --- arriba a la izquierda: no invade la fila de arriba --- */
 #hud {
-  left: 124px !important;
+  left: 7.75vw !important;
   width: 118px !important;
   max-width: 118px !important;
   overflow: hidden !important;
