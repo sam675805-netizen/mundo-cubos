@@ -174,9 +174,12 @@
     if (!miraEl) {
       miraEl = document.createElement('div');
       miraEl.id = 'padMira2';
-      miraEl.style.cssText = 'position:fixed;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;' +
+      /* Sam (11 dic 07:20): la mira de 64 px rozaba ARMA a 360x608 (su brazo
+         derecho llegaba a x=212 y ARMA empieza en 208). A 56 px el brazo acaba
+         justo en 208 y no toca nada; el centro no se mueve. */
+      miraEl.style.cssText = 'position:fixed;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;' +
         'pointer-events:none;z-index:11;display:none';
-      miraEl.innerHTML = '<svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="#fff" stroke-width="2"' +
+      miraEl.innerHTML = '<svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="#fff" stroke-width="2"' +
         ' style="filter:drop-shadow(0 0 2px #000)">' +
         '<circle cx="32" cy="32" r="16"/>' +
         '<path d="M32 2v13M32 49v13M2 32h13M49 32h13"/>' +
@@ -539,13 +542,10 @@
       ns[i].style.marginTop = '';
       if (compacto) {
         if (kk === 'disparar') { ns[i].style.marginLeft = '7px'; ns[i].style.marginTop = '8px'; }
-        /* Sam (11 dic 07:11): la fila de herramientas quedaba encima del boton
-           rojo MIC APAGADO del panel de voz (#vozDock, x 192-296 y 16-55 a
-           360x608): PICO y HACHA se metian debajo y el rojo tapaba parte de
-           los dos. La fila baja a y=64 (9 px de aire bajo el micro) y ahi no
-           pisa nada: ni el micro, ni EMOTES, ni el ✕, ni el HUD de la
-           izquierda. */
-        if (kk === 'w1' || kk === 'w2' || kk === 'w3' || kk === 'w4') ns[i].style.top = '82px';
+        /* Sam (11 dic 07:27): las armas se quedan ARRIBA, donde estaban: la
+           fila no se mueve (y 6-42 a 360x608). El que se mueve es el micro del
+           panel de voz, que fue el que llego encima. */
+        if (kk === 'w1' || kk === 'w2' || kk === 'w3' || kk === 'w4') ns[i].style.top = '24px';
       } else {
         if (kk === 'w1' || kk === 'w2' || kk === 'w3' || kk === 'w4') ns[i].style.top = (BOT[i].y / VH * 100) + '%';
       }
@@ -568,8 +568,30 @@
     }
   }
 
+  /* Sam (11 dic 07:27): el micro del panel de voz (#vozDock, del index) llego
+     encima de las armas, asi que se mueve el micro, no las armas. Se va a la
+     esquina derecha, debajo del ✕ de salir: 8 px del borde y top 126. No va
+     pegado al ✕ porque en 274-352 / 84-122 vive CONTROL propio, y mas arriba
+     EMOTES elige a veces ese hueco (a 390x844 lo hacia: 1152 px2 encima del
+     micro). En y=126 no lo pisa nada, ni el ✕, ni CONTROL, ni EMOTES, ni las
+     armas. El boton naranja de activar voz (#bVoice, tambien del index) se pone
+     a su izquierda, en la misma fila, con 8 px de aire: 8 (borde) + 104 (micro)
+     + 8 = 120 px desde la derecha; ahi no toca CURAR (18 px2 antes), ni MARCAR
+     ni EVOLUCION (104 y 533 px2 antes). placeVoice() le escribe right y top en
+     linea cada segundo y eso le gana a cualquier estilo en linea; por eso las
+     dos reglas van en una hoja con important, que si le gana. */
+  function apartaVoz() {
+    if (document.getElementById('padVozLugar')) return;
+    var st = document.createElement('style');
+    st.id = 'padVozLugar';
+    st.textContent = '#vozDock{right:8px!important;top:126px!important}' +
+      '#bVoice{right:120px!important;left:auto!important;top:126px!important}';
+    (document.head || document.documentElement).appendChild(st);
+  }
+
   function arrancar() {
     montar();
+    apartaVoz();
     window.addEventListener('resize', colocar);
     window.addEventListener('orientationchange', function () { setTimeout(colocar, 150); });
     if (window.visualViewport) window.visualViewport.addEventListener('resize', colocar);
