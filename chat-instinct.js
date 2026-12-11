@@ -349,6 +349,10 @@
     var texto = n.textContent.slice(s.textContent.length).trim();
     if (!nombre) return;
     var t = Date.now();
+    // Sam (11 dic, 02:11): la lista de chats salia vacia porque los mensajes que llegan
+    // se pintaban en el registro pero no se guardaban como conversacion. Ahora TODO lo
+    // que llega al registro entra a la lista, sea de persona o de bot.
+    try { if (window.__mcChat && window.__mcChat.apunta) window.__mcChat.apunta(nombre, mio ? 'yo' : 'el', texto); } catch (e) {}
     if (mio || !esBot(nombre)) {
       personas.forEach(function (x) { x.fijo = false; });        // el último nunca se borra
       personas.push({ n: nombre, x: texto, h: hora(), t: t, fijo: true, mio: mio });
@@ -566,11 +570,40 @@
   }
   function alFondo(caja) { if (caja) { try { caja.scrollTop = caja.scrollHeight; } catch (e) {} } }
 
-  function lista() {
+
+  function posicion() {
+    try {
+      var m = window.__w && window.__w.me;
+      if (!m) return 'el mundo';
+      return Math.round(m.x) + ', ' + Math.round(m.y) + ', ' + Math.round(m.z);
+    } catch (e) { return 'el mundo'; }
+  }
+  function icono(d) {
+    return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#cfe0f5" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  }
+  // Sam (11 dic, 02:11): la ventana del chat lleva su barra de navegacion, como WhatsApp.
+  function barraNav() {
+    var n = document.createElement('div');
+    n.id = 'mcNav';
+    n.style.cssText = 'display:flex;flex:0 0 auto;border-top:1px solid #2c3a52;background:rgba(255,255,255,.04)';
+    var ops = [
+      [icono('<path d="M21 12a8 8 0 01-8 8H7l-4 3V12a8 8 0 018-8h2a8 8 0 018 8z"/>') + '<span>Mensajes</span>', function () { abrirLista(false); }],
+      [icono('<circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.6 2.9-5.8 6.5-5.8s6.5 2.2 6.5 5.8"/><circle cx="17.5" cy="9" r="2.6"/>') + '<span>Contactos</span>', function () { abrirLista(true); }]
+    ];
+    ops.forEach(function (o) {
+      var b = document.createElement('button');
+      b.innerHTML = o[0];
+      b.style.cssText = 'flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:4px;padding:3px 2px;border:0;background:transparent;color:#cfe0f5;font:800 9px system-ui;cursor:pointer';
+      b.onclick = function (e) { if (e) e.stopPropagation(); o[1](); };
+      n.appendChild(b);
+    });
+    return n;
+  }
+  function lista(soloContactos) {
     var u = ui();
     estiloBase(u);
     u.innerHTML = '';
-    u.appendChild(cabecera('Chat', null));
+    u.appendChild(cabecera(soloContactos ? 'Contactos' : 'Chat', null));
     var cuerpo = document.createElement('div');
     cuerpo.id = 'mcListaCuerpo';
     cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain';
@@ -582,7 +615,7 @@
       return (mb.length ? mb[mb.length - 1].ts || 0 : 0) - (ma.length ? ma[ma.length - 1].ts || 0 : 0);
     };
     personas.sort(orden); bots.sort(orden);
-    if (!nombres.length) {
+    if (!soloContactos && !nombres.length) {
       // Sin conversaciones todavia: al menos una puerta para escribir ya mismo.
       var v = document.createElement('div');
       v.textContent = 'Chat del mundo \u00b7 toca para escribir';
@@ -628,8 +661,8 @@
         cuerpo.appendChild(d0);
       });
     }
-    personas.forEach(function (n) { cuerpo.appendChild(fila(n, false)); });
-    if (bots.length) {
+    if (!soloContactos) personas.forEach(function (n) { cuerpo.appendChild(fila(n, false)); });
+    if (bots.length && !soloContactos) {
       var sep = document.createElement('div');
       sep.textContent = 'BOTS';
       sep.style.cssText = 'padding:8px 12px 4px;font:800 11px system-ui;color:#7d8ea6;letter-spacing:.08em';
@@ -699,8 +732,18 @@
     mic.addEventListener('pointerup', suel);
     mic.addEventListener('pointercancel', suel);
     mic.addEventListener('pointerleave', suel);
-    pie.appendChild(inp); pie.appendChild(go); pie.appendChild(mic);
+    var ubi = document.createElement('button');
+    ubi.id = 'mcConvUbi';
+    ubi.setAttribute('aria-label', 'Enviar mi ubicacion');
+    ubi.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11a7 7 0 10-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+    ubi.style.cssText = 'flex:0 0 auto;width:24px;border-radius:6px;border:1px solid #3a4a66;background:#1b2637;color:#fff;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center';
+    ubi.onclick = function (e) {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      enviar(nombre, 'Estoy en ' + posicion());
+    };
+    pie.appendChild(inp); pie.appendChild(go); pie.appendChild(ubi); pie.appendChild(mic);
     u.appendChild(pie);
+    u.appendChild(barraNav());
     // Sam (01:49): "no puedo leer los chats que me llegan". El hilo se abre siempre
     // en el ultimo mensaje, y se desliza hacia arriba con el dedo.
     arrastraDedo(cuerpo);
@@ -754,10 +797,10 @@
     hilo(nombre, esBot);
   }
 
-  function abrirLista() {
+  function abrirLista(soloContactos) {
     ocultaBarra();
     abiertoHilo = null;
-    lista();
+    lista(!!soloContactos);
   }
 
   function cerrar() {
@@ -773,6 +816,7 @@
   }, true);
 
   window.__mcChat.abrirLista = abrirLista;
+  window.__mcChat.apunta = apunta;
   window.__mcChat.abrirHilo = abrirHilo;
   window.__mcChat.cerrarUI = cerrar;
   window.__mcChat.convOS = true;
@@ -832,6 +876,9 @@
     if (!pl) return;
     pl.style.setProperty('overflow-y', 'auto', 'important');
     pl.style.setProperty('max-height', Math.round(innerHeight * 0.34) + 'px', 'important');
+    // Sam (02:19): el dedo no llegaba a la lista de conectados porque el HUD va en
+    // pointer-events:none. Se hace tocable para poder deslizarla.
+    pl.style.setProperty('pointer-events', 'auto', 'important');
     arrastraDedo(pl);
     pl.__mcLista = true; // plistArrastre
     var pv = document.querySelector('[id^=mcChatPanel]');
@@ -841,6 +888,16 @@
       arrastraDedo(pv);
     }
   }, 1200);
+
+  // Sam (11 dic, 02:11): sin barras de deslizamiento a la vista. Se desliza igual con el dedo.
+  (function () {
+    if (document.getElementById('mcScrollOculto')) return;
+    var st = document.createElement('style');
+    st.id = 'mcScrollOculto';
+    st.textContent = '#plist,[id^=mcChatPanel],#mcListaCuerpo,#mcHiloCuerpo{scrollbar-width:none;-ms-overflow-style:none}' +
+      '#plist::-webkit-scrollbar,[id^=mcChatPanel]::-webkit-scrollbar,#mcListaCuerpo::-webkit-scrollbar,#mcHiloCuerpo::-webkit-scrollbar{display:none;width:0;height:0}';
+    document.head.appendChild(st);
+  })();
   function monta() {
     var inp = document.getElementById('mcConvIn');
     if (!inp || inp.__tec) return;
