@@ -150,9 +150,12 @@
             var mc = window.__w && window.__w.me;
             if (mc && mc.mode === 'creative') {
               var ahora2 = performance.now();
-              if (ahora2 - (window.__mcLastJump || 0) < 340) {
-                try { if (typeof window.toggleFly === 'function') window.toggleFly();
-                      else if (window.__accion && window.__accion.volar) window.__accion.volar(); } catch (e2) {}
+              if (ahora2 - (window.__mcLastJump || 0) < 420) {
+                try {
+                  var av = window.__accion && window.__accion.volar;
+                  if (typeof av === 'function') av();
+                  else if (typeof window.toggleFly === 'function') window.toggleFly();
+                } catch (e2) {}
               }
               window.__mcLastJump = ahora2;
             }
