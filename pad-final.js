@@ -6,7 +6,7 @@
   var VW = 1600, VH = 720;
 
   var BOT_VIEJO = [
-    { k: 'emotes',    n: 'EMOTES',         x: 250,  y: 250, s: 96,  ic: 'emote' },
+    { k: 'emotes',    n: 'EMOTES',         x: 420,  y: 110, s: 96,  ic: 'emote' },
     { k: 'inventario',n: 'MOCHILA',        x: 110,  y: 250, s: 96,  ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 250,  y: 330, s: 96,  ic: 'chat' },
     { k: 'voz',       n: 'BOCINA',         x: 110,  y: 400, s: 96,  ic: 'bocina' },
@@ -24,7 +24,7 @@
   ];
 
   var PAISAJE = [
-    { k: 'emotes',    n: 'EMOTES',         x: 220,  y: 130, s: 34,  ic: 'emote' },
+    { k: 'emotes',    n: 'EMOTES',         x: 229,  y: 67,  s: 34,  ic: 'emote' },
     { k: 'inventario',n: 'MOCHILA',        x: 90,   y: 130, s: 34,  ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 153,  y: 166, s: 34,  ic: 'chat' },
     { k: 'voz',       n: 'BOCINA',         x: 89,   y: 198, s: 34,  ic: 'bocina' },
@@ -144,8 +144,7 @@
     var a = window.__accion || {}, j = window.__juego, cam = window.__samAvatar && window.__samAvatar.camara;
     try {
       if (k === 'saltar') {
-        // Sam (11 dic, 03:16): el doble toque de SALTAR vuela SOLO en creativo; en
-        // supervivencia solo salta. Se hace aqui, que es donde se toca el boton.
+        // Sam (11 dic, 03:16): el doble toque de SALTAR vuela SOLO en creativo.
         if (on) {
           try {
             var mc = window.__w && window.__w.me;
@@ -180,7 +179,13 @@
         if (on && j && j.minar) j.minar();
         return;
       }
-      if (k === 'voz' && window.__vozGrabar) { window.__vozGrabar(!!on); return; }
+      // Sam (11 dic): BOCINA ahora abre el panel de voz (microfono y escuchar,
+      // cada uno se silencia por separado) en vez de grabar una nota de voz.
+      if (k === 'voz') {
+        if (!on) return;
+        if (window.__vozPanel) { window.__vozPanel(); return aviso('Voz'); }
+        return pulsar('bVoice', 'Voz');
+      }
       if (k === 'correr') {
         // Igual que el Modo Correr "Auto" de Free Fire: un toque corre y sigue corriendo
         // aunque sueltes; otro toque vuelve a caminar.
@@ -261,7 +266,7 @@
         if (window.__mcChat && window.__mcChat.abrirLista) { window.__mcChat.abrirLista(); return aviso('Chat'); }
         return pulsar('bChat', 'Chat');
       }
-      if (k === 'voz') return pulsar('bVoice', 'Voz');
+
       if (k === 'emotes') { if (window.__emote) { window.__emote(); return aviso('Emote'); } return aviso('Emotes: sin accion en este build'); }
       if (k === 'curar') {
         var W2 = window.__w;
