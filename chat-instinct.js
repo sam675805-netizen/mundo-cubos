@@ -632,6 +632,19 @@
     out.sort(function (a, b) { return a.localeCompare(b); });
     return out;
   }
+  var __avT = null;
+  function avisoVoz(txt) {
+    try {
+      var d = document.getElementById('mcVozAviso');
+      if (!d) {
+        d = document.createElement('div'); d.id = 'mcVozAviso';
+        d.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:2147483002;background:rgba(0,0,0,.85);color:#fff;font:800 13px system-ui,sans-serif;padding:8px 14px;border-radius:14px;pointer-events:none;opacity:0;transition:opacity .18s';
+        document.body.appendChild(d);
+      }
+      d.textContent = txt; d.style.opacity = 1;
+      clearTimeout(__avT); __avT = setTimeout(function () { d.style.opacity = 0; }, 2200);
+    } catch (e) {}
+  }
   function filaContacto(n) {
     var d = document.createElement('div');
     d.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid #1c2534';
@@ -650,10 +663,19 @@
     bl.setAttribute('aria-label', 'Llamada');
     bl.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#9be3a8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.3 1.8.6 2.6a2 2 0 01-.5 2.1L8.1 9.5a16 16 0 006 6l1.1-1.1a2 2 0 012.1-.5c.8.3 1.7.5 2.6.6a2 2 0 011.7 2z"/></svg>';
     bl.style.cssText = 'flex:0 0 auto;width:26px;height:26px;border-radius:6px;border:1px solid #3a4a66;background:#1b2637;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0';
+    // Sam (11 dic): la llamada es privada 1 a 1. Antes solo prendia el microfono
+    // del juego (#bVoice), que va por proximidad, y oian todos los cercanos.
+    // Ahora avisa al motor que llame solo a este contacto.
     bl.onclick = function (e) {
       if (e) e.stopPropagation();
-      var v = document.getElementById('bVoice');
-      if (v) { try { v.click(); } catch (x) {} }
+      var r = null;
+      try { r = (window.__w && window.__w.llamarPorNombre) ? window.__w.llamarPorNombre(n) : null; } catch (x) {}
+      if (r && r.ok) { avisoVoz('Llamando a ' + n + ' (privado)'); }
+      else {
+        var v = document.getElementById('bVoice');
+        if (v) { try { v.click(); } catch (x) {} }
+        avisoVoz((r && r.error) ? r.error : 'No se pudo llamar');
+      }
       cerrar();
     };
     d.appendChild(i); d.appendChild(c); d.appendChild(bm); d.appendChild(bl);
