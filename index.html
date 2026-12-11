@@ -163,7 +163,7 @@ window.__cargaMundos={pedido:q,archivo:f,mapa:S};
 })();
 </script>
 
-<script src="three.min.js?v=1"></script><script src="sam-avatar/sam-avatar.js"></script><script src="sam-avatar/movimientos.js?v=8"></script><script src="capa-comun.js?v=2"></script><script src="creditos.js?v=6"></script><script src="gltfloader.js?v=1"></script><script src="brazos.js?v=1"></script><script src="gltf-adaptador.js?v=1"></script><script src="mundo-highland.js?v=2"></script><script src="mundo-canyon.js?v=1"></script><script src="biblioteca/biblioteca.js"></script><script src="biblioteca/menu-biblioteca.js"></script>
+<script src="three.min.js?v=1"></script><script src="sam-avatar/sam-avatar.js"></script><script src="sam-avatar/movimientos.js?v=9"></script><script src="capa-comun.js?v=2"></script><script src="creditos.js?v=6"></script><script src="gltfloader.js?v=1"></script><script src="brazos.js?v=1"></script><script src="gltf-adaptador.js?v=1"></script><script src="mundo-highland.js?v=2"></script><script src="mundo-canyon.js?v=1"></script><script src="biblioteca/biblioteca.js"></script><script src="biblioteca/menu-biblioteca.js"></script>
 <script src="dron/dron.js"></script>
 <script src="biblioteca/conducir.js"></script>
 <script src="biblioteca/entrar.js"></script>
@@ -1031,7 +1031,7 @@ function pickSpawn(){let tries=0,sx,sz,gy=-1;
 $('me').textContent='Eres: '+me.name;$('me').style.background='hsl('+me.hue+',60%,35%)';
 const keys={};let joy={x:0,y:0};window.__joy=joy;window.__accion={salto:function(on){keys['Space']=on;if(on){jLatchT=performance.now();}},abajo:function(on){keys['_down']=on;if(on)dLatchT=performance.now();},volar:function(){toggleFly()}};window.__accion.disparar=function(){try{lanzarProyectil()}catch(e){}};
 const HALF=0.3;let HGT=1.8,EYE=1.62,POST=0;
-window.__postura={get:function(){return POST},set:function(v){POST=(v|0)},ciclo:function(){var n=(POST+1)%3;if(n===0&&collides(me.x,me.y,me.z,HALF,1.8)){try{showTip('No cabes de pie aqui')}catch(e){}return POST}POST=n;return POST}};
+window.__postura={get:function(){return POST},set:function(v){POST=(v|0);return POST},ciclo:function(){var n=(POST+1)%3;if(n===0&&collides(me.x,me.y,me.z,HALF,1.8)){try{showTip('No cabes de pie aqui')}catch(e){}return POST}POST=n;return POST}};
 function solidAt(bx,by,bz){bx=Math.floor(bx);by=Math.floor(by);bz=Math.floor(bz);if(bx<0||bx>=SX||bz<0||bz>=SZ){if(WORLD==='plano'&&by>=0&&by<SY)return isSolidT(get(bx,by,bz));return true}if(by<0)return true;if(by>=SY)return false;return isSolidT(get(bx,by,bz))}
 function collides(px,py,pz,half,hgt){
  half=half||HALF;hgt=hgt||HGT;
@@ -1145,6 +1145,12 @@ function setCam(t){
  const u=meModel.userData,sp=Math.hypot(me.vx,me.vz);
  u.ph+=sp*0.016*2.0;const sw=Math.sin(u.ph)*Math.min(sp/3.5,1)*0.9;
  u.legL.rotation.x=sw;u.legR.rotation.x=-sw;u.armL.rotation.x=-sw;u.armR.rotation.x=sw;
+ // Sam (11 dic, 04:02): agacharse y cuerpo a tierra tienen que verse en el cuerpo, no solo en la camara.
+ try{
+  if(POST===1){meModel.rotation.x=0;meModel.position.y=me.y-0.45;u.legL.scale.y=0.34;u.legR.scale.y=0.34;u.armL.rotation.x=-0.5;u.armR.rotation.x=-0.5;}
+  else if(POST===2){meModel.rotation.x=Math.PI/2;meModel.position.y=me.y+0.25;u.legL.scale.y=1;u.legR.scale.y=1;}
+  else{meModel.rotation.x=0;u.legL.scale.y=1;u.legR.scale.y=1;}
+ }catch(e){}
  try{hand.visible=(camView===0)}catch(e){}
 }
 // mano en primera persona
