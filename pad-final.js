@@ -550,12 +550,21 @@
        centro, con 12 px de aire. */
     var drCss = '';
     var evo = document.querySelector('#padF [data-k="evolucion"]');
+    var dr = document.querySelector('[aria-label^="Drones"]');
     if (evo) {
       var re = evo.getBoundingClientRect();
+      /* el boton del dron mide 56, no 44: se mide su ancho REAL y se reserva
+         ese, o el aire de 12 px se lo come el boton. */
+      var dw = 56, dh = 44;
+      if (dr) {
+        var r0 = dr.getBoundingClientRect();
+        if (r0.width > 4) dw = Math.round(r0.width);
+        if (r0.height > 4) dh = Math.round(r0.height);
+      }
       if (re.width > 4) {
-        drCss = '[aria-label^="Drones"]{left:' + Math.round(re.left - 12 - 44) + 'px!important;' +
-          'top:' + Math.round(re.top + (re.height - 44) / 2) + 'px!important;' +
-          'right:auto!important;bottom:auto!important;width:44px!important;height:44px!important}';
+        drCss = '[aria-label^="Drones"]{left:' + Math.round(re.left - 12 - dw) + 'px!important;' +
+          'top:' + Math.round(re.top + (re.height - dh) / 2) + 'px!important;' +
+          'right:auto!important;bottom:auto!important}';
       }
     }
     st.textContent = '#vozDock{display:none!important}' + drCss;
