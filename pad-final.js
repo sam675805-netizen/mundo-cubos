@@ -10,6 +10,7 @@
     { k: 'inventario',n: 'MOCHILA',        x: 110,  y: 250, s: 96,  ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 250,  y: 330, s: 96,  ic: 'chat' },
     { k: 'voz',       n: 'BOCINA',         x: 110,  y: 400, s: 96,  ic: 'bocina' },
+    { k: 'hablar',    n: 'HABLAR',         x: 250,  y: 200, s: 96,  ic: 'bocina' },
     { k: 'correr',    n: 'CORRER',         x: 250,  y: 480, s: 96,  ic: 'correr' },
     { k: 'mover',     n: 'MOVERSE',        x: 150,  y: 600, s: 130, ic: 'mover' },
     { k: 'arma',      n: 'CAMBIAR ARMA',   x: 1050, y: 200, s: 96,  ic: 'arma' },
@@ -28,6 +29,7 @@
     { k: 'inventario',n: 'MOCHILA',        x: 110,  y: 250, s: 96,  ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 250,  y: 330, s: 96,  ic: 'chat' },
     { k: 'voz',       n: 'BOCINA',         x: 110,  y: 400, s: 96,  ic: 'bocina' },
+    { k: 'hablar',    n: 'HABLAR',         x: 250,  y: 200, s: 96,  ic: 'bocina' },
     { k: 'correr',    n: 'CORRER',         x: 250,  y: 480, s: 96,  ic: 'correr' },
     { k: 'mover',     n: 'MOVERSE',        x: 150,  y: 600, s: 130, ic: 'mover' },
     { k: 'arma',      n: 'CAMBIAR ARMA',   x: 1050, y: 200, s: 96,  ic: 'arma' },
@@ -47,6 +49,7 @@
     { k: 'inventario',n: 'MOCHILA',        x: 90,  y: 1110, s: 112, ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 215, y: 1190, s: 112, ic: 'chat' },
     { k: 'voz',       n: 'BOCINA',         x: 90,  y: 1245, s: 112, ic: 'bocina' },
+    { k: 'hablar',    n: 'HABLAR',         x: 215, y: 1110, s: 112, ic: 'bocina' },
     { k: 'correr',    n: 'CORRER',         x: 215, y: 1345, s: 112, ic: 'correr' },
     { k: 'mover',     n: 'MOVERSE',        x: 160, y: 1610, s: 300, ic: 'mover' },
     { k: 'arma',      n: 'CAMBIAR ARMA',   x: 640, y: 900,  s: 112, ic: 'arma' },
@@ -144,7 +147,7 @@
       if (k === 'agacharse' && a.abajo) return a.abajo(!!on);
       if (k === 'disparar') { if (on && a.disparar) a.disparar(); else if (on) aviso('Disparar no esta en este build'); return; }
       if (k === 'picar') { if (on && a.picar) a.picar(); else if (on && j && j.minar) j.minar(); return; }
-      if (k === 'voz' && window.__vozGrabar) { window.__vozGrabar(!!on); return; }
+      if (k === 'hablar') { if (window.__vozGrabar) window.__vozGrabar(!!on); return; }
       if (!on) return;
       if (k === 'correr') {
         if (corriendo) { clearInterval(corriendo); corriendo = 0; }
