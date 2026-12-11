@@ -381,10 +381,15 @@
     var em = porId(d.e); if (!em) return;       // emote que este build no conoce
     var p = buscarPeer(d.n); if (!p || !p.g) return;
     var id = p.id || d.n;
+    if (P.remotos[id]) { try { if (P.remotos[id].globo && P.remotos[id].globo.parent) P.remotos[id].globo.parent.remove(P.remotos[id].globo); } catch (e) {} }
     var g = globoCanvas(em);
+    if (!g) return;
     g.position.set(0, 2.3, 0);
     p.g.add(g);
-    P.remotos[id] = { em: em, t0: ahora(), dur: em.seg + 0.4, globo: g, p: p };
+    var txt = Math.min(em.seg, 4);          // el globo no se queda pegado: 4 s como mucho
+    P.remotos[id] = { em: em, t0: ahora(), dur: em.seg + 0.4, txt: txt, globo: g, p: p };
+    // por si el render no esta enganchado, el globo se quita igual
+    setTimeout(function () { quitarGloboRemoto(id, true); }, txt * 1000 + 100);
     lineaChat(d.n, em.txt);
   }
 
@@ -404,12 +409,22 @@
     P.renderEnganchado = true;
   }
 
+  function quitarGloboRemoto(id, soloGlobo) {
+    var r = P.remotos[id];
+    if (!r) return;
+    try { if (r.globo && r.globo.parent) r.globo.parent.remove(r.globo); } catch (e) {}
+    r.globo = null;
+    if (soloGlobo !== false) return;
+    delete P.remotos[id];
+  }
+
   function posarRemotos() {
     var t = ahora();
     for (var id in P.remotos) {
       var r = P.remotos[id];
       var p = r.p;
       // si se fue a media animacion, el grupo ya no esta en la escena: se borra y ya
+      if (r.globo && r.txt && t - r.t0 > r.txt * 1000) quitarGloboRemoto(id, true);
       if (!p || !p.g || !p.g.parent || t - r.t0 > r.dur * 1000) {
         try { if (r.globo && r.globo.parent) r.globo.parent.remove(r.globo); } catch (e) {}
         delete P.remotos[id];
@@ -622,7 +637,7 @@
       return false;
     },
     parar: parar,
-    estado: function () { return { abierto: P.abierto, emote: P.em ? P.em.id : null, cargando: P.cargando, clips: clips().length }; },
+    estado: function () { return { abierto: P.abierto, emote: P.em ? P.em.id : null, cargando: P.cargando, clips: clips().length, remotos: Object.keys(P.remotos).length, canal: canal() + '/em' }; },
     lista: function () { return EMOTES.map(function (e) { return { id: e.id, n: e.n, clip: e.clip }; }); }
   };
 
