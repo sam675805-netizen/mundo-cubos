@@ -247,3 +247,17 @@ function loop(ts){var c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);scen
 paint();refreshList();requestAnimationFrame(loop);
 window.addEventListener('resize',paint);
 })();
+
+// Sam (11 dic, 03:24): el boton de MODO se encimaba con el panel de elegir mundo.
+// Se esconde mientras el panel este abierto y vuelve al cerrarlo.
+(function(){
+  function revisa(){
+    try{
+      var b=document.getElementById('lbModo'); if(!b) return;
+      var p=document.getElementById('lbPanel');
+      var abierto = p && getComputedStyle(p).display!=='none';
+      b.style.display = abierto ? 'none' : 'flex';
+    }catch(e){}
+  }
+  setInterval(revisa, 400); revisa();
+})();
