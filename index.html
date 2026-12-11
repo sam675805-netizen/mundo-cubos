@@ -2597,7 +2597,7 @@ function botAviso(p){
  botSay(p,q);
 }
 // chat de texto entre jugadores
-const chatLog=document.createElement('div');chatLog.style.cssText='position:fixed;left:8px;bottom:210px;max-width:64%;z-index:6;pointer-events:none;display:flex;flex-direction:column;gap:3px';
+const chatLog=document.createElement('div');chatLog.style.cssText='position:fixed;left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 56px);width:min(72vw,340px);max-height:30vh;overflow:auto;display:flex;flex-direction:column;gap:4px;z-index:6;pointer-events:none';
 document.body.appendChild(chatLog);
 const chatRows=[];
 function chatAdd(n,t,own){
@@ -2612,9 +2612,12 @@ function chatAdd(n,t,own){
 const bChat=document.createElement('button');bChat.className='pbtn';bChat.textContent='💬';bChat.setAttribute('aria-label','Chat');bChat.id='bChat';
 bChat.style.cssText='position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 420px);width:48px;height:48px;font-size:22px;z-index:6;display:flex;align-items:center;justify-content:center';
 document.body.appendChild(bChat);
-const chatBar=document.createElement('div');chatBar.style.cssText='position:fixed;left:8px;right:66px;bottom:158px;z-index:7;display:none;gap:6px';
-const chatIn=document.createElement('input');chatIn.id='chatIn';chatIn.maxLength=140;chatIn.placeholder='Escribe un mensaje…';chatIn.style.cssText='flex:1;padding:10px;font:600 14px sans-serif;border-radius:10px;border:2px solid #444;background:rgba(0,0,0,.6);color:#fff';
-const chatGo=document.createElement('button');chatGo.textContent='➤';chatGo.style.cssText='width:46px;border-radius:10px;border:2px solid #444;background:rgba(0,0,0,.6);color:#fff;font-size:18px';
+const chatBar=document.createElement('div');
+chatBar.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:40;display:none;gap:8px;align-items:center;background:rgba(0,0,0,.86);padding:8px;border-radius:12px;border:2px solid #444';
+const chatIn=document.createElement('input');chatIn.id='chatIn';chatIn.maxLength=140;chatIn.placeholder='Escribe un mensaje…';
+chatIn.style.cssText='flex:1;min-width:0;padding:12px;font:600 16px sans-serif;border-radius:10px;border:2px solid #444;background:#000c;color:#fff';
+const chatGo=document.createElement('button');chatGo.id='chatGo';chatGo.textContent='ENVIAR';
+chatGo.style.cssText='flex:0 0 auto;width:88px;height:52px;border-radius:10px;border:2px solid #6a6;background:#1d3a1d;color:#fff;font:800 14px sans-serif';
 chatBar.appendChild(chatIn);chatBar.appendChild(chatGo);document.body.appendChild(chatBar);
 let chatLast=0;
 let chatPrev='';
@@ -2622,7 +2625,7 @@ function chatSend(){
  const t=chatIn.value.trim();if(!t)return;
  const now=performance.now();if(now-chatLast<800)return;chatLast=now;chatPrev=t;
  chatAdd(me.name,t,true);pub(PFX+'/ch',JSON.stringify({i:me.id,n:me.name,t:t.slice(0,140)}),false);try{botHearChat(me.name,t,false)}catch(e){}
- chatIn.value='';chatIn.blur();chatBar.style.display='none';
+ chatIn.value='';chatIn.blur();chatBar.style.display='none';{const _p=document.getElementById('padF');if(_p)_p.style.display=''}
 }
 chatGo.addEventListener('click',chatSend);
 chatIn.addEventListener('keydown',e=>{if(e.key==='Enter'){chatSend()}else if(e.key==='Escape'){chatIn.value='';chatIn.blur();chatBar.style.display='none'}else if(e.key==='ArrowUp'&&chatPrev){chatIn.value=chatPrev;setTimeout(()=>{try{chatIn.setSelectionRange(chatPrev.length,chatPrev.length)}catch(err){}},0)}e.stopPropagation()});
@@ -2653,7 +2656,7 @@ function placeVoice(){try{const e=$('bVoice');if(!e)return;
   e.style.fontSize=Math.round(B*0.46)+'px';e.style.zIndex='6'}catch(x){}}
 setTimeout(()=>{placeRight();placeVoice()},0);
 addEventListener('resize',()=>setTimeout(()=>{placeRight();placeVoice()},60));addEventListener('orientationchange',()=>setTimeout(()=>{placeRight();placeVoice()},200));
-bChat.addEventListener('click',()=>{const v=chatBar.style.display==='none';chatBar.style.display=v?'flex':'none';if(v)chatIn.focus();else chatIn.blur()});
+bChat.addEventListener('click',()=>{const v=chatBar.style.display==='none';chatBar.style.display=v?'flex':'none';const p=document.getElementById('padF');if(p)p.style.display=v?'none':'';if(v)chatIn.focus();else chatIn.blur()});
 const bSet=document.createElement('button');bSet.className='pbtn';bSet.id='bSet';bSet.textContent='⚙';bSet.setAttribute('aria-label','Ajustes');
 bSet.style.cssText='position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 366px);width:48px;height:48px;font-size:22px;z-index:6;display:flex';document.body.appendChild(bSet);
 const smenu=document.createElement('div');smenu.style.cssText='position:fixed;inset:0;z-index:9;background:#000b;display:none;align-items:center;justify-content:center';
@@ -3463,5 +3466,5 @@ function revisar(){var z=zonas(),mal=[];
  try{var d=document.getElementById('__err');if(mal.length){if(!d){d=document.createElement('div');d.id='__err';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#7a1f1f;color:#fff;font:700 12px system-ui;padding:8px;white-space:pre-wrap;max-height:40%;overflow:auto';document.body.appendChild(d)}d.textContent='[zonas] '+mal.join(' | ')+' · '+((document.getElementById('verTag')||{}).textContent||'v?')}else if(d&&/^\[zonas\]/.test(d.textContent||'')){d.textContent='[zonas] sin cruces · '+((document.getElementById('verTag')||{}).textContent||'v?')}}catch(e){}
  return mal}
 window.__zonasRevisar=revisar;setInterval(revisar,1500);setTimeout(revisar,600);
-}catch(e){}})();</script><script>(function(){function init(){var ws=document.getElementById('wsel');if(!ws){setTimeout(init,400);return}if(document.getElementById('w_realista'))return;var grid=ws.querySelector('div[style*="grid-template-columns"]');if(!grid){setTimeout(init,400);return}var b=document.createElement('button');b.id='w_realista';b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;touch-action:manipulation;background:linear-gradient(180deg,#8fc0ea,#3d6a3d);height:96px;width:100%;text-align:left;color:#fff';var tg=document.createElement('div');tg.textContent='Nuevo';tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:#d9a300;color:#fff;font:800 10px system-ui';b.appendChild(tg);var cap=document.createElement('div');cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';cap.textContent='Mundo realista';var sub=document.createElement('div');sub.style.cssText='font:600 11px system-ui;opacity:.92;margin-top:2px';sub.textContent='Caminar por el campo';cap.appendChild(sub);b.appendChild(cap);b.addEventListener('click',function(e){e.preventDefault();try{localStorage.setItem('mc_world','realista')}catch(err){}location.href='escena-v2/'});grid.appendChild(b)}if(document.readyState!=='loading')init();else document.addEventListener('DOMContentLoaded',init);setTimeout(init,1500);setTimeout(init,4000)})();</script><script src="sam-avatar/control/conectar.js?v=40"></script><script src="lobby.js?v=14"></script><script src="pad-final.js?v=2" defer></script></body>
+}catch(e){}})();</script><script>(function(){function init(){var ws=document.getElementById('wsel');if(!ws){setTimeout(init,400);return}if(document.getElementById('w_realista'))return;var grid=ws.querySelector('div[style*="grid-template-columns"]');if(!grid){setTimeout(init,400);return}var b=document.createElement('button');b.id='w_realista';b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;touch-action:manipulation;background:linear-gradient(180deg,#8fc0ea,#3d6a3d);height:96px;width:100%;text-align:left;color:#fff';var tg=document.createElement('div');tg.textContent='Nuevo';tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:#d9a300;color:#fff;font:800 10px system-ui';b.appendChild(tg);var cap=document.createElement('div');cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';cap.textContent='Mundo realista';var sub=document.createElement('div');sub.style.cssText='font:600 11px system-ui;opacity:.92;margin-top:2px';sub.textContent='Caminar por el campo';cap.appendChild(sub);b.appendChild(cap);b.addEventListener('click',function(e){e.preventDefault();try{localStorage.setItem('mc_world','realista')}catch(err){}location.href='escena-v2/'});grid.appendChild(b)}if(document.readyState!=='loading')init();else document.addEventListener('DOMContentLoaded',init);setTimeout(init,1500);setTimeout(init,4000)})();</script><script src="sam-avatar/control/conectar.js?v=40"></script><script src="lobby.js?v=14"></script><script src="pad-final.js?v=3" defer></script></body>
                 </html>
