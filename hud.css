@@ -45,19 +45,22 @@
 
 /* --- mapa: a la izquierda, fuera de la columna --- */
 #mm {
-  left: 0.25vw !important;
+  left: 0.75vw !important;
   right: auto !important;
-  top: 0.25vw !important;
+  top: 0.75vh !important;
   bottom: auto !important;
-  width: 7vw !important;
-  height: 7vw !important;
+  width: 8.5vw !important;
+  height: 8.5vw !important;
 }
 
 /* --- arriba a la izquierda: no invade la fila de arriba --- */
+#hudZone {
+  left: 9.5vw !important;
+}
 #hud {
-  left: 7.75vw !important;
-  width: 118px !important;
-  max-width: 118px !important;
+  left: 9.5vw !important;
+  width: 14vw !important;
+  max-width: 14vw !important;
   overflow: hidden !important;
 }
 
@@ -89,3 +92,8 @@
   width: min(94vw, 340px) !important;
 }
 
+/* El HUD del juego se encogia hasta y=132 y cruzaba MOCHILA. Escalado deja de tocar el pad. */
+#hud, #hudZone {
+  transform: scale(.70) !important;
+  transform-origin: top left !important;
+}
