@@ -35,7 +35,7 @@
   ];
 
   var DEF = { v: 1, personaje: 'sam', piel: '#e0ac69', pelo: '#2a2118', camisa: '#2b2f3a',
-    pantalon: '#192b3e', zapatos: '#14161c', gorro: '', gafas: '', mascota: '' };
+    pantalon: '#192b3e', zapatos: '#14161c', gorro: '', gafas: '', mascota: '', visible: true };
 
   function hex(v, alt) { return /^#[0-9a-f]{6}$/i.test(v || '') ? String(v).toLowerCase() : alt; }
   function limpia(c) {
@@ -46,7 +46,8 @@
       piel: hex(c.piel, DEF.piel), pelo: hex(c.pelo, DEF.pelo), camisa: hex(c.camisa, DEF.camisa),
       pantalon: hex(c.pantalon, DEF.pantalon), zapatos: hex(c.zapatos, DEF.zapatos),
       gorro: hex(c.gorro, ''), gafas: hex(c.gafas, ''),
-      mascota: MASCOTAS.some(function (m) { return m.id === c.mascota; }) ? c.mascota : ''
+      mascota: MASCOTAS.some(function (m) { return m.id === c.mascota; }) ? c.mascota : '',
+      visible: c.visible === false ? false : true   // mostrar u ocultar la mascota
     };
   }
 
@@ -281,6 +282,11 @@
     if (id === 'buho') { caja(0.12, 0.16, 0.10, c2, -0.12, 0.50, 0); caja(0.12, 0.16, 0.10, c2, 0.12, 0.50, 0); }
     else { caja(0.12, 0.12, 0.06, c1, -0.11, 0.50, 0); caja(0.12, 0.12, 0.06, c1, 0.11, 0.50, 0); }
     caja(0.10, 0.26, 0.10, c2, -0.10, 0.06, 0); caja(0.10, 0.26, 0.10, c2, 0.10, 0.06, 0);
+    // ninguna mascota mas alta que el buho: 0,66 bloques
+    try {
+      var alto = new T.Box3().setFromObject(g).getSize(new T.Vector3()).y;
+      if (alto > 0.66) g.scale.setScalar(0.66 / alto);
+    } catch (e) {}
     g.traverse(function (o) { o.raycast = function () {}; });   // no intercepta toques ni rayos
     g.userData.noPick = true;
     a.escena.add(g);
@@ -305,6 +311,7 @@
     var cfg = leer();
     if (cfg.personaje !== 'sam' && !muñeco) ponerMuñeco(cfg.personaje);
     if (cfg.mascota && !mascotaObj) ponerMascota(cfg.mascota);
+    if (mascotaObj) mascotaObj.visible = cfg.visible !== false;
     var yaw = typeof me.yaw === 'number' ? me.yaw : 0;
     if (muñeco) {
       muñeco.position.x = me.x; muñeco.position.z = me.z; muñeco.position.y = me.y + (me.vy ? 0 : 0);
