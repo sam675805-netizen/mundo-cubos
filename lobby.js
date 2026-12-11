@@ -274,9 +274,35 @@ function refreshList(){
 }
 var lastErr='',tried=false,hudHidden=[];
 try{var lbst=document.createElement('style');lbst.id='lbStyle';lbst.textContent='body.lb-on>*:not(#lobby){visibility:hidden!important}body.lb-on>#lobby{visibility:visible!important}';document.head.appendChild(lbst)}catch(e){}
-function hideHud(){var k=document.body.children;for(var i=0;i<k.length;i++){var e=k[i];if(!e||e.nodeType!==1)continue;if(e.id==='lobby'||e.id==='nm'||e.id==='load')continue;
- var cs=getComputedStyle(e);if(cs.position==='fixed'){if(e.style.display!=='none'){hudHidden.push([e,e.style.display]);e.style.display='none'}}}}
-function showHud(){hudHidden.forEach(function(p){p[0].style.display=p[1]||''});hudHidden=[]}
+/* 11 dic 2026: este barrido escondia TODO lo position:fixed que hubiera en
+   body mientras el lobby esta abierto, y solo apuntaba para devolverlo lo que
+   pillaba visible en ese momento. Lo que nacia despues (un aviso, un boton
+   nuevo) se quedaba en display:none y no estaba en la lista de restaurar: no
+   volvia nunca. Ahora solo toca lo que ya existia cuando el lobby se abrio, no
+   toca nada nuevo, y devuelve cada cosa con el valor y la prioridad que tenia. */
+var lbViejos=null;
+function hideHud(){
+ if(!lbViejos){lbViejos=[];var k0=document.body.children;for(var j=0;j<k0.length;j++)lbViejos.push(k0[j])}
+ for(var i=0;i<lbViejos.length;i++){
+  var e=lbViejos[i];
+  if(!e||e.nodeType!==1||!e.isConnected)continue;
+  if(e.id==='lobby'||e.id==='nm'||e.id==='load')continue;
+  if(e.__lbOculto)continue;
+  var cs=getComputedStyle(e);
+  if(cs.position!=='fixed'||cs.display==='none')continue;
+  hudHidden.push([e,e.style.getPropertyValue('display'),e.style.getPropertyPriority('display')]);
+  e.style.setProperty('display','none','important');
+  e.__lbOculto=1;
+ }
+}
+function showHud(){
+ hudHidden.forEach(function(p){
+  var e=p[0];if(!e)return;
+  if(p[2])e.style.setProperty('display',p[1],p[2]);else e.style.setProperty('display',p[1]||'');
+  e.__lbOculto=0;
+ });
+ hudHidden=[];lbViejos=null;
+}
 setInterval(function(){
  var g=document.getElementById('nmGo');if(g)start.classList.toggle('off',!!g.disabled);
  var er=document.getElementById('nmErr');
