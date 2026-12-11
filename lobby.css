@@ -224,3 +224,9 @@
 /* los paneles van por encima del recuadro MODO (que va en z-index 20):
    antes MODO se dibujaba sobre TU PERSONAJE y tapaba una fila. */
 #lbPanel,#lbPanel2,#lbPanel3,#lbPanel4,#lbPanel5{z-index:24}
+/* las cinco pestanas de TU PERSONAJE (PERSONAJE ROPA PEINADO ESTILO MASCOTA)
+   tienen que verse todas a 390 px: antes la fila se pasaba de ancho y MASCOTA
+   quedaba fuera, sin forma de saber que estaba ahi. */
+#lbPanel4 .cats{display:flex;gap:.3vh;overflow:visible;margin:1vh 0 .7vh}
+#lbPanel4 .cat{flex:1 1 0;min-width:0;padding:.85vh .1vh;font-size:1.12vh;
+  white-space:nowrap;overflow:hidden;text-overflow:clip;letter-spacing:0}
