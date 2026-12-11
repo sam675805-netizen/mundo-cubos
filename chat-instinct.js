@@ -770,6 +770,35 @@
              ['+','=','/',':',';','"',"'",'!','\u00bf','\u00a1']];
   var modo = 'letras';
 
+
+  // Sam (01:52): el teclado propio se abre al tocar el campo y se cierra al volver a tocarlo.
+  if (!window.__mcTecToggle) {
+    window.__mcTecToggle = true;
+    document.addEventListener('pointerdown', function (e) {
+      var inp = document.getElementById('mcConvIn');
+      var kb = document.getElementById('mcTec');
+      if (!inp || !kb) return;
+      if (!inp.contains(e.target)) return;
+      var visible = kb.style.display && kb.style.display !== 'none';
+      var u = document.getElementById('mcChatUI');
+      if (u) {
+        if (!visible) {
+          // Sam (01:53): al abrir el teclado la ventana crece para que quepan mensajes.
+          u.__mcTecCrece = { t: u.style.top, h: u.style.height };
+          var alto = Math.min(innerHeight - 8, (parseFloat(u.style.height) || 170) + 150);
+          u.style.setProperty('height', Math.round(alto) + 'px', 'important');
+          u.style.setProperty('top', '4px', 'important');
+        } else if (u.__mcTecCrece) {
+          u.style.setProperty('top', u.__mcTecCrece.t, 'important');
+          u.style.setProperty('height', u.__mcTecCrece.h, 'important');
+          u.__mcTecCrece = null;
+        }
+      }
+      kb.style.display = visible ? 'none' : 'flex';
+      var c = document.getElementById('mcHiloCuerpo');
+      if (c) setTimeout(function () { try { c.scrollTop = c.scrollHeight; } catch (x) {} }, 40);
+    }, true);
+  }
   function monta() {
     var inp = document.getElementById('mcConvIn');
     if (!inp || inp.__tec) return;
@@ -783,7 +812,9 @@
 
     var kb = document.createElement('div');
     kb.id = 'mcTec';
-    kb.style.cssText = 'display:flex;flex-direction:column;gap:3px;padding:4px 5px 5px;background:rgba(255,255,255,.05);border-top:1px solid #2c3a52;flex:0 0 auto';
+    // Sam (11 dic, 01:52): el teclado tapaba el hilo y solo se veia un mensaje.
+    // Ahora aparece solo al tocar el campo de escribir, y se cierra con otro toque.
+    kb.style.cssText = 'display:none;flex-direction:column;gap:3px;padding:4px 5px 5px;background:rgba(255,255,255,.05);border-top:1px solid #2c3a52;flex:0 0 auto';
 
     function tecla(txt, flex, bg, fn) {
       var b = document.createElement('button');
