@@ -817,6 +817,49 @@ function paso(dt) {
   if (m.vy < -14 && !m.fly && !m.ground) { /* cayendo fuerte: nada que hacer */ }
 }
 
+/* ------------------------- traje de arana --------------------------------- */
+/* El traje lo define el editor de personaje (otro agente, window.PERSONAJE).
+   Aqui solo se pide al entrar y se pinta el muñeco articulado del mundo, que el
+   motor colorea con me.hue y no se entera de los colores del traje. */
+function vestirArana() {
+  var pintados = 0;
+  try {
+    var camisa = 0xc8102e, pantalon = 0x1b3fa0;
+    if (escena && escena.traverse) {
+      escena.traverse(function (o) {
+        var u = o.userData;
+        if (!u || !u.headG) return;
+        for (var i = 0; i < o.children.length; i++) {
+          var c = o.children[i];
+          if (c.isMesh && c.material && c.material.color && !c.material.map) { c.material.color.setHex(camisa); pintados++; }
+        }
+        var brazos = [u.armL, u.armR], piernas = [u.legL, u.legR], k, q;
+        for (k = 0; k < brazos.length; k++) {
+          q = brazos[k] && brazos[k].children[0];
+          if (q && q.material && q.material.color) { q.material.color.setHex(camisa); pintados++; }
+        }
+        for (k = 0; k < piernas.length; k++) {
+          q = piernas[k] && piernas[k].children[0];
+          if (q && q.material && q.material.color) { q.material.color.setHex(pantalon); pintados++; }
+        }
+      });
+    }
+    var m = me();
+    if (m) m.hue = 352;
+  } catch (e) { }
+  return pintados;
+}
+function pedirTraje() {
+  var r = { pedido: 0, actual: null, pintados: 0 };
+  try {
+    if (win.PERSONAJE && win.PERSONAJE.aplicarTraje) { win.PERSONAJE.aplicarTraje('arana'); r.pedido = 1; }
+    if (win.PERSONAJE && win.PERSONAJE.trajeActual) r.actual = win.PERSONAJE.trajeActual();
+  } catch (e) { }
+  r.pintados = vestirArana();
+  RT.traje = r;
+  return r;
+}
+
 /* -------------------------------- HUD ------------------------------------- */
 var hud = null, btn = null, estadoEl = null, toastEl = null, toastT = 0;
 
@@ -914,6 +957,7 @@ function iniciar() {
       m.pitch = -0.06;
     }
   } catch (e) { }
+  pedirTraje();
   avisar('Toca TELARANA mirando a un edificio');
 }
 function tick(ts) {
@@ -1066,6 +1110,7 @@ win.ARANA = {
       col: [bloque(P.x, P.y + 0.1, P.z), bloque(P.x, P.y + 1.0, P.z), bloque(P.x, P.y + 1.75, P.z)],
       paso: (function () { var y0 = P.y; for (var q = 0; q < 10; q++) pasoPared(1 / 60); return [+y0.toFixed(2), +P.y.toFixed(2)]; })() };
   },
+  traje: function () { return pedirTraje(); },
   trepar: function (arriba) { K.KeyW = !!arriba; K.KeyS = !arriba; },
   saltarPared: function () { K.Space = 1; setTimeout(function () { K.Space = 0; }, 120); }
 };
