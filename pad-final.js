@@ -151,14 +151,17 @@
       if (k === 'hablar') { if (window.__vozGrabar) window.__vozGrabar(!!on); return; }
       if (!on) return;
       if (k === 'correr') {
+        // Causa del boton muerto: physics() recalcula me.vx/me.vz en cada cuadro desde
+        // teclas+joystick, asi que empujar() se borraba en el siguiente frame (~16 ms).
+        // Se usa la misma tecla que ya da carrera en el juego: ControlLeft.
+        try {
+          window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup',
+            { code: 'ControlLeft', key: 'Control', bubbles: true }));
+        } catch (e) {}
         if (corriendo) { clearInterval(corriendo); corriendo = 0; }
-        if (!on) { aviso('Correr: suelto'); return; }
-        if (j && j.empujar) {
-          j.empujar(0.35);
-          corriendo = setInterval(function () { try { j.empujar(0.28); } catch (e) {} }, 120);
-        }
-        return aviso('Corriendo');
+        return aviso(on ? 'Corriendo' : 'Caminando');
       }
+      if (!on) return;
       if (k === 'arma') {
         if (j && j.slot && j.slotActual) { var n = j.slot((j.slotActual() + 1) % 9); aviso('Arma ' + (n + 1)); }
         else aviso('Cambiar arma'); return;
