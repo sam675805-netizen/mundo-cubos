@@ -17,23 +17,17 @@
   #btn-mode{bottom:90px;width:150px;height:48px}
   #btn-cam{bottom:148px;width:150px;height:44px}
   #hint{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);color:#5d7d94;font-size:11px;pointer-events:none;white-space:nowrap}
-  #rotate{display:none;position:fixed;left:50%;top:10px;transform:translateX(-50%);background:rgba(8,14,20,.6);animation:rotfade 5s ease-in forwards;
+  #rotate{display:none;position:fixed;left:50%;top:10px;transform:translateX(-50%);background:rgba(8,14,20,.6);
     color:#9fc4da;font-size:12px;padding:6px 12px;border-radius:10px;border:1px solid rgba(120,200,255,.3);
     pointer-events:none;white-space:nowrap;z-index:9}
-  @keyframes rotfade{0%,68%{opacity:1}100%{opacity:0}}
-  @media (max-aspect-ratio: 1/1){
-    #rotate{display:block}
-    #btn-goal{bottom:122px}
-    #btn-mode{bottom:190px}
-    #btn-cam{bottom:248px}
-  }
+  @media (max-aspect-ratio: 1/1){ #rotate{display:block} }
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
 <canvas id="hud"></canvas>
 <div id="ui">
-  <div id="btn-goal" class="btn">OBJETIVO</div>
+  <div id="btn-goal" class="btn">NUEVA MISION</div>
   <div id="btn-mode" class="btn">MODO: AUTO</div>
   <div id="btn-cam" class="btn">CAMARA</div>
 </div>
@@ -3757,23 +3751,42 @@ const keyL = new THREE.DirectionalLight(0xfff3dd, 2.5); keyL.position.set(60, 12
 const fillL = new THREE.DirectionalLight(0x86b8ff, 1.0); fillL.position.set(-80, -30, -60); scene.add(fillL);
 const topL = new THREE.DirectionalLight(0xffffff, 0.5); topL.position.set(0, 200, 0); scene.add(topL);
 
-// ---- mundo minimo: un objetivo y una amenaza ----
-const THREAT = new THREE.Vector3(150, 0, 330), THREAT_R = 190;
-const GOAL = new THREE.Vector3(90, 0, 600);
-const WEST = new THREE.Vector3(-40, 0, 330);
+// ---- mundo minimo: dos radares, un objetivo, misiones con geometria distinta ----
+const MISSIONS = [
+  { nombre:'pasillo al oeste', goal:new THREE.Vector3(-320, 0, 500),
+    threats:[new THREE.Vector3(110, 0, 270), new THREE.Vector3(-140, 0, 380)], r:150 },
+  { nombre:'pasillo al este', goal:new THREE.Vector3(320, 0, 500),
+    threats:[new THREE.Vector3(-110, 0, 270), new THREE.Vector3(140, 0, 380)], r:150 }
+];
+let mission = 0;
+let THREAT = MISSIONS[0].threats[0], THREAT_R = MISSIONS[0].r;
+let GOAL = MISSIONS[0].goal.clone();
 
-const threatMesh = new THREE.Mesh(
-  new THREE.SphereGeometry(THREAT_R, 20, 14),
-  new THREE.MeshBasicMaterial({color:0xff7a5c, transparent:true, opacity:0.10, wireframe:true})
-);
-threatMesh.position.copy(THREAT); threatMesh.position.y = THREAT_R*0.35; scene.add(threatMesh);
-const threatRing = new THREE.Mesh(new THREE.TorusGeometry(THREAT_R, 3, 8, 40), new THREE.MeshBasicMaterial({color:0xff8a66}));
-threatRing.rotation.x = Math.PI/2; threatRing.position.copy(THREAT); scene.add(threatRing);
-
+const threatGroup = new THREE.Group(); scene.add(threatGroup);
+const goalGroup = new THREE.Group(); scene.add(goalGroup);
 const goalRing = new THREE.Mesh(new THREE.TorusGeometry(70, 4, 8, 40), new THREE.MeshBasicMaterial({color:0x6cf0b0}));
-goalRing.rotation.x = Math.PI/2; goalRing.position.copy(GOAL); scene.add(goalRing);
-const goalBeam = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 260, 8), new THREE.MeshBasicMaterial({color:0x6cf0b0, transparent:true, opacity:0.55}));
-goalBeam.position.copy(GOAL); goalBeam.position.y = 130; scene.add(goalBeam);
+goalRing.rotation.x = Math.PI/2; goalGroup.add(goalRing);
+const goalBeam = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 260, 8), new THREE.MeshBasicMaterial({color:0x6cf0b0, transparent:true, opacity:0.5}));
+goalBeam.position.y = 130; goalGroup.add(goalBeam);
+
+function buildThreats(m){
+  while (threatGroup.children.length) threatGroup.remove(threatGroup.children[0]);
+  m.threats.forEach(function(t){
+    const sp = new THREE.Mesh(new THREE.SphereGeometry(m.r, 18, 12),
+      new THREE.MeshBasicMaterial({color:0xff7a5c, transparent:true, opacity:0.09, wireframe:true}));
+    sp.position.set(t.x, m.r*0.35, t.z); threatGroup.add(sp);
+    const rg = new THREE.Mesh(new THREE.TorusGeometry(m.r, 3, 8, 40), new THREE.MeshBasicMaterial({color:0xff8a66}));
+    rg.rotation.x = Math.PI/2; rg.position.copy(t); threatGroup.add(rg);
+  });
+}
+function applyMission(i){
+  mission = i % MISSIONS.length;
+  const m = MISSIONS[mission];
+  GOAL = m.goal.clone(); THREAT = m.threats[0]; THREAT_R = m.r;
+  goalGroup.position.copy(GOAL);
+  buildThreats(m);
+}
+applyMission(0);
 
 const S = {
   pos: new THREE.Vector3(0, 0, 0),
@@ -3787,7 +3800,7 @@ let camMode = +(Q.get('cam') || 3);
 let plane = null, gearNode = null;
 let MODE = 'AUTO';
 let elapsed = 0;
-const AP = { phase:'fijar', log:[], wp:WEST.clone(), evaded:false, arrived:false, evadeT:0 };
+let primeraVez = true;
 
 function say(txt){
   const last = AP.log[AP.log.length-1];
@@ -3832,62 +3845,121 @@ function forward(){
 function wrapPi(a){ while (a > Math.PI) a -= 2*Math.PI; while (a < -Math.PI) a += 2*Math.PI; return a; }
 function dist2(x, z){ return Math.hypot(S.pos.x - x, S.pos.z - z); }
 
-// ---- piloto automatico ----
+// ---- piloto automatico: planifica pasillo entre radares ----
+function clearanceOf(wp, m){
+  let claro = 1e9;
+  const leg = function(p0, p1){
+    for (let k = 0; k <= 10; k++) {
+      const p = new THREE.Vector3().lerpVectors(p0, p1, k/10);
+      for (let j = 0; j < m.threats.length; j++) {
+        const t = m.threats[j];
+        claro = Math.min(claro, Math.hypot(p.x - t.x, p.z - t.z) - m.r);
+      }
+    }
+  };
+  leg(new THREE.Vector3(0,0,0), wp);
+  leg(wp, m.goal);
+  return claro;
+}
+
+function planRoute(){
+  const m = MISSIONS[mission];
+  const cands = [];
+  [-430, -150, 150, 430].forEach(function(dx){ cands.push(new THREE.Vector3(dx, 0, m.goal.z * 0.55)); });
+  let best = null;
+  cands.forEach(function(c){
+    const cl = clearanceOf(c, m);
+    if (!best || cl > best.clear) best = { wp:c, clear:cl };
+  });
+  return best;
+}
+
+function nombreLado(wp){
+  return wp.x < -60 ? 'oeste' : (wp.x > 60 ? 'este' : 'centro');
+}
+
+const AP = { phase:'plan', log:[], wp:new THREE.Vector3(), evaded:false, arrived:false, evadeT:0, doneT:0 };
+const missionDone = {done:false};
+
+function say(txt){
+  const last = AP.log[AP.log.length-1];
+  if (last && last.txt === txt) return;
+  AP.log.push({t:elapsed, txt:txt});
+  if (AP.log.length > 7) AP.log.shift();
+}
+
+function startMission(i, primera){
+  applyMission(i);
+  const m = MISSIONS[mission];
+  AP.evaded = false; AP.arrived = false; AP.evadeT = 0; AP.doneT = 0; missionDone.done = false;
+  const plan = planRoute();
+  AP.wp = plan.wp.clone();
+  if (primera) {
+    say('objetivo fijado: dos radares en el camino');
+    say('midiendo huecos entre coberturas');
+  } else {
+    say('mision nueva: ' + m.nombre);
+  }
+  if (plan.clear < 0) say('sin hueco limpio: paso rozando y evado');
+  else if (plan.clear < 40) say('pasillo estrecho al ' + nombreLado(plan.wp) + ', margen ' + Math.round(plan.clear) + ' m');
+  else say('por el ' + nombreLado(plan.wp) + ' hay hueco, margen ' + Math.round(plan.clear) + ' m');
+  say('ruta elegida: ' + nombreLado(plan.wp));
+  AP.phase = S.onGround ? 'despegue' : 'ruta';
+}
+
 function autopilot(dt){
   let p = 0, r = 0;
-  const dGoal = dist2(GOAL.x, GOAL.z);
-  const dThreat = dist2(THREAT.x, THREAT.z);
-
-  if (AP.phase === 'fijar') {
-    say('objetivo fijado: radar marcado');
-    S.throttle = 1.0;
-    if (elapsed > 0.8) { AP.phase = 'plan'; }
-  } else if (AP.phase === 'plan') {
-    say('ruta directa: la cubre el radar');
-    if (elapsed > 1.5) { say('plan: rodeo por el oeste'); AP.phase = 'despegue'; }
-  }
+  const m = MISSIONS[mission];
+  const dGoal = Math.hypot(S.pos.x - GOAL.x, S.pos.z - GOAL.z);
+  let dThreat = 1e9;
+  m.threats.forEach(function(t){ dThreat = Math.min(dThreat, Math.hypot(S.pos.x - t.x, S.pos.z - t.z) - m.r); });
 
   if (AP.phase === 'despegue') {
     S.throttle = 1.0;
-    if (!S.onGround && S.pos.y > 25) { say('despegue automatico, rumbo al oeste'); AP.phase = 'ruta'; }
-  }
-
-  if (AP.phase === 'ruta' || AP.phase === 'evasion' || AP.phase === 'ataque') {
+    if (!S.onGround && S.pos.y > 25) { say('despegue automatico, rumbo al ' + nombreLado(AP.wp)); AP.phase = 'ruta'; }
+  } else if (AP.phase === 'ruta') {
     S.throttle = 1.0;
-    // evasion si entra en cobertura
-    if (!AP.evaded && dThreat < THREAT_R + 40 && S.pos.y < 260) {
-      AP.evaded = true; AP.evadeT = 2.2;
-      say('detectado por el radar');
-      say('evasion: descenso y giro');
+    if (!AP.evaded && dThreat < 30) {
+      AP.evaded = true; AP.evadeT = 2.0;
+      say('detectado, entro en cobertura');
+      say('evado: desciendo y giro');
     }
     if (AP.evadeT > 0) {
       AP.evadeT -= dt;
-      if (AP.evadeT <= 0) { say('amenaza esquivada'); AP.phase = 'ruta'; }
+      if (AP.evadeT <= 0) { say('amenaza esquivada, sigo'); }
     }
-    if (AP.phase === 'ruta' && dThreat > THREAT_R + 120 && AP.evaded && !AP.arrived) {
+    const dWp = Math.hypot(S.pos.x - AP.wp.x, S.pos.z - AP.wp.z);
+    if (dWp < 130) {
       AP.wp = GOAL.clone();
-      say('fuera de cobertura, rumbo al objetivo');
-      AP.phase = 'ataque';
+      say('pasado el pasillo, rumbo al objetivo');
+      AP.phase = 'final';
     }
-    if (!AP.arrived && dGoal < 90) {
-      AP.arrived = true;
-      say('objetivo a la vista');
-      say('cumplido');
+    if (dGoal < 90) { AP.phase = 'final'; }
+  } else if (AP.phase === 'final') {
+    S.throttle = 1.0;
+    if (dGoal < 95 && !missionDone.done) {
+      missionDone.done = true;
+      AP.phase = 'cumplida';
+      AP.doneT = 2.0;
+      say('objetivo cumplido');
     }
-    if (AP.arrived) { AP.wp = GOAL.clone(); }
+  } else if (AP.phase === 'cumplida') {
+    S.throttle = 0.75;
+    AP.doneT -= dt;
+    if (AP.doneT <= 0) { startMission(mission + 1, false); }
   }
 
-  // direccion al punto de ruta
-  const want = Math.atan2(AP.wp.x - S.pos.x, AP.wp.z - S.pos.z);
+  const objetivo = AP.phase === 'cumplida' ? GOAL : AP.wp;
+  const want = Math.atan2(objetivo.x - S.pos.x, objetivo.z - S.pos.z);
   const err = wrapPi(want - S.heading);
   r = Math.max(-1, Math.min(1, err * 2.2));
   const cruise = (AP.evadeT > 0) ? 70 : 180;
   const altErr = cruise - S.pos.y;
   p = Math.max(-0.5, Math.min(0.5, altErr * 0.02));
-  if (AP.arrived) {
-    // orbita sobre el objetivo
-    r = 0.55;
-    p = Math.max(-0.4, Math.min(0.4, (140 - S.pos.y) * 0.02));
+  if (AP.phase === 'cumplida') {
+    const d = Math.hypot(S.pos.x - GOAL.x, S.pos.z - GOAL.z);
+    if (d > 160) { p = Math.max(-0.35, Math.min(0.35, (120 - S.pos.y) * 0.02)); }
+    else { r = 0.5; p = Math.max(-0.4, Math.min(0.4, (140 - S.pos.y) * 0.02)); }
   }
   return {p:p, r:r};
 }
@@ -3906,7 +3978,7 @@ function update(dt){
     if (S.keys[' '] && S.rollAnim <= 0 && !S.onGround) S.rollAnim = S.rollAnimDur;
   }
 
-  let acc = S.throttle*24 - 0.00055*S.speed*S.speed - 9.81*Math.sin(S.pitch)*0.75;
+  let acc = S.throttle*34 - 0.00055*S.speed*S.speed - 9.81*Math.sin(S.pitch)*0.75;
   if (S.brakeHeld) acc -= 10;
   S.speed = Math.max(0, Math.min(MAX_SPEED, S.speed + acc*dt));
 
@@ -4069,10 +4141,7 @@ if (btnMode) btnMode.addEventListener('click', function(){
   btnMode.textContent = 'MODO: ' + MODE;
   say(MODE === 'AUTO' ? 'vuelvo a automatico' : 'manual: controles activos');
 });
-if (btnGoal) btnGoal.addEventListener('click', function(){
-  AP.arrived = false; AP.evaded = false; AP.wp = WEST.clone(); AP.phase = 'ruta';
-  say('nuevo objetivo: el mismo radar');
-});
+if (btnGoal) btnGoal.addEventListener('click', function(){ startMission(mission + 1, false); });
 window.addEventListener('keydown', function(e){
   S.keys[e.key] = true;
   if (e.key === ' ') e.preventDefault();
@@ -4081,7 +4150,7 @@ window.addEventListener('keydown', function(e){
 window.addEventListener('keyup', function(e){ S.keys[e.key] = false; });
 
 resize();
-if (!DEMO) loop();
+if (!DEMO) { startMission(0, true); loop(); }
 
 if (DEMO) {
   const TOTAL = +(Q.get('secs') || 12);
@@ -4111,6 +4180,7 @@ if (DEMO) {
       });
     }, isShot ? 'image/png' : 'image/jpeg', 0.86);
   }
+  startMission(0, true);
   setTimeout(step, 400);
 }
 })();
