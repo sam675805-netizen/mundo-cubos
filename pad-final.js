@@ -51,7 +51,11 @@
     { k: 'chat',      n: 'CHAT',           x: 160, y: 1125, s: 112, ic: 'chat' },
     { k: 'voz',       n: 'BOCINA',         x: 35, y: 1270, s: 112, ic: 'bocina' },
     { k: 'correr',    n: 'CORRER',         x: 160, y: 1270, s: 112, ic: 'correr' },
-    { k: 'mover',     n: 'MOVERSE',        x: 10, y: 1430, s: 300, ic: 'mover' },
+    /* Sam (11 dic 05:01): la rueda de MOVERSE caia con su centro en x=4, o
+       sea media rueda fuera de pantalla, y hacia la izquierda casi no se podia
+       mover. Ahora va entera dentro, pegada al borde izquierdo (borde a 3 px)
+       y un poco mas abajo para no pisar CORRER. */
+    { k: 'mover',     n: 'MOVERSE',        x: 158, y: 1521, s: 300, ic: 'mover' },
     { k: 'arma',      n: 'ARMA',   x: 567, y: 930,  s: 112, ic: 'arma' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 585, y: 1060, s: 112, ic: 'mira' },
     { k: 'marcar',    n: 'MARCAR',         x: 745, y: 1060, s: 112, ic: 'marcar' },
@@ -387,6 +391,11 @@
           var kn = d.querySelector('.kn'); if (kn) kn.style.transform = '';
         };
         d.addEventListener('pointerup', soltar); d.addEventListener('pointercancel', soltar);
+        /* si se pierde la captura (por ejemplo al abrirse la paleta de la
+           MOCHILA encima) el pointerup no llega y la rueda se queda pegada
+           hasta el siguiente toque; aqui se suelta igual */
+        d.addEventListener('lostpointercapture', soltar);
+        document.addEventListener('visibilitychange', function () { if (document.hidden) soltar(); });
       } else {
       d.addEventListener('pointerup', fin);
       d.addEventListener('pointercancel', fin);
@@ -456,6 +465,32 @@
     var st = document.createElement('style');
     st.textContent = '#bJump,#bDown,#bFly,#bInv,#bMic,#bChat,#bSet,#bBuild,#bMenu,#mcSalir,#stick,#padDer button,#padMira,#padPanel,#bPadEdit,#bPadHud{display:none !important}';
     document.head.appendChild(st);
+    paletaNoTapa();
+  }
+
+  /* Sam (11 dic 05:01): con la MOCHILA abierta el pad deja de responder a los
+     arrastres. La paleta (#inv) es de index.html: position:fixed, inset:0,
+     z-index:9, o sea que se pone encima del pad (z-index 8) y se come todos
+     los toques, aunque por abajo se vea transparente y parezca que la rueda
+     sigue ahi (medido: elementFromPoint sobre la rueda devuelve DIV#inv). Aqui
+     se la deja pasar los toques de fuera de su cuadro: su panel sigue
+     recibiendo los suyos y la rueda de MOVERSE sigue viva con la paleta
+     abierta. */
+  function paletaNoTapa() {
+    var inv = document.getElementById('inv');
+    if (!inv) { setTimeout(paletaNoTapa, 800); return; }
+    var aplicar = function () {
+      var abierta = getComputedStyle(inv).display !== 'none';
+      var quiero = abierta ? 'none' : '';
+      if (inv.style.pointerEvents !== quiero) inv.style.pointerEvents = quiero;
+      var hijos = inv.children;
+      for (var i = 0; i < hijos.length; i++) {
+        var q = abierta ? 'auto' : '';
+        if (hijos[i].style.pointerEvents !== q) hijos[i].style.pointerEvents = q;
+      }
+    };
+    try { new MutationObserver(aplicar).observe(inv, { attributes: true, attributeFilter: ['style'] }); } catch (e) {}
+    aplicar();
   }
 
 
