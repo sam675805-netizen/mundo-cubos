@@ -438,13 +438,12 @@
     var vv = window.visualViewport;
     var w = innerWidth, h = vv ? Math.round(vv.height) : innerHeight;
     var horiz = w >= h;
-    var teclado = h < 220;
-    // Sam: al abrir el chat, ventana flotante chica estilo WhatsApp, no pantalla completa.
-    // Sam: mas chica y sin tapar la vista. 230x160 arriba al centro: deja libre
-    // el punto de mira y la mitad de abajo del mundo.
-    var fw = horiz && !teclado ? Math.min(250, w - 40) : (w - 16);
-    var fh = horiz && !teclado ? Math.min(170, h - 40) : (h - 8);
-    var fx = horiz && !teclado ? Math.round((w - fw) / 2) : 8;
+    // Con el teclado arriba el viewport se encoge: la ventana se queda pegada
+    // arriba con el mismo ancho y solo pierde alto, nunca ocupa toda la pantalla.
+    var teclado = h < 260;
+    var fw = horiz ? Math.min(250, w - 20) : (w - 16);
+    var fh = horiz ? (teclado ? Math.max(112, h - 10) : Math.min(170, h - 40)) : (h - 8);
+    var fx = horiz ? Math.round((w - fw) / 2) : 8;
     var fy = 4;
     u.style.cssText = 'position:fixed;left:' + fx + 'px;top:' + fy + 'px;width:' + fw + 'px;height:' + fh +
       'px;background:rgba(6,10,18,.96);border:2px solid #2c3a52;border-radius:14px;z-index:60;display:flex;' +
@@ -528,9 +527,11 @@
     };
     personas.sort(orden); bots.sort(orden);
     if (!nombres.length) {
+      // Sin conversaciones todavia: al menos una puerta para escribir ya mismo.
       var v = document.createElement('div');
-      v.textContent = 'Todavía no hay conversaciones. Escribe en el chat del mundo y aquí aparecerán por persona.';
-      v.style.cssText = 'padding:16px;color:#9fb0c7;font:600 13px system-ui';
+      v.textContent = 'Chat del mundo \u00b7 toca para escribir';
+      v.style.cssText = 'padding:14px 12px;color:#cfe0f5;font:700 13px system-ui;cursor:pointer;border-bottom:1px solid #1c2534';
+      v.onclick = function () { try { cerrar(); } catch (e) {} var b = document.getElementById('bChat'); if (b) b.click(); };
       cuerpo.appendChild(v);
     }
     personas.forEach(function (n) { cuerpo.appendChild(fila(n, false)); });
