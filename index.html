@@ -163,7 +163,7 @@ window.__cargaMundos={pedido:q,archivo:f,mapa:S};
 })();
 </script>
 
-<script src="three.min.js?v=1"></script><script src="sam-avatar/sam-avatar.js"></script><script src="sam-avatar/movimientos.js?v=9"></script><script src="capa-comun.js?v=2"></script><script src="creditos.js?v=6"></script><script src="gltfloader.js?v=1"></script><script src="brazos.js?v=1"></script><script src="gltf-adaptador.js?v=1"></script><script src="mundo-highland.js?v=2"></script><script src="mundo-canyon.js?v=1"></script><script src="biblioteca/biblioteca.js"></script><script src="biblioteca/menu-biblioteca.js"></script>
+<script src="three.min.js?v=1"></script><script src="sam-avatar/sam-avatar.js"></script><script src="sam-avatar/movimientos.js?v=10"></script><script src="capa-comun.js?v=2"></script><script src="creditos.js?v=6"></script><script src="gltfloader.js?v=1"></script><script src="brazos.js?v=1"></script><script src="gltf-adaptador.js?v=1"></script><script src="mundo-highland.js?v=2"></script><script src="mundo-canyon.js?v=1"></script><script src="biblioteca/biblioteca.js"></script><script src="biblioteca/menu-biblioteca.js"></script>
 <script src="dron/dron.js"></script>
 <script src="biblioteca/conducir.js"></script>
 <script src="biblioteca/entrar.js"></script>
@@ -1127,7 +1127,7 @@ function setCamView(v){camView=((v|0)%3+3)%3;
 function setCam(t){
  const bob=(me.ground&&Math.hypot(me.vx,me.vz)>1)?Math.sin(t*0.012)*0.03:0;
  const hy=me.y+EYE+bob;
- if(camView===0||POST===2){
+ if(camView===0){
   camera.position.set(me.x,hy,me.z);camera.rotation.y=me.yaw;camera.rotation.x=me.pitch;
  }else{
   const cp=Math.cos(me.pitch);
@@ -1145,6 +1145,9 @@ function setCam(t){
  const u=meModel.userData,sp=Math.hypot(me.vx,me.vz);
  u.ph+=sp*0.016*2.0;const sw=Math.sin(u.ph)*Math.min(sp/3.5,1)*0.9;
  u.legL.rotation.x=sw;u.legR.rotation.x=-sw;u.armL.rotation.x=-sw;u.armR.rotation.x=sw;
+ meModel.rotation.x=0;u.legL.scale.y=1;u.legR.scale.y=1;
+ if(POST===1){meModel.position.y=me.y-0.45;u.legL.scale.y=0.34;u.legR.scale.y=0.34;u.armL.rotation.x=-0.5;u.armR.rotation.x=-0.5;}
+ else if(POST===2){meModel.rotation.x=Math.PI/2;meModel.position.y=me.y+0.25;}
  // Sam (11 dic, 04:02): agacharse y cuerpo a tierra tienen que verse en el cuerpo, no solo en la camara.
  try{
   if(POST===1){meModel.rotation.x=0;meModel.position.y=me.y-0.45;u.legL.scale.y=0.34;u.legR.scale.y=0.34;u.armL.rotation.x=-0.5;u.armR.rotation.x=-0.5;}
