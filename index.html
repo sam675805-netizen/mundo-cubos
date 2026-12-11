@@ -3484,6 +3484,37 @@ function pintarCola(){const ws=$('wsel');ws.innerHTML='';
  let __catAct=null;
  for(const k of ORDEN){if(!WORLDS[k])continue;const __cat=CATDE[k]||'Otros';if(__cat!==__catAct){__catAct=__cat;const __hd=document.createElement('div');__hd.textContent=__cat;__hd.style.cssText='grid-column:1/-1;font:800 13px system-ui;color:#fff;opacity:.92;margin-top:6px';gr2.appendChild(__hd)}try{gr2.appendChild(tarjeta(k,96,'100%'))}catch(e){}}
  window.__menu={fechas:FECHAS,re:pintarCola,esNuevo:esNuevo};
+ /* ---- JUEGOS QUE NO SON DE CUBOS: inserto, no toca el resto del selector ---- */
+ try{
+  LUGAR.dron='Entra al mundo y toca DRON';LUGAR.avion='Avion F16, pantalla aparte';
+  WORLDS.dron='Dron (dentro del mundo)';WORLDS.avion='Juego del avion';
+  window.PORTADAS=window.PORTADAS||{};
+  const __cub=(dib)=>{const cv=document.createElement('canvas');cv.width=320;cv.height=150;const g=cv.getContext('2d');
+   const gr=g.createLinearGradient(0,0,0,150);gr.addColorStop(0,'#7fb6e8');gr.addColorStop(.60,'#cfe6f7');gr.addColorStop(.61,'#3f6d3a');gr.addColorStop(1,'#2c4d2a');
+   g.fillStyle=gr;g.fillRect(0,0,320,150);
+   g.fillStyle='#ffffff55';for(let i=0;i<4;i++){g.beginPath();g.ellipse(46+i*76,24+(i%2)*14,28,10,0,0,6.3);g.fill()}
+   dib(g);return cv.toDataURL('image/jpeg',.75)};
+  window.PORTADAS.dron=__cub(g=>{
+   g.strokeStyle='#1b2430';g.lineWidth=5;g.beginPath();
+   g.moveTo(150,66);g.lineTo(114,50);g.moveTo(170,66);g.lineTo(206,50);
+   g.moveTo(150,76);g.lineTo(114,92);g.moveTo(170,76);g.lineTo(206,92);g.stroke();
+   g.fillStyle='#1b2430';[[114,50],[206,50],[114,92],[206,92]].forEach(p=>{g.beginPath();g.ellipse(p[0],p[1],17,5,0,0,6.3);g.fill()});
+   g.fillRect(144,62,32,18);g.fillStyle='#3ecf7a';g.fillRect(156,67,9,6)});
+  window.PORTADAS.avion=__cub(g=>{
+   g.fillStyle='#eef2f6';g.beginPath();
+   g.moveTo(160,28);g.lineTo(171,74);g.lineTo(212,94);g.lineTo(212,102);g.lineTo(171,90);g.lineTo(169,114);g.lineTo(181,122);g.lineTo(181,127);g.lineTo(160,122);g.lineTo(139,127);g.lineTo(139,122);g.lineTo(151,114);g.lineTo(149,90);g.lineTo(108,102);g.lineTo(108,94);g.lineTo(149,74);g.closePath();g.fill();
+   g.fillStyle='#c3cfda';g.fillRect(156,56,8,44)});
+  const __frag=document.createDocumentFragment();
+  const __sec=document.createElement('div');__sec.textContent='JUEGOS QUE NO SON DE CUBOS';
+  __sec.style.cssText='grid-column:1/-1;font:800 13px system-ui;color:#fff;opacity:.92;margin-top:6px';
+  __frag.appendChild(__sec);
+  const __nueva=(k,accion)=>{const c=tarjeta(k,96,'100%').cloneNode(true);c.addEventListener('click',accion);return c};
+  __frag.appendChild(__nueva('dron',()=>entrar('principal')));
+  __frag.appendChild(__nueva('avion',()=>{location.href='aviones/index.html'}));
+  const __pos=[].slice.call(gr2.children).filter(n=>n.textContent===((CATS&&CATS[1]&&CATS[1][0])||'Mundos de juego'))[0]||null;
+  gr2.insertBefore(__frag,__pos);
+ }catch(e){}
+
  const PROX=[];
  for(const P of PROX){const b=document.createElement('button');b.id='w_'+P.k;
   b.style.cssText='position:relative;padding:0;border:4px dashed #5a5a5a;border-radius:10px;overflow:hidden;touch-action:manipulation;background:#222;height:96px;width:100%;text-align:left;opacity:.95';
