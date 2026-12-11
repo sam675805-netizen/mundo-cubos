@@ -42,7 +42,7 @@
   var CSS = [
     '.mcdr-btn{position:fixed;width:auto;min-width:56px;height:44px;padding:0 10px;display:flex;align-items:center;justify-content:center;font:800 13px system-ui,sans-serif;line-height:1;letter-spacing:.5px;left:8px;right:auto;top:calc(max(8px,env(safe-area-inset-top)) + 128px);bottom:auto;z-index:7;border:3px solid #373737;border-radius:22px;background:#1f4b8a;color:#fff;box-shadow:0 2px 0 #0006;touch-action:manipulation}',
     '.mcdr-panel.abierto{display:block!important}',
-    '.mcdr-panel{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:40;background:#14181f;color:#e8eef6;border:3px solid #0008;border-radius:12px;padding:6px 7px;font:600 13px system-ui,sans-serif;display:none;max-height:60vh;overflow:auto}',
+    '.mcdr-panel{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:60;background:#14181f;color:#e8eef6;border:3px solid #0008;border-radius:12px;padding:6px 7px;font:600 13px system-ui,sans-serif;display:none;max-height:60vh;overflow:auto}',
     '.mcdr-panel h4{margin:0 0 4px;font:800 14px system-ui,sans-serif;line-height:1.15}',
     '.mcdr-panel .rejilla{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 5px;margin:0 0 4px}',
     '.mcdr-panel .rejilla .fila{margin:0;gap:5px;min-width:0}',
@@ -391,7 +391,7 @@
       var d = document.createElement('div');
       d.textContent = txt;
       d.className = 'mcdr-aviso';
-      d.style.cssText = 'position:fixed;left:50%;top:' + top + 'px;transform:translateX(-50%);z-index:45;background:#000b;color:#fff;padding:8px 12px;border-radius:10px;font:800 13px system-ui,sans-serif;max-width:82vw;text-align:center;box-sizing:border-box;pointer-events:none';
+      d.style.cssText = 'position:fixed;left:50%;top:' + top + 'px;transform:translateX(-50%);z-index:61;background:#000b;color:#fff;padding:8px 12px;border-radius:10px;font:800 13px system-ui,sans-serif;max-width:82vw;text-align:center;box-sizing:border-box;pointer-events:none';
       document.body.appendChild(d);
       setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1800);
     } catch (e) { }
