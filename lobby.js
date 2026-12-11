@@ -408,6 +408,9 @@ function pal(){
 }
 function avatar(c,w,h,bob,p){
  p=p||pal();
+ /* Si Sam eligio un personaje de la biblioteca, personaje-lobby.js lo pinta
+    el (el mismo que camina en el mundo) y aqui no se dibuja el de bloques. */
+ try{if(window.__personajeLobby&&window.__personajeLobby.pinta(c,w,h,bob,p))return}catch(e){}
  var port=h>w;
  var Hh=port?h*.17:h*.66,feet=port?h*.71+bob:h*.885+bob,cx=w*.5;
  var headH=Hh*.175,torsoH=Hh*.30,legH=Hh*.395,hipGap=Hh*.025;
