@@ -283,6 +283,13 @@
           var r = d.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
           var dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2);
           var m = Math.sqrt(dx * dx + dy * dy); if (m > 1) { dx /= m; dy /= m; }
+          // Con CORRER activo se lleva el joystick al tope de su direccion: el juego
+          // solo da carrera cuando el recorrido pasa de 0.93, y el pulgar casi nunca
+          // llega al borde. No cambia la direccion, solo la magnitud.
+          if (corriendoAuto && m > 0.12) {
+            var mm = Math.sqrt(dx * dx + dy * dy);
+            if (mm > 0.001) { dx /= mm; dy /= mm; }
+          }
           var j = window.__joy; if (j) { j.x = dx; j.y = dy; }
           var kn = d.querySelector('.kn');
           if (kn) kn.style.transform = 'translate(' + (dx * r.width * 0.26) + 'px,' + (dy * r.height * 0.26) + 'px)';
