@@ -17,7 +17,10 @@
   #btn-goal{bottom:22px;width:150px;height:56px;border-color:rgba(140,240,190,.55);color:#bff5d6;font-size:14px}
   #btn-mode{bottom:90px;width:150px;height:48px}
   #btn-cam{bottom:148px;width:150px;height:44px}
-  #btn-ia{bottom:200px;width:150px;height:40px;border-color:rgba(255,209,102,.5);color:#ffe3a3}
+  #btn-ia{bottom:200px;width:150px;height:40px;border-color:rgba(255,209,102,.5);color:#ffe3a3;font-size:12px}
+  #btn-ia.pide{border-color:rgba(255,209,102,.95);color:#ffd166;animation:pide 1.5s ease-in-out infinite}
+  #btn-ia.mal{border-color:rgba(255,138,102,.65);color:#ff8a66}
+  @keyframes pide{0%,100%{box-shadow:0 0 0 0 rgba(255,209,102,.05)}50%{box-shadow:0 0 0 7px rgba(255,209,102,.16)}}
   #ia-size{position:absolute;right:22px;bottom:256px;width:150px;pointer-events:auto;display:flex;flex-direction:column;gap:3px}
   .sz{display:flex;align-items:center;justify-content:space-between;border-radius:9px;padding:5px 8px;
     background:rgba(14,24,34,.85);border:1.5px solid rgba(120,200,255,.28);color:#cfe6f7;font:600 11px ui-monospace,Menlo,monospace}
@@ -38,6 +41,11 @@
     #ia-size{bottom:330px}
   }
   #hint{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);color:#5d7d94;font-size:11px;pointer-events:none;white-space:nowrap}
+  #gira{display:none;position:fixed;inset:0;z-index:9;background:rgba(4,8,12,.94);color:#dff0ff;
+    align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:20px;
+    font:700 20px ui-monospace,Menlo,monospace;pointer-events:auto}
+  #gira small{font:600 13px ui-monospace,Menlo,monospace;color:#8fd0ff}
+  @media (orientation: landscape) and (max-height: 520px){ #gira{display:flex} }
   #rotate{display:none;position:fixed;left:50%;top:10px;transform:translateX(-50%);background:rgba(8,14,20,.6);
     color:#9fc4da;font-size:12px;padding:6px 12px;border-radius:10px;border:1px solid rgba(120,200,255,.3);
     pointer-events:none;white-space:nowrap;z-index:9}
@@ -52,6 +60,7 @@
   <div id="btn-mode" class="btn">MODO: AUTO</div>
   <div id="btn-cam" class="btn">CAMARA</div>
   <div id="btn-ia" class="btn">IA: LOCAL</div>
+  <div id="gira">GIRA EL TELEFONO<small>el juego es vertical</small></div>
   <div id="ia-size">
     <div id="ia-sum">IA: <span id="ia-sum-tam">MEDIANO</span> <span>&#9662;</span></div>
     <div class="sz" data-tam="chico">CHICO <span>290 MB</span></div>
@@ -3946,6 +3955,60 @@ IA.tam = (function(){ try { const v = localStorage.getItem('iaTam'); return IA_T
 IA.necesita = { chico: 1.0, mediano: 1.3, grande: 3.5 };   // GB libres estimados
 IA.mem = { dispositivo: (typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : null), bufferGB: null };
 IA.forzar = null;
+IA.via = 'remota';          // remota | local | reglas
+IA.localNota = '';          // intento local: nunca se anuncia como hecho
+
+// ===== RUTA REMOTA (aislada: se apaga con iaRemotaApagar, sin tocar el resto) =====
+const IA_REMOTA = {
+  activa: true,
+  url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
+  modelos: ['Qwen3.6-27B', 'gemma-4-26b-a4b', 'gpt-oss-120b', 'DeepSeek-V4.1-Flash-1017',
+            'Meta-Llama-3_3-70B-Instruct', 'Mistral-Small-3.2-24B-Instruct-2506'],
+  i: 0, modelo: '', pedidos: 0, fallos: 0, muerta: false, motivo: '', ms: 0
+};
+function iaRemotaApagar(){ IA_REMOTA.activa = false; }
+function iaRemotaError(txt, status){ const e = new Error(txt); if (status) e.status = status; return e; }
+async function iaRemotaPedir(sys, texto){
+  if (!IA_REMOTA.activa) throw iaRemotaError('ruta remota apagada a proposito');
+  if (IA_REMOTA.muerta) throw iaRemotaError(IA_REMOTA.motivo || 'ruta remota caida');
+  let ultimo = null;
+  for (let intento = 0; intento < 3; intento++) {
+    const idx = Math.min(IA_REMOTA.i + intento, IA_REMOTA.modelos.length - 1);
+    const modelo = IA_REMOTA.modelos[idx];
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const reloj = setTimeout(function(){ if (ctrl) ctrl.abort(); }, 9000);
+    const t0 = performance.now();
+    let r = null, cuerpo = '';
+    try {
+      r = await fetch(IA_REMOTA.url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: modelo, temperature: 0, max_tokens: 400,
+          messages: [{ role: 'system', content: sys }, { role: 'user', content: texto }] }),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      cuerpo = await r.text();
+    } catch (e) {
+      clearTimeout(reloj);
+      ultimo = iaRemotaError('sin respuesta de ' + IA_REMOTA.url + ' \u00b7 ' + String((e && e.message) || e));
+      continue;
+    }
+    clearTimeout(reloj);
+    if (!r.ok) {
+      ultimo = iaRemotaError('HTTP ' + r.status + ' \u00b7 ' + String(cuerpo).replace(/\s+/g, ' ').slice(0, 220), r.status);
+      if (r.status === 429 && idx < IA_REMOTA.modelos.length - 1) { IA_REMOTA.i = idx + 1; continue; }
+      continue;
+    }
+    let d = null; try { d = JSON.parse(cuerpo); } catch (e) {}
+    const msg = (d && d.choices && d.choices[0] && d.choices[0].message) || {};
+    const txt = msg.content || msg.reasoning_content || msg.reasoning || '';
+    IA_REMOTA.modelo = modelo; IA_REMOTA.i = idx;
+    IA_REMOTA.ms = Math.round(performance.now() - t0);
+    IA_REMOTA.pedidos++;
+    return { texto: txt, ms: IA_REMOTA.ms, primera: IA_REMOTA.ms, tokSeg: 0, modelo: modelo };
+  }
+  IA_REMOTA.fallos++;
+  throw ultimo || iaRemotaError('ruta remota sin respuesta');
+}
 
 function iaVeredicto(t){
   const d = IA.mem.dispositivo, n = IA.necesita[t] || 1.3;
@@ -4017,8 +4080,8 @@ function caja(tipo, txt){
   window.__cajaNegra = IA.caja;
 }
 
-function iaFalla(motivo){
-  IA.estado = 'error'; IA.motivo = motivo;
+function iaFalla(motivo, largo){
+  IA.estado = 'error'; IA.motivo = motivo; IA.motivoLargo = largo || motivo;
   if (IA.ley !== 'ALTERNADA') { IA.ley = 'ALTERNADA'; say('LEY ALTERNADA: IA fuera, reglas'); }
   caja('ley', 'ALTERNADA por ' + motivo);
 }
@@ -4071,7 +4134,7 @@ async function iaInit(){
       iaPintarTam();
       say(cfgF.nombre + ' no cargo: vuelvo a MEDIANO, reglas mientras');
     }
-    iaFalla(String((e && e.message) || e).slice(0, 40));
+    iaFalla(String((e && e.message) || e).slice(0, 40), String((e && (e.stack || e.message)) || e));
   }
 }
 
@@ -4122,11 +4185,22 @@ function iaProteger(dec){
 }
 
 function iaPedir(ops, clave, adelanto){
-  if (IA.estado !== 'listo' || IA.ocupado) return;
+  if (IA.ocupado) return;
   IA.ocupado = true;
   const quien = IA.turno;
   const pj = IA_PERSONAS[quien];
-  iaCorrer(situacionTexto(ops), ops).then(function(r){
+  const textoRuta = situacionTexto(ops);
+  iaRemotaPedir(pj.sys, textoRuta).then(function(r){
+    IA.via = 'remota'; IA_REMOTA.motivo = '';
+    return r;
+  }).catch(function(e){
+    IA_REMOTA.motivo = String((e && e.message) || e);
+    if (IA.estado === 'listo') { say('IA remota fallo: intento la local'); return iaCorrer(textoRuta, ops).then(function(r){ IA.via = 'local'; return r; }); }
+    IA.via = 'reglas';
+    IA.motivoLargo = 'IA REMOTA: ' + IA_REMOTA.motivo;
+    if (!IA_REMOTA.muerta) { IA_REMOTA.muerta = true; say('IA REMOTA caida: deciden las reglas'); caja('ley', 'remota caida'); }
+    throw e;
+  }).then(function(r){
     IA.ocupado = false;
     IA.turno = (quien + 1) % IA_PERSONAS.length;
     const dec = iaParse(r.texto, ops);
@@ -4149,15 +4223,16 @@ function iaPedir(ops, clave, adelanto){
     caja('ia', (quien+1) + ' ' + pj.nombre + ' -> ' + dec.op.nombre);
     if (AP.phase === 'despegue' || AP.phase === 'ruta') AP.wp.copy(dec.op.wp);
     iaAdelantar();
-  }).catch(function(){
+  }).catch(function(e){
     IA.ocupado = false; IA.errores++; IA.reglas++;
     IA.turno = (quien + 1) % IA_PERSONAS.length;
+    IA.motivoLargo = String((e && (e.stack || e.message)) || e);
     say('IA ' + (quien+1) + ' ' + pj.nombre + ' fallo: deciden las reglas');
   });
 }
 
 function iaAdelantar(){
-  if (IA.estado !== 'listo' || IA.ocupado) return;
+  if (IA.ocupado) return;
   const nops = pasillosDe(mission + 1);
   const clave = iaClave(nops);
   if (IA.cache[clave]) return;
@@ -4187,12 +4262,26 @@ function iaDecide(){
     say('IA al tope de ' + IA.maxDecisiones + ': decide la regla');
     return;
   }
-  if (IA.estado !== 'listo') {
+  if (IA.via === 'reglas' && IA.estado !== 'listo') {
     IA.reglas++;
-    if (IA.estado === 'cargando') say('IA cargando ' + IA.pct + '%: deciden las reglas');
     return;
   }
   iaPedir(ops, clave, false);
+}
+
+function iaPintarBoton(){
+  const b = document.getElementById('btn-ia');
+  if (!b) return;
+  const c = IA_TAM[IA.tam] || IA_TAM.mediano;
+  let txt;
+  if (IA.via === 'remota' && !IA_REMOTA.muerta) txt = 'IA: REMOTA';
+  else if (IA.estado === 'cargando') txt = 'IA: BAJANDO ' + IA.pct + '%';
+  else if (IA.estado === 'listo') txt = 'IA: LOCAL';
+  else if (IA.estado === 'error') txt = 'IA: SIN IA';
+  else txt = 'IA: REGLAS';
+  if (b.textContent !== txt) b.textContent = txt;
+  b.classList.toggle('pide', IA.via === 'reglas' && IA.estado === 'apagado');
+  b.classList.toggle('mal', IA.via === 'reglas');
 }
 
 function iaBoton(){
@@ -4417,57 +4506,134 @@ function drawHud(){
   const corto = H < 700;
   const cajaSel = document.getElementById('ia-size');
   const selAbierto = corto && cajaSel && cajaSel.classList.contains('abierto');
-  const recorta = function(txt, ancho){
-    let t = txt;
-    while (t.length > 6 && hx.measureText(t).width > ancho) t = t.slice(0, -2) + '\u2026';
-    return t;
+  const ajusta = function(txt, ancho){
+    if (hx.measureText(txt).width <= ancho) return txt;
+    const partes = String(txt).split(/ \u00b7 |, /);
+    for (let n = partes.length - 1; n >= 1; n--) {
+      const t = partes.slice(0, n).join(' \u00b7 ');
+      if (hx.measureText(t).width <= ancho) return t;
+    }
+    return partes[0];
   };
   const panelVisible = !selAbierto;
   const lx = 16, ly = narrow ? (corto ? 152 : 158) : 128,
-        lw = narrow ? (corto ? (W - 176) : (W - 32)) : Math.min(430, W*0.46),
-        logs = corto ? AP.log.slice(-3) : AP.log,
-        paso = corto ? 20 : 22,
-        lh = 24 + logs.length*paso;
-  if (panelVisible) {
-  hx.fillStyle = 'rgba(8,14,20,.62)'; hx.fillRect(lx, ly, lw, lh);
-  hx.strokeStyle = 'rgba(120,200,255,.35)'; hx.strokeRect(lx+0.5, ly+0.5, lw-1, lh-1);
-  hx.font = '600 11px ui-monospace,Menlo,monospace'; hx.fillStyle = '#8fd0ff';
-  const quienDecide = IA.ley === 'NORMAL'
-    ? 'IA ' + (IA.turno + 1) + ' ' + IA_PERSONAS[IA.turno].nombre
-    : 'REGLAS';
-  hx.fillText(recorta('LEY ' + IA.ley + ' . ' + quienDecide + ' . PROT ' + IA.prot, lw - 24), lx+12, ly+17);
-  logs.forEach(function(e, i){
-    const y = ly + (corto ? 34 : 38) + i*paso;
-    const newest = i === logs.length-1;
-    hx.font = (newest ? '700 ' : '600 ') + '12px ui-monospace,Menlo,monospace';
-    hx.fillStyle = newest ? '#eaf6ff' : '#9fb6c6';
-    let linea = '> ' + Math.round(e.t) + 's ' + e.txt;
-    while (linea.length > 12 && hx.measureText(linea).width > lw - 24) linea = linea.slice(0, -2) + '\u2026';
-    hx.fillText(linea, lx+12, y);
-  });
+        lw = narrow ? (W - 32) : Math.min(430, W*0.46);
+  const envuelve = function(txt, ancho, max){
+    const palabras = String(txt).split(/\s+/);
+    const out = []; let cur = '';
+    for (let i = 0; i < palabras.length; i++) {
+      const w = palabras[i]; if (!w) continue;
+      const t = cur ? cur + ' ' + w : w;
+      if (!cur || hx.measureText(t).width <= ancho) { cur = t; }
+      else { out.push(cur); cur = w; if (out.length >= max) { cur = ''; break; } }
+    }
+    if (cur && out.length < max) out.push(cur);
+    return out.length ? out : [''];
+  };
 
-  // estado de la IA
-  const iaTxt = IA.sim && IA.estado === 'listo'
-    ? ('IA SIMULADA (sin GPU): DECIDE (' + IA.decisiones + ')')
-    : IA.estado === 'listo'
-    ? ('IA ' + (IA.modelo.indexOf('0.5B') > -1 ? '0.5B' : '1B') + ': DECIDE (' + IA.decisiones + ')')
-    : IA.estado === 'cargando' ? ('IA ' + (IA_TAM[IA.tam]||IA_TAM.mediano).nombre + ': BAJANDO ' + IA.pct + '% (' + Math.round(IA.espera) + ' s)')
-    : IA.estado === 'error' ? 'IA APAGADA: REGLAS' : 'IA APAGADA';
+  // ---- estado de la IA: siempre visible ----
+  const cfgTam = IA_TAM[IA.tam] || IA_TAM.mediano;
+  const motivoCorto = function(m){
+    if (/sin WebGPU/i.test(m || '')) return 'NO HAY WebGPU';
+    if (/adaptador/i.test(m || '')) return 'WebGPU SIN ADAPTADOR';
+    return String(m || 'IA APAGADA').toUpperCase().slice(0, 26);
+  };
+  let est1, est1col;
+  const modeloRemoto = (IA_REMOTA.modelo || 'remota').split('-')[0].slice(0, 12);
+  if (IA.sim && IA.estado === 'listo') { est1 = 'IA SIMULADA (sin GPU) \u00b7 DECIDE (' + IA.decisiones + ')'; est1col = '#ffd166'; }
+  else if (IA.via === 'remota' && !IA_REMOTA.muerta) { est1 = 'IA REMOTA' + (IA_REMOTA.pedidos ? ' \u00b7 ' + modeloRemoto : ' \u00b7 probando') + ' \u00b7 DECIDE (' + IA.decisiones + ')'; est1col = '#7ef0b0'; }
+  else if (IA.via === 'local' && IA.estado === 'listo') { est1 = 'IA LOCAL \u00b7 ' + cfgTam.nombre + ' ' + cfgTam.peso; est1col = '#7ef0b0'; }
+  else if (IA_REMOTA.muerta) { est1 = 'REGLAS \u00b7 IA REMOTA CAIDA'; est1col = '#ff8a66'; }
+  else if (IA.estado === 'cargando') { est1 = 'REGLAS MIENTRAS BAJA LA LOCAL ' + IA.pct + '%'; est1col = '#ffd166'; }
+  else { est1 = 'REGLAS \u00b7 SIN IA'; est1col = '#ffd166'; }
+  IA.localNota = (IA.estado === 'cargando') ? ('local: intentando ' + IA.pct + '%')
+    : (IA.estado === 'error' ? ('local: no cargo (' + motivoCorto(IA.motivo) + ')')
+    : (IA.estado === 'listo' && IA.via !== 'local' ? 'local: lista en reserva' : ''));
+  const hayError = !!(IA_REMOTA.muerta && IA_REMOTA.motivo) || IA.via === 'reglas';
+  const sW = (corto && hayError) ? (W - 196) : lw;   // deja libre la columna del chip
+  const estF = '700 ' + (corto ? '12px' : '13px') + ' ui-monospace,Menlo,monospace';
+  hx.font = estF;
+  const estLines = envuelve(est1, sW - 20, 3);
+  const estLH = corto ? 14 : 16;
   hx.font = '600 11px ui-monospace,Menlo,monospace';
-  hx.fillStyle = IA.estado === 'listo' ? (IA.errores ? '#ffd166' : '#7ef0b0')
-    : IA.estado === 'error' ? '#ff8a66' : '#ffd166';
-  const d1 = corto ? 13 : 15, d2 = corto ? 26 : 30, d3 = corto ? 39 : 45;
-  hx.fillStyle = 'rgba(8,14,20,.72)';
-  hx.fillRect(lx-2, ly + lh + 2, corto ? (W - 196) : lw, corto ? 44 : 50);
-  hx.fillStyle = IA.estado === 'listo' ? (IA.errores ? '#ffd166' : '#7ef0b0')
-    : IA.estado === 'error' ? '#ff8a66' : '#ffd166';
-  hx.fillText(recorta(iaTxt, corto ? (W - 190) : lw), lx, ly + lh + d1);
-  hx.fillStyle = '#9fb6c6';
-  hx.fillText(recorta('IA ' + IA.decisiones + ' . reglas ' + IA.reglas + ' . cach\u00e9 ' + IA.cacheHits, corto ? (W - 190) : lw), lx, ly + lh + d2);
-  hx.fillText(IA_PERSONAS.map(function(p, i){
+  const contLine = 'IA ' + IA.decisiones + ' \u00b7 reglas ' + IA.reglas + ' \u00b7 cach\u00e9 ' + IA.cacheHits + (IA.localNota ? ' \u00b7 ' + IA.localNota : '');
+  const perTxt = IA_PERSONAS.map(function(p, i){
     return (i === IA.turno ? '[' + (i+1) + ' ' + p.nombre + ']' : (i+1) + ' ' + p.nombre);
-  }).join(' . '), lx, ly + lh + d3);
+  }).join(' \u00b7 ');
+  const perLines = envuelve(perTxt, sW - 20, 3);
+  const perLH = corto ? 12 : 13;
+  const contVisible = panelVisible && !(corto && hayError);
+  const statusH = 8 + estLines.length*estLH + (contVisible ? 13 : 0) + perLines.length*perLH;
+  let chipTop = H;
+  if (cajaSel) { const rr = cajaSel.getBoundingClientRect(); if (rr.height) chipTop = rr.top; }
+  const tope = Math.min(chipTop - 8, H - 8);
+  let statusTop, panelH;
+  if (corto && hayError) {
+    panelH = panelVisible ? 128 : 0;
+    statusTop = ly + panelH + 6;
+  } else {
+    statusTop = tope - statusH;
+    if (statusTop < ly) statusTop = ly;
+    panelH = panelVisible ? Math.max(0, statusTop - 8 - ly) : 0;
+    panelH = Math.min(panelH, corto ? 140 : 176);
   }
+  const lh = panelH;
+
+  // ---- panel: ley + bitacora, o el error completo ----
+  if (panelH >= 42) {
+    hx.fillStyle = 'rgba(8,14,20,.62)'; hx.fillRect(lx, ly, lw, panelH);
+    hx.strokeStyle = 'rgba(120,200,255,.35)'; hx.strokeRect(lx+0.5, ly+0.5, lw-1, panelH-1);
+    const lineas = [];
+    const quienDecide = (IA.via === 'remota' && !IA_REMOTA.muerta) ? 'IA REMOTA'
+      : (IA.via === 'local' && IA.estado === 'listo') ? 'IA LOCAL'
+      : 'REGLAS';
+    hx.font = '600 11px ui-monospace,Menlo,monospace';
+    const leyTxt = (IA.via === 'remota' && !IA_REMOTA.muerta) ? 'LEY REMOTA'
+      : (IA.via === 'local' && IA.estado === 'listo') ? 'LEY NORMAL'
+      : 'LEY ALTERNADA';
+    envuelve(leyTxt + ' \u00b7 ' + quienDecide + ' \u00b7 PROT ' + IA.prot, lw - 24, 2).forEach(function(t){
+      lineas.push({ t: t, col: '#8fd0ff', bold: true, size: 11, gap: 14 });
+    });
+    const errLargo = (IA_REMOTA.muerta && IA_REMOTA.motivo) ? ('IA REMOTA: ' + IA_REMOTA.motivo)
+      : (IA.via === 'reglas' ? (IA.motivoLargo || (IA.estado === 'error' ? IA.motivo : '')) : '');
+    if (errLargo) {
+      lineas.push({ t: 'ERROR COMPLETO:', col: '#ff8a66', bold: true, size: 11, gap: 16 });
+      hx.font = '600 11px ui-monospace,Menlo,monospace';
+      envuelve(errLargo, lw - 24, 40).forEach(function(t){
+        lineas.push({ t: t, col: '#ffb59a', bold: false, size: corto ? 10 : 11, gap: corto ? 11 : 12 });
+      });
+    } else {
+      const logs = corto ? AP.log.slice(-3) : AP.log;
+      logs.forEach(function(e, i){
+        const newest = i === logs.length - 1;
+        hx.font = (newest ? '700 ' : '600 ') + (corto ? '11px' : '12px') + ' ui-monospace,Menlo,monospace';
+        envuelve('> ' + Math.round(e.t) + 's ' + e.txt, lw - 24, 2).forEach(function(t, j){
+          lineas.push({ t: t, col: newest ? '#eaf6ff' : '#9fb6c6', bold: newest, size: corto ? 11 : 12, gap: j === 0 ? 15 : 13 });
+        });
+      });
+    }
+    let y = ly + 14;
+    for (let i = 0; i < lineas.length; i++) {
+      const L = lineas[i];
+      y += L.gap;
+      if (y > ly + panelH - 6) break;
+      hx.font = (L.bold ? '700 ' : '600 ') + L.size + 'px ui-monospace,Menlo,monospace';
+      hx.fillStyle = L.col;
+      hx.fillText(L.t, lx + 12, y);
+    }
+  }
+
+  // ---- bloque de estado (siempre) ----
+  hx.fillStyle = 'rgba(8,14,20,.8)';
+  hx.fillRect(lx - 2, statusTop, sW + 4, statusH);
+  hx.font = estF;
+  let sy = statusTop + 6;
+  for (let i = 0; i < estLines.length; i++) { sy += estLH; hx.fillStyle = est1col; hx.fillText(estLines[i], lx, sy - 3); }
+  hx.font = '600 11px ui-monospace,Menlo,monospace';
+  if (contVisible) { sy += 13; hx.fillStyle = '#9fb6c6'; hx.fillText(envuelve(contLine, sW - 20, 2)[0], lx, sy - 3); }
+  for (let i = 0; i < perLines.length; i++) { sy += perLH; hx.fillStyle = '#9fb6c6'; hx.fillText(perLines[i], lx, sy - 3); }
+
+  iaPintarBoton();
 
   // camara
   hx.font = '600 12px ui-monospace,Menlo,monospace'; hx.fillStyle = 'rgba(8,14,20,.62)';
@@ -4585,7 +4751,21 @@ function iaElegirTam(t){
   });
   iaPintarTam();
 })();
+if (!IA.sim && !(typeof navigator !== 'undefined' && navigator.gpu)) {
+  IA.estado = 'error'; IA.motivo = 'sin WebGPU';
+  say('SIN IA: este telefono no tiene WebGPU, vuela con reglas');
+  iaPintarBoton();
+}
 setTimeout(iaInit, 3000);
+setInterval(function(){
+  try {
+    if (typeof AP === 'undefined' || !AP) return;
+    if (AP.phase !== 'ruta' && AP.phase !== 'despegue') return;
+    if (IA.ocupado) return;
+    if (IA.via === 'reglas' && IA.estado !== 'listo') return;
+    iaDecide();
+  } catch (e) {}
+}, 5000);
 window.addEventListener('keydown', function(e){
   S.keys[e.key] = true;
   if (e.key === ' ') e.preventDefault();
