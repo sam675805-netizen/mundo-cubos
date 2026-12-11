@@ -16,16 +16,12 @@
   #btn-goal{bottom:22px;width:150px;height:56px;border-color:rgba(140,240,190,.55);color:#bff5d6;font-size:14px}
   #btn-mode{bottom:90px;width:150px;height:48px}
   #btn-cam{bottom:148px;width:150px;height:44px}
+  #btn-ia{bottom:200px;width:150px;height:40px;border-color:rgba(255,209,102,.5);color:#ffe3a3}
   #hint{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);color:#5d7d94;font-size:11px;pointer-events:none;white-space:nowrap}
   #rotate{display:none;position:fixed;left:50%;top:10px;transform:translateX(-50%);background:rgba(8,14,20,.6);
     color:#9fc4da;font-size:12px;padding:6px 12px;border-radius:10px;border:1px solid rgba(120,200,255,.3);
     pointer-events:none;white-space:nowrap;z-index:9}
-  @media (max-aspect-ratio: 1/1){
-    #rotate{display:block}
-    #btn-goal{bottom:122px}
-    #btn-mode{bottom:190px}
-    #btn-cam{bottom:248px}
-  }
+  @media (max-aspect-ratio: 1/1){ #rotate{display:block} }
 </style>
 </head>
 <body>
@@ -35,6 +31,7 @@
   <div id="btn-goal" class="btn">NUEVA MISION</div>
   <div id="btn-mode" class="btn">MODO: AUTO</div>
   <div id="btn-cam" class="btn">CAMARA</div>
+  <div id="btn-ia" class="btn">IA: OVH</div>
 </div>
 <div id="hint">el avion vuela solo. C: cambia camara</div>
 <div id="rotate">Se ve mejor en horizontal</div>
@@ -3893,6 +3890,132 @@ function say(txt){
   if (AP.log.length > 7) AP.log.shift();
 }
 
+
+// ===== asesor de IA en un servidor gratis con modelo abierto =====
+const IA = {
+  estado: 'sin-llave',     // sin-llave | listo
+  cfg: null, proveedor: 'OVH',
+  ocupado: false, enfriar: 0,
+  msUltima: 0, decisiones: 0, errores: 0
+};
+
+const IA_PROVS = {
+  groq: { nombre:'GROQ', url:'https://api.groq.com/openai/v1/chat/completions',
+          modelos:['openai/gpt-oss-20b','llama-3.3-70b-versatile'], conLlave:true },
+  ovh:  { nombre:'OVH',  url:'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
+          modelos:['Mistral-Small-3.2-24B-Instruct-2506','Meta-Llama-3_3-70B-Instruct','Qwen3.6-27B',
+                   'gemma-4-26b-a4b','gpt-oss-120b','DeepSeek-V4.1-Flash-1017'], conLlave:false }
+};
+
+function iaLeerConfig(){
+  let llave = '';
+  try { llave = (localStorage.getItem('ia_avion_groq') || '').trim(); } catch (e) {}
+  IA.cfg = Object.assign({ llave: llave }, llave ? IA_PROVS.groq : IA_PROVS.ovh);
+  IA.proveedor = IA.cfg.nombre;
+  IA.estado = 'listo';
+  const b = document.getElementById('btn-ia');
+  if (b) b.textContent = 'IA: ' + IA.proveedor;
+}
+
+function iaPedirLlave(){
+  let k = window.prompt('Llave de Groq (gsk_...). Se guarda solo en este telefono.\nDeja vacio para volver a OVH sin llave.', '');
+  if (k === null) return;
+  k = k.trim();
+  try { k ? localStorage.setItem('ia_avion_groq', k) : localStorage.removeItem('ia_avion_groq'); } catch (e) {}
+  iaLeerConfig();
+  say('IA: proveedor ' + IA.proveedor + (k ? ' con llave guardada' : ' sin llave'));
+}
+
+function pasillos(){
+  const m = MISSIONS[mission];
+  const nombres = ['oeste','oeste-cerca','este-cerca','este'];
+  const dxs = [-430,-150,150,430];
+  return dxs.map(function(dx, i){
+    const wp = new THREE.Vector3(dx, 0, m.goal.z*0.55);
+    return { nombre:nombres[i], wp:wp, margen:Math.round(clearanceOf(wp, m)), desvio:Math.round(Math.abs(dx - m.goal.x)) };
+  });
+}
+
+function situacionTexto(ops){
+  const m = MISSIONS[mission];
+  const a = m.threats[0], b = m.threats[1];
+  return 'Radares: A en (' + Math.round(a.x) + ',' + Math.round(a.z) + ') radio ' + m.r +
+    ' m; B en (' + Math.round(b.x) + ',' + Math.round(b.z) + ') radio ' + m.r +
+    ' m. Avion en (' + Math.round(S.pos.x) + ',' + Math.round(S.pos.z) + '). Objetivo en (' +
+    Math.round(m.goal.x) + ',' + Math.round(m.goal.z) + ').\n' +
+    ops.map(function(o){ return o.nombre + ': margen ' + o.margen + ' m, desvio ' + o.desvio + ' m'; }).join('\n');
+}
+
+const IA_SYS = 'Eres el piloto de un avion autonomo. Eliges por que pasillo pasar entre dos radares.\n' +
+  'Regla: elige el pasillo con mas margen; si dos o mas pasillos tienen 30 m o mas de margen, prefiere el de menos desvio.\n' +
+  'Responde solo con dos lineas, sin nada mas:\nPASILLO: oeste\nFRASE: por el oeste hay hueco, margen 64 m';
+
+function iaParse(txt, ops){
+  const mp = /PASILLO\s*:\s*([a-z\-]+)/i.exec(txt || '');
+  if (!mp) return null;
+  const nombre = mp[1].toLowerCase().trim();
+  const op = ops.filter(function(o){ return o.nombre === nombre; })[0];
+  if (!op) return null;
+  const mf = /FRASE\s*:\s*([^\n]+)/i.exec(txt);
+  let frase = mf ? mf[1].trim().replace(/^["'\u201c]|["'\u201d]$/g, '') : '';
+  if (!frase) frase = 'elijo ' + nombre + ', margen ' + op.margen + ' m';
+  if (frase.length > 90) frase = frase.slice(0, 90);
+  return { op: op, frase: frase };
+}
+
+function iaDecide(){
+  if (IA.estado !== 'listo' || IA.ocupado || IA.enfriar > 0) return;
+  const ops = pasillos();
+  const texto = situacionTexto(ops);
+  IA.ocupado = true;
+  const t0 = performance.now();
+  say('IA ' + IA.proveedor + ' piensa: margenes ' + ops.map(function(o){ return o.margen; }).join(' / '));
+  iaIntento(ops, texto, t0, 0);
+}
+
+function iaIntento(ops, texto, t0, intento){
+  const modelos = IA.cfg.modelos;
+  const modelo = modelos[Math.min(intento, modelos.length - 1)];
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const reloj = setTimeout(function(){ if (ctrl) ctrl.abort(); }, 7000);
+  fetch(IA.cfg.url, {
+    method: 'POST',
+    headers: IA.cfg.llave ? { 'Content-Type':'application/json', 'Authorization':'Bearer ' + IA.cfg.llave } : { 'Content-Type':'application/json' },
+    body: JSON.stringify({
+      model: modelo,
+      temperature: 0,
+      max_tokens: 320,
+      messages: [{ role:'system', content: IA_SYS }, { role:'user', content: texto }]
+    }),
+    signal: ctrl ? ctrl.signal : undefined
+  }).then(function(r){
+    if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+    return r.json();
+  }).then(function(d){
+    clearTimeout(reloj);
+    IA.ocupado = false;
+    const msg = (d.choices && d.choices[0] && d.choices[0].message) || {};
+    const txt = msg.content || msg.reasoning_content || msg.reasoning || '';
+    const dec = iaParse(txt, ops);
+    if (!dec) { say('IA respondio fuera de formato: sigo con reglas'); return; }
+    IA.msUltima = Math.round(performance.now() - t0);
+    IA.decisiones++;
+    say('IA elige ' + dec.op.nombre + ' (' + IA.msUltima + ' ms): ' + dec.frase);
+    if (AP.phase === 'despegue' || AP.phase === 'ruta') AP.wp.copy(dec.op.wp);
+  }).catch(function(e){
+    clearTimeout(reloj);
+    const motivo = String((e && e.message) || e).slice(0, 24);
+    if (intento + 1 < modelos.length && (e && (e.status === 429 || e.status === 404 || e.status === 400))) {
+      IA.proveedor = IA.cfg.nombre;
+      say('IA ' + motivo + ': pruebo otro modelo');
+      iaIntento(ops, texto, t0, intento + 1);
+      return;
+    }
+    IA.ocupado = false; IA.errores++; IA.enfriar = 45;
+    say('IA sin respuesta (' + motivo + '): vuelo con reglas');
+  });
+}
+
 function startMission(i, primera){
   applyMission(i);
   const m = MISSIONS[mission];
@@ -3910,9 +4033,11 @@ function startMission(i, primera){
   else say('por el ' + nombreLado(plan.wp) + ' hay hueco, margen ' + Math.round(plan.clear) + ' m');
   say('ruta elegida: ' + nombreLado(plan.wp));
   AP.phase = S.onGround ? 'despegue' : 'ruta';
+  iaDecide();
 }
 
 function autopilot(dt){
+  if (IA.enfriar > 0) IA.enfriar = Math.max(0, IA.enfriar - dt);
   let p = 0, r = 0;
   const m = MISSIONS[mission];
   const dGoal = Math.hypot(S.pos.x - GOAL.x, S.pos.z - GOAL.z);
@@ -4101,6 +4226,14 @@ function drawHud(){
     hx.fillText('> ' + e.txt, lx+12, y);
   });
 
+  // estado de la IA
+  const iaTxt = IA.estado === 'listo'
+    ? ('IA ' + IA.proveedor + ': DECIDE (' + IA.decisiones + ')')
+    : 'IA APAGADA';
+  hx.font = '600 11px ui-monospace,Menlo,monospace';
+  hx.fillStyle = IA.estado === 'listo' ? (IA.errores ? '#ffd166' : '#7ef0b0') : '#ff8a66';
+  hx.fillText(iaTxt, lx, ly + lh + 15);
+
   // camara
   hx.font = '600 12px ui-monospace,Menlo,monospace'; hx.fillStyle = 'rgba(8,14,20,.62)';
   if (narrow) {
@@ -4147,6 +4280,9 @@ if (btnMode) btnMode.addEventListener('click', function(){
   say(MODE === 'AUTO' ? 'vuelvo a automatico' : 'manual: controles activos');
 });
 if (btnGoal) btnGoal.addEventListener('click', function(){ startMission(mission + 1, false); });
+const btnIA = document.getElementById('btn-ia');
+if (btnIA) btnIA.addEventListener('click', iaPedirLlave);
+iaLeerConfig();
 window.addEventListener('keydown', function(e){
   S.keys[e.key] = true;
   if (e.key === ' ') e.preventDefault();
@@ -4189,9 +4325,6 @@ if (DEMO) {
   setTimeout(step, 400);
 }
 })();
-</script>
-<script>
-setTimeout(function(){var r=document.getElementById('rotate');if(r){r.style.display='none';}},5000);
 </script>
 </body>
 </html>
