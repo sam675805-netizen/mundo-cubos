@@ -170,7 +170,8 @@
   function aviso(txt) {
     if (!toast) {
       toast = document.createElement('div');
-      toast.style.cssText = 'position:fixed;left:50%;bottom:14%;transform:translateX(-50%);z-index:9;' +
+      toast.__padOculto = 1;
+      toast.style.cssText = 'position:fixed;left:50%;bottom:14%;transform:translateX(-50%);z-index:2147483002;' +
         'background:rgba(0,0,0,.75);color:#fff;font:700 13px system-ui,sans-serif;padding:7px 14px;' +
         'border-radius:14px;pointer-events:none;opacity:0;transition:opacity .15s';
       document.body.appendChild(toast);
@@ -438,7 +439,13 @@
         return aviso('Curar');
       }
       if (k === 'recargar') { if (window.__recargar) { window.__recargar(); return aviso('Recargando'); } return aviso('Recargar: sin accion en este build'); }
-      if (k === 'evolucion') { if (window.__evolucion) { window.__evolucion(); return aviso('Evolucion'); } return aviso('Evolucion: sin accion en este build'); }
+      /* Sam (11 dic 08:45): EVOLUCION no existe en este build (no hay
+         window.__evolucion en el index). No se deja como boton muerto: dice
+         claro que todavia no esta. */
+      if (k === 'evolucion') {
+        if (window.__evolucion) { try { window.__evolucion(); } catch (e) {} return aviso('Evolucion'); }
+        return aviso('Evolucion: todavia no esta');
+      }
       if (k === 'cuerpo') {
         if (!on) return;
         var P3 = window.__postura;
@@ -623,6 +630,11 @@
       w.appendChild(d); w.appendChild(t);
       d.addEventListener('pointerdown', function (e) {
         e.preventDefault(); e.stopPropagation();
+        /* si la palanca se quedo con una captura vieja, se suelta aqui */
+        try {
+          var mz = document.querySelector('#padF [data-k="mover"] .d');
+          if (mz && mz.hasPointerCapture && mz.hasPointerCapture(e.pointerId)) mz.releasePointerCapture(e.pointerId);
+        } catch (x) {}
         w.classList.add('on');
         try { d.setPointerCapture(e.pointerId); } catch (x) {}
         accion(b.k, 1);
@@ -649,8 +661,10 @@
           var kn = d.querySelector('.kn');
           if (kn) kn.style.transform = 'translate(' + (dx * r.width * 0.26) + 'px,' + (dy * r.height * 0.26) + 'px)';
         };
+        var ptrJoy = null;
         d.addEventListener('pointerdown', function (e) {
           e.preventDefault(); e.stopPropagation(); w.classList.add('on');
+          ptrJoy = e.pointerId;
           try { d.setPointerCapture(e.pointerId); } catch (x) {}
           joy(e);
         });
@@ -660,8 +674,18 @@
           joyTocado = false;
           var j = window.__joy; if (j) { j.x = 0; j.y = 0; }
           var kn = d.querySelector('.kn'); if (kn) kn.style.transform = '';
+          /* Sam (11 dic 08:45): despues de arrastrar la palanca el pad dejaba de
+             responder. La captura de puntero se quedaba con el puntero y todos
+             los toques siguientes iban a la palanca. Se suelta aqui, y ademas en
+             blur y con un pointerup de documento por si el dedo acaba fuera. */
+          if (ptrJoy !== null) {
+            try { if (d.hasPointerCapture && d.hasPointerCapture(ptrJoy)) d.releasePointerCapture(ptrJoy); } catch (x) {}
+            ptrJoy = null;
+          }
         };
         d.addEventListener('pointerup', soltar); d.addEventListener('pointercancel', soltar);
+        window.addEventListener('blur', soltar);
+        document.addEventListener('pointerup', soltar, true);
         /* si se pierde la captura (por ejemplo al abrirse la paleta de la
            MOCHILA encima) el pointerup no llega y la rueda se queda pegada
            hasta el siguiente toque; aqui se suelta igual */
