@@ -1022,10 +1022,38 @@ const me={id:(function(){var b='';try{b=localStorage.getItem('mc_pid')||'';if(!b
  x:0,y:0,z:0,vx:0,vy:0,vz:0,yaw:0,pitch:0,ground:false,fly:false,slot:0,hot:[0,0,0,30,27,1,2,3,4],dur:[0,0,0,0,0,0,0,0,0],k:0,swim:false};
 ;window.__aplicarBarra=function(){try{const B=(window.MUNDOS&&window.MUNDOS.barra&&window.MUNDOS.barra[WORLD])||null;if(!B){if(window.__barRef!==0){window.__barRef=0;for(let i=0;i<9;i++){me.hot[i]=0;me.dur[i]=0}}return;}if(window.__barRef===B)return;window.__barRef=B;for(let i=0;i<9;i++){const t=B[i]|0;const __esH=!!(t&&TYPES[t]&&(TYPES[t]||{}).tool);me.hot[i]=__esH?0:t;me.dur[i]=(!__esH&&t&&TYPES[t]&&(TYPES[t]||{}).dur)||0}}catch(e){}};
 function colTop(x,z){for(let y=SY-2;y>=0;y--){const t=world[idx(x,y,z)];if(t!==0&&t!==WATER&&isSolidT(t)&&!(TYPES[t]&&!(TYPES[t]||{}).opaque&&t===5&&false))return y}return -1}
+// primer hueco libre de una columna: suelo solido debajo y tres celdas libres encima, con los
+// cuatro costados de los pies libres. Devuelve la y del hueco, o -1 si no hay.
+function huecoLibreEnColumna(x,z){
+ for(let y=Math.max(SEA+1,colTop(x,z)+1);y<SY-4;y++){
+  if(get(x,y,z)===0&&get(x,y+1,z)===0&&get(x,y+2,z)===0&&get(x,y+3,z)===0&&
+     get(x+1,y,z)===0&&get(x-1,y,z)===0&&get(x,y,z+1)===0&&get(x,y,z-1)===0&&
+     isSolidT(get(x,y-1,z)))return y;
+ }
+ return -1;
+}
+let ultimoSpawnP=null,ultimoSpawnT=0;
 function pickSpawn(){let tries=0,sx,sz,gy=-1;
  do{const R=tries<120?4:(tries<200?12:60);sx=Math.max(3,Math.min(SX-4,Math.floor(spawnC[0]-R+Math.random()*2*R)));sz=Math.max(3,Math.min(SZ-4,Math.floor(spawnC[1]-R+Math.random()*2*R)));tries++;gy=colTop(sx,sz);
   var ok=gy>SEA&&gy<SY-4&&world[idx(sx,gy,sz)]!==5&&get(sx,gy+1,sz)===0&&get(sx,gy+2,sz)===0&&get(sx,gy+3,sz)===0&&get(sx+1,gy+1,sz)===0&&get(sx-1,gy+1,sz)===0&&get(sx,gy+1,sz+1)===0&&get(sx,gy+1,sz-1)===0}while(tries<500&&!ok);
- if(!ok){gy=Math.max(colTop(sx,sz),SEA+1)}
+ if(!ok){
+  // Sam (11 dic): si los 500 intentos fallan, antes se colocaba al jugador sin comprobar nada
+  // y podia aparecer dentro de un tronco. Ahora: 1) primer hueco libre hacia arriba en esa
+  // misma columna, 2) columnas mas lejos, 3) si no hay nada, se queda donde estaba.
+  // Sam (11 dic, 17:08): ademas el punto se elige AL AZAR entre todos los huecos validos del
+  // mismo barrido, para que la reaparicion no caiga siempre en el mismo sitio.
+  const cands=[],visto=new Set();
+  const mete=(x,z)=>{const y=huecoLibreEnColumna(x,z);if(y<0)return;const k=x+','+y+','+z;if(visto.has(k))return;visto.add(k);cands.push([x,y,z])};
+  mete(sx,sz);
+  for(let R=8;R<=64;R+=8)for(let a=0;a<16;a++){
+   const nx=Math.max(3,Math.min(SX-4,Math.floor(sx+Math.cos(a*0.3927)*R))),nz=Math.max(3,Math.min(SZ-4,Math.floor(sz+Math.sin(a*0.3927)*R)));
+   mete(nx,nz);
+  }
+  const ahora=performance.now();
+  if(ultimoSpawnP&&ahora-ultimoSpawnT<1000)return ultimoSpawnP;   // ni a media caida ni dos veces en el mismo segundo
+  if(cands.length){const c=cands[(Math.random()*cands.length)|0];ultimoSpawnP=[c[0]+.5,c[1],c[2]+.5];ultimoSpawnT=ahora;return ultimoSpawnP}
+  return[me.x,me.y,me.z];
+ }
  return[sx+.5,gy+1,sz+.5]}
 {const p=pickSpawn();me.x=p[0];me.y=p[1];me.z=p[2];me.hp=20;me.peak=me.y;me.dead=false}
 $('me').textContent='Eres: '+me.name;$('me').style.background='hsl('+me.hue+',60%,35%)';
@@ -1122,7 +1150,7 @@ function buildMeModel(){
 }
 function cycleCam(){setCamView((camView+1)%3)}
 function setCamView(v){camView=((v|0)%3+3)%3;
- showTip(camView===0?'Cámara: 1ª persona':(camView===1?'Cámara: 3ª persona detrás':'Cámara: 3ª persona delante'));
+ showTip(camView===0?'Cámara: 1RA':(camView===1?'Cámara: 3RA (atrás)':'Cámara: 2DA (de frente)'));
  try{refreshSet()}catch(e){}}
 function setCam(t){
  const bob=(me.ground&&Math.hypot(me.vx,me.vz)>1)?Math.sin(t*0.012)*0.03:0;
@@ -1133,7 +1161,7 @@ function setCam(t){
   const cp=Math.cos(me.pitch);
   const fx=-Math.sin(me.yaw)*cp,fy=Math.sin(me.pitch),fz=-Math.cos(me.yaw)*cp;
   const sg=(camView===1)?-1:1;
-  let d=CAMD;
+  let d=(camView===1)?CAMD:3.0;
   for(;d>0.7;d-=0.25){const px=me.x+fx*d*sg,py=hy+fy*d*sg,pz=me.z+fz*d*sg;
    if(get(Math.floor(px),Math.floor(py),Math.floor(pz))===0)break}
   camera.position.set(me.x+fx*d*sg,hy+fy*d*sg,me.z+fz*d*sg);
@@ -2127,6 +2155,7 @@ const mobs=[];let mobSpawnT=0;let mobIdC=0;const ghosts=new Map();
 function livePlayers(){const a=[me],now=performance.now();for(const p of peers.values())if(now-p.seen<6000)a.push(p);return a}
 function amHost(){const now=performance.now();for(const [id,p] of peers)if(now-p.seen<6000&&p.v>=4&&id<me.id)return false;return true}
 let wasHost=true,snapT=0;
+function desecharMob(g){try{g.traverse(function(o){if(o.geometry)o.geometry.dispose();var a=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(var i=0;i<a.length;i++)if(a[i]&&a[i].dispose)a[i].dispose()})}catch(e){}}
 function mobModel(kind){
  const g=new THREE.Group();const mats=[];
  const mk=(c)=>{const m=new THREE.MeshBasicMaterial({color:c});mats.push({m,base:new THREE.Color(c)});return m};
@@ -2161,7 +2190,7 @@ function spawnMob(kind,ax,ay,az){
  mobs.push({id:me.id+'_'+(mobIdC++),kind,g:md.g,mats:md.mats,legs:md.legs,x,y,z,vy:0,kx:0,kz:0,yaw:Math.random()*6.283,hp:kd.hp,dirT:0,mv:false,half:kd.half,h:kd.h,ph:0,flash:0,atk:0,ground:false,home});
 }
 function spawnEgg(kind,x,y,z){if(amHost()){spawnMob(kind,x,y,z)}else pub(PFX+'/mk',JSON.stringify({k:kind,x,y,z}),false);sPlace(11,1);showTip('Huevo: '+kind)}
-function killMob(m,i){burst(Math.floor(m.x),Math.floor(m.y),Math.floor(m.z),KD[m.kind].hostile?2:9,14);if(!KD[m.kind].hostile)tone(320,.2,.3,.5);else tone(120,.25,.3,.4);scene.remove(m.g);mobs.splice(i,1)}
+function killMob(m,i){burst(Math.floor(m.x),Math.floor(m.y),Math.floor(m.z),KD[m.kind].hostile?2:9,14);if(!KD[m.kind].hostile)tone(320,.2,.3,.5);else tone(120,.25,.3,.4);scene.remove(m.g);desecharMob(m.g);mobs.splice(i,1)}
 function applyHit(m,d,sx,sz){m.hp-=d;m.flash=.3;const dx=m.x-sx,dz=m.z-sz,l=Math.hypot(dx,dz)||1;m.kx=dx/l*7;m.kz=dz/l*7;m.vy=4;if(m.hp<=0)killMob(m,mobs.indexOf(m))}
 function onPlayerHit(buf){let d;try{d=JSON.parse(buf.toString())}catch(e){return}if(me.dead)return;
  if(typeof losClear==='function'&&!losClear(d.x,me.y+1,d.z,me.x,me.y+1,me.z))return;const dm=Math.min(6,Math.max(1,+d.d||2));hurt(dm);const dx=me.x-d.x,dz=me.z-d.z,l=Math.hypot(dx,dz)||1;me.x+=dx/l*.5;me.z+=dz/l*.5;if(collides(me.x,me.y,me.z)){me.x-=dx/l*.5;me.z-=dz/l*.5}me.vy=Math.max(me.vy,3.5);showTip(cleanName(d.f)+' te golpeó')}
@@ -2174,7 +2203,7 @@ function onMobSnap(buf){if(amHost())return;let a;try{a=JSON.parse(buf.toString()
  for(const r of a){const id=r[0];seen.add(id);let g=ghosts.get(id);const kind=KIND_LIST[r[1]]||'pig';
   if(!g){const md=mobModel(kind);g={ghost:true,id,kind,g:md.g,mats:md.mats,legs:md.legs,x:r[2],y:r[3],z:r[4],yaw:r[5],half:KD[kind].half,h:KD[kind].h,ph:0,flash:0,atk:0,tx:r[2],ty:r[3],tz:r[4],tyaw:r[5],hp:r[6]};ghosts.set(id,g)}
   g.tx=r[2];g.ty=r[3];g.tz=r[4];g.tyaw=r[5];g.hp=r[6];if(r[7])g.flash=.15;g.seen=performance.now()}
- for(const [id,g] of ghosts)if(!seen.has(id)){scene.remove(g.g);ghosts.delete(id)}}
+ for(const [id,g] of ghosts)if(!seen.has(id)){scene.remove(g.g);desecharMob(g.g);ghosts.delete(id)}}
 function updateGhosts(dt,k){for(const g of ghosts.values()){const px=g.x,pz=g.z;const f=Math.min(1,dt*8);g.x+=(g.tx-g.x)*f;g.y+=(g.ty-g.y)*f;g.z+=(g.tz-g.z)*f;let dy=g.tyaw-g.yaw;while(dy>Math.PI)dy-=6.283;while(dy<-Math.PI)dy+=6.283;g.yaw+=dy*f;
   const sp=Math.hypot(g.x-px,g.z-pz)/Math.max(dt,.001);g.ph+=Math.min(sp,3)*dt*3.2;const sw=Math.sin(g.ph)*(sp>.3?.7:0);
   legsAnim(g,sw);if(g.kind==='dragon'){g.flapT=(g.flapT||0)+dt*6;animWings(g)}if(KD[g.kind].hostile){
@@ -2182,8 +2211,8 @@ function updateGhosts(dt,k){for(const g of ghosts.values()){const px=g.x,pz=g.z;
   g.g.position.set(g.x,g.y,g.z);g.g.rotation.y=g.yaw;g.flash=Math.max(0,g.flash-dt);
   for(const o of g.mats){o.m.color.copy(o.base).multiplyScalar(light);if(g.flash>0)o.m.color.lerp(new THREE.Color(0xff2020),0.6)}}}
 function mobsTick(dt,k){const h=amHost();
- if(h&&!wasHost){for(const g of ghosts.values())scene.remove(g.g);ghosts.clear()}
- if(!h&&wasHost){for(const m of mobs)scene.remove(m.g);mobs.length=0}
+ if(h&&!wasHost){for(const g of ghosts.values()){scene.remove(g.g);desecharMob(g.g)}ghosts.clear()}
+ if(!h&&wasHost){for(const m of mobs){scene.remove(m.g);desecharMob(m.g)}mobs.length=0}
  wasHost=h;
  if(h){updateMobs(dt,k);snapT-=dt;if(snapT<=0&&peers.size>0){snapT=.25;pub(PFX+'/m',JSON.stringify(mobs.map(m=>[m.id,KIND_LIST.indexOf(m.kind),+m.x.toFixed(2),+m.y.toFixed(2),+m.z.toFixed(2),+m.yaw.toFixed(2),m.hp,m.flash>0?1:0])),false)}}
  else updateGhosts(dt,k)}
@@ -2218,7 +2247,7 @@ function updateMobs(dt,k){
  for(let i=mobs.length-1;i>=0;i--){const m=mobs[i];
   let tp=me,bd=1e9;for(const q of livePlayers()){const dd=Math.hypot(q.x-m.x,q.z-m.z);if(dd<bd){bd=dd;tp=q}}
   const dx=tp.x-m.x,dz=tp.z-m.z,dist=bd;
-  if(dist>70||(DIFF===0&&KD[m.kind].hostile)){scene.remove(m.g);mobs.splice(i,1);continue}
+  if(dist>70||(DIFF===0&&KD[m.kind].hostile)){scene.remove(m.g);desecharMob(m.g);mobs.splice(i,1);continue}
   if(m.kind==='dragon'){m.ang=(m.ang||Math.random()*6.28)+dt*.5;let tx,ty,tz;if(m.dive>0){m.dive-=dt;tx=tp.x;ty=tp.y+1;tz=tp.z}else{tx=tp.x+Math.cos(m.ang)*14;tz=tp.z+Math.sin(m.ang)*14;ty=tp.y+10;if(Math.random()<dt*.12)m.dive=3.5}
    const ddx=tx-m.x,ddy=ty-m.y,ddz=tz-m.z,dl=Math.hypot(ddx,ddy,ddz)||1,spd=m.dive>0?6:4;{const nx=m.x+ddx/dl*spd*dt,ny=Math.max(2,Math.min(SY-3,m.y+ddy/dl*spd*dt)),nz=m.z+ddz/dl*spd*dt;if(!solidBox(nx,ny,nz,.8)){m.x=nx;m.y=ny;m.z=nz}else if(!solidBox(m.x,m.y+spd*dt*.8,m.z,.8)){m.y=Math.min(SY-3,m.y+spd*dt*.8);m.dive=0}else{m.dive=0;m.ang=(m.ang||0)+1.5}}m.yaw=Math.atan2(ddx,ddz);
    m.atk-=dt;if(tp===me&&!me.dead&&Math.hypot(me.x-m.x,me.z-m.z)<2.2&&Math.abs(me.y-m.y)<3&&m.atk<=0&&losClear(m.x,m.y+1,m.z,me.x,me.y+1,me.z)){m.atk=1.5;hurtM(4);me.vy=Math.max(me.vy,5)}
@@ -3066,7 +3095,7 @@ function refreshSet(){const sb=(el,txt,on,fn)=>{const b=document.createElement('
  const m=smenu.querySelector('#smMode'),d=smenu.querySelector('#smDiff'),wx=smenu.querySelector('#smWx');m.innerHTML='';d.innerHTML='';wx.innerHTML='';const pm=smenu.querySelector('#smPerm');pm.innerHTML='';
  const rc=smenu.querySelector('#smRec');if(rc){rc.innerHTML='';sb(rc,'Empezar',!!recM,()=>recStart());sb(rc,'Parar',!recM,()=>recStop());
   const rd=smenu.querySelector('#smRecD');if(rd)rd.textContent=recM?('Grabando... '+((performance.now()-recT0)/1000).toFixed(0)+' s'):'Graba lo que ves y tu voz, y lo descarga como video.'}
- const cm=smenu.querySelector('#smCam');if(cm){cm.innerHTML='';[['1ª','1ª persona',0],['3ª atrás','3ª persona detrás',1],['3ª delante','3ª persona delante',2]].forEach(([t,n,v])=>sb(cm,t,camView===v,()=>setCamView(v)))}
+ const cm=smenu.querySelector('#smCam');if(cm){cm.innerHTML='';[['1RA','1RA persona',0],['3RA','3RA (atrás)',1],['2DA','2DA (de frente)',2]].forEach(([t,n,v])=>sb(cm,t,camView===v,()=>setCamView(v)))}
  const pt=document.createElement('button');pt.innerHTML='<div style="font:800 15px sans-serif">Romper y poner bloques a mano</div><div style="font:900 18px sans-serif;margin-top:3px">'+(NOBREAK?'BLOQUEADO para todos':'PERMITIDO para todos')+'</div>';pt.style.cssText='width:100%;padding:10px;border:3px solid #373737;border-radius:6px;color:#fff;touch-action:manipulation;background:'+(NOBREAK?'#a33b3b':'#2f8f4a');pt.addEventListener('click',()=>setNoBreak(!NOBREAK));pm.appendChild(pt);{const h=document.createElement('div');h.textContent=NOBREAK?'Nadie puede romper ni poner bloques a mano. Las construcciones del menú sí se pueden poner.':'Todos pueden romper y poner bloques a mano.';h.style.cssText='font:700 12px sans-serif;color:#333;line-height:1.3';pm.appendChild(h)}
  {const names=[me.name];try{for(const [id,pp] of peers)if(pp&&pp.name&&pp.name!==me.name)names.push(pp.name)}catch(e){}
   for(const n of names){const q=permOf(n);const row=document.createElement('div');row.style.cssText='border:2px solid #8a8a8a;border-radius:6px;padding:6px;background:#dedede';
@@ -3769,7 +3798,7 @@ addEventListener('pagehide',()=>{try{for(let i=0;i<bots.length;i++)pub(PFX+'/p/b
 <script src="elevador.js?v=3"></script>
 <script src="golpeBots.js?v=4"></script><script src="combate.js?v=3"></script><script src="combate-hud.js?v=4"></script>
 <script src="vigilancia.js?v=3"></script>
-<script src="drones.js?v=12"></script><script>(function(){var n=0;function k(){try{var w=window.__w;if(!w||!w.me){if(++n<400)setTimeout(k,300);return}var W=new URLSearchParams(location.search).get('w')||'principal';var M=window.MUNDOS;var cfg=M&&M.drones&&M.drones[W];if(cfg&&window.CUBOS_DRONES&&window.CUBOS_DRONES.estado&&window.CUBOS_DRONES.estado().drones===0){window.CUBOS_DRONES.montar({})}if(window.CUBOS_DRONES&&!window.DRONES){window.DRONES={montar:function(t){return window.CUBOS_DRONES.llamar(t||'recreativo')},bajar:function(){try{window.CUBOS_DRONES.parar()}catch(e){}},estado:function(){return window.CUBOS_DRONES.estado()}}}}catch(e){}}setTimeout(k,1500)})();</script>
+<script src="drones.js?v=13"></script><script>(function(){var n=0;function k(){try{var w=window.__w;if(!w||!w.me){if(++n<400)setTimeout(k,300);return}var W=new URLSearchParams(location.search).get('w')||'principal';var M=window.MUNDOS;var cfg=M&&M.drones&&M.drones[W];if(cfg&&window.CUBOS_DRONES&&window.CUBOS_DRONES.estado&&window.CUBOS_DRONES.estado().drones===0){window.CUBOS_DRONES.montar({})}if(window.CUBOS_DRONES&&!window.DRONES){window.DRONES={montar:function(t){return window.CUBOS_DRONES.llamar(t||'recreativo')},bajar:function(){try{window.CUBOS_DRONES.parar()}catch(e){}},estado:function(){return window.CUBOS_DRONES.estado()}}}}catch(e){}}setTimeout(k,1500)})();</script>
 <script>
 /* barra de vida sobre la cabeza de cada bot y de cada jugador (solo lee vida y posiciones) */
 try{
@@ -3842,6 +3871,6 @@ function revisar(){var z=zonas(),mal=[];
  try{var d=document.getElementById('__err');if(mal.length){if(!d){d=document.createElement('div');d.id='__err';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#7a1f1f;color:#fff;font:700 12px system-ui;padding:8px;white-space:pre-wrap;max-height:40%;overflow:auto';document.body.appendChild(d)}d.textContent='[zonas] '+mal.join(' | ')+' · '+((document.getElementById('verTag')||{}).textContent||'v?')}else if(d&&/^\[zonas\]/.test(d.textContent||'')){d.textContent='[zonas] sin cruces · '+((document.getElementById('verTag')||{}).textContent||'v?')}}catch(e){}
  return mal}
 window.__zonasRevisar=revisar;setInterval(revisar,1500);setTimeout(revisar,600);
-}catch(e){}})();</script><script>(function(){function init(){var ws=document.getElementById('wsel');if(!ws){setTimeout(init,400);return}if(document.getElementById('w_realista'))return;var grid=ws.querySelector('div[style*="grid-template-columns"]');if(!grid){setTimeout(init,400);return}var b=document.createElement('button');b.id='w_realista';b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;touch-action:manipulation;background:linear-gradient(180deg,#8fc0ea,#3d6a3d);height:96px;width:100%;text-align:left;color:#fff';var tg=document.createElement('div');tg.textContent='Nuevo';tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:#d9a300;color:#fff;font:800 10px system-ui';b.appendChild(tg);var cap=document.createElement('div');cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';cap.textContent='Mundo realista';var sub=document.createElement('div');sub.style.cssText='font:600 11px system-ui;opacity:.92;margin-top:2px';sub.textContent='Caminar por el campo';cap.appendChild(sub);b.appendChild(cap);b.addEventListener('click',function(e){e.preventDefault();try{localStorage.setItem('mc_world','realista')}catch(err){}location.href='escena-v2/'});grid.appendChild(b)}if(document.readyState!=='loading')init();else document.addEventListener('DOMContentLoaded',init);setTimeout(init,1500);setTimeout(init,4000)})();</script><script src="sam-avatar/control/conectar.js?v=41"></script><script src="personaje.js?v=7"></script><script src="personaje-lobby.js?v=2"></script><script src="equipo.js?v=1"></script><script src="misiones.js?v=5"></script><script src="lobby.js?v=25"></script><script src="pad-final.js?v=55" defer></script><script src="mochila.js?v=2" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=33" defer></script><script src="emotes-panel.js?v=6" defer></script><script src="personaje-mundo.js?v=3" defer></script><script src="vitrina-3d.js?v=1" defer></script><script src="monturas.js?v=5" defer></script><script src="mapa.js?v=4" defer></script>
+}catch(e){}})();</script><script>(function(){function init(){var ws=document.getElementById('wsel');if(!ws){setTimeout(init,400);return}if(document.getElementById('w_realista'))return;var grid=ws.querySelector('div[style*="grid-template-columns"]');if(!grid){setTimeout(init,400);return}var b=document.createElement('button');b.id='w_realista';b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;touch-action:manipulation;background:linear-gradient(180deg,#8fc0ea,#3d6a3d);height:96px;width:100%;text-align:left;color:#fff';var tg=document.createElement('div');tg.textContent='Nuevo';tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:#d9a300;color:#fff;font:800 10px system-ui';b.appendChild(tg);var cap=document.createElement('div');cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';cap.textContent='Mundo realista';var sub=document.createElement('div');sub.style.cssText='font:600 11px system-ui;opacity:.92;margin-top:2px';sub.textContent='Caminar por el campo';cap.appendChild(sub);b.appendChild(cap);b.addEventListener('click',function(e){e.preventDefault();try{localStorage.setItem('mc_world','realista')}catch(err){}location.href='escena-v2/'});grid.appendChild(b)}if(document.readyState!=='loading')init();else document.addEventListener('DOMContentLoaded',init);setTimeout(init,1500);setTimeout(init,4000)})();</script><script src="sam-avatar/control/conectar.js?v=41"></script><script src="personaje.js?v=7"></script><script src="personaje-lobby.js?v=2"></script><script src="equipo.js?v=1"></script><script src="misiones.js?v=5"></script><script src="lobby.js?v=25"></script><script src="pad-final.js?v=56" defer></script><script src="mochila.js?v=2" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=34" defer></script><script src="emotes-panel.js?v=7" defer></script><script src="personaje-mundo.js?v=3" defer></script><script src="vitrina-3d.js?v=1" defer></script><script src="monturas.js?v=5" defer></script><script src="mapa.js?v=4" defer></script><script src="fps-contador.js?v=1" defer></script>
 </body>
                 </html>
