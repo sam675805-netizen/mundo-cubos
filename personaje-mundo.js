@@ -57,6 +57,13 @@
   /* el muñeco de la biblioteca: el unico hijo de la escena con piel y huesos pegado al jugador */
   function buscarMune() {
     var a = AV(), m = mundo();
+    /* personaje.js expone el muñeco que tiene puesto: es el bueno aunque haya
+       otro igual en la escena (una carga cruzada) o un jugador encima. */
+    try {
+      var PJ = window.PERSONAJE;
+      var r = PJ && PJ.muneco3D ? PJ.muneco3D() : null;
+      if (r) return r;
+    } catch (e) {}
     if (!a || !a.escena || !m) return null;
     var mejor = null, mejorD = 0.8;
     var hijos = a.escena.children || [];
