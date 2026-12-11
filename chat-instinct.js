@@ -665,12 +665,11 @@
     bl.style.cssText = 'flex:0 0 auto;width:26px;height:26px;border-radius:6px;border:1px solid #3a4a66;background:#1b2637;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0';
     // Sam (11 dic): la llamada es privada 1 a 1. Antes solo prendia el microfono
     // del juego (#bVoice), que va por proximidad, y oian todos los cercanos.
-    // Ahora avisa al motor que llame solo a este contacto.
     bl.onclick = function (e) {
       if (e) e.stopPropagation();
       var r = null;
       try { r = (window.__w && window.__w.llamarPorNombre) ? window.__w.llamarPorNombre(n) : null; } catch (x) {}
-      if (r && r.ok) { avisoVoz('Llamando a ' + n + ' (privado)'); }
+      if (r && r.ok) avisoVoz('Llamando a ' + n + ' (privado)');
       else {
         var v = document.getElementById('bVoice');
         if (v) { try { v.click(); } catch (x) {} }
