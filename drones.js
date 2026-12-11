@@ -48,6 +48,7 @@
     '.mcdr-panel .nom{flex:1 1 auto}',
     '.mcdr-panel button{padding:9px 11px;font:800 13px system-ui,sans-serif;border:0;border-radius:8px;background:#2d6bbf;color:#fff;touch-action:manipulation}',
     '.mcdr-panel button.cerrar{background:#3a3f47}',
+    '.mcdr-panel button.bajar{background:#b3261e}',
     '.mcdr-panel .acciones button{flex:1 1 0;min-width:0;font-size:12px;padding:9px 4px;white-space:nowrap}',
     '.mcdr-panel .nota{color:#9fb0c4;font:600 11px system-ui,sans-serif;margin-top:8px;line-height:1.35}',
     '.mcdr-volver{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 148px);z-index:42;padding:12px 18px;font:800 14px system-ui,sans-serif;border:0;border-radius:12px;background:#b3261e;color:#fff;box-shadow:0 3px 0 #0007;touch-action:manipulation}',
@@ -61,7 +62,7 @@
   var api = null, W = null, scene = null, raiz = null;
   var drones = [], dueños = [], panel = null, boton = null, montado = false;
   var t0 = 0, choques = 0, marcasPintadas = 0, ultimoError = null;
-  var ultimoMotivo = '', _intentosEscena = 0, _ivBtn = 0;
+  var ultimoMotivo = '', _intentosEscena = 0, _ivBtn = 0, _sinAvisoVuelta = false;
   var paquetes = [], entregas = 0, recogidos = 0, vista = null, botonVolver = null, gancho = false;
   var capa = null, botonSoltar = null, botonRecoger = null, marca3d = null, destino = null, cerca = null;
 
@@ -348,7 +349,7 @@
     try {
       var d = document.createElement('div');
       d.textContent = txt;
-      d.className = 'mc-aviso';
+      d.className = 'mcdr-aviso';
       d.style.cssText = 'position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:45;background:#000b;color:#fff;padding:8px 12px;border-radius:10px;font:800 13px system-ui,sans-serif;max-width:82vw;text-align:center;box-sizing:border-box;pointer-events:none';
       document.body.appendChild(d);
       setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1800);
@@ -410,6 +411,16 @@
   }
 
   // ------------------------------- panel ----------------------------------
+  // Boton "Bajar drones" del panel: se lleva los drones y deja el boton DRON para volver a subirlos.
+  function bajarDesdePanel() {
+    var habia = drones.length;
+    _sinAvisoVuelta = true;
+    parar();
+    _sinAvisoVuelta = false;
+    montarPanel();
+    aviso(habia ? 'Drones bajados. Toca DRON para volver a subirlos' : 'No habia drones volando');
+  }
+
   // Donde cabe el boton sin quedar debajo de otro HUD (el de EMOTES estaba justo encima).
   function _tapado(b) {
     try {
@@ -485,7 +496,11 @@
     boton.textContent = 'DRON';
     boton.setAttribute('aria-label','Drones: abrir panel');
     boton.title = 'Drones';
-    boton.addEventListener('click', function () { panel.style.display = panel.style.display === 'block' ? 'none' : 'block'; pintarPanel(); });
+    boton.addEventListener('click', function () {
+      if (!montado || !drones.length) { montarPublico(null); return; }
+      panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+      pintarPanel();
+    });
     document.body.appendChild(boton);
     _colBtn(); addEventListener('resize', _colBtn); if (!_ivBtn) _ivBtn = setInterval(_colBtn, 1500);
 
@@ -505,6 +520,7 @@
     }
     html += '<div class="fila acciones"><button id="mcdrEntrega">Paquete a mi marca</button><button id="mcdrVista">Ver desde arriba</button></div>';
     html += '<div class="fila"><button id="mcdrMapa">Ver mapa</button><button class="cerrar" id="mcdrCerrar">Cerrar</button></div>';
+    html += '<div class="fila"><button class="bajar" id="mcdrBajar">Bajar drones</button></div>';
     html += '<div class="nota">' + drones.length + ' drones en el aire, de ' + dueños.length + ' jugadores. '
       + 'Cada uno vuela por encima del techo mas alto de su ruta. Los simbolos del mapa son los mismos que en el mapa grande.</div>';
     panel.innerHTML = html;
@@ -513,6 +529,8 @@
     var bm = panel.querySelector('#mcdrMapa'), bc = panel.querySelector('#mcdrCerrar');
     if (bm) bm.addEventListener('click', function () { var w = juego(); if (w && w.openMap) { try { w.openMap(); } catch (e) { } } });
     if (bc) bc.addEventListener('click', function () { panel.style.display = 'none'; });
+    var bb2 = panel.querySelector('#mcdrBajar');
+    if (bb2) bb2.addEventListener('click', function () { bajarDesdePanel(); });
     var be = panel.querySelector('#mcdrEntrega'), bv = panel.querySelector('#mcdrVista');
     if (be) be.addEventListener('click', function () { enviarEntrega(); });
     if (bv) bv.addEventListener('click', function () { alternarVista(); });
@@ -534,7 +552,7 @@
 
   function enviarEntrega() {
     var m = marcaActual();
-    if (!m) { aviso('Primero marca un punto en el mapa'); return false; }
+    if (!m) { aviso('Primero marca un punto con MARCAR; despues Paquete a mi marca'); return false; }
     var i, d = null;
     for (i = 0; i < drones.length; i++) if (drones[i].tipo === 'entrega' && drones[i].dueno.yo) { d = drones[i]; break; }
     if (!d) { aviso('No hay dron de entrega tuyo'); return false; }
@@ -596,7 +614,7 @@
     quitarCapa();
     if (botonVolver && botonVolver.parentNode) botonVolver.parentNode.removeChild(botonVolver);
     botonVolver = null;
-    aviso('De vuelta al jugador');
+    if (!_sinAvisoVuelta) aviso('De vuelta al jugador');
   }
 
   function llamar(tipo) {
