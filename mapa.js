@@ -406,6 +406,14 @@
     var h = rumbo(m.yaw);
     var anillo = f.brujula ? Math.max(8, Math.round(size * 0.09)) : 3;
     var rin = R - anillo;
+    /* 2026-12-11 · Sam: "El map debe ser cuadrado". Con CUADRO el mapa se
+       recorta a un cuadrado y la brujula pasa a ser un marco cuadrado; con
+       false queda el circulo de siempre. */
+    var CUADRO = true;
+    function recorte(cc) {
+      if (CUADRO) { var m2 = anillo * 0.5; cc.rect(m2, m2, size - 2 * m2, size - 2 * m2); }
+      else { cc.arc(R, R, rin, 0, 6.2832); }
+    }
 
     /* ventana del mapa: la misma que usa index.html para #mm */
     var Dd = size * ZOOM;
@@ -421,7 +429,7 @@
 
     /* terreno: se dibuja girado con el jugador, recortado al circulo */
     c.save();
-    c.beginPath(); c.arc(R, R, rin, 0, 6.2832); c.clip();
+    c.beginPath(); recorte(c); c.clip();
     c.fillStyle = '#0b1218'; c.fillRect(0, 0, size, size);
     try {
       c.translate(R, R);
@@ -437,7 +445,7 @@
       var hc = lienzoAlto(m, al);
       if (hc) {
         c.save();
-        c.beginPath(); c.arc(R, R, rin, 0, 6.2832); c.clip();
+        c.beginPath(); recorte(c); c.clip();
         c.translate(R, R); c.rotate(th);
         c.imageSmoothingEnabled = true;
         try { c.drawImage(hc, -(m.x - sx) * kk, -(m.z - sz) * kk, Dd, Dd); } catch (e) {}
@@ -448,7 +456,7 @@
     /* zona segura: se pinta el exterior dentro del circulo */
     if (zona.activa) {
       c.save();
-      c.beginPath(); c.arc(R, R, rin, 0, 6.2832); c.clip();
+      c.beginPath(); recorte(c); c.clip();
       var zp = P(zona.cx, zona.cz), zr = zona.r * kk;
       c.beginPath();
       c.rect(0, 0, size, size);
@@ -506,7 +514,24 @@
     }
 
     /* banda de la brujula: gira con el jugador, la N dice donde esta el norte */
-    if (f.brujula) {
+    if (f.brujula && CUADRO) {
+      c.beginPath();
+      c.rect(0, 0, size, size);
+      c.rect(anillo, anillo, size - 2 * anillo, size - 2 * anillo);
+      c.fillStyle = 'rgba(8,12,18,.74)';
+      c.fill('evenodd');
+      c.font = '700 ' + Math.round(size * 0.095) + 'px system-ui,-apple-system,sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      var LC = [['N', 0], ['E', 90], ['S', 180], ['O', 270]];
+      for (var jc = 0; jc < 4; jc++) {
+        var an2 = (LC[jc][1] - h) * Math.PI / 180;
+        var sx2 = Math.sin(an2), cy2 = -Math.cos(an2);
+        var esc2 = Math.min(Math.abs(sx2) > 1e-6 ? (R - anillo * 1.35) / Math.abs(sx2) : 1e9,
+                            Math.abs(cy2) > 1e-6 ? (R - anillo * 1.35) / Math.abs(cy2) : 1e9);
+        c.fillStyle = LC[jc][0] === 'N' ? '#ff6b6b' : 'rgba(255,255,255,.93)';
+        c.fillText(LC[jc][0], R + sx2 * esc2, R + cy2 * esc2 + 0.5);
+      }
+    } else if (f.brujula) {
       c.beginPath();
       c.arc(R, R, R - 1, 0, 6.2832);
       c.arc(R, R, rin, 0, 6.2832, true);
@@ -537,7 +562,9 @@
     }
 
     /* aro del mapa (antes era el borde de #mm) */
-    c.beginPath(); c.arc(R, R, R - 1, 0, 6.2832);
+    c.beginPath();
+    if (CUADRO) { c.rect(1, 1, size - 2, size - 2); }
+    else { c.arc(R, R, R - 1, 0, 6.2832); }
     c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; c.stroke();
 
     /* fuera de la zona: aro rojo pulsante */
@@ -578,7 +605,9 @@
         fs--;
       }
       var hh = 14;
-      var by = R + rin - hh - 3;
+      /* con el mapa cuadrado la S de la brujula queda en el borde de abajo y la
+         pastilla la tapaba: la pastilla sube 10 px para dejarle sitio */
+      var by = R + rin - hh - 3 - (CUADRO ? 10 : 0);
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       redondo(c, R - tw / 2 - 4, by, tw + 8, hh, 4, 'rgba(8,12,18,.78)');
