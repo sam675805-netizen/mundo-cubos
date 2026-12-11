@@ -531,7 +531,7 @@
       var v = document.createElement('div');
       v.textContent = 'Chat del mundo \u00b7 toca para escribir';
       v.style.cssText = 'padding:14px 12px;color:#cfe0f5;font:700 13px system-ui;cursor:pointer;border-bottom:1px solid #1c2534';
-      v.onclick = function () { try { cerrar(); } catch (e) {} var b = document.getElementById('bChat'); if (b) b.click(); };
+      v.onclick = function () { abrirHilo('Mundo', false); };
       cuerpo.appendChild(v);
     }
     personas.forEach(function (n) { cuerpo.appendChild(fila(n, false)); });
@@ -605,19 +605,37 @@
     mic.addEventListener('pointerleave', suel);
     pie.appendChild(inp); pie.appendChild(go); pie.appendChild(mic);
     u.appendChild(pie);
-    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60);
+    inp.addEventListener('focus', ocultaBarra, true);
+    inp.addEventListener('pointerdown', function (e) { e.stopPropagation(); ocultaBarra(); }, true);
   }
+
+  function ocultaBarra() {
+    var i = document.getElementById('chatIn');
+    var bar = i ? i.parentElement : null;
+    if (bar) { bar.style.setProperty('display', 'none', 'important'); }
+    var u = document.getElementById('mcChatUI');
+    if (u) { u.style.setProperty('display', 'flex', 'important'); }
+  }
+  window.__mcOcultaBarra = ocultaBarra;
+  // la barra nativa del juego nunca debe quedarse abierta encima de la ventana flotante
+  setInterval(function () {
+    if (!document.getElementById('mcChatUI')) return;
+    var i = document.getElementById('chatIn');
+    var bar = i ? i.parentElement : null;
+    if (bar && getComputedStyle(bar).display !== 'none') { bar.style.setProperty('display', 'none', 'important'); }
+  }, 400);
 
   function enviar(nombre, texto) {
     texto = (texto || '').trim();
     if (!texto) return;
-    var b = document.getElementById('bChat'), bar = document.getElementById('chatIn') ? document.getElementById('chatIn').parentElement : null;
-    if (bar) {
-      if (getComputedStyle(bar).display === 'none') b.click();
-      setTimeout(function () {
-        var i = document.getElementById('chatIn');
-        if (i) { i.value = texto; var g = document.getElementById('chatGo'); if (g) g.click(); }
-      }, 250);
+    var i = document.getElementById('chatIn');
+    var bar = i ? i.parentElement : null;
+    if (i) {
+      i.value = texto;
+      var g = document.getElementById('chatGo');
+      if (g) { try { g.click(); } catch (e) {} }
+      setTimeout(function () { ocultaBarra(); }, 40);
+      setTimeout(function () { ocultaBarra(); }, 400);
     }
     apunta(nombre, 'yo', texto);
     hilo(nombre, window.__mcChat.esBotNombre(nombre));
@@ -632,12 +650,14 @@
   }
 
   function abrirHilo(nombre, esBot) {
+    ocultaBarra();
     abiertoHilo = nombre;
     sinLeer[nombre] = 0;
     hilo(nombre, esBot);
   }
 
   function abrirLista() {
+    ocultaBarra();
     abiertoHilo = null;
     lista();
   }
