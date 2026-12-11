@@ -421,6 +421,7 @@ function recolocar(k){
  var mm=PISTA&&PISTA.m; if(!mm||!mm.length) return false;
  var p=mm[k.si]||mm[0], n=mm[(k.si+1)%PISTA.N]||p;
  k.x=p.x; k.z=p.z; k.v=0; k.turbo=0; k.slow=0; k.tFuera=0; k.tClavado=0;
+ k.px=p.x; k.pz=p.z;
  k.yaw=Math.atan2(-(n.x-p.x),-(n.z-p.z));
  try{ grande('Kart recolocado en la pista',1200) }catch(e){}
  return true;
@@ -443,8 +444,16 @@ function pasoKart(k,dt,i,m){
     en el ultimo punto de la pista (Sam: me quedo atrapado en una
     carrera que no puedo terminar) */
  if(sup==='hierba'){ k.tFuera=(k.tFuera||0)+dt; } else { k.tFuera=0; }
- if(acel&&Math.abs(k.v)<0.25){ k.tClavado=(k.tClavado||0)+dt; } else { k.tClavado=0; }
- if(k.tFuera>4||k.tClavado>2.5){ k.tFuera=0; k.tClavado=0; recolocar(k); return; }
+ /* clavado = empuja y no avanza. Antes se medía |v| y no servía: al chocar
+    de morro contra la valla el kart rebota (v sube a 3 y cae a -0.9), así que
+    |v| pasaba de 0.25 casi todo el rato, el contador se reiniciaba y no había
+    rescate (medido: 340 choques en 6 s con A pulsada y el kart clavado en
+    z=100). Ahora se mide lo que de verdad se ha movido: si empuja 2,5 s sin
+    recorrer 1,2 unidades, se recoloca en la pista. */
+ if(acel){ k.tAcel=0; } else { k.tAcel=(k.tAcel||0)+dt; }
+ if(k.px===undefined||Math.hypot(k.x-k.px,k.z-k.pz)>1.2){ k.px=k.x; k.pz=k.z; k.tClavado=0; k.chWin=(k.choques||0); }
+ else if(k.tAcel<0.5&&(k.choques||0)>=(k.chWin||0)+2){ k.tClavado=(k.tClavado||0)+dt; }
+ if(k.tClavado>2.5){ k.tFuera=0; k.tClavado=0; recolocar(k); return; }
  var vr=Math.min(1,Math.abs(k.v)/2.4);
  var turn=2.55*vr*(k.v<0?-1:1);
  k.yaw-=giro*turn*dt;
@@ -881,25 +890,35 @@ function colocarSubir(){
  if(!btnSubir)return;
  try{
   var W=window.innerWidth,H=window.innerHeight;
-  var alto=btnSubir.offsetHeight||44;
+  var alto=btnSubir.offsetHeight||44, ancho=btnSubir.offsetWidth||150;
   var occ=[],i;
-  var sel=['#mm','#plist','#hud','#bar','#mkHud','#pcManejar','#pcBajar','#bFS','#verTag','.mcdr-btn','#mcChatLista','#mcChat'];
+  /* Sam (11 dic 06:00): el aviso caia debajo del panel de chat (aviso en
+     y=151, chat hasta y=260) porque solo contaban las cajas que cabian en la
+     mitad izquierda (r.right < W*0.45) y el chat, al ser ancho, se
+     descartaba. Ahora cuenta cualquier caja que se cruce con la franja
+     horizontal del boton, salvo las capas a pantalla completa. */
+  function tapa(r){
+   if(r.width<=4||r.height<=4)return false;
+   if(r.width>W*0.9&&r.height>H*0.6)return false;
+   return r.left<8+ancho&&r.right>4;
+  }
+  var sel=['#mm','#plist','#hud','#bar','#mkHud','#pcManejar','#pcBajar','#bFS','#verTag','.mcdr-btn','#mcChatLista','#mcChat','#chatLog'];
   for(i=0;i<sel.length;i++){
    var e=document.querySelector(sel[i]);
    if(!e)continue;
    if(getComputedStyle(e).display==='none')continue;
    var r=e.getBoundingClientRect();
-   if(r.width>4&&r.height>4&&r.right<W*0.45)occ.push(r);
+   if(tapa(r))occ.push(r);
   }
   var ch=document.querySelectorAll('[id^="mcChat"]');
   for(i=0;i<ch.length;i++){
    var rc=ch[i].getBoundingClientRect();
-   if(rc.width>4&&rc.height>4&&rc.right<W*0.55)occ.push(rc);
+   if(tapa(rc))occ.push(rc);
   }
   var pf=document.querySelectorAll('#padF .pf');
   for(i=0;i<pf.length;i++){
    var q=pf[i].getBoundingClientRect();
-   if(q.width>4&&q.right<W*0.45)occ.push(q);
+   if(tapa(q))occ.push(q);
   }
   occ.sort(function(x,y){return x.top-y.top});
   var y=8;
