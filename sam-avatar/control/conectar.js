@@ -23,7 +23,7 @@
   var estado = leer();
   var izq = null, der = null, boton = null, gear = null;
 
-  var KEEP = { gl: 1, zone: 1, cross: 1, hearts: 1, bar: 1, mm: 1, dmg: 1, tip: 1, bPadHud: 1, bPadEdit: 1, padIzq: 1, padDer: 1 };
+  var KEEP = { gl: 1, zone: 1, cross: 1, hearts: 1, bar: 1, mm: 1, dmg: 1, tip: 1, bPadHud: 1, bPadEdit: 1, padIzq: 1, padDer: 1, padMira: 1, padPanel: 1 };
   function limpiarHud() {
     if (!document.body.classList.contains('pad-limpio')) return;
     var nodos = document.querySelectorAll('body *');
@@ -183,8 +183,8 @@
   }
   function colocar() {
     var W = window.innerWidth, H = window.innerHeight;
-    var d = 0.0570 * W;                     // cuadro del boton
-    var k = d / 110;                        // 110 px de lamina dentro del cuadro
+    var k = W / 1600;                       // lamina dibujada al 100% del ancho
+    var d = 0.0625 * W;                     // 100/1600 del ancho, cuadrado
     var bs = document.querySelectorAll('#padDer button');
     for (var i = 0; i < bs.length; i++) {
       var b = bs[i];
@@ -197,6 +197,61 @@
       b.style.backgroundSize = (1600 * k) + 'px ' + (720 * k) + 'px';
       b.style.backgroundPosition = (-(fx * 1600 * k - d / 2)) + 'px ' + (-(fy * 720 * k - d / 2)) + 'px';
     }
+    var m = document.getElementById('padMira');
+    if (m) {
+      var md = 0.11875 * W, mk = md / 190;
+      m.style.width = md + 'px'; m.style.height = md + 'px';
+      m.style.left = (0.7481 * W) + 'px'; m.style.top = (0.4583 * H) + 'px';
+      m.style.backgroundSize = (1600 * mk) + 'px ' + (720 * mk) + 'px';
+      m.style.backgroundPosition = (-(0.7481 * 1600 * mk - md / 2)) + 'px ' + (-(0.4583 * 720 * mk - md / 2)) + 'px';
+    }
+    var p = document.getElementById('padPanel');
+    if (p) {
+      var pw = 0.258 * W, ph = 0.262 * H, pk = pw / 412.8;
+      p.style.width = pw + 'px'; p.style.height = ph + 'px';
+      p.style.left = (0.742 * W) + 'px'; p.style.top = (0.068 * H) + 'px';
+      p.style.backgroundSize = (1600 * pk) + 'px ' + (720 * pk) + 'px';
+      p.style.backgroundPosition = (-(1187.2 * pk)) + 'px ' + (-(48.96 * pk)) + 'px';
+    }
+  }
+  // Mira y panel: elementos propios, recortados de la misma lamina.
+  function capaMira() {
+    var m = document.getElementById('padMira');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'padMira';
+      m.style.cssText = 'position:fixed;left:0;top:0;transform:translate(-50%,-50%);background-image:url(/mundo-cubos/pad-controles-v3.png?v=1);background-repeat:no-repeat;pointer-events:none;z-index:7';
+      document.body.appendChild(m);
+    }
+  }
+  function capaPanel() {
+    var p = document.getElementById('padPanel');
+    if (!p) {
+      p = document.createElement('div'); p.id = 'padPanel';
+      p.style.cssText = 'position:fixed;left:0;top:0;background-image:url(/mundo-cubos/pad-controles-v3.png?v=1);background-repeat:no-repeat;z-index:7';
+      document.body.appendChild(p);
+      var huecos = [[0, 0.08, 0.08, 0.84, 0.44], [1, 0.06, 0.58, 0.42, 0.38], [2, 0.54, 0.58, 0.42, 0.38]];
+      for (var i = 0; i < huecos.length; i++) {
+        (function (n, l, t, w, h) {
+          var z = document.createElement('button');
+          z.type = 'button';
+          z.setAttribute('aria-label', 'Arma ' + (n + 1));
+          z.style.cssText = 'position:absolute;left:' + (l * 100) + '%;top:' + (t * 100) + '%;width:' + (w * 100) + '%;height:' + (h * 100) + '%;background:transparent;border:0;padding:0;pointer-events:auto;touch-action:none';
+          z.addEventListener('pointerdown', function (e) {
+            e.preventDefault();
+            try { if (window.__juego && window.__juego.slot) window.__juego.slot(n); } catch (err) {}
+            marcarHueco(n);
+          });
+          p.appendChild(z);
+        })(huecos[i][0], huecos[i][1], huecos[i][2], huecos[i][3], huecos[i][4]);
+      }
+    }
+  }
+  // Solo se atenua lo que no esta puesto: nada dibujado de nuevo.
+  function marcarHueco(n) {
+    var p = document.getElementById('padPanel');
+    if (!p) return;
+    var zs = p.querySelectorAll('button');
+    for (var i = 0; i < zs.length; i++) zs[i].style.opacity = (i === n ? '1' : '0.55');
   }
   window.__colocarPad = colocar;
   function reenganchar() {
@@ -425,6 +480,8 @@
     var base = 'sam-avatar/control/';
     if (!izq) izq = marco('padIzq', 'position:fixed;left:0;bottom:0;width:34vw;height:50vh;border:0;background:transparent;z-index:7;display:none;opacity:0', base + 'pad.html?v=6');
     rejilla();
+    capaMira();
+    capaPanel();
     var viejo = document.getElementById('stick');
     if (viejo) viejo.style.display = 'none';
     izq.style.display = 'block';
