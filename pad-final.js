@@ -39,6 +39,7 @@
     { k: 'curar',     n: 'CURAR',          x: 1040, y: 630, s: 96,  ic: 'curar' },
     { k: 'picar',     n: 'PICAR',          x: 1170, y: 630, s: 96,  ic: 'picar' },
     { k: 'cuerpo',    n: 'CUERPO A TIERRA',x: 1300, y: 630, s: 96,  ic: 'cuerpo' },
+    { k: 'saltar',    n: 'SALTAR',         x: 1300, y: 330, s: 96,  ic: 'saltar' },
     { k: 'disparar',  n: 'DISPARAR',       x: 1450, y: 600, s: 124, ic: 'fuego' }
   ];
   var RETRATO = [
@@ -57,6 +58,7 @@
     { k: 'curar',     n: 'CURAR',          x: 800, y: 1305, s: 112, ic: 'curar' },
     { k: 'picar',     n: 'PICAR',          x: 640, y: 1440, s: 112, ic: 'picar' },
     { k: 'cuerpo',    n: 'CUERPO A TIERRA',x: 800, y: 1440, s: 112, ic: 'cuerpo' },
+    { k: 'saltar',    n: 'SALTAR',         x: 640, y: 780,  s: 112, ic: 'saltar' },
     { k: 'disparar',  n: 'DISPARAR',       x: 780, y: 1660, s: 210, ic: 'fuego' }
   ];
   var BOT = PAISAJE, VW = 1600, VH = 720;
@@ -77,6 +79,7 @@
     curar:    '<path d="M12 5v14M5 12h14"/>',
     picar:    '<path d="M5 19L17 7"/><path d="M13 4c4 0 7 3 7 7-3-2-6-2-9 0"/>',
     cuerpo:   '<path d="M4 8h10"/><path d="M4 14h16"/><path d="M16 5l4 3-4 3"/>',
+    saltar:   '<path d="M12 4v10"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/>',
     fuego:    '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'
   };
 
@@ -132,13 +135,26 @@
   function accion(k, on) {
     var a = window.__accion || {}, j = window.__juego, cam = window.__samAvatar && window.__samAvatar.camara;
     try {
-      if (k === 'saltar' && a.salto) return a.salto(!!on);
+      if (k === 'saltar') {
+        try {
+          window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: 'Space', key: ' ', bubbles: true }));
+        } catch (e) {}
+        return;
+      }
       if (k === 'agacharse' && a.abajo) return a.abajo(!!on);
       if (k === 'disparar') { if (on && a.disparar) a.disparar(); else if (on) aviso('Disparar no esta en este build'); return; }
       if (k === 'picar') { if (on && a.picar) a.picar(); else if (on && j && j.minar) j.minar(); return; }
-      if (k === 'voz') { if (window.__vozGrabar) window.__vozGrabar(!!on); return; }
+      if (k === 'voz' && window.__vozGrabar) { window.__vozGrabar(!!on); return; }
       if (!on) return;
-      if (k === 'correr') { if (j && j.empujar) j.empujar(0.35); return aviso('Corriendo'); }
+      if (k === 'correr') {
+        if (corriendo) { clearInterval(corriendo); corriendo = 0; }
+        if (!on) { aviso('Correr: suelto'); return; }
+        if (j && j.empujar) {
+          j.empujar(0.35);
+          corriendo = setInterval(function () { try { j.empujar(0.28); } catch (e) {} }, 120);
+        }
+        return aviso('Corriendo');
+      }
       if (k === 'arma') {
         if (j && j.slot && j.slotActual) { var n = j.slot((j.slotActual() + 1) % 9); aviso('Arma ' + (n + 1)); }
         else aviso('Cambiar arma'); return;
@@ -149,7 +165,7 @@
         return aviso(apuntando ? 'Mira fija' : 'Mira normal');
       }
       if (k === 'marcar') {
-        var T = window.__THREE__, p = j && j.pos(), esc = window.__samAvatar && window.__samAvatar.escena;
+        var T = window.THREE || (window.__THREE__ && window.__THREE__.Mesh ? window.__THREE__ : null), p = j && j.pos(), esc = window.__samAvatar && window.__samAvatar.escena;
         if (T && p && esc) {
           var m = new T.Mesh(new T.ConeGeometry(0.6, 1.6, 12), new T.MeshBasicMaterial({ color: 0xffd23f }));
           m.position.set(p.x, p.y + 2.6, p.z); m.rotation.x = Math.PI; esc.add(m);
@@ -157,13 +173,25 @@
         }
         return aviso('Marcar: sin escena');
       }
-      if (k === 'inventario') return pulsar('bInv', 'Inventario');
+      if (k === 'inventario') {
+        try {
+          var W = window.__w;
+          if (W && W.buildInv) W.buildInv();
+          var inv = document.getElementById('inv');
+          if (inv) inv.style.display = 'flex';
+        } catch (e) {}
+        return aviso('Inventario');
+      }
       if (k === 'chat') return pulsar('bChat', 'Chat');
       if (k === 'voz') return pulsar('bVoice', 'Voz');
       if (k === 'emotes') return aviso('Emotes');
       if (k === 'curar') {
-        var vida = window.__vida || window.__hp;
-        if (typeof vida === 'number') { window.__vida = Math.min(100, vida + 25); return aviso('Curado +25'); }
+        var W2 = window.__w;
+        if (W2 && W2.me && typeof W2.me.hp === 'number') {
+          W2.me.hp = Math.min(20, W2.me.hp + 5);
+          if (W2.refreshBar) { try { W2.refreshBar(); } catch (e) {} }
+          return aviso('Curado +5');
+        }
         return aviso('Curar');
       }
       if (k === 'recargar') { if (window.__recargar) window.__recargar(); return aviso('Recargando'); }
@@ -172,7 +200,7 @@
       if (k === 'mover') return;
     } catch (e) { aviso('Error: ' + (e && e.message)); }
   }
-  var apuntando = false;
+  var apuntando = false, corriendo = 0;
   function pulsar(id, nombre) {
     var b = document.getElementById(id);
     if (b) { b.click(); aviso(nombre); } else aviso(nombre);
