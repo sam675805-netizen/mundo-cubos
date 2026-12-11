@@ -56,6 +56,13 @@
        mover. Ahora va entera dentro, pegada al borde izquierdo (borde a 3 px)
        y un poco mas abajo para no pisar CORRER. */
     { k: 'mover',     n: 'MOVERSE',        x: 158, y: 1521, s: 300, ic: 'mover' },
+    /* Sam (11 dic 05:38): la fila de herramientas tambien en vertical, arriba
+       al centro. #padF empieza en y=64, asi que la fila va con y negativa y
+       #padF pasa a overflow:visible. */
+    { k: 'w1',        n: 'PICO',           x: 595, y: -100, s: 62, ic: 'pico' },
+    { k: 'w2',        n: 'HACHA',          x: 512, y: -100, s: 62, ic: 'hacha' },
+    { k: 'w3',        n: 'PALA',           x: 429, y: -100, s: 62, ic: 'pala' },
+    { k: 'w4',        n: 'PUNO',           x: 346, y: -100, s: 62, ic: 'puno' },
     { k: 'arma',      n: 'ARMA',   x: 567, y: 930,  s: 112, ic: 'arma' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 585, y: 1060, s: 112, ic: 'mira' },
     { k: 'marcar',    n: 'MARCAR',         x: 745, y: 1060, s: 112, ic: 'marcar' },
@@ -101,7 +108,7 @@
     if (document.getElementById('padFinalCss')) return;
     var st = document.createElement('style'); st.id = 'padFinalCss';
     st.textContent = [
-      '#padF{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden}',
+      '#padF{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:visible}',
       /* Sam (11 dic 05:08): en el lobby, la franja del perfil (#lbProf, de
          lobby.js, x 58-150 y 8-64) se quedaba con el toque del boton EMOTES.
          Es solo informacion (avatar, ID, monedas), no se toca: se le quitan
