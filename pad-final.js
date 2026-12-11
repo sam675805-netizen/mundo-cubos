@@ -641,6 +641,8 @@
     st.textContent = [
       /* con el teclado de carro puesto, el pad de a pie se apaga entero */
       'body.pf-carro #padF .pf{display:none!important}',
+      /* EMOTES no se va con el teclado de carro: se queda en su sitio */
+      'body.pf-carro #padF .pf[data-k="emotes"]{display:flex!important}',
       /* y el boton suelto de conducir.js tampoco se ve: lo hace el pad */
       'body.pf-carro #bManejar{display:none!important}',
       '#padCarro{position:fixed;inset:0;pointer-events:none;z-index:9;display:none}',
@@ -686,6 +688,34 @@
     if (cls) e.className = cls;
     return e;
   }
+
+  /* Sam (11 dic 04:02): EMOTES tiene que estar en la columna izquierda justo
+     debajo del mapa, alineado con MOCHILA/CHAT, sin tapar mapa, lista de
+     conectados, pastillas ni HUD. Se mide en cada tamano y se coloca ahi; si
+     no cabe antes de MOCHILA, se pega a ella por arriba. */
+  function colocarEmotes() {
+    var e = document.querySelector('#padF [data-k="emotes"]');
+    if (!e) return;
+    var W = window.innerWidth, H = window.innerHeight;
+    var r = e.getBoundingClientRect();
+    var w = r.width || 34, h = r.height || 44;
+    var mo = document.querySelector('#padF [data-k="mochila"]');
+    var x = 8, bajo = 0;
+    if (mo) { var a2 = mo.getBoundingClientRect(); if (a2.width > 4) x = Math.round(a2.left); }
+    var mm = document.getElementById('mm');
+    if (mm) { var b2 = mm.getBoundingClientRect(); if (b2.width > 4) bajo = Math.max(bajo, b2.bottom); }
+    var pl = document.getElementById('plist');
+    if (pl) { var c2 = pl.getBoundingClientRect(); if (c2.width > 4 && c2.left < W * 0.5) bajo = Math.max(bajo, c2.bottom); }
+    var y = Math.round(bajo + 6);
+    if (mo) {
+      var rm = mo.getBoundingClientRect();
+      if (rm.width > 4 && y + h > rm.top - 4) y = Math.max(4, Math.round(rm.top - 4 - h));
+    }
+    if (y + h > H - 4) y = Math.max(4, H - 4 - h);
+    e.style.left = Math.round(x + w / 2) + 'px';
+    e.style.top = Math.round(y + h / 2) + 'px';
+  }
+  window.__padEmotes = colocarEmotes;
 
   function montar() {
     css();
@@ -780,6 +810,7 @@
     z.__padOculto = 1;
     document.body.appendChild(z);
     medir();
+    try { colocarEmotes(); } catch (e) {}
   }
 
   /* tamaños y sitio: medidos sobre la pantalla real, no a ojo. En horizontal
@@ -947,9 +978,11 @@
 
   function arrancar() {
     montar();
+    try { colocarEmotes(); } catch (e) {}
+    setInterval(function () { try { colocarEmotes(); } catch (e) {} }, 1200);
     detectar();
     setInterval(detectar, 250);
-    window.addEventListener('resize', function () { if (CAR.tipo) medir(); colocarManejar(); });
+    window.addEventListener('resize', function () { if (CAR.tipo) medir(); colocarManejar(); try { colocarEmotes(); } catch (e) {} });
     window.addEventListener('orientationchange', function () { setTimeout(function () { if (CAR.tipo) medir(); }, 200); });
     if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { if (CAR.tipo) medir(); });
     requestAnimationFrame(aplicar);
