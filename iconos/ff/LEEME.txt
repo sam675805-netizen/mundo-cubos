@@ -1,0 +1,35 @@
+iconos/control/ - paquetes de iconos para botones de control
+
+Son paquetes guardados tal cual se descargaron. Ninguno esta en uso todavia en el juego.
+Cada ZIP lleva dentro su propio LICENCIA.txt con el detalle completo.
+
+01-kenney-mobile-controls-d7cf4acf.zip
+  Kenney Mobile Controls. Autor: Kenney (kenney.nl). Licencia: CC0 1.0 (dominio publico,
+  sin obligacion de acreditar). 928 archivos: 46 sprites base x 8 estilos, 40 iconos,
+  spritesheets y SVG.
+
+02-hud-shooter-mobile-battle-royale-45f24e31.zip
+  FPS Shooter HUD & Controllers. Autor: alihamieh (OpenGameArt). Licencia: CC-BY 3.0
+  (se puede usar y modificar, incluso comercialmente, si se acredita al autor).
+  Credito: "FPS Shooter HUD & Controllers by alihamieh (OpenGameArt.org), CC-BY 3.0"
+  64 archivos. Botones con estado normal y presionado, pensados para battle royale movil.
+
+03-fps-icons-51-5fadf2e7.zip
+  FPS Icons (51 high res icons). Autor: dast (OpenGameArt). Licencia: CC-BY 3.0.
+  Credito: "FPS Icons by dast (OpenGameArt.org), CC-BY 3.0"
+  53 archivos: 51 iconos PNG de 1024x1024 con fondo transparente.
+
+04-kenney-game-icons-bae5d8b2.zip
+  Kenney Game Icons + Game Icons (expansion). Autor: Kenney (kenney.nl). Licencia: CC0 1.0.
+  374 archivos: 169 iconos en blanco y negro, PNG 2x (carpetas blanco/ y negro/).
+
+05-glifos-hud-estilo-free-fire-2ccd72c0.zip
+  Glifos HUD estilo Free Fire. Set armado a mano; NO es un pack oficial de Free Fire
+  ni de Fortnite. Fuente: game-icons.net. Licencia: CC BY 3.0.
+  Credito: "Iconos de game-icons.net, CC BY 3.0 (autores: lorc, delapouite, sbed,
+  john-colburn)"
+  50 archivos: 24 iconos en dos versiones de 512x512 PNG (glifo sobre circulo en
+  iconos/, glifo suelto en iconos-sueltos/), mas hoja de contacto y licencia.
+
+Los cinco ZIP estan guardados en esta carpeta de Drive (por si no estan aqui):
+https://drive.google.com/drive/folders/1xqfT0aZMO_fGut4qYCxvR0fFLlm-Zp2P
