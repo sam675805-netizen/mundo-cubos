@@ -44,6 +44,21 @@ var mode=mk('div',null,L,'<div><div class="t1">MUNDO CUBOS</div><div class="t2">
 mode.id='lbMode';box(mode,P.mode);
 var slot=mk('div',null,L,'1<small>MUNDO</small>');slot.id='lbSlot';box(slot,P.slot);slot.classList.add('tap');
 var start=mk('div',null,L,'INICIAR');start.id='lbStart';box(start,P.start);
+// Sam (11 dic, 01:49): el modo de juego se elige AQUI, antes de entrar. Si no se toca,
+// arranca en supervivencia, que ya es el defecto del juego (localStorage mc_mode).
+var modoJuego=mk('div','abs tap',L,'');
+modoJuego.id='lbModo';
+modoJuego.style.cssText='left:72.5%;top:70.2%;width:23.8%;height:6.4%;display:flex;align-items:center;justify-content:center;'+
+ 'font:800 2vh system-ui,sans-serif;color:#fff;background:rgba(6,10,18,.72);border:2px solid #3a4a66;border-radius:8px;z-index:20;box-sizing:border-box';
+function modoActual(){var m='survival';try{m=localStorage.getItem('mc_mode')==='creative'?'creative':'survival'}catch(e){}return m}
+function pintaModo(){var m=modoActual();modoJuego.textContent=m==='creative'?'MODO: CREATIVO':'MODO: SUPERVIVENCIA';modoJuego.style.borderColor=m==='creative'?'#2f8f4f':'#3a4a66'}
+modoJuego.addEventListener('click',function(e){
+ e.preventDefault();e.stopPropagation();
+ var n=modoActual()==='creative'?'survival':'creative';
+ try{localStorage.setItem('mc_mode',n)}catch(x){}
+ pintaModo();
+});
+pintaModo();
 var gear=mk('div',null,L,ic('gear'));gear.id='lbGear';gear.style.cssText='position:absolute;width:6vh;height:6vh;left:'+P.mode.l+'%;top:70%';
 gear.style.display='none';
 var list=mk('div',null,L);list.id='lbList';box(list,P.list);
