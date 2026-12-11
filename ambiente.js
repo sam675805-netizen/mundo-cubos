@@ -581,7 +581,7 @@ function cicloCalidad(){
 function botonCalidad(){
   if(btn)return;
   btn=document.createElement('button');btn.id='ambQ';btn.setAttribute('aria-label','Calidad de ambiente');
-  btn.style.cssText='position:fixed;right:8px;top:58px;z-index:31;height:22px;padding:0 7px;display:flex;align-items:center;gap:4px;border:0;border-radius:11px;background:rgba(0,0,0,.45);color:#fff;font:700 10px system-ui;touch-action:manipulation;cursor:pointer';
+  btn.style.cssText='position:fixed;right:8px;top:52px;z-index:31;height:22px;padding:0 7px;display:flex;align-items:center;gap:4px;border:0;border-radius:11px;background:rgba(0,0,0,.45);color:#fff;font:700 10px system-ui;touch-action:manipulation;cursor:pointer';
   btn.addEventListener('touchstart',function(e){e.stopPropagation()},{passive:true});
   btn.addEventListener('touchend',function(e){e.stopPropagation();e.preventDefault();cicloCalidad()},{passive:false});
   btn.addEventListener('click',function(e){e.stopPropagation();if(performance.now()-(btn.__t||0)<400)return;btn.__t=performance.now();cicloCalidad()});
