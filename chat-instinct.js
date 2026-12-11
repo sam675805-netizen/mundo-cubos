@@ -1,4 +1,7 @@
-/* INSTINCT · chat legible para Mundo Cubos (v2 · v31 11 dic 2026)
+/* INSTINCT · chat legible para Mundo Cubos (v2 · v33 11 dic 2026)
+   v33 11 dic 08:16 — Sam: "deja de mostrarse el chat grupal al jugar". Un solo cambio:
+   el registro que iba encima del mundo arranca OCULTO al entrar y no se abre solo con
+   los mensajes; se abre cuando el toca CHAT y se cierra con su ✕. Nada mas se toco.
    11 dic 07:3x — Sam: "el chat se supone que se ajusta su tamano manualmente... solo
    hazlo semi transparente pero no tanto". En esta version:
      - el fondo del panel baja de 96% a 84% de opacidad; el campo de escribir va casi opaco
@@ -34,7 +37,10 @@
     maxPersonas: 3,
     maxBots: 2,
     avisoMs: 4500,
-    registroOculto: false,   // el jugador cerro el registro con su ✕
+    // Sam (11 dic, 08:16): "deja de mostrarse el chat grupal al jugar". Arranca oculto:
+    // al entrar al mundo no se ve nada, y solo aparece cuando el toca CHAT. Lo demas
+    // del chat (avisos, contador, ventana) se queda igual.
+    registroOculto: true,    // el jugador cerro el registro con su ✕
     sonido: localStorage.getItem(LS) !== '0'
   };
 
