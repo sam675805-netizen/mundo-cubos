@@ -175,12 +175,18 @@
     trajes: function () { return TRAJES.slice(); },
     aplicarTraje: aplicarTraje, trajeActual: trajeActual, agregaTraje: agregaTraje,
     aplicar3D: function (f) { aplicar3D(f); },
+    /* el muñeco de biblioteca que se ve ahora en el mundo (o null). Es el bueno:
+       si hay cargas cruzadas puede haber mas de uno en la escena. */
+    muneco3D: function () { return (muñeco && muñeco.parent) ? muñeco : null; },
     pedirPresentacion: function () { presentar = true; }
   };
 
   /* ================= avatar 3D ================= */
   var T3 = function () { return window.THREE; };
   var cacheTex = {}, firma = '', accesorios = [], muñeco = null, muñecoId = '', mascotaObj = null, mascotaId = '';
+  /* todos los muñecos de biblioteca que se han puesto en la escena: si una carga
+     se cruza con otra, se quitan los viejos y nunca quedan dos encimados. */
+  var muñecos = [], cargandoId = '';
 
   function raiz() { var a = window.__samAvatar; return a && a.listo && a.obj ? a.obj : null; }
   function buscar(o, n) {
@@ -288,7 +294,7 @@
     var esSam = cfg.personaje === 'sam';
     obj.scale.setScalar(esSam ? (obj.__escalaSam || (obj.__escalaSam = obj.scale.x)) : 0.0001);
     if (esSam) {
-      if (muñeco) { quitar([muñeco]); muñeco = null; muñecoId = ''; }   // al volver a Sam se va el muñeco de la biblioteca
+      if (muñeco || muñecos.length) { quitar(muñecos); muñeco = null; muñecoId = ''; cargandoId = ''; }   // al volver a Sam se va el muñeco de la biblioteca
       pintar(buscar(obj, 'outfit_top'), cfg.camisa);
       pintar(buscar(obj, 'outfit_bottom'), cfg.pantalon);
       pintar(buscar(obj, 'outfit_shoes'), cfg.zapatos);
@@ -309,8 +315,9 @@
     if (muñecoId === id && muñeco) return;
     var T = T3(), a = window.__samAvatar;
     if (!T || !a || !a.escena) return;
-    quitar([muñeco]);
-    muñeco = null; muñecoId = id;
+    if (cargandoId === id) return;                 // ya hay una carga de este mismo en camino
+    quitar(muñecos);                               // ninguno viejo se queda en la escena
+    muñeco = null; muñecoId = id; cargandoId = id;
     var p = PERSONAJES.filter(function (x) { return x.id === id; })[0];
     if (!p || !p.modelo || !T.GLTFLoader) return;
     new T.GLTFLoader().load(p.modelo, function (gl) {
@@ -324,12 +331,15 @@
         var c2 = new T.Box3().setFromObject(o);
         o.position.y -= c2.min.y;
         o.traverse(function (m) { if (m.isMesh) { m.frustumCulled = false; m.castShadow = true; } });
+        quitar(muñecos);                         // por si llego tarde y ya hay otro
         a.escena.add(o);
+        muñecos.push(o);
         muñeco = o;
         muñecoId = id;
+        cargandoId = '';
         if (leer().personaje === id) firma = '';
-      } catch (e) {}
-    }, undefined, function () { muñeco = null; muñecoId = ''; });
+      } catch (e) { cargandoId = ''; }
+    }, undefined, function () { muñeco = null; muñecoId = ''; cargandoId = ''; });
   }
 
   /* ---------- mascota ---------- */
