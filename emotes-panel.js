@@ -24,7 +24,7 @@
      Booyah Pass de Free Fire. clip = nombre dentro de window.MOVS. */
   var EMOTES = [
     { id: 'saludar',   n: 'SALUDAR',   ico: '<path d="M8 13V6a1.6 1.6 0 013.2 0v6"/><path d="M11.2 11V4.6a1.6 1.6 0 013.2 0V11"/><path d="M14.4 11.5V7a1.6 1.6 0 013.2 0v7.5c0 4-2.4 6.5-6 6.5-3 0-5-2-5-4.5v-3.2a1.6 1.6 0 013.2 0"/>',
-      clip: 'CMU_Wave_A',       seg: 3.2, txt: '¡Hola!' },
+      clip: 'CMU_Wave_A',       seg: 2.4, desde: 8.4, txt: '¡Hola!' },
     { id: 'bailar',    n: 'BAILAR',    ico: '<circle cx="7" cy="18" r="2.6"/><circle cx="17" cy="15" r="2.6"/><path d="M9.6 18V7l10-2v10"/>',
       clip: 'CMU_Dance_A',      seg: 8,   bucle: 1, txt: '¡A bailar!' },
     { id: 'salsa',     n: 'SALSA',     ico: '<circle cx="6" cy="18" r="2.4"/><path d="M8.4 18V8l7 3"/><path d="M18 5l.8 2.2L21 8l-2.2.8L18 11l-.8-2.2L15 8l2.2-.8z"/>',
@@ -423,7 +423,7 @@
       for (var i = 0; i < alt.length; i++) { if (clipValido(alt[i])) { nombre = alt[i]; break; } }
     }
     P.clipNombre = nombre;
-    return M.tocar(nombre, { bucle: !!em.bucle, max: em.seg }).catch(function () { return false; });
+    return M.tocar(nombre, { bucle: !!em.bucle, max: em.seg, desde: em.desde || 0 }).catch(function () { return false; });
   }
 
   /* El reloj del emote arranca cuando el clip ya se esta moviendo: la primera vez
@@ -474,15 +474,18 @@
         else aviso('Sin movimiento para este emote: solo el globo');
       });
     } else {
-      // el muñeco de la biblioteca: se le toca el mismo clip sobre su esqueleto
+      /* El muñeco de la biblioteca YA NO recibe el clip hueso por hueso.
+         Copiarle los cuaterniones con la correccion de pose de reposo le metia
+         los brazos dentro del torso: se veia el cuerpo y los brazos acababan en
+         nada (medido con capturas). Ahora el clip se toca en el articulado, que
+         es para quien esta hecho, y personaje-mundo.js espeja los brazos del
+         articulado en el muñeco por direccion de hueso, igual que la caminata.
+         Si el clip falla, queda el movimiento entero de posarMune (P.local). */
       tocarClip(em).then(function (ok) {
         P.cargando = false;
         if (P.em !== em) return;
-        var huesos = false;
-        try { huesos = empezarClipMune(P.clipNombre, !!em.bucle); } catch (e) { huesos = false; }
-        // si no se pudo hueso por hueso, se queda el movimiento entero (P.local)
-        if (huesos) { P.local = null; arrancado(); }
-        if (!ok && !huesos) aviso('Sin movimiento para este emote: solo el globo');
+        if (ok) { P.local = null; arrancado(); }   // manda el espejo de personaje-mundo
+        else aviso('Sin movimiento para este emote: solo el globo');
       });
     }
     vigilar();
