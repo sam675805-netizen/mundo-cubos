@@ -584,8 +584,12 @@
     if (document.getElementById('padVozLugar')) return;
     var st = document.createElement('style');
     st.id = 'padVozLugar';
-    st.textContent = '#vozDock{right:8px!important;top:126px!important}' +
-      '#bVoice{right:120px!important;left:auto!important;top:126px!important}';
+    /* Sam (11 dic 07:42): la columna derecha necesita aire. Media acaba en y=80,
+       CONTROL propio va de 84 a 122 y el micro estaba en 126: 4 px de aire que
+       se ven como si se tocaran. El micro baja a 132 y quedan 10 px con CONTROL.
+       Media y CONTROL no se tocan: son de ambiente.js y de capa-comun.js. */
+    st.textContent = '#vozDock{right:8px!important;top:132px!important}' +
+      '#bVoice{right:120px!important;left:auto!important;top:132px!important}';
     (document.head || document.documentElement).appendChild(st);
   }
 
