@@ -47,8 +47,10 @@
 #mm {
   left: 8px !important;
   right: auto !important;
-  top: 230px !important;
+  top: 56px !important;
   bottom: auto !important;
+  width: 160px !important;
+  height: 150px !important;
 }
 
 /* --- arriba a la izquierda: no invade la fila de arriba --- */
@@ -85,3 +87,4 @@
   top: auto !important;
   width: min(94vw, 340px) !important;
 }
+
