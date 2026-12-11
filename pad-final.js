@@ -30,10 +30,10 @@
     { k: 'voz',       n: 'BOCINA',         x: 89,   y: 198, s: 34,  ic: 'bocina' },
     { k: 'correr',    n: 'CORRER',         x: 153,  y: 234, s: 34,  ic: 'correr' },
     { k: 'mover',     n: 'MOVERSE',        x: 108,  y: 288, s: 40,  ic: 'mover' },
-    { k: 'w1',        n: '1',              x: 760,  y: 72,  s: 30,  ic: 'arma' },
-    { k: 'w2',        n: '2',              x: 722,  y: 72,  s: 30,  ic: 'arma' },
-    { k: 'w3',        n: '3',              x: 684,  y: 72,  s: 30,  ic: 'arma' },
-    { k: 'w4',        n: '4',              x: 646,  y: 72,  s: 30,  ic: 'arma' },
+    { k: 'w1',        n: 'PICO',              x: 420,  y: 72,  s: 30,  ic: 'pico' },
+    { k: 'w2',        n: 'HACHA',              x: 380,  y: 72,  s: 30,  ic: 'hacha' },
+    { k: 'w3',        n: 'PALA',              x: 340,  y: 72,  s: 30,  ic: 'pala' },
+    { k: 'w4',        n: 'PUNO',              x: 300,  y: 72,  s: 30,  ic: 'puno' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 558,  y: 166, s: 34,  ic: 'mira' },
     { k: 'saltar',    n: 'SALTAR',         x: 625,  y: 166, s: 34,  ic: 'saltar' },
     { k: 'marcar',    n: 'MARCAR',         x: 567,  y: 243, s: 34,  ic: 'marcar' },
@@ -80,7 +80,11 @@
     bocina:   '<path d="M4 10v4h3l5 4V6L7 10H4z"/><path d="M16 9a4 4 0 010 6"/>',
     correr:   '<circle cx="15" cy="5" r="2"/><path d="M8 21l3-5 3 2 2-6"/><path d="M5 12l4-3 4 1"/>',
     mover:    '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
-    arma:     '<path d="M4 9h13l3 3-3 3H4z"/><path d="M8 15v4"/><path d="M17 6l3-3"/>',
+
+    pico:     '<path d="M5 19L17 7"/><path d="M13 4c4 0 7 3 7 7-3-2-6-2-9 0"/>',
+    hacha:    '<path d="M6 20L14 9"/><path d="M12 4c3 0 6 2 8 5-3 1-5 3-6 5-2-2-4-3-6-3z"/>',
+    pala:     '<path d="M7 21l5-5"/><path d="M11 6l7 7-4 4-7-7z"/>',
+    puno:     '<circle cx="12" cy="14" r="4.6"/><path d="M9 10V6M12 10V5M15 10V6"/>',    arma:     '<path d="M4 9h13l3 3-3 3H4z"/><path d="M8 15v4"/><path d="M17 6l3-3"/>',
     mira:     '<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
     marcar:   '<path d="M12 21s6-6.5 6-11a6 6 0 10-12 0c0 4.5 6 11 6 11z"/><circle cx="12" cy="10" r="2"/>',
     recargar: '<path d="M4 12a8 8 0 0113.7-5.7"/><path d="M18 3v4h-4"/><path d="M20 12a8 8 0 01-13.7 5.7"/><path d="M6 21v-4h4"/>',
@@ -115,7 +119,9 @@
       'display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;',
       'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;',
       'transition:transform .06s ease,background .06s ease}',
-      '#padF .pf .d svg{width:56%;height:56%;display:block;fill:none;stroke:#fff;stroke-width:2.1;',
+      /* los iconos no capturan el toque: si lo hicieran, un icono de solo
+         trazo (el puno) deja un hueco en el centro y el toque se pierde */
+      '#padF .pf .d svg{pointer-events:none;width:56%;height:56%;display:block;fill:none;stroke:#fff;stroke-width:2.1;',
       'stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}',
       '#padF .pf .t{margin-top:.5em;font:700 .72em/1 system-ui,Segoe UI,Roboto,sans-serif;color:#fff;',
       'letter-spacing:.02em;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none}',
@@ -227,30 +233,34 @@
         else aviso('Cambiar arma'); return;
       }
       if (k === 'w4') {
-        // Sam: la cuarta no es la puerta, es el PUNO. Se elige una casilla vacia.
+        /* puno: la casilla elegida se queda vacia (Sam 05:23) */
         var meP = window.__w && window.__w.me;
-        if (meP && meP.hot && j && j.slot) {
-          for (var pi = 8; pi >= 0; pi--) {
-            if (!meP.hot[pi]) {
-              j.slot(pi);
-              var tw = document.querySelectorAll('#padF [data-k^="w"]');
-              for (var wi2 = 0; wi2 < tw.length; wi2++) tw[wi2].classList.toggle('fijo', tw[wi2].getAttribute('data-k') === 'w4');
-              return aviso('Puno');
-            }
-          }
+        if (meP && meP.hot) {
+          var slP = meP.slot || 0;
+          meP.hot[slP] = 0; meP.dur[slP] = 0;
+          try { if (window.__w.refreshBar) window.__w.refreshBar(); } catch (e) {}
+          var tw = document.querySelectorAll('#padF [data-k^="w"]');
+          for (var wi2 = 0; wi2 < tw.length; wi2++) tw[wi2].classList.toggle('fijo', tw[wi2].getAttribute('data-k') === 'w4');
+          return aviso('Puno');
         }
-        return aviso('Puno: sin casilla libre');
+        return aviso('Puno: sin juego');
       }
       if (/^w[1-4]$/.test(k)) {
-        // Sam: las armas se eligen directo, sin ir ciclando con un solo boton.
-        var idx = parseInt(k.charAt(1), 10) - 1;
-        if (j && j.slot) {
-          j.slot(idx);
+        /* Sam (11 dic 05:23): la fila de arriba son el pico, el hacha y la pala
+           de verdad: al tocarlas ponen esa herramienta en la casilla elegida,
+           con su durabilidad, igual que sacarla de la MOCHILA. */
+        var meW = window.__w && window.__w.me;
+        var idT = (k === 'w1') ? 16 : (k === 'w2') ? 17 : 18;
+        if (meW && meW.hot) {
+          var slW = meW.slot || 0;
+          meW.hot[slW] = idT;
+          meW.dur[slW] = (window.TYPES && TYPES[idT] && TYPES[idT].dur) || 60;
+          try { if (window.__w.refreshBar) window.__w.refreshBar(); } catch (e) {}
           var todos = document.querySelectorAll('#padF [data-k^="w"]');
-          for (var wi = 0; wi < todos.length; wi++) todos[wi].classList.toggle('fijo', wi === idx);
-          return aviso('Arma ' + (idx + 1));
+          for (var wi = 0; wi < todos.length; wi++) todos[wi].classList.toggle('fijo', todos[wi].getAttribute('data-k') === k);
+          return aviso(((window.TYPES && TYPES[idT] && TYPES[idT].n) || 'Herramienta') + ' en la mano');
         }
-        return aviso('Arma ' + (idx + 1) + ': sin juego');
+        return aviso('Herramienta: sin juego');
       }
       if (k === 'apuntar') {
         apuntando = !apuntando;
