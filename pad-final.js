@@ -9,7 +9,6 @@
     { k: 'emotes',    n: 'EMOTES',         x: 420,  y: 110, s: 96,  ic: 'emote' },
     { k: 'inventario',n: 'MOCHILA',        x: 110,  y: 250, s: 96,  ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 250,  y: 330, s: 96,  ic: 'chat' },
-    { k: 'voz',       n: 'BOCINA',         x: 110,  y: 400, s: 96,  ic: 'bocina' },
     { k: 'correr',    n: 'CORRER',         x: 250,  y: 480, s: 96,  ic: 'correr' },
     { k: 'mover',     n: 'MOVERSE',        x: 150,  y: 600, s: 130, ic: 'mover' },
     { k: 'arma',      n: 'ARMA',   x: 1050, y: 200, s: 96,  ic: 'arma' },
@@ -33,16 +32,17 @@
     /* Sam (11 dic 08:01): en horizontal las armas van ARRIBA A LA DERECHA,
        como en su captura: de 78% a 97% del ancho y de 13% a 25% del alto.
        En su captura estaban ahi y se movieron al centro por error mio. */
-    { k: 'w1',        n: 'PICO',              x: 761,  y: 67,  s: 30,  ic: 'pico' },
-    { k: 'w2',        n: 'HACHA',              x: 720,  y: 67,  s: 30,  ic: 'hacha' },
-    { k: 'w3',        n: 'PALA',              x: 680,  y: 67,  s: 30,  ic: 'pala' },
-    { k: 'w4',        n: 'PUNO',              x: 639,  y: 67,  s: 30,  ic: 'puno' },
+    { k: 'w1',        n: 'PICO',              x: 721,  y: 34,  s: 30,  ic: 'pico' },
+    { k: 'w2',        n: 'HACHA',              x: 681,  y: 34,  s: 30,  ic: 'hacha' },
+    { k: 'w3',        n: 'PALA',              x: 641,  y: 34,  s: 30,  ic: 'pala' },
+    { k: 'w4',        n: 'PUNO',              x: 601,  y: 34,  s: 30,  ic: 'puno' },
     { k: 'camara',    n: 'CAMARA',        x: 508,  y: 166, s: 34,  ic: 'cam1' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 558,  y: 166, s: 34,  ic: 'mira' },
     { k: 'saltar',    n: 'SALTAR',         x: 625,  y: 166, s: 34,  ic: 'saltar' },
     { k: 'marcar',    n: 'MARCAR',         x: 567,  y: 243, s: 34,  ic: 'marcar' },
     { k: 'recargar',  n: 'RECARGAR',       x: 625,  y: 243, s: 34,  ic: 'recargar' },
-    { k: 'evolucion', n: 'EVOLUCION',      x: 688,  y: 153, s: 34,  ic: 'evolucion' },
+    /* Sam (11 dic 08:12): EVOLUCION baja junto al DRON, abajo casi al centro */
+    { k: 'evolucion', n: 'EVOLUCION',      x: 527,  y: 251, s: 34,  ic: 'evolucion' },
     { k: 'agacharse', n: 'AGACHADO',       x: 688,  y: 211, s: 34,  ic: 'agachar' },
     { k: 'curar',     n: 'CURAR',          x: 508,  y: 301, s: 34,  ic: 'curar' },
     { k: 'picar',     n: 'PICAR',          x: 567,  y: 301, s: 34,  ic: 'picar' },
@@ -300,8 +300,14 @@
       }
       // Sam (11 dic): BOCINA ahora abre el panel de voz (microfono y escuchar,
       // cada uno se silencia por separado) en vez de grabar una nota de voz.
+      /* Sam (11 dic 08:17): el chip rojo de arriba a la derecha se quita; el
+         microfono que sobrevive es ESTE, el de la izquierda. Hereda todo lo del
+         rojo: manda su click al boton real (#bMicYo, que sigue en el DOM pero
+         escondido) y el juego ya escribe MIC ON / MIC OFF en nuestra etiqueta. */
       if (k === 'voz') {
         if (!on) return;
+        var bm = document.getElementById('bMicYo');
+        if (bm) { try { bm.click(); } catch (e) {} return; }
         if (window.__vozPanel) { window.__vozPanel(); return aviso('Voz'); }
         return pulsar('bVoice', 'Voz');
       }
@@ -510,40 +516,50 @@
     }
     return false;
   }
+  /* Sam (11 dic 08:15): el chip rojo MIC APAGADO de arriba a la derecha es el
+     microfono que YA existia (vozDock, del index). El MIC OFF del pad y el
+     naranja de voz eran de mas, asi que se van: el pad ya no tiene boton de
+     micro, y el naranja se esconde. El chip rojo no se toca ni se tapa.
+     Lo unico que se recoloca es la fila de armas: baja para empezar DEBAJO del
+     chip y debajo del aviso, en vez de encimarse. */
+  function aplicarVoz() { try { colocaMicro(); } catch (e) {} }
+  /* el aviso del juego manda a tocar el microfono de la derecha, que ya no
+     existe: se reescribe para que mande al boton MIC del pad, a la izquierda */
+  function arreglaAvisoVoz() {
+    if (window.__padAvisoVoz) return;
+    var t = document.getElementById('tip');
+    if (!t) return;
+    window.__padAvisoVoz = 1;
+    try {
+      new MutationObserver(function () {
+        var s2 = t.textContent || '';
+        if (s2.indexOf('derecha') >= 0 && s2.indexOf('voz') >= 0) {
+          t.textContent = 'Toca MIC (izquierda) para activar la voz';
+        }
+      }).observe(t, { childList: true, characterData: true, subtree: true });
+    } catch (e) {}
+  }
   function colocaMicro() {
+    arreglaAvisoVoz();
     var st = document.getElementById('padVozLugar');
     if (!st) return;
-    if (modo() === 'retrato') {
-      st.textContent = '#vozDock{right:8px!important;top:132px!important}' +
-        '#bVoice{right:120px!important;left:auto!important;top:132px!important}';
-      return;
+    /* el naranja de voz ya no hace falta: el microfono de verdad es el chip rojo */
+    /* el DRON es un boton del juego (drones.js). drones.js le escribe left y
+       top en linea, y eso borra cualquier important en linea; por eso va en la
+       hoja con important. Pegado a la izquierda de EVOLUCION, abajo casi al
+       centro, con 12 px de aire. */
+    var drCss = '';
+    var evo = document.querySelector('#padF [data-k="evolucion"]');
+    if (evo) {
+      var re = evo.getBoundingClientRect();
+      if (re.width > 4) {
+        drCss = '[aria-label^="Drones"]{left:' + Math.round(re.left - 12 - 44) + 'px!important;' +
+          'top:' + Math.round(re.top + (re.height - 44) / 2) + 'px!important;' +
+          'right:auto!important;bottom:auto!important;width:44px!important;height:44px!important}';
+      }
     }
-    var A = rectArmas();
-    if (!A) { st.textContent = ''; return; }
-    var W = window.innerWidth, H = window.innerHeight;
-    var MW = 104, MH = 39, GAP = 8, BOT = 48;
-    var cands = [
-      [A.left, A.bottom + GAP], [A.left + (A.right - A.left) / 2 - MW / 2, A.bottom + GAP], [A.right - MW, A.bottom + GAP],
-      [A.left, A.top - GAP - MH], [A.right - MW, A.top - GAP - MH],
-      [A.left - GAP - MW, A.top]
-    ];
-    for (var i = 0; i < cands.length; i++) {
-      var x = Math.round(cands[i][0]), y = Math.round(cands[i][1]);
-      /* la zona incluye el naranja de la voz, que va a la izquierda del micro */
-      var z = { left: x - GAP - BOT, top: y, right: x + MW, bottom: y + MH };
-      if (chocaZona(z)) continue;
-      /* CONTROL propio tambien sale de la banda de las armas: se pone a su
-         izquierda, centrado con la fila. Es de capa-comun.js, no del pad, pero
-         si no se aparta se queda debajo de las armas. */
-      var ctlY = Math.round(A.top + (A.bottom - A.top) / 2 - 19);
-      st.textContent = '#vozDock{right:' + Math.round(W - (x + MW)) + 'px!important;top:' + y + 'px!important}' +
-        '#bVoice{right:' + Math.round(W - (x - GAP)) + 'px!important;left:auto!important;top:' + y + 'px!important}' +
-        '#mcCtrl{right:' + Math.round(W - (A.left - GAP)) + 'px!important;left:auto!important;top:' + ctlY + 'px!important}';
-      return;
-    }
-    st.textContent = '';   /* no cabe en ningun hueco: se queda como el index */
+    st.textContent = '#vozDock{display:none!important}' + drCss;
   }
-  function aplicarVoz() { try { colocaMicro(); } catch (e) {} }
   window.__padMicroDebug = function () {
     var A = rectArmas(), out = { modo: modo(), armas: A, regla: (document.getElementById('padVozLugar') || {}).textContent || '', cands: [] };
     if (!A) return out;
