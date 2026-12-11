@@ -721,7 +721,9 @@ function inyectarCss(){
  '@media (max-width:520px){body.mk-conduciendo #mkHud>div:first-child{width:100%!important;justify-content:flex-end!important;padding-right:8px!important;box-sizing:border-box!important}'+
  'body.mk-conduciendo #mkVuelta,body.mk-conduciendo #mkTiempo,body.mk-conduciendo #mkPos{font-size:12px!important;padding:2px 6px!important}}'+
  '@media (max-width:520px){#bar{top:calc(max(8px,env(safe-area-inset-top)) + 122px)!important;bottom:auto!important}}'+
- '@media (max-width:520px){html.mkMundo body:not(.mk-conduciendo) #mkSubir{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 6px)!important;font-size:15px!important;padding:10px 14px!important;white-space:nowrap!important;border-radius:12px!important}}';
+ /* el sitio de #mkSubir lo decide colocarSubir() midiendo: esta regla lo
+   estiraba de top a bottom en pantallas de menos de 520 px */
+ 'html.mkMundo #mkSubir{height:auto!important;width:auto!important;bottom:auto!important}';
  document.head.appendChild(st);
 }
 
@@ -853,6 +855,51 @@ function crearControles(){
  colocarBajarte();
  if(!win.__mkResize){win.__mkResize=1;win.addEventListener('resize',function(){colocarBajarte()})}
 }
+/* 11 dic 2026: "Subir al kart" estaba abajo al centro a 104 px del borde y en
+   pantallas de 390 px de alto quedaba fuera de vista (y=420). Ahora se coloca
+   midiendo: se baja por la columna izquierda hasta el primer hueco libre de su
+   alto, contando mapa, lista de conectados, HUD, barra de casillas y los
+   botones del pad; nunca se sale de la pantalla. */
+var _tSub=0;
+function colocarSubir(){
+ if(!btnSubir)return;
+ try{
+  var W=window.innerWidth,H=window.innerHeight;
+  var alto=btnSubir.offsetHeight||44;
+  var occ=[],i;
+  var sel=['#mm','#plist','#hud','#bar','#mkHud','#pcManejar','#pcBajar','#bFS','#verTag','.mcdr-btn','#mcChatLista','#mcChat'];
+  for(i=0;i<sel.length;i++){
+   var e=document.querySelector(sel[i]);
+   if(!e)continue;
+   if(getComputedStyle(e).display==='none')continue;
+   var r=e.getBoundingClientRect();
+   if(r.width>4&&r.height>4&&r.right<W*0.45)occ.push(r);
+  }
+  var ch=document.querySelectorAll('[id^="mcChat"]');
+  for(i=0;i<ch.length;i++){
+   var rc=ch[i].getBoundingClientRect();
+   if(rc.width>4&&rc.height>4&&rc.right<W*0.55)occ.push(rc);
+  }
+  var pf=document.querySelectorAll('#padF .pf');
+  for(i=0;i<pf.length;i++){
+   var q=pf[i].getBoundingClientRect();
+   if(q.width>4&&q.right<W*0.45)occ.push(q);
+  }
+  occ.sort(function(x,y){return x.top-y.top});
+  var y=8;
+  for(i=0;i<occ.length;i++){
+   if(y+alto<=occ[i].top-6)break;
+   if(occ[i].bottom+6>y)y=occ[i].bottom+6;
+  }
+  if(y+alto>H-8)y=Math.max(8,H-alto-8);
+  btnSubir.style.left='8px';
+  btnSubir.style.right='auto';
+  btnSubir.style.transform='none';
+  btnSubir.style.bottom='auto';
+  btnSubir.style.top=Math.round(y)+'px';
+ }catch(e){}
+}
+
 /* "Bajarte" vive en la columna izquierda, debajo del boton Drones y de la
    etiqueta de version: asi no pisa el aviso "Objetivo a N m" del dron, que
    sale centrado arriba, ni la barra de huecos. Se coloca midiendo lo que hay
@@ -1042,6 +1089,8 @@ function pasoLibre(){
  if(!btnSubir||!W||!PISTA||estado==='kart')return;
  var p=karts[0],d=Math.hypot(W.me.x-p.x,W.me.z-p.z);
  btnSubir.style.display='block';
+ var _ah=performance.now();
+ if(_ah-_tSub>500){_tSub=_ah;colocarSubir();}
  var txt=d<6?'\uD83C\uDFCE  Subir al kart':'\uD83C\uDFCE  Subir al kart \u00b7 a '+Math.round(d)+' m';
  if(btnSubir.textContent!==txt)btnSubir.textContent=txt;
 }
@@ -1171,7 +1220,7 @@ function crearEscenaMario(){
  btnSubir=document.createElement('button');
  btnSubir.id='mkSubir';
  btnSubir.textContent='🏎  Subir al kart';
- btnSubir.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 104px);z-index:7;display:none;padding:14px 22px;border:4px solid #fff;border-radius:14px;background:#d42a2a;color:#fff;font:900 17px system-ui;box-shadow:0 4px 0 #7a1010;touch-action:manipulation';
+ btnSubir.style.cssText='position:fixed;left:8px;right:auto;top:8px;bottom:auto;transform:none;z-index:12;display:none;padding:12px 16px;border:4px solid #fff;border-radius:14px;background:#d42a2a;color:#fff;font:900 15px system-ui;box-shadow:0 4px 0 #7a1010;touch-action:manipulation;white-space:nowrap';
  btnSubir.addEventListener('click',function(e){e.preventDefault();montar()});
  document.body.appendChild(btnSubir);
 }
