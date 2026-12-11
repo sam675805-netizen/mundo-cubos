@@ -136,6 +136,7 @@
       if (k === 'agacharse' && a.abajo) return a.abajo(!!on);
       if (k === 'disparar') { if (on && a.disparar) a.disparar(); else if (on) aviso('Disparar no esta en este build'); return; }
       if (k === 'picar') { if (on && a.picar) a.picar(); else if (on && j && j.minar) j.minar(); return; }
+      if (k === 'voz') { if (window.__vozGrabar) window.__vozGrabar(!!on); return; }
       if (!on) return;
       if (k === 'correr') { if (j && j.empujar) j.empujar(0.35); return aviso('Corriendo'); }
       if (k === 'arma') {
