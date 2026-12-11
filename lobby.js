@@ -40,6 +40,7 @@ var bars=mk('div',null,L);bars.id='lbBars';box(bars,P.bars);
 var bottom=mk('div',null,L);bottom.id='lbBottom';box(bottom,P.bottom);
 [['pack','INVENTARIO'],['gun','ARMAS'],['shirt','PRESET'],['bolt','ESPECIAL']].forEach(function(o){
  mk('div','it tap',bottom,'<s>'+ic(o[0])+'</s>'+o[1]).setAttribute('data-p',o[1]);});
+
 var mode=mk('div',null,L,'<div><div class="t1">MUNDO CUBOS</div><div class="t2"><span id="lbMundo">Mundo</span></div></div><div class="side tap">'+ic('list')+'</div>');
 mode.id='lbMode';box(mode,P.mode);
 var slot=mk('div',null,L,'1<small>MUNDO</small>');slot.id='lbSlot';box(slot,P.slot);slot.classList.add('tap');
@@ -67,17 +68,152 @@ var panel=mk('div',null,L,'<div class="x tap">&#10005;</div><h4>Elige tu mundo</
 var host=mk('div',null,panel);
 var pname=mk('div',null,L,'<div class="x tap">&#10005;</div><h4>¿Cómo te llamas?</h4>');pname.id='lbPanel2';
 var toastEl=mk('div',null,L);toastEl.id='lbToast';
-var PAN={'TIENDA':'La tienda todavía no está abierta. Aquí van a ir los bloques y los trajes que se compren con monedas.',
- 'LUCK ROYALE':'La ruleta de la suerte abre cuando haya premios que dar. Todavía no hay.',
- 'PASE BOOYAH':'El pase de temporada llega con las misiones del mundo. Todavía no hay temporada.',
- 'MISIONES':'Las misiones se ven dentro del mundo, en el panel de arriba a la izquierda, cuando estés jugando.',
+var ESTADO={'TIENDA':'no','LUCK ROYALE':'no','PASE BOOYAH':'no','MISIONES':'no','EVENTOS':'no',
+ 'INVENTARIO':'si','ARMAS':'si','PRESET':'si','ESPECIAL':'no'};
+var PAN={'TIENDA':'La tienda todavía no existe: no hay monedas que gastar ni cosas que comprar. Cuando haya bloques o trajes de verdad, se abrirá aquí.',
+ 'LUCK ROYALE':'La ruleta de la suerte todavía no existe: no hay premios que dar.',
+ 'PASE BOOYAH':'El pase de temporada todavía no existe: no hay temporada.',
+ 'MISIONES':'Todavía no hay misiones que cumplir. Cuando las haya, se verán aquí.',
  'EVENTOS':'No hay eventos abiertos todavía.',
- 'INVENTARIO':'Los bloques que llevas van en la barra de abajo dentro del mundo. Aquí no se cambia nada.',
- 'ARMAS':'Las armas se agarran dentro del mundo. Aquí no se cambia nada.',
- 'PRESET':'Los trajes todavía no están.',
- 'ESPECIAL':'Todavía no hay nada especial que usar.'};
+ 'ESPECIAL':'Todavía no hay nada especial que usar.',
+ 'PRESET':'Aquí eliges tu personaje, tu ropa, tu peinado, tu estilo y tu mascota. Se guarda y entras al mundo así.'};
+
+function marcaPronto(){
+ document.querySelectorAll('#lbBars .bar,#lbBottom .it').forEach(function(el){
+  var k=el.getAttribute('data-p');
+  if(ESTADO[k]!=='no'||el.querySelector('em'))return;
+  el.classList.add('pronto');
+  var em=document.createElement('em');em.textContent='pronto';el.appendChild(em);
+ });
+}
+setTimeout(marcaPronto,0);setTimeout(marcaPronto,600);
+function inventarioHTML(){
+ var inv=null,T=null;
+ try{var w=window.__w;if(w){inv=w.inv;T=w.TYPES}}catch(e){}
+ if(!inv){try{inv=JSON.parse(localStorage.getItem('mc_inv')||'null')}catch(e){}}
+ if(!inv)return '<p>Tu inventario se llena dentro del mundo.</p>';
+ var f='';for(var k in inv){var n=inv[k];if(!n)continue;var nom=(T&&T[k]&&T[k].n)||('Bloque '+k);
+  f+='<div class="inv"><b>'+nom+'</b><span>'+n+'</span></div>'}
+ return f?'<div class="invz">'+f+'</div>':'<p>Todavía no llevas bloques. Se consiguen rompiendo bloques en el mundo.</p>';
+}
+function armasHTML(){
+ var t=[];try{var T=window.__w&&window.__w.TYPES;if(T)for(var i=1;i<T.length;i++)if(T[i]&&T[i].tool)t.push(T[i].n)}catch(e){}
+ if(!t.length)t=['Pico','Hacha','Pala'];
+ return '<p>Llevas tres herramientas: <b>'+t.join(', ')+'</b>. Se eligen en la barra de abajo dentro del mundo. Cada una rompe más rápido lo suyo: el pico la piedra, el hacha la madera, la pala la tierra. Con la mano también puedes golpear.</p>';
+}
 var pv=mk('div',null,L,'<div class="x tap">&#10005;</div><h4 id="lbPvT"></h4><div id="lbPvB"></div><div class="volver tap">Volver al lobby</div>');
 pv.id='lbPanel3';
+/* ---------- TU PERSONAJE: personaje, ropa, peinado, estilo y mascota ---------- */
+var per=mk('div',null,L,'<div class="x tap">&#10005;</div><h4>TU PERSONAJE</h4>'+
+ '<div class="pvw"><canvas id="lbAvaCv"></canvas></div>'+
+ '<div class="cats" id="lbAvaCat"></div><div id="lbAvaFilas"></div>'+
+ '<div class="pacc"><div class="tap" id="lbAvaAzar">Al azar</div><div class="tap" id="lbAvaOk">Listo</div></div>');
+per.id='lbPanel4';
+var CATS=[['personaje','PERSONAJE'],['ropa','ROPA'],['peinado','PEINADO'],['estilo','ESTILO'],['mascota','MASCOTA']];
+var catAct='personaje';
+var FILAS={ropa:[['piel','Piel'],['camisa','Camisa'],['pantalon','Pantalón'],['zapatos','Zapatos']],
+ peinado:[['pelo','Color de pelo']],estilo:[['gorro','Gorra'],['gafas','Gafas']]};
+function PJ(){return window.PERSONAJE}
+function pintaCat(){
+ var h='';CATS.forEach(function(c){h+='<div class="cat tap'+(c[0]===catAct?' on':'')+'" data-cat="'+c[0]+'">'+c[1]+'</div>'});
+ document.getElementById('lbAvaCat').innerHTML=h;
+ var cfg=PJ().leer(),filas='';
+ if(catAct==='personaje'){
+  PJ().PERSONAJES.forEach(function(p){filas+='<div class="fila"><div class="tt">'+p.nombre+(p.ropa?'':' <i>tal cual</i>')+'</div><div class="sw">'+
+   '<div class="op tap'+(cfg.personaje===p.id?' on':'')+'" data-campo="personaje" data-valor="'+p.id+'">'+(cfg.personaje===p.id?'✓':'')+'</div></div></div>'});
+ }else if(catAct==='mascota'){
+  PJ().MASCOTAS.forEach(function(m){filas+='<div class="fila"><div class="tt">'+m.nombre+(m.ventaja?' <i>'+m.ventaja+'</i>':'')+'</div><div class="sw">'+
+   '<div class="op tap'+(cfg.mascota===m.id?' on':'')+'" data-campo="mascota" data-valor="'+m.id+'">'+(cfg.mascota===m.id?'✓':'')+'</div></div></div>'});
+ }else{
+  if(cfg.personaje!=='sam'){filas='<div class="nota">'+nombrePers(cfg.personaje)+' viene tal cual: para cambiar ropa, pelo o accesorios elige el personaje Sam.</div>'}
+  else (FILAS[catAct]||[]).forEach(function(f){
+   filas+='<div class="fila"><div class="tt">'+f[1]+'</div><div class="sw">';
+   PJ().PALETA[f[0]].forEach(function(col){
+    var on=cfg[f[0]]===col;
+    filas+='<div class="sw2 tap'+(on?' on':'')+'" data-campo="'+f[0]+'" data-valor="'+col+'" style="background:'+(col||'#0b0f1a')+'">'+
+     (col?(on?'✓':''):'<s>sin</s>')+'</div>'});
+   filas+='</div></div>'});
+ }
+ document.getElementById('lbAvaFilas').innerHTML=filas;
+}
+function nombrePers(id){var p=PJ().PERSONAJES.filter(function(x){return x.id===id})[0];return p?p.nombre:id}
+function pintaAva(){
+ var cv=document.getElementById('lbAvaCv');if(!cv)return;
+ var w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+ var d=Math.min(2,window.devicePixelRatio||1);
+ if(cv.width!==Math.round(w*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+ var c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);
+ var g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#33436b');g.addColorStop(1,'#141d33');
+ c.fillStyle=g;c.fillRect(0,0,w,h);
+ c.fillStyle='rgba(120,150,255,.16)';c.beginPath();c.ellipse(w*.5,h*.93,w*.34,h*.07,0,0,6.3);c.fill();
+ var vw=Math.max(240,w),vh=Math.max(420,h*1.9);
+ c.save();c.scale(w/vw,h/vh);
+ avatar(c,vw,vh,Math.sin(performance.now()/900)*vh*.006);
+ c.restore();
+}
+function abrePersonaje(cat){
+ closeP();catAct=cat||'personaje';per.style.display='block';
+ pintaCat();setTimeout(pintaAva,30);
+}
+per.addEventListener('click',function(e){
+ var t=e.target.closest('[data-cat]');
+ if(t){catAct=t.getAttribute('data-cat');pintaCat();return}
+ var o=e.target.closest('[data-campo]');
+ if(o){var c=o.getAttribute('data-campo'),v=o.getAttribute('data-valor');
+  if(c==='mascota'&&PJ().leer().mascota===v)v='';
+  PJ().cambiar(c,v);pintaCat();pintaAva();return}
+ if(e.target.closest('#lbAvaAzar')){PJ().alAzar();pintaCat();pintaAva();return}
+ if(e.target.closest('#lbAvaOk')){PJ().pedirPresentacion();toast('Guardado. Entras al mundo con este personaje.');closeP();return}
+});
+document.getElementById('lbAvaAzar')&&0;
+/* ---------- EQUIPO ---------- */
+var eqp=mk('div',null,L,'<div class="x tap">&#10005;</div><h4>EQUIPO</h4><div id="lbEqCuerpo"></div>');
+eqp.id='lbPanel5';
+var eqColor='#f5c211';
+function EQ(){return window.EQUIPO}
+function eqHTML(){
+ var e=EQ().leer(), eqs=EQ().equipos(), h='';
+ if(e){
+  var m=(eqs[e.nombre]&&eqs[e.nombre].miembros)||[EQ().nombre()];
+  h+='<div class="eqyo" style="border-color:'+e.color+'">'+
+   '<div class="eqnom"><i style="background:'+e.color+'"></i>'+e.nombre+'</div>'+
+   '<div class="eqsub">Mundo del equipo: '+e.mundo+'</div>'+
+   '<div class="eqmem">'+m.map(function(n){return '<span>'+n.replace(/[<>&]/g,'')+'</span>'}).join('')+'</div>'+
+   '<div class="nota">Al pulsar INICIAR entras a ese mundo, así que caen juntos.</div>'+
+   '<div class="pacc"><div class="tap" id="lbEqSalir">Salir del equipo</div></div></div>';
+ }
+ h+='<div class="eqcrear"><div class="tt">'+(e?'Cambiar de equipo':'Crear un equipo')+'</div>'+
+  '<input id="lbEqNom" maxlength="16" placeholder="Nombre del equipo">'+
+  '<div class="sw" id="lbEqCols">'+EQ().COLORES.map(function(c){return '<div class="sw2 tap'+(c===eqColor?' on':'')+'" data-eqc="'+c+'" style="background:'+c+'"></div>'}).join('')+'</div>'+
+  '<div class="pacc"><div class="tap" id="lbEqCrear">Crear equipo</div></div></div>';
+ var lista='';
+ for(var k in eqs){var t=eqs[k];if(t.mio)continue;
+  lista+='<div class="eqfila"><i style="background:'+t.color+'"></i><b>'+t.nombre+'</b><s>'+t.miembros.length+' · '+t.mundo+'</s>'+
+   '<div class="tap unir" data-eqn="'+t.nombre+'" data-eqc="'+t.color+'" data-eqw="'+t.mundo+'">Unirse</div></div>'}
+ h+='<div class="tt" style="margin-top:1.2vh">Equipos en línea</div>'+
+  (lista||'<div class="nota">Todavía no hay otros equipos. Crea uno y pásale el nombre a tus amigos.</div>');
+ return h;
+}
+function pintaEq(){
+ var c=document.getElementById('lbEqCuerpo');if(!c)return;
+ var i=document.getElementById('lbEqNom');
+ if(i&&document.activeElement===i)return;   /* no borrar lo que el jugador esta escribiendo */
+ var v=i?i.value:'';c.innerHTML=eqHTML();
+ if(v){var n=document.getElementById('lbEqNom');if(n&&!n.value)n.value=v}
+}
+function abreEquipo(){closeP();pintaEq();eqp.style.display='block'}
+eqp.addEventListener('click',function(ev){
+ var c=ev.target.closest('[data-eqc]');
+ if(c&&c.classList.contains('sw2')){eqColor=c.getAttribute('data-eqc');pintaEq();return}
+ if(ev.target.closest('#lbEqCrear')){var i=document.getElementById('lbEqNom');var v=i?i.value:'';
+  if(!v||!v.trim()){toast('Ponle un nombre al equipo');return}
+  EQ().crear(v,eqColor);toast('Equipo creado: '+v);pintaEq();return}
+ var u=ev.target.closest('[data-eqn]');
+ if(u){EQ().unirse(u.getAttribute('data-eqn'),u.getAttribute('data-eqc'),u.getAttribute('data-eqw'));
+  toast('Te uniste a '+u.getAttribute('data-eqn'));pintaEq();return}
+ if(ev.target.closest('#lbEqSalir')){EQ().salir();toast('Saliste del equipo');pintaEq();return}
+});
+try{EQ().alCambiar(function(){if(eqp.style.display!=='none')pintaEq()})}catch(e){}
 var ws=document.getElementById('wsel');if(ws)host.appendChild(ws);
 var nmIn=document.getElementById('nmIn');if(nmIn)pname.appendChild(nmIn);
 var nm=document.getElementById('nm');if(nm)nm.style.display='none';
@@ -90,18 +226,24 @@ function nameOf(){var v='';try{v=(nmIn&&nmIn.value.trim())||localStorage.getItem
 function worldKey(){var k='';try{k=(new URL(location.href)).searchParams.get('w')||''}catch(e){}if(!k){try{k=localStorage.getItem('mc_world')||''}catch(e){}}return k||'principal'}
 function worldName(){var k=worldKey();try{var b=document.getElementById('w_'+k);if(b){var cap=b.querySelector('div');var t=cap&&cap.firstChild?cap.firstChild.nodeValue:'';if(!t)t=b.textContent;t=(t||'').replace(/\s+/g,' ').trim();if(t)return t}}catch(e){}
  var N={principal:'Mundo principal',plano:'Mundo plano (construir)',islas:'Mundo de islas (aventura)',desierto:'Desierto',nieve:'Mundo nevado',flotantes:'Islas flotantes',pueblo:'Pueblo de Cubos'};return N[k]||k}
-function closeP(){panel.style.display='none';pname.style.display='none';pv.style.display='none'}
+function closeP(){panel.style.display='none';pname.style.display='none';pv.style.display='none';per.style.display='none';eqp.style.display='none'}
 var pst='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;width:min(88vw,560px);max-height:80vh;overflow:auto;display:none;background:linear-gradient(180deg,#131c2e,#0a1120);border:.24vh solid #f5c211;border-radius:1vh;box-shadow:0 1vh 3vh #000c;padding:1.6vh';
 panel.style.cssText=pst;pname.style.cssText=pst;pv.style.cssText=pst+'text-align:center';
+per.style.cssText=pst+'text-align:left;width:min(94vw,620px)';
+eqp.style.cssText=pst+'text-align:left;width:min(92vw,540px)';
 [panel,pname,pv].forEach(function(p){p.querySelector('.x').addEventListener('click',closeP)});
 function openInfo(k){closeP();document.getElementById('lbPvT').textContent=k;
- document.getElementById('lbPvB').textContent=PAN[k]||'';pv.style.display='block'}
+ var e=ESTADO[k]==='si',b=document.getElementById('lbPvB');
+ var cuerpo=k==='INVENTARIO'?inventarioHTML():k==='ARMAS'?armasHTML():'<p>'+(PAN[k]||'')+'</p>';
+ b.innerHTML='<div class="chip '+(e?'si':'no')+'">'+(e?'DISPONIBLE':'TODAVÍA NO')+'</div>'+cuerpo+
+  (e?'':'<p class="nota">No se finge nada: esta opción se abre cuando exista de verdad.</p>');
+ pv.style.display='block'}
 pv.querySelector('.volver').addEventListener('click',closeP);
 mode.addEventListener('click',function(){closeP();panel.style.display='block'});
-slot.addEventListener('click',function(){closeP();panel.style.display='block'});
-prof.addEventListener('click',function(){closeP();pname.style.display='block'});
+slot.addEventListener('click',function(){abreEquipo()});
+prof.addEventListener('click',function(e){closeP();if(e.target.closest('.ava')){abrePersonaje('personaje')}else{pname.style.display='block'}});
 L.addEventListener('click',function(e){
- var p=e.target.closest('[data-p]');if(p){openInfo(p.getAttribute('data-p'));return}
+ var p=e.target.closest('[data-p]');if(p){var k=p.getAttribute('data-p');if(k==='PRESET'){abrePersonaje('personaje')}else{openInfo(k)}return}
  var t=e.target.closest('[data-t]');if(t)toast(t.getAttribute('data-t'))},true);
 function refreshList(){
  var n=nameOf(),out=[{n:n,me:1}];
@@ -110,6 +252,10 @@ function refreshList(){
   h+='<div class="pl'+(o.me?' me':'')+'"><i style="background:hsl('+c+',45%,38%)">'+o.n.charAt(0).toUpperCase()+'</i><span>'+o.n.replace(/[<>&]/g,'')+'</span></div>'});
  list.innerHTML=h;
  var m=document.getElementById('lbMundo');if(m)m.textContent=worldName();
+ try{var eq=window.EQUIPO?window.EQUIPO.equipos():{},mi=window.EQUIPO?window.EQUIPO.leer():null;
+  var cuantos=mi&&eq[mi.nombre]?eq[mi.nombre].miembros.length:1;
+  var t1=slot.firstChild;if(t1&&t1.nodeType===3)t1.nodeValue=String(cuantos);
+  var sm=slot.querySelector('small');if(sm)sm.textContent=mi?'EQUIPO':'MUNDO'}catch(e){}
  var cm=document.getElementById('lbChatM');if(cm)cm.textContent='bienvenido, '+n;
 }
 var lastErr='',tried=false,hudHidden=[];
@@ -122,6 +268,7 @@ setInterval(function(){
  var er=document.getElementById('nmErr');
  if(er&&er.style.display!=='none'&&er.textContent&&er.textContent!==lastErr){lastErr=er.textContent;toast(er.textContent)}
  if(L.style.display!=='none'){document.body.classList.add('lb-on');hideHud()}else{document.body.classList.remove('lb-on')}
+ if(per.style.display!=='none')pintaAva();
  var me=document.getElementById('me');
  if(tried&&me&&/^Eres:/.test(me.textContent||'')){L.style.display='none';showHud();if(loadEl)loadEl.style.display='none'}
  refreshList();
@@ -150,7 +297,8 @@ function volverAlaEntradaVieja(){
  try{var nm0=document.getElementById('nm');if(nm0){var wsn=document.getElementById('wsel');if(wsn&&wsn.parentNode!==nm0)nm0.appendChild(wsn);
   var inn=document.getElementById('nmIn');if(inn&&inn.parentNode!==nm0)nm0.appendChild(inn);nm0.style.display='flex'}}catch(e){}
 }
-start.addEventListener('click',function(){tried=true;window.__triedLobby=true;toast('Entrando a '+worldName()+'…');entrarAlJuego()});
+start.addEventListener('click',function(){tried=true;
+ try{var em=window.EQUIPO&&window.EQUIPO.mundoParaEntrar();if(em){localStorage.setItem('mc_world',em)}}catch(e){}window.__triedLobby=true;toast('Entrando a '+worldName()+'…');entrarAlJuego()});
 var dpr=Math.min(2,window.devicePixelRatio||1);
 function scene(c,w,h,ts){
  var bob=Math.sin((ts||0)/1000)*h*.004;
@@ -170,7 +318,7 @@ function scene(c,w,h,ts){
  var gy=h>w?h*.635:h*.85;
  c.fillStyle=rg;c.beginPath();c.ellipse(w*.5,gy,h>w?w*.34:w*.23,h>w?h*.06:h*.13,0,0,6.3);c.fill();
  var port=h>w;
- if(!port){moto(c,w,h);pet(c,w,h)}
+ if(!port){moto(c,w,h);if(pal().mascota)pet(c,w,h,pal().mascota)}
  avatar(c,w,h,bob);
 }
 function moto(c,w,h){
@@ -201,63 +349,62 @@ function moto(c,w,h){
  c.strokeStyle='#8d1f1f';c.lineWidth=Math.max(2,r*.26);c.beginPath();c.arc(x2,y,r*1.22,-1.9,-0.5);c.stroke();
  c.fillStyle='#4a5265';c.fillRect(cx-w*.115,y-r*.55,w*.075,r*.16);
 }
-function pet(c,w,h){
+function pet(c,w,h,id){
  var cx=w*.635,gy=h*.735,u=h*.055;
+ var C=id==='buho'?['#8d6e63','#4e342e','#a1887f']:id==='gatito'?['#ffb74d','#e65100','#ffe0b2']:['#b03a5b','#8e2b47','#c9577a'];
  c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(cx,gy+u*.15,u*1.3,u*.28,0,0,6.3);c.fill();
- c.fillStyle='#b03a5b';c.fillRect(cx-u*.7,gy-u*1.5,u*1.4,u*1.4);
- c.fillStyle='#8e2b47';c.fillRect(cx-u*.7,gy-u*1.5,u*.35,u*1.4);
- c.fillStyle='#c9577a';c.fillRect(cx-u*.95,gy-u*2.5,u*1.9,u*1.1);
+ c.fillStyle=C[0];c.fillRect(cx-u*.7,gy-u*1.5,u*1.4,u*1.4);
+ c.fillStyle=C[1];c.fillRect(cx-u*.7,gy-u*1.5,u*.35,u*1.4);
+ c.fillStyle=C[2];c.fillRect(cx-u*.95,gy-u*2.5,u*1.9,u*1.1);
  c.fillStyle='#8e2b47';c.beginPath();c.moveTo(cx-u*.95,gy-u*2.5);c.lineTo(cx-u*1.5,gy-u*3.3);c.lineTo(cx-u*.6,gy-u*2.7);c.closePath();c.fill();
  c.beginPath();c.moveTo(cx+u*.95,gy-u*2.5);c.lineTo(cx+u*1.5,gy-u*3.3);c.lineTo(cx+u*.6,gy-u*2.7);c.closePath();c.fill();
  c.fillStyle='#ffe14d';c.fillRect(cx-u*.6,gy-u*2.25,u*.35,u*.3);c.fillRect(cx+u*.25,gy-u*2.25,u*.35,u*.3);
  c.fillStyle='#2a0d16';c.fillRect(cx-u*.52,gy-u*2.18,u*.16,u*.16);c.fillRect(cx+u*.32,gy-u*2.18,u*.16,u*.16);
  c.fillStyle='#7a2439';c.fillRect(cx-u*.18,gy-u*1.95,u*.36,u*.16);
 }
-function avatar(c,w,h,bob){
+function pal(){
+ var P=window.PERSONAJE;
+ return P?P.leer():{piel:'#e0ac69',pelo:'#2a2118',camisa:'#2b2f3a',pantalon:'#192b3e',zapatos:'#14161c',gorro:'',gafas:''};
+}
+function avatar(c,w,h,bob,p){
+ p=p||pal();
  var port=h>w;
  var Hh=port?h*.17:h*.66,feet=port?h*.71+bob:h*.885+bob,cx=w*.5;
  var headH=Hh*.175,torsoH=Hh*.30,legH=Hh*.395,hipGap=Hh*.025;
  var torsoW=Hh*.27,legW=torsoW*.42,armW=Hh*.085;
  var yHip=feet-legH,ySh=yHip-torsoH,yHead=ySh-headH;
- var skin='#d29a6b',dark='rgba(0,0,0,.20)';
+ var skin=p.piel,shirt=p.camisa,pants=p.pantalon,shoe=p.zapatos,hair=p.pelo,dark='rgba(0,0,0,.20)';
  [-1,1].forEach(function(s){var x=cx+s*(hipGap/2)-(s<0?legW:0);
-  c.fillStyle='#25282f';c.fillRect(x,yHip,legW,legH);
-  c.fillStyle='#14161c';c.fillRect(x,yHip+legH*.78,legW,legH*.22);
+  c.fillStyle=pants;c.fillRect(x,yHip,legW,legH);
+  c.fillStyle=shoe;c.fillRect(x,yHip+legH*.78,legW,legH*.22);
   c.fillStyle='rgba(255,255,255,.06)';c.fillRect(x,yHip+legH*.38,legW,legH*.03);
   c.fillStyle=dark;c.fillRect(x+legW*.7,yHip,legW*.3,legH)});
- c.fillStyle='#181a22';c.fillRect(cx-torsoW/2,ySh,torsoW,torsoH);
- c.fillStyle='#0f1116';c.fillRect(cx-torsoW*.12,ySh,torsoW*.24,torsoH);
- c.fillStyle='#f5c211';c.fillRect(cx-torsoW*.09,ySh+torsoH*.18,torsoW*.07,torsoH*.16);
+ c.fillStyle=shirt;c.fillRect(cx-torsoW/2,ySh,torsoW,torsoH);
+ c.fillStyle=osc(shirt,.45);c.fillRect(cx-torsoW*.12,ySh,torsoW*.24,torsoH);
+ c.fillStyle=claro(shirt,.55);c.fillRect(cx-torsoW*.09,ySh+torsoH*.18,torsoW*.07,torsoH*.16);
  c.fillStyle=dark;c.fillRect(cx+torsoW*.32,ySh,torsoW*.18,torsoH);
  [-1,1].forEach(function(s){var x=s<0?cx-torsoW/2-armW:cx+torsoW/2;
-  c.fillStyle=skin;c.fillRect(x,ySh+headH*.06,armW,torsoH*.82);
+  c.fillStyle=shirt;c.fillRect(x,ySh+headH*.06,armW,torsoH*.34);
+  c.fillStyle=skin;c.fillRect(x,ySh+headH*.06+torsoH*.34,armW,torsoH*.48);
   c.fillStyle='rgba(0,0,0,.16)';c.fillRect(x+armW*.65,ySh+headH*.06,armW*.35,torsoH*.82)});
  var headW=headH*.92;
  c.fillStyle=skin;c.fillRect(cx-headW/2,yHead,headW,headH);
- c.fillStyle='#2a2118';c.fillRect(cx-headW/2,yHead,headW,headH*.26);
+ c.fillStyle=hair;c.fillRect(cx-headW/2,yHead,headW,headH*.26);
  c.fillRect(cx-headW/2,yHead,headW*.10,headH*.50);
- c.fillStyle='#6b4a33';c.fillRect(cx-headW*.34,yHead+headH*.64,headW*.68,headH*.14);
+ c.fillStyle=osc(hair,.25);c.fillRect(cx-headW*.34,yHead+headH*.64,headW*.68,headH*.14);
  c.fillStyle='#fff';c.fillRect(cx-headW*.30,yHead+headH*.40,headW*.22,headH*.10);c.fillRect(cx+headW*.08,yHead+headH*.40,headW*.22,headH*.10);
  c.fillStyle='#1a1410';c.fillRect(cx-headW*.24,yHead+headH*.42,headW*.10,headH*.07);c.fillRect(cx+headW*.14,yHead+headH*.42,headW*.10,headH*.07);
- c.fillStyle='#2a2118';c.fillRect(cx-headW*.32,yHead+headH*.34,headW*.24,headH*.035);c.fillRect(cx+headW*.08,yHead+headH*.34,headW*.24,headH*.035);
+ c.fillStyle=hair;c.fillRect(cx-headW*.32,yHead+headH*.34,headW*.24,headH*.035);c.fillRect(cx+headW*.08,yHead+headH*.34,headW*.24,headH*.035);
  c.fillStyle='rgba(0,0,0,.18)';c.fillRect(cx+headW*.28,yHead,headW*.22,headH);
+ if(p.gorro){c.fillStyle=p.gorro;c.fillRect(cx-headW*.58,yHead-headH*.16,headW*1.16,headH*.18);
+  c.fillRect(cx-headW*.58,yHead+headH*.02,headW*1.30,headH*.06)}
+ if(p.gafas){c.fillStyle=p.gafas;c.fillRect(cx-headW*.34,yHead+headH*.38,headW*.28,headH*.14);
+  c.fillRect(cx+headW*.06,yHead+headH*.38,headW*.28,headH*.14);c.fillRect(cx-headW*.06,yHead+headH*.42,headW*.12,headH*.05)}
 }
+function osc(hex,k){var P=window.PERSONAJE;if(P)return P.oscuro(hex,k);return hex}
+function claro(hex,k){var P=window.PERSONAJE;if(P)return P.claro(hex,k);return hex}
 function paint(){var w=window.innerWidth,h=window.innerHeight;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
 function loop(ts){var c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);scene(c,window.innerWidth,window.innerHeight,ts);requestAnimationFrame(loop)}
 paint();refreshList();requestAnimationFrame(loop);
 window.addEventListener('resize',paint);
-})();
-
-// Sam (11 dic, 03:24): el boton de MODO se encimaba con el panel de elegir mundo.
-// Se esconde mientras el panel este abierto y vuelve al cerrarlo.
-(function(){
-  function revisa(){
-    try{
-      var b=document.getElementById('lbModo'); if(!b) return;
-      var p=document.getElementById('lbPanel');
-      var abierto = p && getComputedStyle(p).display!=='none';
-      b.style.display = abierto ? 'none' : 'flex';
-    }catch(e){}
-  }
-  setInterval(revisa, 400); revisa();
 })();
