@@ -163,7 +163,7 @@ per.addEventListener('click',function(e){
   if(c==='mascota'&&PJ().leer().mascota===v)v='';
   PJ().cambiar(c,v);pintaCat();pintaAva();return}
  if(e.target.closest('#lbAvaAzar')){PJ().alAzar();pintaCat();pintaAva();return}
- if(e.target.closest('#lbAvaOk')){PJ().pedirPresentacion();toast('Guardado. Entras al mundo con este personaje.');closeP();return}
+ if(e.target.closest('#lbAvaOk')){try{PJ().pedirPresentacion()}catch(x){}closeP();toast('Guardado. Entras al mundo con este personaje.');return}
 });
 document.getElementById('lbAvaAzar')&&0;
 /* ---------- EQUIPO ---------- */
@@ -216,6 +216,12 @@ eqp.addEventListener('click',function(ev){
 try{EQ().alCambiar(function(){if(eqp.style.display!=='none')pintaEq()})}catch(e){}
 var ws=document.getElementById('wsel');if(ws)host.appendChild(ws);
 var nmIn=document.getElementById('nmIn');if(nmIn)pname.appendChild(nmIn);
+/* tocar fuera de un panel lo cierra: antes el de TU PERSONAJE se quedaba encima */
+L.addEventListener('click',function(e){
+ if(e.target.closest('#lbPanel,#lbPanel2,#lbPanel3,#lbPanel4,#lbPanel5,#lbMisVentana'))return;
+ if(e.target.closest('#lbProf,.bar,#lbBottom,#lbMode,#lbSlot,#lbList,#lbTopR'))return;
+ closeP();
+});
 var nm=document.getElementById('nm');if(nm)nm.style.display='none';
 try{if(typeof startGame==='function'){var __realStart=startGame;window.startGame=function(){if(!tried)return;return __realStart.apply(this,arguments)}}}catch(e){}
 var nmGoEl=document.getElementById('nmGo');
@@ -227,11 +233,11 @@ function worldKey(){var k='';try{k=(new URL(location.href)).searchParams.get('w'
 function worldName(){var k=worldKey();try{var b=document.getElementById('w_'+k);if(b){var cap=b.querySelector('div');var t=cap&&cap.firstChild?cap.firstChild.nodeValue:'';if(!t)t=b.textContent;t=(t||'').replace(/\s+/g,' ').trim();if(t)return t}}catch(e){}
  var N={principal:'Mundo principal',plano:'Mundo plano (construir)',islas:'Mundo de islas (aventura)',desierto:'Desierto',nieve:'Mundo nevado',flotantes:'Islas flotantes',pueblo:'Pueblo de Cubos'};return N[k]||k}
 function closeP(){panel.style.display='none';pname.style.display='none';pv.style.display='none';per.style.display='none';eqp.style.display='none'}
-var pst='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;width:min(88vw,560px);max-height:80vh;overflow:auto;display:none;background:linear-gradient(180deg,#131c2e,#0a1120);border:.24vh solid #f5c211;border-radius:1vh;box-shadow:0 1vh 3vh #000c;padding:1.6vh';
+var pst='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:24;width:min(88vw,560px);max-height:80vh;overflow:auto;display:none;background:linear-gradient(180deg,#131c2e,#0a1120);border:.24vh solid #f5c211;border-radius:1vh;box-shadow:0 1vh 3vh #000c;padding:1.6vh';
 panel.style.cssText=pst;pname.style.cssText=pst;pv.style.cssText=pst+'text-align:center';
 per.style.cssText=pst+'text-align:left;width:min(94vw,620px)';
 eqp.style.cssText=pst+'text-align:left;width:min(92vw,540px)';
-[panel,pname,pv].forEach(function(p){p.querySelector('.x').addEventListener('click',closeP)});
+[panel,pname,pv,per,eqp].forEach(function(p){var x=p.querySelector('.x');if(x)x.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();closeP()})});
 function openInfo(k){closeP();document.getElementById('lbPvT').textContent=k;
  var e=ESTADO[k]==='si',b=document.getElementById('lbPvB');
  var cuerpo=k==='INVENTARIO'?inventarioHTML():k==='ARMAS'?armasHTML():'<p>'+(PAN[k]||'')+'</p>';
@@ -241,7 +247,7 @@ function openInfo(k){closeP();document.getElementById('lbPvT').textContent=k;
 pv.querySelector('.volver').addEventListener('click',closeP);
 mode.addEventListener('click',function(){closeP();panel.style.display='block'});
 slot.addEventListener('click',function(){abreEquipo()});
-prof.addEventListener('click',function(e){closeP();if(e.target.closest('.ava')){abrePersonaje('personaje')}else{pname.style.display='block'}});
+prof.addEventListener('click',function(e){closeP();if(e.target.closest('.id')){pname.style.display='block';return}abrePersonaje('personaje')});
 L.addEventListener('click',function(e){
  var p=e.target.closest('[data-p]');if(p){var k=p.getAttribute('data-p');if(k==='PRESET'){abrePersonaje('personaje')}else{openInfo(k)}return}
  var t=e.target.closest('[data-t]');if(t)toast(t.getAttribute('data-t'))},true);
