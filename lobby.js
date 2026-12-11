@@ -215,52 +215,6 @@ eqp.addEventListener('click',function(ev){
 });
 try{EQ().alCambiar(function(){if(eqp.style.display!=='none')pintaEq()})}catch(e){}
 var ws=document.getElementById('wsel');if(ws)host.appendChild(ws);
-var lbM=document.createElement('div');lbM.id='lbMundos';host.appendChild(lbM);
-if(ws)ws.style.display='none';
-var ICONOS={
- cubo:'<path d="M12 2 3 7v10l9 5 9-5V7z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 7l9 5 9-5M12 12v10" fill="none" stroke="currentColor" stroke-width="1.8"/>',
- casa:'<path d="M3 11 12 3l9 8" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M6 11v9h12v-9" fill="none" stroke="currentColor" stroke-width="1.9"/>',
- arbol:'<path d="M12 3 5 13h4l-3 5h12l-3-5h4z" fill="currentColor"/><rect x="11" y="17" width="2" height="4" fill="currentColor"/>',
- kart:'<circle cx="7" cy="17" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17" cy="17" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M7 14V9h7l3 5" fill="none" stroke="currentColor" stroke-width="1.9"/>',
- dron:'<rect x="9" y="9" width="6" height="6" rx="1.5" fill="currentColor"/><path d="M4 6h4M16 6h4M4 18h4M16 18h4" stroke="currentColor" stroke-width="2"/><circle cx="4" cy="6" r="1.6" fill="currentColor"/><circle cx="20" cy="6" r="1.6" fill="currentColor"/><circle cx="4" cy="18" r="1.6" fill="currentColor"/><circle cx="20" cy="18" r="1.6" fill="currentColor"/>',
- avion:'<path d="M12 2c1 0 1.6 1.4 1.6 3.2v4.4l7 4v2.2l-7-1.6v4l2.4 1.8v1.6L12 20.4 7.9 21.6V20l2.4-1.8v-4l-7 1.6V13.6l7-4V5.2C10.3 3.4 11 2 12 2z" fill="currentColor"/>'
-};
-function icoSVG(tipo){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(ICONOS[tipo]||ICONOS.cubo)+'</svg>'}
-var NO_CUBOS=[
- {k:'dron',n:'Dron (dentro del mundo)',s:'Entra al mundo y toca DRON',ico:'dron'},
- {k:'avion',n:'Juego del avión',s:'Avión F16, pantalla aparte',ico:'avion',url:'aviones/index.html'}
-];
-function entrada(k,n,s,tipo,ico){
- var listo=tipo==='listo';
- return '<div class="mun tap" data-mundo="'+k+'" data-e="'+((tipo==='avion')?'aviones/index.html':'')+'">'+
-  '<div class="ic">'+icoSVG(ico)+'</div>'+
-  '<div class="tx"><b>'+n+'</b><s>'+s+(listo?' <em class="est">listo</em>':'')+'</s></div>'+
-  (listo?'<i class="pt" title="listo"></i>':'<i class="no">'+tipo+'</i>')+'</div>';
-}
-function pintaMundos(){
- var LM=(window.LISTA_MUNDOS&&window.LISTA_MUNDOS.mundos)||[];
- var cubos=LM.filter(function(m){return m&&m.clave&&m.publicado!==false});
- var h='<div class="cat-m">MUNDOS DE CUBOS</div><div class="grilla">';
- if(!cubos.length){['principal','plano','islas','desierto','nieve','flotantes','pueblo'].forEach(function(k){h+=entrada(k,k,'','listo','cubo')})}
- cubos.forEach(function(m){
-  var ic=m.clave==='pueblo'?'casa':m.clave==='principal'?'arbol':m.clave.indexOf('mario')===0?'kart':'cubo';
-  h+=entrada(m.clave,m.nombre,m.lugar||'','listo',ic)});
- h+='</div><div class="cat-m">JUEGOS QUE NO SON DE CUBOS</div><div class="grilla">';
- NO_CUBOS.forEach(function(o){h+=entrada(o.k,o.n,o.s,'listo',o.ico)});
- h+='</div>';
- lbM.innerHTML=h;
-}
-lbM.addEventListener('click',function(ev){
- var m=ev.target.closest('[data-mundo]');if(!m)return;
- var k=m.getAttribute('data-mundo');
- if(k==='avion'){location.href='aviones/index.html';return}
- try{localStorage.setItem('mc_world',k==='dron'?'principal':k)}catch(x){}
- closeP();tried=true;window.__triedLobby=true;
- toast(k==='dron'?'Dron: al entrar, el botón DRON te espera en el mundo':'Entrando a '+worldName()+'…');
- entrarAlJuego();
-});
-pintaMundos();
-
 var nmIn=document.getElementById('nmIn');if(nmIn)pname.appendChild(nmIn);
 var nm=document.getElementById('nm');if(nm)nm.style.display='none';
 try{if(typeof startGame==='function'){var __realStart=startGame;window.startGame=function(){if(!tried)return;return __realStart.apply(this,arguments)}}}catch(e){}
