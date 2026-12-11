@@ -17,10 +17,16 @@
   #btn-mode{bottom:90px;width:150px;height:48px}
   #btn-cam{bottom:148px;width:150px;height:44px}
   #hint{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);color:#5d7d94;font-size:11px;pointer-events:none;white-space:nowrap}
-  #rotate{display:none;position:fixed;left:50%;top:10px;transform:translateX(-50%);background:rgba(8,14,20,.6);
+  #rotate{display:none;position:fixed;left:50%;top:10px;transform:translateX(-50%);background:rgba(8,14,20,.6);animation:rotfade 5s ease-in forwards;
     color:#9fc4da;font-size:12px;padding:6px 12px;border-radius:10px;border:1px solid rgba(120,200,255,.3);
     pointer-events:none;white-space:nowrap;z-index:9}
-  @media (max-aspect-ratio: 1/1){ #rotate{display:block} }
+  @keyframes rotfade{0%,68%{opacity:1}100%{opacity:0}}
+  @media (max-aspect-ratio: 1/1){
+    #rotate{display:block}
+    #btn-goal{bottom:122px}
+    #btn-mode{bottom:190px}
+    #btn-cam{bottom:248px}
+  }
 </style>
 </head>
 <body>
