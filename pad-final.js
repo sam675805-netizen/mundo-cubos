@@ -242,8 +242,11 @@
       if (k === 'w4') {
         /* puno: la casilla elegida se queda vacia (Sam 05:23) */
         var meP = window.__w && window.__w.me;
-        if (meP && meP.hot) {
-          var slP = meP.slot || 0;
+        if (meP) {
+          if (!meP.hot) meP.hot = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+          if (!meP.dur) meP.dur = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+          var slP = (typeof meP.slot === 'number') ? meP.slot : 0;
+          meP.slot = slP;
           meP.hot[slP] = 0; meP.dur[slP] = 0;
           try { if (window.__w.refreshBar) window.__w.refreshBar(); } catch (e) {}
           var tw = document.querySelectorAll('#padF [data-k^="w"]');
@@ -258,11 +261,19 @@
            con su durabilidad, igual que sacarla de la MOCHILA. */
         var meW = window.__w && window.__w.me;
         var idT = (k === 'w1') ? 16 : (k === 'w2') ? 17 : 18;
-        if (meW && meW.hot) {
-          var slW = meW.slot || 0;
-          meW.hot[slW] = idT;
-          meW.dur[slW] = (window.TYPES && TYPES[idT] && TYPES[idT].dur) || 60;
+        if (meW) {
+          if (!meW.hot) meW.hot = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+          if (!meW.dur) meW.dur = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+          var slW = (typeof meW.slot === 'number') ? meW.slot : 0;
+          meW.slot = slW;
+          /* si ya la lleva en la mano no se le repone la durabilidad: solo se
+             pone cuando de verdad cambia de herramienta */
+          if (meW.hot[slW] !== idT) {
+            meW.hot[slW] = idT;
+            meW.dur[slW] = (window.TYPES && TYPES[idT] && TYPES[idT].dur) || 60;
+          }
           try { if (window.__w.refreshBar) window.__w.refreshBar(); } catch (e) {}
+          try { if (window.__w.setHand) window.__w.setHand(); } catch (e) {}
           var todos = document.querySelectorAll('#padF [data-k^="w"]');
           for (var wi = 0; wi < todos.length; wi++) todos[wi].classList.toggle('fijo', todos[wi].getAttribute('data-k') === k);
           return aviso(((window.TYPES && TYPES[idT] && TYPES[idT].n) || 'Herramienta') + ' en la mano');
