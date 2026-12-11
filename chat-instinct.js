@@ -440,10 +440,12 @@
     var horiz = w >= h;
     var teclado = h < 220;
     // Sam: al abrir el chat, ventana flotante chica estilo WhatsApp, no pantalla completa.
-    var fw = horiz && !teclado ? Math.min(320, w - 40) : (w - 16);
-    var fh = horiz && !teclado ? Math.min(240, h - 40) : (h - 8);
+    // Sam: mas chica y sin tapar la vista. 230x160 arriba al centro: deja libre
+    // el punto de mira y la mitad de abajo del mundo.
+    var fw = horiz && !teclado ? Math.min(250, w - 40) : (w - 16);
+    var fh = horiz && !teclado ? Math.min(170, h - 40) : (h - 8);
     var fx = horiz && !teclado ? Math.round((w - fw) / 2) : 8;
-    var fy = horiz && !teclado ? Math.round((h - fh) / 2) : 4;
+    var fy = 4;
     u.style.cssText = 'position:fixed;left:' + fx + 'px;top:' + fy + 'px;width:' + fw + 'px;height:' + fh +
       'px;background:rgba(6,10,18,.96);border:2px solid #2c3a52;border-radius:14px;z-index:60;display:flex;' +
       'flex-direction:column;font:600 13px/1.3 system-ui,sans-serif;color:#fff;box-sizing:border-box;overflow:hidden;pointer-events:auto;' +
@@ -570,11 +572,37 @@
     inp.placeholder = 'Escribe a ' + nombre + '…';
     inp.style.cssText = 'flex:1 1 auto;min-width:0;padding:10px;border-radius:8px;border:2px solid #3a4a66;background:#0f1622;color:#fff;font:600 14px system-ui';
     var go = document.createElement('button');
-    go.textContent = 'Enviar';
-    go.style.cssText = 'flex:0 0 auto;padding:10px 14px;border-radius:8px;border:2px solid #3a4a66;background:#2c7a3f;color:#fff;font:800 13px system-ui;cursor:pointer';
+    go.id = 'mcConvGo';
+    go.setAttribute('aria-label', 'Enviar');
+    go.textContent = '\u27A4';
+    go.style.cssText = 'flex:0 0 auto;width:38px;border-radius:8px;border:2px solid #3a4a66;background:#2c7a3f;color:#fff;font:800 17px system-ui;cursor:pointer;padding:0';
     go.onclick = function () { enviar(nombre, inp.value); };
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); enviar(nombre, inp.value); } });
-    pie.appendChild(inp); pie.appendChild(go);
+    var mic = document.createElement('button');
+    mic.id = 'mcConvMic';
+    mic.setAttribute('aria-label', 'Grabar voz');
+    mic.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0"/><path d="M12 18v4"/><path d="M8 22h8"/></svg>';
+    mic.style.cssText = 'flex:0 0 auto;width:38px;border-radius:8px;border:2px solid #3a4a66;background:#1b2637;color:#fff;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center';
+    var grabando = false;
+    var emp = function (e) {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      var v = window.__vozGrabar;
+      if (!v) { var bv = document.getElementById('bVoice'); if (bv) bv.click(); return; }
+      grabando = true; v(true);
+      mic.style.background = '#8a2f2f'; mic.style.borderColor = '#ff6b6b';
+    };
+    var suel = function (e) {
+      if (!grabando) return;
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      grabando = false;
+      var v = window.__vozGrabar; if (v) v(false);
+      mic.style.background = '#1b2637'; mic.style.borderColor = '#3a4a66';
+    };
+    mic.addEventListener('pointerdown', emp);
+    mic.addEventListener('pointerup', suel);
+    mic.addEventListener('pointercancel', suel);
+    mic.addEventListener('pointerleave', suel);
+    pie.appendChild(inp); pie.appendChild(go); pie.appendChild(mic);
     u.appendChild(pie);
     setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60);
   }
