@@ -423,7 +423,7 @@ function recolocar(k){
  k.x=p.x; k.z=p.z; k.v=0; k.turbo=0; k.slow=0; k.tFuera=0; k.tClavado=0;
  k.px=p.x; k.pz=p.z;
  k.yaw=Math.atan2(-(n.x-p.x),-(n.z-p.z));
- try{ grande('Kart recolocado en la pista',1200) }catch(e){}
+ try{ grande('Kart en la pista',1200) }catch(e){}
  return true;
 }
 function pasoKart(k,dt,i,m){
@@ -434,9 +434,9 @@ function pasoKart(k,dt,i,m){
  if(k.turbo>0){k.turbo-=dt;vmax+=14}
  if(k.slow>0){k.slow-=dt;vmax=Math.min(vmax,6.5);acel=0}
  if(acel)k.v+=(k.v<0?26:(13+(k.turbo>0?11:0)))*dt;
- /* frenar frena: no mete marcha atras (Sam: frenar no deberia empujarte
-    hacia atras; para salir de un atasco esta recolocar) */
- if(freno){ if(k.v>0.15)k.v=Math.max(0,k.v-30*dt); else k.v=0; }
+ /* Sam (11 dic 07:34): B frena, y cuando el kart ya esta parado mete REVERSA.
+    Es la forma de salir de un choque ahora que nadie lo recoloca solo. */
+ if(freno){ if(k.v>0.15)k.v=Math.max(0,k.v-30*dt); else k.v=Math.max(-6.5,k.v-9*dt); }
  if(!acel&&!freno){var fr=4.2*dt;if(k.v>0)k.v=Math.max(0,k.v-fr);else if(k.v<0)k.v=Math.min(0,k.v+fr)}
  if(k.v>vmax)k.v=Math.max(vmax,k.v-14*dt);
  if(k.v<-6)k.v=-6;
@@ -453,9 +453,20 @@ function pasoKart(k,dt,i,m){
  if(acel){ k.tAcel=0; } else { k.tAcel=(k.tAcel||0)+dt; }
  if(k.px===undefined||Math.hypot(k.x-k.px,k.z-k.pz)>1.2){ k.px=k.x; k.pz=k.z; k.tClavado=0; k.chWin=(k.choques||0); }
  else if(k.tAcel<0.5&&(k.choques||0)>=(k.chWin||0)+2){ k.tClavado=(k.tClavado||0)+dt; }
- if(k.tClavado>2.5){ k.tFuera=0; k.tClavado=0; recolocar(k); return; }
+ /* Sam (11 dic 07:34): ya NO se recoloca solo. El kart se queda donde choco y
+    el que lo saca es el jugador, con reversa y volante. Solo se le dice como. */
+ if(k.tClavado>1.2){
+  var ah2=performance.now();
+  if(!k.tAviso||ah2-k.tAviso>6000){k.tAviso=ah2;try{grande('Reversa con B para salir',1500)}catch(e){}}
+ }
+ if(k.tClavado>60)k.tClavado=60;
+ /* Sam (11 dic 07:34): el volante gira tambien parado y en reversa. Antes la
+    autoridad era proporcional a |v| (parado no giraba nada) y en reversa se
+    invertia. Ahora hay un minimo de 0.34 y el sentido es el mismo que
+    avanzando, como en Mario Kart. */
  var vr=Math.min(1,Math.abs(k.v)/2.4);
- var turn=2.55*vr*(k.v<0?-1:1);
+ if(vr<0.34)vr=0.34;
+ var turn=2.55*vr;
  k.yaw-=giro*turn*dt;
  var fx=-Math.sin(k.yaw),fz=-Math.cos(k.yaw);
  var pasos=Math.max(1,Math.ceil(Math.abs(k.v)*dt/0.3));
@@ -963,7 +974,7 @@ function actualizarHud(ahora){
  var el=hud.querySelector('#mkVuelta');
  if(el)el.textContent=(st.fase==='fin'?'META · ':'VUELTA ')+Math.min(VUELTAS,v)+'/'+VUELTAS;
  var t=st.fase==='corre'?((st.reloj||0)-st.t0):(st.fase==='fin'?((st.tFin||0)-st.t0):0);
- el=hud.querySelector('#mkTiempo');if(el)el.textContent=fmt(t);
+ el=hud.querySelector('#mkTiempo');if(el)el.textContent=fmt(t)+(st.pausa?' (pausa)':'');
  var pos=p.place||1;
  el=hud.querySelector('#mkPos');if(el)el.textContent=pos+'º/'+karts.length;
  el=hud.querySelector('#mkVel');
@@ -1346,7 +1357,23 @@ function instalarTeclado(){
 }
 function paso(dt){
  if(!W||!esMario(W.WORLD))return;
- st.reloj=(st.reloj||0)+dt*1000;
+ /* Sam (11 dic 07:34): si el kart esta clavado (parado y sin avanzar) el reloj
+    se para, para que la vuelta no se le cuente como si fuera normal; se
+    reanuda solo en cuanto el kart se mueve. Los rivales van con el mismo
+    reloj, asi que nadie gana tiempo mientras el jugador esta atascado. */
+ var enPausa=false;
+ try{
+  if(estado==='kart'&&st.fase==='corre'&&karts[0]){
+   var pk0=karts[0];
+   if(pk0.qx===undefined){pk0.qx=pk0.x;pk0.qz=pk0.z;pk0.qT=0}
+   var avQ=Math.hypot(pk0.x-pk0.qx,pk0.z-pk0.qz);
+   pk0.qT=(pk0.qT||0)+dt;
+   if(avQ>0.6||Math.abs(pk0.v)>0.8){pk0.qx=pk0.x;pk0.qz=pk0.z;pk0.qT=0}
+   else if(pk0.qT>0.7&&(st.reloj||0)-(st.t0||0)>1500){enPausa=true}
+  }
+ }catch(e){}
+ st.pausa=enPausa;
+ if(!enPausa)st.reloj=(st.reloj||0)+dt*1000;
  if(estado!=='kart'){pasoLibre();animarKarts(dt);animarCajas(dt);return}
  var ahora=performance.now(),m=apiMundo(),p=karts[0];
  if(st.fase==='cuenta'){
