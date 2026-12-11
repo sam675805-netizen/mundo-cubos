@@ -186,9 +186,23 @@
             }
           } catch (e) {}
         }
+        /* Sam (11 dic 05:49): en 5 de 8 mundos el primer toque no saltaba.
+           El pad mandaba solo un KeyboardEvent de Space, y cada mundo escucha
+           donde quiere (unos en window, otros en document) y ademas el motor
+           necesita su pestillo de salto. Ahora, al pulsar: se limpia cualquier
+           pulsacion que se haya quedado pegada (pointerup perdido), se llama a
+           la accion del propio juego (__accion.salto, que pone el pestillo) y
+           se manda el keydown por window Y por document. */
         try {
-          window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: 'Space', key: ' ', bubbles: true }));
+          if (on) {
+            if (window.__accion && window.__accion.salto) { try { window.__accion.salto(false); } catch (e0) {} }
+            try { window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', key: ' ', bubbles: true })); } catch (e0) {}
+            try { document.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', key: ' ', bubbles: true })); } catch (e0) {}
+          }
         } catch (e) {}
+        try { if (window.__accion && window.__accion.salto) window.__accion.salto(!!on); } catch (e) {}
+        try { window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: 'Space', key: ' ', bubbles: true })); } catch (e) {}
+        try { document.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: 'Space', key: ' ', bubbles: true })); } catch (e) {}
         return;
       }
       if (k === 'agacharse') {
