@@ -98,10 +98,82 @@
   function claro(h, k) { return 'rgb(' + rgb(h).map(function (v) { return Math.round(v + (255 - v) * k); }).join(',') + ')'; }
   function oscuro(h, k) { return 'rgb(' + rgb(h).map(function (v) { return Math.round(v * (1 - k)); }).join(',') + ')'; }
 
+  /* ===== Trajes =====
+     Lista para que otro mundo (o el editor) ponga un traje sin tocar este archivo.
+     Forma de cada traje:
+       { clave: 'arana', nombre: 'Traje de arana', mundo: 'arana',
+         colores: { piel: '#f0c9a0', camisa: '#c8102e', pantalon: '#1b3fa0' } }
+     Campos validos en colores: piel, pelo, camisa, pantalon, zapatos, gorro, gafas.
+     Uso:
+       window.PERSONAJE_TRAJES                    -> la lista
+       window.PERSONAJE.aplicarTraje('arana')     -> pone esos colores y los guarda
+       window.PERSONAJE.trajeActual()             -> clave del traje puesto, o ''
+       window.PERSONAJE.agregaTraje({...})        -> mete un traje nuevo en caliente
+     Los colores de cada traje tambien se suman a PERSONAJE.PALETA, asi que el editor
+     normal (lobby.js lee PALETA) los muestra como muestras sin cambiar lobby.js. */
+  var TRAJES = [
+    { clave: 'arana', nombre: 'Traje de arana', mundo: 'arana',
+      colores: { piel: '#f0c9a0', camisa: '#c8102e', pantalon: '#1b3fa0' } }
+  ];
+  function meteEnPaleta(col) {
+    if (!col) return;
+    for (var k in col) {
+      if (!col.hasOwnProperty(k) || !PALETA[k]) continue;
+      var v = hex(col[k], '');
+      if (v && PALETA[k].indexOf(v) < 0) PALETA[k].push(v);
+    }
+  }
+  function trajePor(clave) {
+    var c = String(clave == null ? '' : clave).toLowerCase();
+    for (var i = 0; i < TRAJES.length; i++) if (String(TRAJES[i].clave).toLowerCase() === c) return TRAJES[i];
+    return null;
+  }
+  function aplicarTraje(clave) {
+    var t = (clave && typeof clave === 'object') ? clave : trajePor(clave);
+    if (!t || !t.colores) return null;
+    var c = limpia(leer()), k;
+    for (k in t.colores) if (t.colores.hasOwnProperty(k) && DEF.hasOwnProperty(k)) c[k] = t.colores[k];
+    meteEnPaleta(t.colores);
+    return guardar(c);
+  }
+  function trajeActual() {
+    var c = leer(), i, k;
+    for (i = 0; i < TRAJES.length; i++) {
+      var col = TRAJES[i].colores || {}, ok = true, hay = false;
+      for (k in col) {
+        if (!col.hasOwnProperty(k) || !DEF.hasOwnProperty(k)) continue;
+        hay = true;
+        if (String(c[k]) !== hex(col[k], '')) { ok = false; break; }
+      }
+      if (ok && hay) return TRAJES[i].clave;
+    }
+    return '';
+  }
+  function agregaTraje(t) {
+    if (!t || !t.clave) return null;
+    var ya = trajePor(t.clave);
+    if (ya) {
+      if (t.nombre) ya.nombre = t.nombre;
+      if (t.mundo) ya.mundo = t.mundo;
+      if (t.colores) ya.colores = t.colores;
+      meteEnPaleta(ya.colores);
+      return ya;
+    }
+    var n = { clave: String(t.clave), nombre: t.nombre || String(t.clave), mundo: t.mundo || '', colores: t.colores || {} };
+    TRAJES.push(n);
+    meteEnPaleta(n.colores);
+    return n;
+  }
+  for (var _t = 0; _t < TRAJES.length; _t++) meteEnPaleta(TRAJES[_t].colores);
+  window.PERSONAJE_TRAJES = TRAJES;
+
   window.PERSONAJE = {
     PALETA: PALETA, PERSONAJES: PERSONAJES, MASCOTAS: MASCOTAS, DEF: DEF,
+    TRAJES: TRAJES,
     leer: leer, guardar: guardar, cambiar: cambiar, alAzar: alAzar, alCambiar: alCambiar,
     rgb: rgb, hsl: hsl, claro: claro, oscuro: oscuro,
+    trajes: function () { return TRAJES.slice(); },
+    aplicarTraje: aplicarTraje, trajeActual: trajeActual, agregaTraje: agregaTraje,
     aplicar3D: function (f) { aplicar3D(f); },
     pedirPresentacion: function () { presentar = true; }
   };
@@ -207,6 +279,7 @@
     var obj = raiz();
     if (!obj) return false;
     var cfg = leer();
+    pintaMunecoHtml(true);
     var f = [cfg.personaje, cfg.piel, cfg.pelo, cfg.camisa, cfg.pantalon, cfg.zapatos, cfg.gorro, cfg.gafas, cfg.mascota].join('|');
     if (!forzar && f === firma) return true;
     firma = f;
@@ -215,6 +288,7 @@
     var esSam = cfg.personaje === 'sam';
     obj.scale.setScalar(esSam ? (obj.__escalaSam || (obj.__escalaSam = obj.scale.x)) : 0.0001);
     if (esSam) {
+      if (muñeco) { quitar([muñeco]); muñeco = null; muñecoId = ''; }   // al volver a Sam se va el muñeco de la biblioteca
       pintar(buscar(obj, 'outfit_top'), cfg.camisa);
       pintar(buscar(obj, 'outfit_bottom'), cfg.pantalon);
       pintar(buscar(obj, 'outfit_shoes'), cfg.zapatos);
@@ -282,11 +356,9 @@
     if (id === 'buho') { caja(0.12, 0.16, 0.10, c2, -0.12, 0.50, 0); caja(0.12, 0.16, 0.10, c2, 0.12, 0.50, 0); }
     else { caja(0.12, 0.12, 0.06, c1, -0.11, 0.50, 0); caja(0.12, 0.12, 0.06, c1, 0.11, 0.50, 0); }
     caja(0.10, 0.26, 0.10, c2, -0.10, 0.06, 0); caja(0.10, 0.26, 0.10, c2, 0.10, 0.06, 0);
-    // ninguna mascota mas alta que el buho: 0,66 bloques
-    try {
-      var alto = new T.Box3().setFromObject(g).getSize(new T.Vector3()).y;
-      if (alto > 0.66) g.scale.setScalar(0.66 / alto);
-    } catch (e) {}
+    // escala de la mascota: 1 = tal como se arma (0,66 bloques de alto, un tercio del jugador).
+    // Se puede subir aqui sin tocar el resto.
+    g.scale.setScalar(1);
     g.traverse(function (o) { o.raycast = function () {}; });   // no intercepta toques ni rayos
     g.userData.noPick = true;
     a.escena.add(g);
@@ -299,6 +371,59 @@
     }
   }
 
+  /* ---------- el muñeco que camina (el del juego, no el glb) ----------
+     El index dibuja su propio muñeco de cajas para el jugador local (buildMeModel):
+     camisa por me.hue y colores fijos piel #e8b98f, pelo #4a3220, pantalon #35507a.
+     Por eso el que caminaba no se parecia al que elegias. Aqui se le ponen los
+     colores de mc_avatar. Se le reconoce por su marca: un Group con
+     userData {headG, armL, armR, legL, legR, ph}. */
+  var munecoHtml = null, firmaHtml = '';
+  function buscaMunecoHtml() {
+    var a = window.__samAvatar, esc = a && a.escena, r = null;
+    if (!esc || !esc.traverse) return null;
+    esc.traverse(function (o) {
+      if (r) return;
+      var u = o.userData;
+      if (o.type === 'Group' && u && u.headG && u.armL && u.armR && u.legL && u.legR) r = o;
+    });
+    return r;
+  }
+  function pintaMalla(malla, color) {
+    if (!malla || !malla.material) return;
+    var ms = Array.isArray(malla.material) ? malla.material : [malla.material];
+    for (var i = 0; i < ms.length; i++) if (ms[i] && ms[i].color) ms[i].color.set(color);
+  }
+  function pintaMunecoHtml(forzar) {
+    var cfg = leer();
+    var f = [cfg.personaje, cfg.piel, cfg.pelo, cfg.camisa, cfg.pantalon].join('|');
+    if (!forzar && f === firmaHtml && munecoHtml && munecoHtml.parent) return;
+    if (!munecoHtml || !munecoHtml.parent) munecoHtml = buscaMunecoHtml();
+    if (!munecoHtml) return;
+    firmaHtml = f;
+    var u = munecoHtml.userData;
+    var torso = munecoHtml.children[0];
+    pintaMalla(torso, cfg.camisa);
+    if (u.armL && u.armL.children[0]) pintaMalla(u.armL.children[0], cfg.camisa);
+    if (u.armR && u.armR.children[0]) pintaMalla(u.armR.children[0], cfg.camisa);
+    if (u.legL && u.legL.children[0]) pintaMalla(u.legL.children[0], cfg.pantalon);
+    if (u.legR && u.legR.children[0]) pintaMalla(u.legR.children[0], cfg.pantalon);
+    if (u.armL && u.armL.children[1]) pintaMalla(u.armL.children[1], cfg.piel);
+    if (u.armR && u.armR.children[1]) pintaMalla(u.armR.children[1], cfg.piel);
+    var cabeza = u.headG && u.headG.children[0];
+    if (cabeza && Array.isArray(cabeza.material)) {
+      var mm = cabeza.material;   // [lado, lado, pelo, lado, cara, pelo]; la cara lleva su textura
+      for (var i = 0; i < mm.length; i++) {
+        if (!mm[i] || !mm[i].color) continue;
+        if (i === 4) continue;
+        mm[i].color.set(i === 2 || i === 5 ? cfg.pelo : cfg.piel);
+      }
+    }
+    /* Si elegiste un muñeco de la biblioteca (Rana, Robot, Calavera...), el de cajas
+       se encoge a nada: el que camina es el elegido. Con Sam vuelve a su tamano. */
+    var bib = cfg.personaje !== 'sam';
+    munecoHtml.scale.setScalar(bib ? 0.0001 : 1);
+  }
+
   /* ---------- seguimiento por cuadro ---------- */
   var t0 = performance.now(), ultimo = 0;
   function cuadro() {
@@ -309,6 +434,7 @@
     var w = window.__w, me = w && w.me;
     if (!me) return;
     var cfg = leer();
+    pintaMunecoHtml();
     if (cfg.personaje !== 'sam' && !muñeco) ponerMuñeco(cfg.personaje);
     if (cfg.mascota && !mascotaObj) ponerMascota(cfg.mascota);
     if (mascotaObj) mascotaObj.visible = cfg.visible !== false;
