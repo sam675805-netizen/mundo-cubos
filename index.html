@@ -298,6 +298,7 @@ const WORLDS={principal:'Mundo principal',plano:'Mundo plano (construir)',islas:
 if(window.MUNDOS)Object.assign(WORLDS,MUNDOS.nombres);
 let WORLD='principal',CANAL='';try{const q=new URLSearchParams(location.search).get('w');if(q==='pueblo2'){WORLD='pueblo';CANAL='-pueblo2'}else{WORLD=q||localStorage.getItem('mc_world')||'principal'}}catch(e){} // ?w=pueblo2: mundo oculto de medicion (mismo pueblo, canal MQTT propio)
 if(!WORLDS[WORLD]){let k=((WORLD||'')+'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,24)||'desconocido';CANAL='-'+k;WORLD='principal'} // mundo inventado: cae al principal pero en su propio canal, nunca en el de Sam
+window.__mundoActual=WORLD;window.__mundoCanal=CANAL;
 const world=new Uint8Array(SX*SY*SZ);
 const idx=(x,y,z)=>(y*SZ+z)*SX+x;
 const inb=(x,y,z)=>x>=0&&x<SX&&z>=0&&z<SZ&&y>=0&&y<SY;
@@ -1068,7 +1069,7 @@ function pickSpawn(){let tries=0,sx,sz,gy=-1;
  return[sx+.5,gy+1,sz+.5]}
 {const p=pickSpawn();me.x=p[0];me.y=p[1];me.z=p[2];me.hp=20;me.peak=me.y;me.dead=false}
 $('me').textContent='Eres: '+me.name;$('me').style.background='hsl('+me.hue+',60%,35%)';
-const keys={};let joy={x:0,y:0};window.__joy=joy;window.__accion={salto:function(on){keys['Space']=on;if(on){jLatchT=performance.now();}},abajo:function(on){keys['_down']=on;if(on)dLatchT=performance.now();},volar:function(){toggleFly()}};window.__accion.disparar=function(){try{lanzarProyectil()}catch(e){}};window.__accion.poner=function(){try{return !!(window.__juego&&window.__juego.poner&&window.__juego.poner())}catch(e){return false}};try{setInterval(function(){try{var e=window.__mapaFF&&window.__mapaFF.estado?window.__mapaFF.estado():null;var z=e&&e.zona;window.__zona=z?{cx:z.centro.x,cz:z.centro.z,r:z.radio,activa:true,fase:z.fase,fuera:!!z.fuera}:{activa:false};}catch(err){window.__zona={activa:false}}},1000)}catch(e){}
+const keys={};let joy={x:0,y:0};window.__joy=joy;window.__accion={salto:function(on){keys['Space']=on;if(on){jLatchT=performance.now();}},abajo:function(on){keys['_down']=on;if(on)dLatchT=performance.now();},volar:function(){toggleFly()}};window.__accion.disparar=function(){try{lanzarProyectil()}catch(e){}};window.__accion.poner=function(){try{if(typeof doPlace==='function'){doPlace();return true}return false}catch(e){return false}};try{setInterval(function(){try{var e=window.__mapaFF&&window.__mapaFF.estado?window.__mapaFF.estado():null;var z=e&&e.zona;window.__zona=z?{cx:z.centro.x,cz:z.centro.z,r:z.radio,activa:true,fase:z.fase,fuera:!!z.fuera}:{activa:false};}catch(err){window.__zona={activa:false}}},1000)}catch(e){}
 const HALF=0.3;let HGT=1.8,EYE=1.62,POST=0;
 window.__postura={get:function(){return POST},set:function(v){POST=(v|0);return POST},ciclo:function(){var n=(POST+1)%3;if(n===0&&collides(me.x,me.y,me.z,HALF,1.8)){try{showTip('No cabes de pie aqui')}catch(e){}return POST}POST=n;return POST}};
 function solidAt(bx,by,bz){bx=Math.floor(bx);by=Math.floor(by);bz=Math.floor(bz);if(bx<0||bx>=SX||bz<0||bz>=SZ){if(WORLD==='plano'&&by>=0&&by<SY)return isSolidT(get(bx,by,bz));return true}if(by<0)return true;if(by>=SY)return false;return isSolidT(get(bx,by,bz))}
@@ -1206,7 +1207,16 @@ let aim=null;
 function aimDir(dir){if(aim){dir.set(aim.x/innerWidth*2-1,-(aim.y/innerHeight*2-1),0.5).unproject(camera).sub(camera.position).normalize()}else camera.getWorldDirection(dir)}
 function setAim(x,y){aim=x===null?null:{x,y};const c=document.getElementById('cross');if(c){c.style.left=aim?x+'px':'50%';c.style.top=aim?y+'px':'50%'}}
 function raycast(maxd){
- const o=camera.position,dir=new THREE.Vector3();aimDir(dir);
+ // Sam (11 dic): en 3RA y 2DA la camara mira a la cabeza del jugador (lookAt), asi que su
+ // direccion no lleva el pitch y no se podia apuntar ni arriba ni abajo. Fuera de 1RA el rayo
+ // sale del ojo del jugador y va por yaw/pitch. Si hay mira puesta (setAim), manda la mira.
+ let o=camera.position;
+ const dir=new THREE.Vector3();
+ if(camView!==0&&!aim){
+  o=new THREE.Vector3(me.x,me.y+EYE,me.z);
+  const _cp=Math.cos(me.pitch);
+  dir.set(-Math.sin(me.yaw)*_cp,Math.sin(me.pitch),-Math.cos(me.yaw)*_cp).normalize();
+ }else aimDir(dir);
  let x=Math.floor(o.x),y=Math.floor(o.y),z=Math.floor(o.z);
  const sx=Math.sign(dir.x),sy=Math.sign(dir.y),sz=Math.sign(dir.z);
  const tdx=sx?Math.abs(1/dir.x):1e9,tdy=sy?Math.abs(1/dir.y):1e9,tdz=sz?Math.abs(1/dir.z):1e9;
@@ -2115,7 +2125,7 @@ function hurt(n){
  noise(500,1,.18,.4);tone(200,.18,.3,.5);try{navigator.vibrate&&navigator.vibrate(90)}catch(e){}
  if(me.hp<=0)die();
 }
-function die(){me.dead=true;brk.holding=false;$('death').style.display='flex';deathT=2.2;tone(140,.6,.4,.3)}
+function die(){me.dead=true;brk.holding=false;$('death').style.display='flex';deathT=performance.now()+2200;tone(140,.6,.4,.3)}
 const airEl=document.createElement('div');airEl.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(6px,env(safe-area-inset-bottom)) + 82px);z-index:5;font-size:14px;letter-spacing:1px;pointer-events:none;display:none;text-shadow:0 0 3px #000;white-space:nowrap';document.body.appendChild(airEl);
 let airT=0,drownT=0;
 function airTick(dt){
@@ -2128,7 +2138,7 @@ function airTick(dt){
 }
 function updateHealth(dt){
  if(dmgT>0){dmgT-=dt;if(dmgT<=0)$('dmg').style.opacity=0}
- if(me.dead){deathT-=dt;if(deathT<=0){const p=pickSpawn();me.x=p[0];me.y=p[1];me.z=p[2];me.vx=me.vy=me.vz=0;me.peak=me.y;me.hp=20;me.air=10;me.dead=false;$('death').style.display='none';drawHearts()}return}
+ if(me.dead){if(performance.now()>=deathT){const p=pickSpawn();me.x=p[0];me.y=p[1];me.z=p[2];me.vx=me.vy=me.vz=0;me.peak=me.y;me.hp=20;me.air=10;me.dead=false;$('death').style.display='none';drawHearts()}return}
  else{const __dv=$('death');if(__dv&&__dv.style.display!=='none')__dv.style.display='none'}   // red de seguridad: vivo y con el cartel puesto, se apaga
  airTick(dt);
  if(me.hp<20){regenT+=dt;if(regenT>3.5){regenT=0;me.hp++;drawHearts()}}else regenT=0;
