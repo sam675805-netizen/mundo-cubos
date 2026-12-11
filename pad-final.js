@@ -422,6 +422,7 @@
         } catch (x) {}
       }, 120);
     });
+    b.__padOculto = true; // conectar.js barre y esconde todo position:fixed; el pad se defiende asi
     document.body.appendChild(b);
   }
 
