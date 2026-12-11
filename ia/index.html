@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>IA en la cuadricula</title>
+<style>
+:root{
+  --bg:#0a0e13; --panel:#111823; --panel2:#0d141d; --line:#1f2b3a;
+  --txt:#e8eef6; --dim:#8ea0b6; --accent:#35e0c8; --warn:#f2b544; --bad:#ff6b6b;
+  --ok:#4ade80; --wall:#24344a; --free:#0b131c;
+  --board: min(calc(100vw - 16px), calc(100dvh - 246px));
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  -webkit-text-size-adjust:100%}
+body{display:flex;flex-direction:column;height:100dvh;width:100vw;max-width:100vw;
+  padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px)) 8px;gap:6px}
+header{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:0 0 auto;min-height:26px}
+h1{margin:0;font-size:10px;letter-spacing:.1em;font-weight:700;color:var(--dim);white-space:nowrap;flex:0 0 auto}
+#badge{font-size:9px;font-weight:700;letter-spacing:.02em;padding:4px 7px;border-radius:99px;
+  border:1px solid var(--line);background:var(--panel);color:var(--accent);white-space:nowrap;
+  max-width:64vw;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+#badge.off{color:var(--warn);border-color:#3a2f16;background:#1a1509}
+#badge.load{color:var(--accent)}
+#badge.err{color:var(--bad);border-color:#3a1c1c;background:#1a0f0f}
+#badge.win{color:var(--ok);border-color:#173a22;background:#0c1a10}
+
+.board{position:relative;flex:0 0 auto;width:var(--board);height:var(--board);margin:0 auto;
+  border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--free)}
+.grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr);
+  grid-template-rows:repeat(7,1fr);gap:1px;background:#1c2836}
+.cell{background:var(--free);position:relative;display:flex;align-items:center;justify-content:center}
+.cell.wall{background:var(--wall);box-shadow:inset 0 0 0 1px #31445e}
+.cell.exit{background:#0d2417}
+.cell.exit::after{content:"";width:46%;height:46%;border:2px solid var(--ok);border-radius:3px;opacity:.85}
+.cell.exit.open{background:#12331f}
+.obj{width:42%;height:42%;border-radius:50%;background:var(--warn);
+  box-shadow:0 0 7px rgba(242,181,68,.55)}
+.agent{position:absolute;left:0;top:0;width:calc(100%/7);height:calc(100%/7);
+  transform:translate(calc(var(--ax)*100%),calc(var(--ay)*100%));
+  transition:transform .2s cubic-bezier(.4,0,.2,1);z-index:3;pointer-events:none}
+.agent::before{content:"";position:absolute;inset:16%;border-radius:50%;
+  background:radial-gradient(circle at 34% 30%,#9dfff2,#35e0c8 62%,#149c8b);
+  box-shadow:0 0 9px rgba(53,224,200,.6)}
+.agent::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;margin:-3px 0 0 -3px;
+  border:4px solid transparent;border-bottom-color:#05231f;transform-origin:50% 50%;
+  transform:rotate(var(--arot,0deg)) translateY(-2px)}
+
+.bar{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+button{font:inherit;color:var(--txt);background:var(--panel);border:1px solid var(--line);
+  border-radius:7px;padding:6px 9px;font-size:11px;font-weight:600;cursor:pointer;line-height:1}
+button:active{background:#1a2433}
+#newRoom{background:#14212e;border-color:#26384c}
+.stat{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
+.stat b{color:var(--txt);font-weight:700}
+#pause{min-width:34px;text-align:center}
+
+.models{display:flex;align-items:center;gap:4px;flex:0 0 auto;overflow:hidden}
+.chip{font-size:9.5px;padding:4px 6px;border-radius:99px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--dim);cursor:pointer;white-space:nowrap;font-weight:700;letter-spacing:.02em}
+.chip.on{background:#0f2b28;border-color:#1e5a52;color:var(--accent)}
+.chip.busy{color:var(--warn);border-color:#3a2f16}
+.chip.dis{opacity:.4}
+.seed{font-size:9px;color:var(--dim);margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.seed b{color:var(--txt)}
+
+#panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:5px;
+  background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 7px;overflow:hidden}
+#now{flex:0 0 auto;display:flex;flex-direction:column;gap:2px}
+.row{display:flex;gap:5px;font-size:10.5px;line-height:1.28}
+.k{flex:0 0 auto;font-size:8.5px;font-weight:800;letter-spacing:.06em;color:var(--dim);
+  padding-top:2px;width:44px;white-space:nowrap}
+#tDec{font-weight:800;color:var(--accent);letter-spacing:.04em}
+#tWhy{color:#c3d2e3}
+#tVe{color:#b7c7da}
+#log{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;border-top:1px solid var(--line);
+  padding-top:4px;display:flex;flex-direction:column;gap:2px;-webkit-overflow-scrolling:touch}
+.h{display:flex;gap:5px;font-size:9.5px;line-height:1.25;color:var(--dim);
+  font-variant-numeric:tabular-nums;align-items:baseline}
+.h .n{color:#5b6d82;width:20px;flex:0 0 auto;text-align:right}
+.h .m{color:var(--txt);font-weight:700;width:64px;flex:0 0 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.h .s{flex:0 0 auto;font-size:8px;padding:1px 4px;border-radius:99px;border:1px solid var(--line);color:#7f93a8}
+.h .s.mdl{color:var(--accent);border-color:#1e5a52}
+.h .s.fb{color:var(--bad);border-color:#3a1c1c}
+.h .why{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#93a6bb}
+.h.bad .m{color:var(--bad)}
+.h.win .m{color:var(--ok)}
+#promptWrap{flex:0 0 auto;display:none}
+#promptWrap.on{display:block}
+#promptView{margin:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:8px;line-height:1.15;
+  color:#9fb4c9;background:#0a1119;border:1px solid var(--line);border-radius:5px;padding:4px;
+  max-height:min(34vh,240px);overflow:auto;white-space:pre}
+#foot{flex:0 0 auto;font-size:8.5px;color:#5f7186;text-align:right;line-height:1.2}
+</style>
+</head>
+<body>
+<header>
+  <h1>CUADRICULA IA</h1>
+  <div id="badge">iniciando</div>
+</header>
+
+<div class="board" id="board">
+  <div class="grid" id="grid"></div>
+  <div class="agent" id="agent" style="--ax:0;--ay:0"></div>
+</div>
+
+<div class="bar">
+  <button id="newRoom">Otro cuarto</button>
+  <div class="stat">pasos <b id="steps">0</b> &middot; objetos <b id="objs">0</b>/3</div>
+  <button id="pause" title="pausa">&#10073;&#10073;</button>
+</div>
+
+<div class="models">
+  <div class="chip on" data-model="SmolLM2-360M-Instruct-q4f16_1-MLC" title="SmolLM2 360M · 376 MB de VRAM">360M</div>
+  <div class="chip" data-model="Llama-3.2-1B-Instruct-q4f16_1-MLC" title="Llama 3.2 1B · 879 MB de VRAM">1B</div>
+  <div class="chip" data-model="SmolLM2-1.7B-Instruct-q4f16_1-MLC" title="SmolLM2 1.7B · 1774 MB de VRAM">1.7B</div>
+  <div class="chip" id="promptBtn" title="lo que se le manda al modelo">PROMPT</div>
+  <div class="seed">semilla <b id="seed">1</b></div>
+</div>
+
+<section id="panel">
+  <div id="now">
+    <div class="row"><span class="k">VE</span><span id="tVe">&mdash;</span></div>
+    <div class="row"><span class="k">DECIDE</span><span id="tDec">&mdash;</span></div>
+    <div class="row"><span class="k">POR QUE</span><span id="tWhy">&mdash;</span></div>
+  </div>
+  <div id="promptWrap"><pre id="promptView"></pre></div>
+  <div id="log"></div>
+  <div id="foot"></div>
+</section>
+
+<script>
+"use strict";
+(function(){
+const N=7;
+const Q=new URLSearchParams(location.search);
+const MAX_STEPS=60;
+const MAX_ASKS=3;
+const ASK_TIMEOUT=Math.max(8000,parseInt(Q.get('askTimeout')||'25000',10)||25000);
+const SPEED=Math.max(120, parseInt(Q.get('speed')||'500',10)||500);
+const FORCE_NOGPU=Q.get('nogpu')==='1';
+const T0=performance.now();
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const DIRS=[[0,-1,'ARRIBA'],[0,1,'ABAJO'],[-1,0,'IZQUIERDA'],[1,0,'DERECHA']];
+const DIR_ANGLE={ARRIBA:0,DERECHA:90,ABAJO:180,IZQUIERDA:270};
+
+/* ---------- BFS: solo se usa para generar el cuarto y para medir su largo minimo ---------- */
+function bfs(grid,a,b){
+  if(a.x===b.x&&a.y===b.y) return 0;
+  const d=Array.from({length:N},()=>new Array(N).fill(-1));
+  const q=[[a.x,a.y]]; d[a.y][a.x]=0;
+  for(let i=0;i<q.length;i++){
+    const x=q[i][0], y=q[i][1];
+    for(const dir of DIRS){
+      const nx=x+dir[0], ny=y+dir[1];
+      if(nx<0||ny<0||nx>=N||ny>=N) continue;
+      if(grid[ny][nx]===1||d[ny][nx]!==-1) continue;
+      d[ny][nx]=d[y][x]+1;
+      if(nx===b.x&&ny===b.y) return d[ny][nx];
+      q.push([nx,ny]);
+    }
+  }
+  return Infinity;
+}
+
+function genRoom(seed){
+  const R=mulberry32(seed);
+  const start={x:0,y:0};
+  const corners=[{x:6,y:6},{x:6,y:0},{x:0,y:6}];
+  const exit=corners[Math.floor(R()*3)];
+  const free=[];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    if((x===start.x&&y===start.y)||(x===exit.x&&y===exit.y))continue;
+    free.push({x:x,y:y});
+  }
+  for(let i=free.length-1;i>0;i--){const j=Math.floor(R()*(i+1));const t=free[i];free[i]=free[j];free[j]=t;}
+  const objects=free.slice(0,3).map(function(c){return {x:c.x,y:c.y,got:false}});
+  const grid=Array.from({length:N},()=>new Array(N).fill(0));
+  const targets=objects.concat([exit]);
+  function allReachable(){
+    for(const t of targets){ if(bfs(grid,start,t)===Infinity) return false; }
+    return true;
+  }
+  const pool=free.slice(3);
+  let added=0, k=0;
+  while(added<11&&k<pool.length){
+    const c=pool[k++];
+    if(grid[c.y][c.x]===1) continue;
+    grid[c.y][c.x]=1;
+    if(allReachable()) added++; else grid[c.y][c.x]=0;
+  }
+  return {grid:grid,start:start,exit:exit,objects:objects};
+}
+
+function exactMin(grid,start,objects,exit){
+  const pts=[start].concat(objects.map(function(o){return {x:o.x,y:o.y}}));
+  const dStart=pts.map(function(p){return bfs(grid,start,p)});
+  const dEnd=pts.map(function(p){return bfs(grid,p,exit)});
+  const d=pts.map(function(p){return pts.map(function(q){return bfs(grid,p,q)})});
+  const perm=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+  let best=Infinity;
+  for(const pm of perm){
+    const a=pm[0]+1,b=pm[1]+1,c=pm[2]+1;
+    const tot=dStart[a]+d[a][b]+d[b][c]+dEnd[c];
+    if(tot<best) best=tot;
+  }
+  return best;
+}
+
+/* ---------- estado ---------- */
+const st={seed:0,grid:null,agent:{x:0,y:0},start:{x:0,y:0},objects:[],exit:{x:0,y:0},
+  steps:0,minSteps:0,got:0,won:false,over:false,hist:[],running:true,busy:false,
+  facing:'ABAJO',lastMove:null,blocked:0,badAnswers:0};
+
+const el={
+  grid:document.getElementById('grid'),agent:document.getElementById('agent'),
+  badge:document.getElementById('badge'),steps:document.getElementById('steps'),
+  objs:document.getElementById('objs'),seed:document.getElementById('seed'),
+  tVe:document.getElementById('tVe'),tDec:document.getElementById('tDec'),tWhy:document.getElementById('tWhy'),
+  log:document.getElementById('log'),promptWrap:document.getElementById('promptWrap'),
+  promptView:document.getElementById('promptView'),pause:document.getElementById('pause'),
+  foot:document.getElementById('foot')
+};
+
+let cells=[];
+function buildGrid(){
+  el.grid.innerHTML=''; cells=[];
+  for(let y=0;y<N;y++){
+    const row=[];
+    for(let x=0;x<N;x++){
+      const d=document.createElement('div'); d.className='cell';
+      el.grid.appendChild(d); row.push(d);
+    }
+    cells.push(row);
+  }
+}
+function paint(){
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const c=cells[y][x];
+    c.className='cell'+(st.grid[y][x]===1?' wall':'');
+    c.innerHTML='';
+  }
+  const ex=cells[st.exit.y][st.exit.x];
+  ex.className='cell exit'+(st.got===3?' open':'');
+  for(const o of st.objects){
+    if(o.got) continue;
+    const dot=document.createElement('div'); dot.className='obj';
+    cells[o.y][o.x].appendChild(dot);
+  }
+  el.agent.style.setProperty('--ax',st.agent.x);
+  el.agent.style.setProperty('--ay',st.agent.y);
+  el.agent.style.setProperty('--arot',(DIR_ANGLE[st.facing]||0)+'deg');
+  el.steps.textContent=st.steps;
+  el.objs.textContent=st.got;
+  el.seed.textContent=st.seed;
+}
+
+/* ---------- lo que ve / prompt ---------- */
+function gridForPrompt(){
+  const g=[];
+  for(let y=0;y<N;y++){
+    let s='';
+    for(let x=0;x<N;x++){
+      if(x===st.agent.x&&y===st.agent.y) s+='S';
+      else if(st.grid[y][x]===1) s+='#';
+      else if(x===st.exit.x&&y===st.exit.y) s+='E';
+      else if(st.objects.some(function(o){return !o.got&&o.x===x&&o.y===y})) s+='o';
+      else s+='.';
+    }
+    g.push(s);
+  }
+  return g.join('\n');
+}
+function seeText(){
+  const left=st.objects.filter(function(o){return !o.got});
+  const near=[];
+  if(!st.grid[st.agent.y-1]||st.grid[st.agent.y-1][st.agent.x]===1) near.push('arriba pared');
+  if(!st.grid[st.agent.y+1]||st.grid[st.agent.y+1][st.agent.x]===1) near.push('abajo pared');
+  if(!st.grid[st.agent.y]||st.grid[st.agent.y][st.agent.x-1]===1) near.push('izquierda pared');
+  if(st.grid[st.agent.y][st.agent.x+1]===1) near.push('derecha pared');
+  return 'mapa 7x7; S en ('+st.agent.x+','+st.agent.y+'); objetos '+st.got+'/3, quedan '+left.length
+    +'; salida en ('+st.exit.x+','+st.exit.y+')'+(st.got<3?', cerrada':'')
+    +(near.length?'; '+near.join(', '):'; sin paredes al lado')+'.';
+}
+function buildPrompt(){
+  const last=st.hist.slice(0,4).map(function(h){return h.move+(h.blocked?' (bloqueado)':'')}).join(', ');
+  return 'Eres el agente S en una cuadricula de 7x7. Objetivo: recoger los 3 objetos "o" y salir por "E".\n'
+    +'# pared (no se puede atravesar), . libre, S tu posicion.\n'
+    +'Arriba en el mapa es ARRIBA. Objetos recogidos: '+st.got+' de 3. Pasos usados: '+st.steps+' de '+MAX_STEPS+'.\n'
+    +'Mapa:\n'+gridForPrompt()+'\n'
+    +'Ultimos movimientos: '+(last||'ninguno')+'.\n'
+    +'Responde exactamente dos lineas, sin nada mas:\n'
+    +'MOVIMIENTO: ARRIBA o ABAJO o IZQUIERDA o DERECHA\n'
+    +'RAZON: una frase corta';
+}
+function parseAnswer(txt){
+  const t=String(txt||'');
+  const u=t.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  let move=null;
+  const m1=u.match(/MOVIMIENTO\s*[:\-]?\s*(ARRIBA|ABAJO|IZQUIERDA|DERECHA)/);
+  if(m1) move=m1[1];
+  if(!move){
+    const m2=u.match(/\b(ARRIBA|ABAJO|IZQUIERDA|DERECHA)\b/);
+    if(m2) move=m2[1];
+  }
+  let why='';
+  const r=u.match(/RAZON\s*[:\-]?\s*([\s\S]+)/);
+  if(r) why=r[1].trim();
+  if(!why){
+    const rest=t.split('\n').filter(function(l){return l.trim()&&!/MOVIMIENTO|RAZON/i.test(l)}).join(' ').trim();
+    why=rest.slice(0,120);
+  }
+  return {move:move,why:why.slice(0,150)};
+}
+function blocked(move){
+  const d=DIRS.find(function(x){return x[2]===move});
+  if(!d) return true;
+  const nx=st.agent.x+d[0], ny=st.agent.y+d[1];
+  return nx<0||ny<0||nx>=N||ny>=N||st.grid[ny][nx]===1;
+}
+
+/* ---------- modelo (WebLLM) ---------- */
+const MODEL_LABEL={'SmolLM2-360M-Instruct-q4f16_1-MLC':'360M','SmolLM2-360M-Instruct-q4f32_1-MLC':'360M f32','Llama-3.2-1B-Instruct-q4f16_1-MLC':'1B','SmolLM2-1.7B-Instruct-q4f16_1-MLC':'1.7B'};
+function modelLabel(id){ if(!id) return '?'; if(MODEL_LABEL[id]) return MODEL_LABEL[id];
+  const m=id.match(/^([A-Za-z0-9.]+?)-(\d+(\.\d+)?[MB])/); return m?(m[1]+' '+m[2]):id.slice(0,12); }
+const ai={engine:null,modelId:null,loading:false,ready:false,error:null,pct:0,webgpu:null};
+
+function setBadge(txt,cls){ el.badge.textContent=txt; el.badge.className=cls||''; }
+function refreshBadge(){
+  if(st.won){ setBadge('SALIO EN '+st.steps+' PASOS','win'); return; }
+  if(st.over){ setBadge('TOPE DE '+MAX_STEPS+' PASOS','err'); return; }
+  if(ai.loading){ setBadge('CARGANDO MODELO '+ai.pct+'%','load'); return; }
+  if(ai.ready){ setBadge('MODELO '+modelLabel(ai.modelId)+' DECIDE',''); return; }
+  setBadge('SIN MODELO NO HAY DECISIONES','off');
+}
+function chipsBusy(id){
+  document.querySelectorAll('.chip[data-model]').forEach(function(x){
+    x.classList.toggle('busy',!!id&&x.getAttribute('data-model')===id);
+  });
+}
+function noModelNote(){
+  if(FORCE_NOGPU||!navigator.gpu) return 'sin WebGPU en este navegador: el modelo no carga y no hay quien decida.';
+  return ai.error?('el modelo no cargo: '+ai.error):'sin modelo no hay decisiones.';
+}
+function idleState(){
+  setBadge('SIN MODELO NO HAY DECISIONES','off');
+  el.tVe.textContent='el tablero esta, pero nadie lo mira.';
+  el.tDec.textContent='—';
+  el.tWhy.textContent='sin modelo no hay decisiones: aqui no hay ninguna regla que juegue por la IA.';
+  el.foot.textContent=noModelNote();
+}
+
+async function loadModel(modelId){
+  if(ai.loading) return;
+  ai.loading=true; ai.error=null; ai.pct=0; refreshBadge(); chipsBusy(modelId);
+  el.foot.textContent='descargando el modelo (una vez, queda guardado en el navegador).';
+  try{
+    if(FORCE_NOGPU||!navigator.gpu) throw new Error('sin WebGPU');
+    const webllm=await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
+    if(ai.engine&&ai.modelId!==modelId){ try{ await ai.engine.unload(); }catch(e){} ai.engine=null; ai.ready=false; }
+    ai.engine=await webllm.CreateMLCEngine(modelId,{initProgressCallback:function(r){
+      ai.pct=Math.round((r.progress||0)*100); refreshBadge();
+      el.foot.textContent=(r.text||'cargando')+' '+ai.pct+'%';
+    }});
+    ai.modelId=modelId; ai.ready=true; ai.error=null;
+    document.querySelectorAll('.chip[data-model]').forEach(function(x){
+      x.classList.toggle('on',x.getAttribute('data-model')===modelId);
+    });
+    el.foot.textContent='modelo listo. decide solo, paso a paso.';
+    refreshBadge();
+    loop();
+  }catch(err){
+    ai.error=(err&&err.message)?err.message:String(err);
+    ai.ready=false; ai.engine=null; ai.modelId=null;
+    idleState();
+  }finally{
+    ai.loading=false; chipsBusy(null);
+    if(!ai.ready) idleState(); else refreshBadge();
+  }
+}
+
+async function askModel(){
+  const prompt=buildPrompt();
+  el.promptView.textContent=prompt;
+  const footBefore=el.foot.textContent;
+  el.foot.textContent='el modelo esta pensando...';
+  const t=Date.now();
+  try{
+    const res=await Promise.race([
+      ai.engine.chat.completions.create({
+        messages:[
+          {role:'system',content:'Contestas en dos lineas exactas: MOVIMIENTO: <ARRIBA|ABAJO|IZQUIERDA|DERECHA> y RAZON: <frase corta>. Nada mas.'},
+          {role:'user',content:prompt}
+        ],
+        temperature:0.2, max_tokens:28
+      }),
+      sleep(ASK_TIMEOUT).then(function(){throw new Error('sin respuesta en '+(ASK_TIMEOUT/1000)+' s')})
+    ]);
+    const raw=(res&&res.choices&&res.choices[0]&&res.choices[0].message&&res.choices[0].message.content)||'';
+    const p=parseAnswer(raw);
+    el.foot.textContent=footBefore;
+    return {raw:raw.replace(/\s+/g,' ').trim(),move:p.move,why:p.why,ms:Date.now()-t,err:null};
+  }catch(e){
+    el.foot.textContent=footBefore;
+    return {raw:'',move:null,why:'',ms:Date.now()-t,err:(e&&e.message)?e.message:String(e)};
+  }
+}
+
+/* ---------- registro ---------- */
+function pushRow(row){ st.hist.unshift(row); if(st.hist.length>40) st.hist.pop(); renderLog(); }
+function renderLog(){
+  const frag=document.createDocumentFragment();
+  for(const h of st.hist){
+    const d=document.createElement('div');
+    d.className='h'+(h.bad?' bad':'')+(h.win?' win':'');
+    const tag=h.bad?'no valido':(h.blocked?'pared':'modelo');
+    const cls=h.bad?'fb':'mdl';
+    d.innerHTML='<span class="n">'+h.n+'</span><span class="m"></span>'
+      +'<span class="s '+cls+'">'+tag+'</span><span class="why"></span>';
+    d.querySelector('.m').textContent=h.move||'—';
+    d.querySelector('.why').textContent=h.why+(h.ms?' ('+(h.ms/1000).toFixed(1)+'s)':'');
+    frag.appendChild(d);
+  }
+  el.log.innerHTML=''; el.log.appendChild(frag);
+}
+
+/* ---------- un paso ---------- */
+async function stepOnce(){
+  if(!ai.ready||st.busy||st.won||st.over) return false;
+  st.busy=true;
+  let done=false, asks=0;
+  while(asks<MAX_ASKS&&!done&&!st.over){
+    asks++;
+    const r=await askModel();
+    if(r.err){
+      st.badAnswers++;
+      pushRow({n:st.steps+1,move:'—',bad:true,ms:r.ms,
+        why:'error del modelo ('+r.err+'); se le vuelve a preguntar ('+asks+'/'+MAX_ASKS+')'});
+      continue;
+    }
+    if(!r.move){
+      st.badAnswers++;
+      pushRow({n:st.steps+1,move:'—',bad:true,ms:r.ms,
+        why:'no contesto un movimiento ("'+(r.raw.slice(0,28)||'vacio')+'"); se le vuelve a preguntar ('+asks+'/'+MAX_ASKS+')'});
+      continue;
+    }
+    st.tVe.textContent=seeText();
+    st.tDec.textContent=r.move;
+    st.tWhy.textContent=r.why||'(no dio razon)';
+    if(blocked(r.move)){
+      st.steps++; st.blocked++;
+      pushRow({n:st.steps,move:r.move,blocked:true,ms:r.ms,
+        why:(r.why?r.why+' · ':'')+'pared: el cuerpo no se movio'});
+      st.facing=r.move; paint(); done=true;
+    }else{
+      applyMove(r.move);
+      pushRow({n:st.steps,move:r.move,ms:r.ms,why:r.why||'(no dio razon)'});
+      done=true;
+    }
+  }
+  if(!done&&!st.over){
+    st.steps++;
+    pushRow({n:st.steps,move:'—',bad:true,why:MAX_ASKS+' respuestas sin movimiento valido: paso perdido'});
+    paint();
+  }
+  if(st.steps>=MAX_STEPS&&!st.won){ st.over=true; }
+  finishChecks();
+  st.busy=false;
+  return true;
+}
+
+function applyMove(move){
+  const d=DIRS.find(function(x){return x[2]===move});
+  st.facing=move; st.lastMove=move;
+  st.agent.x+=d[0]; st.agent.y+=d[1];
+  st.steps++;
+  const hit=st.objects.find(function(o){return !o.got&&o.x===st.agent.x&&o.y===st.agent.y});
+  if(hit){hit.got=true; st.got++;}
+  if(st.got===3&&st.agent.x===st.exit.x&&st.agent.y===st.exit.y) st.won=true;
+  paint();
+}
+
+function finishChecks(){
+  if(st.won){
+    setBadge('SALIO EN '+st.steps+' PASOS','win');
+    el.tVe.textContent='llego a la salida con los 3 objetos.';
+    el.tDec.textContent='FIN';
+    el.tWhy.textContent='partida terminada en '+st.steps+' pasos; el minimo posible en este cuarto era '+st.minSteps+'.';
+    el.foot.textContent='completa: '+st.steps+' pasos (minimo '+st.minSteps+') · '+st.badAnswers+' respuestas invalidas · '+st.blocked+' choques con pared · semilla '+st.seed;
+    st.hist[0]&&(st.hist[0].win=true);
+    renderLog();
+  }else if(st.over){
+    setBadge('TOPE DE '+MAX_STEPS+' PASOS','err');
+    el.tVe.textContent='se acabaron los '+MAX_STEPS+' pasos sin salir.';
+    el.tDec.textContent='FIN';
+    el.tWhy.textContent='el tope de pasos corto la partida; objetos '+st.got+'/3.';
+    el.foot.textContent='sin salir en '+MAX_STEPS+' pasos · '+st.badAnswers+' respuestas invalidas · '+st.blocked+' choques · semilla '+st.seed;
+  }
+}
+
+/* ---------- ciclo ---------- */
+let loopRunning=false;
+async function loop(){
+  if(loopRunning) return;
+  loopRunning=true;
+  while(st.running&&!st.won&&!st.over&&ai.ready){
+    await stepOnce();
+    if(!st.running||st.won||st.over) break;
+    await sleep(SPEED);
+  }
+  loopRunning=false;
+}
+
+function newRoom(seed){
+  st.seed=seed>>>0;
+  const r=genRoom(st.seed);
+  st.grid=r.grid; st.agent={x:r.start.x,y:r.start.y}; st.start={x:r.start.x,y:r.start.y};
+  st.exit=r.exit; st.objects=r.objects;
+  st.steps=0; st.got=0; st.won=false; st.over=false; st.hist=[]; st.facing='ABAJO';
+  st.blocked=0; st.badAnswers=0;
+  st.minSteps=exactMin(st.grid,st.start,st.objects,st.exit);
+  paint(); renderLog();
+  if(ai.ready){
+    el.tVe.textContent=seeText();
+    el.tDec.textContent='—'; el.tWhy.textContent='esperando el primer paso';
+    el.foot.textContent='modelo listo. decide solo, paso a paso.';
+    refreshBadge();
+  }else{
+    idleState();
+  }
+}
+
+/* ---------- controles ---------- */
+document.getElementById('newRoom').addEventListener('click',function(){
+  const s=Math.floor(Math.random()*900000)+100000;
+  const q=new URLSearchParams(location.search); q.set('seed',String(s));
+  history.replaceState(null,'','?'+q.toString());
+  newRoom(s);
+  if(ai.ready){ st.running=true; el.pause.innerHTML='&#10073;&#10073;'; loop(); }
+});
+el.pause.addEventListener('click',function(){
+  st.running=!st.running;
+  el.pause.innerHTML=st.running?'&#10073;&#10073;':'&#9654;';
+  if(st.running) loop();
+});
+document.getElementById('promptBtn').addEventListener('click',function(){
+  el.promptWrap.classList.toggle('on');
+  el.promptView.textContent=buildPrompt();
+});
+document.querySelectorAll('.chip[data-model]').forEach(function(c){
+  c.addEventListener('click',function(){
+    const id=c.getAttribute('data-model');
+    if(ai.loading) return;
+    loadModel(id);
+  });
+});
+
+/* ---------- arranque ---------- */
+const seed0=parseInt(Q.get('seed')||'0',10)||(Math.floor(Math.random()*900000)+100000);
+buildGrid();
+newRoom(seed0);
+window.__game={
+  st:st, ai:ai, step:stepOnce, newRoom:newRoom, prompt:buildPrompt, loadModel:loadModel,
+  overlap:function(){
+    const nodes=[document.querySelector('header'),document.querySelector('.board'),
+      document.querySelector('.bar'),document.querySelector('.models'),
+      document.getElementById('panel'),document.getElementById('now'),
+      document.getElementById('log'),document.getElementById('foot')];
+    const rects=nodes.map(function(n){return {n:n,r:n.getBoundingClientRect()}});
+    const hits=[];
+    for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++){
+      const a=rects[i].r,b=rects[j].r;
+      const ov=Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))
+              *Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+      const nested=rects[i].n.contains(rects[j].n)||rects[j].n.contains(rects[i].n);
+      if(ov>1&&!nested) hits.push((rects[i].n.className||rects[i].n.tagName)+' x '+(rects[j].n.className||rects[j].n.tagName)+' = '+Math.round(ov)+'px2');
+    }
+    const de=document.documentElement;
+    return {overlaps:hits,scrollW:de.scrollWidth,clientW:de.clientWidth,
+      scrollH:de.scrollHeight,clientH:de.clientHeight,
+      board:Math.round(document.querySelector('.board').getBoundingClientRect().width),
+      panel:Math.round(document.getElementById('panel').getBoundingClientRect().height),
+      badge:el.badge.textContent,foot:el.foot.textContent,
+      webgpu:!!navigator.gpu,
+      ve:el.tVe.textContent,dec:el.tDec.textContent,why:el.tWhy.textContent};
+  }
+};
+window.__bootMs=Math.round(performance.now()-T0);
+
+const autoModel=Q.get('model')||'SmolLM2-360M-Instruct-q4f16_1-MLC';
+if(Q.get('autoload')!=='0'&&!FORCE_NOGPU&&navigator.gpu){ loadModel(autoModel); }
+else { idleState(); if(!navigator.gpu) el.foot.textContent=noModelNote(); }
+})();
+</script>
+</body>
+</html>
