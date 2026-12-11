@@ -113,6 +113,7 @@
       '#padF .pf .d{position:relative;border-radius:50%;background:rgba(0,0,0,.42);',
       'box-shadow:0 0 0 3px rgba(255,255,255,.62),inset 0 0 0 1px rgba(255,255,255,.25);',
       'display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;',
+      'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;',
       'transition:transform .06s ease,background .06s ease}',
       '#padF .pf .d svg{width:56%;height:56%;display:block;fill:none;stroke:#fff;stroke-width:2.1;',
       'stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}',
@@ -698,6 +699,12 @@
       '#padCarro .pc .d{position:relative;border-radius:50%;background:rgba(0,0,0,.42);',
       'box-shadow:0 0 0 3px rgba(255,255,255,.62),inset 0 0 0 1px rgba(255,255,255,.25);',
       'display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;',
+      /* Sam (11 dic 05:14): mantener ACELERAR pulsado tiene que acelerar. En un
+         telefono, un dedo quieto encima de un boton con texto dispara la
+         seleccion de texto / el menu de iOS y el navegador manda
+         pointercancel, que apaga la aceleracion al instante: se queda en un
+         frame por toque (0,05). Estas reglas quitan ese gesto. */
+      'user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;',
       'transition:transform .06s ease,background .06s ease;font:900 1em/1 system-ui,Segoe UI,Roboto,sans-serif;',
       'color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.75)}',
       '#padCarro .pc .t{margin-top:.45em;font:700 .62em/1 system-ui,Segoe UI,Roboto,sans-serif;color:#fff;',
@@ -1060,6 +1067,9 @@
   function aplicar() {
     requestAnimationFrame(aplicar);
     if (!CAR.tipo) return;
+    /* con el acelerador pulsado se empuja el joystick al tope cada frame: el
+       juego solo da la marcha maxima con el recorrido completo y el pulgar no
+       siempre llega al borde */
     if (CAR.tipo === 'kart') {
       var p = window.__mkPuente;
       if (p && p.inp) { p.inp.acel = CAR.acel; p.inp.freno = CAR.freno; p.inp.giro = CAR.giro; p.inp.izq = 0; p.inp.der = 0; }
