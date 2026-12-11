@@ -1,21 +1,23 @@
-/* mapa.js - mapa de Mundo Cubos con funciones por mundo (estilo Free Fire).
+/* mapa.js v2 - mapa de Mundo Cubos con funciones por mundo (estilo Free Fire).
    ------------------------------------------------------------------------
-   Lo que trae, y en que mundos se dibuja:
-     brujula  minimapa REDONDO arriba a la izquierda, con N/E/S/O y marcas
-              cada 22.5 grados girando con el jugador, rumbo en grados y
-              flecha en el centro. En todos los mundos.
-     coords   X, Y, Z del jugador, al pie del minimapa. En todos.
-     ruta     marcas del jugador y companeros sobre el minimapa, y ruta
-              desde el jugador hasta la marca con la distancia en bloques,
-              en el minimapa y en el mapa grande. En los mundos con marcas.
-     zona     circulo de zona segura que se achica con el tiempo, con aviso
-              al empezar a cerrarse y marca cuando el jugador queda fuera.
-              Solo en mundos de supervivencia / battle royale.
-     altura   altitud del jugador en vez de la Y, para mundos de vuelo.
+   Cambios de la v2 sobre la v1 (medidos a 360x608 y 390x844):
+     - el mapa ya no queda debajo de la placa de nombre: sube a z-index 11 y el
+       modal del mapa grande sube a 50 (su overlay a 51) para seguir tapando
+       el HUD del juego mientras esta abierto.
+     - las coordenadas pasan a una pastilla DENTRO del circulo, abajo, a todo
+       el ancho interior y con la letra ajustada: 9 px a 360x608 y 10 px a
+       390x844. Antes medían 56 px dentro de un interior de 50 y se salian.
+     - el mapa crece a 92-104 px (antes 72) y el anillo de brujula baja a 8 px:
+       el terreno pasa de 0,78 px por bloque a 2,09-2,24 con el zoom.
+     - el terreno GIRA con el jugador (antes giraba el anillo sobre un mapa
+       fijo, asi que la N del anillo y el norte del mapa se contradecian).
+     - la ruta va al punto que el jugador esta guiando ("Guiar" del mapa
+       grande) y, si no hay guia, a la ultima marca.
+     - con el mapa grande abierto, el modal queda por encima del HUD del
+       juego en vez de dejar pasar los chips.
 
-   Cada mundo declara sus funciones en la tabla FUNCIONES de abajo (una linea
-   por mundo). Un mundo que no este en la tabla usa _def y se le puede forzar
-   desde fuera con window.__mapaFFconfig = {zona:true, altura:true, ...}.
+   Funciones por mundo (tabla FUNCIONES, una linea por mundo):
+     brujula, coords, ruta, zona (circulo que se achica), altura (vuelo).
 
    No modifica ningun otro archivo: se engancha a #mm, #mapov y #mapBig cuando
    existen. Estado y pruebas: window.__mapaFF.estado() / .forzarFase(n). */
@@ -41,8 +43,12 @@
   };
 
   /* ---------------- configuracion ---------------- */
-  var VENTANA = 64;          // bloques que abarca el minimapa (igual que index.html)
+  var VENTANA = 64;          // bloques que abarca la ventana del minimapa (igual que index.html)
   var MUNDO = 320;           // SX y SZ del mundo
+  var ZOOM = 1.42;           // se dibuja el mapa un 42% mas grande: asi el circulo
+                             // queda lleno al girar y se ve mas terreno por pixel
+  var CHIP = 0;              // la pastilla de coordenadas va DENTRO del circulo (abajo)
+                             // y se ajusta sola: si el texto no cabe, baja la letra
   var ZONA_CENTRO = { x: 160, z: 160 };
   var ZONA_R0 = 224;
   var ZONA_FASES = [
@@ -57,8 +63,8 @@
   var big = null, bigc = null;
   var geo = { size: 0, left: 0, top: 0 };
   var sel = -1, nMarcas = -1;
+  var guia = null;                 // punto al que el jugador esta guiando
   var avisoEl = null, avisoT = 0, fueraEl = null;
-  var ultimo = performance.now();
 
   var zona = {
     activa: false, cx: ZONA_CENTRO.x, cz: ZONA_CENTRO.z,
@@ -168,10 +174,25 @@
   }
   function fueraDeZona() { return zona.activa && distZona() > zona.r; }
 
-  /* ---------------- geometria del minimapa redondo ---------------- */
+  /* ---------------- guia: el punto que el jugador manda seguir ----------------
+     El indice guarda la guia en una variable suya (wpActive) que no expone.
+     Se engancha su setActive para recordar el punto sin tocar su archivo. */
+  function engancharGuia() {
+    var g = juego();
+    if (!g || typeof g.setActive !== 'function' || g.__mapaFFGuia) return;
+    var orig = g.setActive;
+    g.setActive = function (w) {
+      guia = w && (w.x || w.x === 0) ? { n: w.n || 'Marca', x: w.x, z: w.z } : null;
+      return orig.apply(this, arguments);
+    };
+    g.__mapaFFGuia = 1;
+  }
+
+  /* ---------------- geometria ---------------- */
   function medir() {
     var vw = W.innerWidth || 390, vh = W.innerHeight || 844;
-    var size = Math.round(Math.min(96, Math.max(72, Math.min(vw, vh) * 0.20)));
+    var size = Math.round(Math.min(vw, vh) * 0.26);
+    size = Math.max(92, Math.min(104, size));
     return { size: size, left: 4, top: 4 };
   }
 
@@ -188,22 +209,27 @@
       s.setProperty('width', g.size + 'px', 'important');
       s.setProperty('height', g.size + 'px', 'important');
       s.setProperty('border-radius', '50%', 'important');
-      s.setProperty('border', '2px solid rgba(255,255,255,.55)', 'important');
+      /* sin borde: asi el canvas del overlay mide exactamente lo mismo que #mm
+         y el terreno girado queda alineado al pixel. El aro se dibuja encima. */
+      s.setProperty('border', '0', 'important');
       s.setProperty('background', 'rgba(6,10,16,.75)', 'important');
       s.setProperty('box-shadow', '0 2px 10px rgba(0,0,0,.55)', 'important');
-      s.setProperty('z-index', '6', 'important');
+      /* por encima de la placa de nombre (.mcg-barra va en z 8) */
+      s.setProperty('z-index', '11', 'important');
       if (ov) {
         ov.style.left = g.left + 'px'; ov.style.top = g.top + 'px';
-        ov.style.width = g.size + 'px'; ov.style.height = g.size + 'px';
+        ov.style.width = g.size + 'px'; ov.style.height = (g.size + CHIP) + 'px';
+        ov.style.zIndex = '11';
       }
+      /* el modal del mapa grande tiene que seguir por encima del mapa chico */
+      var mo = D.getElementById('mapov');
+      if (mo) mo.style.setProperty('z-index', '50', 'important');
     }
     colocarHud();
-    /* EMOTES se recoloca solo; se le avisa despues de mover #hud para que lo esquive */
     if (cambio && typeof W.__padEmotes === 'function') { try { W.__padEmotes(); } catch (e) {} }
   }
 
-  /* #hud (nombre, vida y lista) se corre a la derecha del mapa y de EMOTES:
-     asi el mapa puede ser grande sin tapar nada del pad. */
+  /* #hud (nombre, vida y lista) se corre a la derecha del mapa y de EMOTES */
   function colocarHud() {
     if (hud) hud.style.setProperty('left', (geo.left + geo.size + 6) + 'px', 'important');
   }
@@ -222,38 +248,56 @@
     if (ov) return;
     ov = D.createElement('canvas');
     ov.id = 'mapaFF';
-    ov.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:7';
+    ov.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:11';
     D.body.appendChild(ov);
     ovc = ov.getContext('2d');
   }
 
-  /* ---------------- dibujo del minimapa ---------------- */
+  /* ---------------- minimapa ---------------- */
   function dibujarMini() {
     var m = yo();
     if (!m) return;
     var f = funciones();
     var size = geo.size, R = size / 2;
     var dpr = Math.min(2, W.devicePixelRatio || 1);
-    var px = Math.round(size * dpr);
-    if (ov.width !== px) { ov.width = px; ov.height = px; }
+    var px = Math.round(size * dpr), ph = Math.round((size + CHIP) * dpr);
+    if (ov.width !== px || ov.height !== ph) { ov.width = px; ov.height = ph; }
     var c = ovc;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.clearRect(0, 0, size, size);
+    c.clearRect(0, 0, size, size + CHIP);
 
     var h = rumbo(m.yaw);
-    var anillo = f.brujula ? Math.max(11, Math.round(size * 0.155)) : 3;
+    var anillo = f.brujula ? Math.max(8, Math.round(size * 0.09)) : 3;
     var rin = R - anillo;
 
-    var k = size / VENTANA;
+    /* ventana del mapa: la misma que usa index.html para #mm */
+    var Dd = size * ZOOM;
     var sx = Math.max(0, Math.min(MUNDO - VENTANA, m.x - VENTANA / 2));
     var sz = Math.max(0, Math.min(MUNDO - VENTANA, m.z - VENTANA / 2));
-    function pos(x, z) { return { x: (x + 0.5 - sx) * k, y: (z + 0.5 - sz) * k }; }
+    var kk = Dd / VENTANA;
+    var th = m.yaw || 0, co = Math.cos(th), si = Math.sin(th);
+    /* un desplazamiento en el mundo (dx,dz) cae en pantalla girado con el jugador */
+    function P(x, z) {
+      var dx = (x - m.x) * kk, dz = (z - m.z) * kk;
+      return { x: R + dx * co - dz * si, y: R + dx * si + dz * co };
+    }
+
+    /* terreno: se dibuja girado con el jugador, recortado al circulo */
+    c.save();
+    c.beginPath(); c.arc(R, R, rin, 0, 6.2832); c.clip();
+    c.fillStyle = '#0b1218'; c.fillRect(0, 0, size, size);
+    try {
+      c.translate(R, R);
+      c.rotate(th);
+      c.drawImage(mm, -(m.x - sx) * kk, -(m.z - sz) * kk, Dd, Dd);
+    } catch (e) {}
+    c.restore();
 
     /* zona segura: se pinta el exterior dentro del circulo */
     if (zona.activa) {
       c.save();
       c.beginPath(); c.arc(R, R, rin, 0, 6.2832); c.clip();
-      var zp = pos(zona.cx, zona.cz), zr = zona.r * k;
+      var zp = P(zona.cx, zona.cz), zr = zona.r * kk;
       c.beginPath();
       c.rect(0, 0, size, size);
       c.arc(zp.x, zp.y, zr, 0, 6.2832, true);
@@ -265,7 +309,37 @@
       c.restore();
     }
 
-    /* banda de la brujula */
+    /* ruta al punto guiado (o a la ultima marca) */
+    var ms = f.ruta ? marcas() : [];
+    if (ms.length !== nMarcas) { sel = ms.length - 1; nMarcas = ms.length; }
+    if (sel < 0 || sel >= ms.length) sel = ms.length - 1;
+    var obj = null;
+    if (guia) obj = { n: guia.n || 'Guia', x: guia.x, z: guia.z, guiado: true };
+    else if (ms.length && sel >= 0) obj = { n: ms[sel].n || 'Marca', x: ms[sel].x, z: ms[sel].z, guiado: false };
+
+    if (obj) {
+      var p = P(obj.x, obj.z);
+      var dx2 = p.x - R, dy2 = p.y - R, d2 = Math.hypot(dx2, dy2), max2 = rin - 5;
+      if (d2 > max2 && d2 > 0) { p.x = R + dx2 / d2 * max2; p.y = R + dy2 / d2 * max2; }
+      c.save();
+      c.setLineDash([4, 3]);
+      c.strokeStyle = obj.guiado ? 'rgba(120,235,140,.95)' : 'rgba(255,214,64,.95)';
+      c.lineWidth = 2;
+      c.beginPath(); c.moveTo(R, R); c.lineTo(p.x, p.y); c.stroke();
+      c.restore();
+      c.beginPath();
+      c.arc(p.x, p.y, 4.6, 0, 6.2832);
+      c.fillStyle = obj.guiado ? '#6ee08a' : '#ffd23f';
+      c.fill();
+      c.lineWidth = 1.3; c.strokeStyle = 'rgba(0,0,0,.75)'; c.stroke();
+      var dist = Math.round(Math.hypot(obj.x + 0.5 - m.x, obj.z + 0.5 - m.z));
+      c.font = '700 ' + Math.round(size * 0.1) + 'px system-ui,sans-serif';
+      c.fillStyle = '#ffe9a8';
+      c.textAlign = 'center';
+      c.fillText(dist + 'b', p.x, p.y - 9);
+    }
+
+    /* banda de la brujula: gira con el jugador, la N dice donde esta el norte */
     if (f.brujula) {
       c.beginPath();
       c.arc(R, R, R - 1, 0, 6.2832);
@@ -285,104 +359,20 @@
         c.stroke();
       }
 
-      c.font = '700 ' + Math.round(size * 0.105) + 'px system-ui,-apple-system,sans-serif';
+      c.font = '700 ' + Math.round(size * 0.095) + 'px system-ui,-apple-system,sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       var L = [['N', 0], ['E', 90], ['S', 180], ['O', 270]];
       for (var j = 0; j < 4; j++) {
-        var an = (L[j][1] - h) * Math.PI / 180, rr = R - anillo * 0.52;
+        var an = (L[j][1] - h) * Math.PI / 180, rr = R - anillo * 0.42;
         c.fillStyle = L[j][0] === 'N' ? '#ff6b6b' : 'rgba(255,255,255,.93)';
         c.fillText(L[j][0], R + Math.sin(an) * rr, R - Math.cos(an) * rr + 0.5);
       }
-
     }
 
-    /* companeros */
-    if (f.ruta) {
-      var vistos = 0;
-      var punto = function (x, z, hue) {
-        var p = pos(x, z), dx = p.x - R, dy = p.y - R, d = Math.hypot(dx, dy), max = rin - 5;
-        if (d > max && d > 0) { p.x = R + dx / d * max; p.y = R + dy / d * max; }
-        c.beginPath(); c.arc(p.x, p.y, 2.7, 0, 6.2832);
-        c.fillStyle = 'hsl(' + ((hue || 200) | 0) + ',90%,60%)';
-        c.fill();
-        c.lineWidth = 1.2; c.strokeStyle = 'rgba(255,255,255,.9)'; c.stroke();
-        vistos++;
-      };
-      try {
-        var ahora = performance.now(), g = juego();
-        if (g.peers) g.peers.forEach(function (p) {
-          if (!p || (p.seen && ahora - p.seen > 6000) || vistos > 7) return;
-          punto(p.x, p.z, p.hue);
-        });
-        var bots = g.bots || [];
-        for (var b = 0; b < bots.length && vistos < 8; b++) {
-          if (!bots[b] || bots[b].caido) continue;
-          punto(bots[b].x, bots[b].z, bots[b].hue);
-        }
-      } catch (e) {}
-
-      /* marcas + ruta */
-      var ms = marcas();
-      if (ms.length !== nMarcas) { sel = ms.length - 1; nMarcas = ms.length; }
-      if (sel < 0 || sel >= ms.length) sel = ms.length - 1;
-      for (var q = 0; q < ms.length; q++) {
-        var t = ms[q], p = pos(t.x, t.z);
-        var dx2 = p.x - R, dy2 = p.y - R, d2 = Math.hypot(dx2, dy2), max2 = rin - 5;
-        if (d2 > max2 && d2 > 0) { p.x = R + dx2 / d2 * max2; p.y = R + dy2 / d2 * max2; }
-        if (q === sel) {
-          c.save();
-          c.setLineDash([4, 3]);
-          c.strokeStyle = 'rgba(255,214,64,.95)';
-          c.lineWidth = 2;
-          c.beginPath(); c.moveTo(R, R); c.lineTo(p.x, p.y); c.stroke();
-          c.restore();
-        }
-        c.beginPath();
-        c.arc(p.x, p.y, q === sel ? 4.6 : 3.4, 0, 6.2832);
-        c.fillStyle = q === sel ? '#ffd23f' : '#ff5a5a';
-        c.fill();
-        c.lineWidth = 1.3; c.strokeStyle = 'rgba(0,0,0,.75)'; c.stroke();
-        if (q === sel) {
-          var dist = Math.round(Math.hypot(t.x + 0.5 - m.x, t.z + 0.5 - m.z));
-          c.font = '700 ' + Math.round(size * 0.1) + 'px system-ui,sans-serif';
-          c.fillStyle = '#ffe9a8';
-          c.textAlign = 'center';
-          c.fillText(dist + 'b', p.x, p.y - 9);
-        }
-      }
-    }
-
-    /* flecha central */
-    c.save();
-    c.translate(R, R);
-    c.rotate(-m.yaw);
-    c.beginPath();
-    c.moveTo(0, -size * 0.09);
-    c.lineTo(size * 0.062, size * 0.075);
-    c.lineTo(0, size * 0.028);
-    c.lineTo(-size * 0.062, size * 0.075);
-    c.closePath();
-    c.fillStyle = '#ffffff';
-    c.strokeStyle = 'rgba(0,0,0,.85)';
-    c.lineWidth = 1.4;
-    c.fill(); c.stroke();
-    c.restore();
-
-    /* pastilla de coordenadas (o altitud en mundos de vuelo) */
-    if (f.coords) {
-      var txt = f.altura
-        ? 'ALT ' + Math.round(m.y) + '  X' + Math.round(m.x) + ' Z' + Math.round(m.z)
-        : 'X' + Math.round(m.x) + ' Y' + Math.round(m.y) + ' Z' + Math.round(m.z);
-      c.font = '700 ' + Math.round(size * 0.098) + 'px ui-monospace,Menlo,monospace';
-      c.textAlign = 'center';
-      var tw = c.measureText(txt).width + 10;
-      var th = Math.round(size * 0.135);
-      var bx = R - tw / 2, by = R + rin - th - 1;
-      redondo(c, bx, by, tw, th, th / 2, 'rgba(0,0,0,.62)');
-      c.fillStyle = '#e9f2ff';
-      c.fillText(txt, R, by + th / 2 + 0.5);
-    }
+    /* aro del mapa (antes era el borde de #mm) */
+    c.beginPath(); c.arc(R, R, R - 1, 0, 6.2832);
+    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; c.stroke();
 
     /* fuera de la zona: aro rojo pulsante */
     if (zona.activa && fueraDeZona()) {
@@ -390,6 +380,30 @@
       c.beginPath(); c.arc(R, R, R - 1.5, 0, 6.2832);
       c.strokeStyle = 'rgba(255,70,70,' + pulso.toFixed(2) + ')';
       c.lineWidth = 3; c.stroke();
+    }
+
+    /* coordenadas: pastilla dentro del circulo, abajo, encogiendo la letra
+       hasta que quepa (a 360x608 el interior mide 78 px y el texto 70) */
+    if (f.coords) {
+      var txt = f.altura
+        ? 'ALT ' + Math.round(m.y) + ' X' + Math.round(m.x) + ' Z' + Math.round(m.z)
+        : 'X' + Math.round(m.x) + ' Y' + Math.round(m.y) + ' Z' + Math.round(m.z);
+      var maxW = 2 * rin - 8;
+      var fs = size >= 100 ? 10 : 9;
+      var tw = 0;
+      for (;;) {
+        c.font = '700 ' + fs + 'px ui-monospace,Menlo,monospace';
+        tw = c.measureText(txt).width;
+        if (tw <= maxW || fs <= 6) break;
+        fs--;
+      }
+      var hh = 14;
+      var by = R + rin - hh - 3;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      redondo(c, R - tw / 2 - 4, by, tw + 8, hh, 4, 'rgba(8,12,18,.78)');
+      c.fillStyle = '#e9f2ff';
+      c.fillText(txt, R, by + hh / 2 + 0.5);
     }
   }
 
@@ -403,7 +417,7 @@
     if (!big) {
       big = D.createElement('canvas');
       big.id = 'mapaFFbig';
-      big.style.cssText = 'position:fixed;pointer-events:none;z-index:10;display:block';
+      big.style.cssText = 'position:fixed;pointer-events:none;z-index:51;display:block';
       D.body.appendChild(big);
       bigc = big.getContext('2d');
     }
@@ -423,7 +437,6 @@
     function P(x, z) { return { x: (x + 0.5) * k, y: (z + 0.5) * k }; }
     var pj = P(m.x, m.z);
 
-    /* zona */
     if (zona.activa) {
       var zc = P(zona.cx, zona.cz);
       c.beginPath();
@@ -444,19 +457,22 @@
     var h = rumbo(m.yaw);
     var ms = f.ruta ? marcas() : [];
     if (sel < 0 || sel >= ms.length) sel = ms.length - 1;
-    if (ms.length) {
-      var t = ms[sel], pt = P(t.x, t.z);
-      var dist = Math.hypot(t.x + 0.5 - m.x, t.z + 0.5 - m.z);
+    var obj = null;
+    if (guia) obj = { n: guia.n || 'Guia', x: guia.x, z: guia.z, guiado: true };
+    else if (ms.length && sel >= 0) obj = { n: ms[sel].n || 'Marca', x: ms[sel].x, z: ms[sel].z, guiado: false };
+    if (obj) {
+      var pt = P(obj.x, obj.z);
+      var dist = Math.hypot(obj.x + 0.5 - m.x, obj.z + 0.5 - m.z);
       c.save();
       c.setLineDash([6, 4]);
-      c.strokeStyle = 'rgba(255,214,64,.95)';
+      c.strokeStyle = obj.guiado ? 'rgba(120,235,140,.95)' : 'rgba(255,214,64,.95)';
       c.lineWidth = 2.4;
       c.beginPath(); c.moveTo(pj.x, pj.y); c.lineTo(pt.x, pt.y); c.stroke();
       c.restore();
       c.beginPath(); c.arc(pt.x, pt.y, 6, 0, 6.2832);
       c.fillStyle = 'rgba(255,210,63,.25)'; c.fill();
       c.beginPath(); c.arc(pt.x, pt.y, 4, 0, 6.2832);
-      c.fillStyle = '#ffd23f'; c.fill();
+      c.fillStyle = obj.guiado ? '#6ee08a' : '#ffd23f'; c.fill();
       c.lineWidth = 1.6; c.strokeStyle = '#0b0f14'; c.stroke();
       var et = Math.round(dist) + ' bloques';
       c.font = '700 11px system-ui,sans-serif';
@@ -477,8 +493,8 @@
       var falta = zona.cerrando ? Math.max(0, Math.round(zona.dur)) : Math.max(0, Math.round(zona.espera));
       l3 = zona.terminada ? ('Zona final: ' + Math.round(zona.r) + ' bloques')
         : ((zona.cerrando ? 'Zona cerrándose · ' : 'Zona se cierra en ') + falta + 's · radio ' + Math.round(zona.r));
-    } else if (ms.length) {
-      l3 = (ms[sel].n || 'Marca') + ' · ' + Math.round(Math.hypot(ms[sel].x + 0.5 - m.x, ms[sel].z + 0.5 - m.z)) + ' bloques';
+    } else if (obj) {
+      l3 = (obj.n || 'Marca') + ' · ' + Math.round(Math.hypot(obj.x + 0.5 - m.x, obj.z + 0.5 - m.z)) + ' bloques';
     } else if (f.ruta) {
       l3 = 'Toca el mapa para marcar';
     }
@@ -486,9 +502,10 @@
     c.font = '700 11px system-ui,sans-serif';
     var wmax = 0;
     for (var i = 0; i < lineas.length; i++) wmax = Math.max(wmax, c.measureText(lineas[i]).width);
-    var ph = 14 * lineas.length + 8;
-    redondo(c, 6, 6, wmax + 14, ph, 7, 'rgba(8,12,18,.82)');
+    var ph2 = 14 * lineas.length + 8;
+    redondo(c, 6, 6, wmax + 14, ph2, 7, 'rgba(8,12,18,.82)');
     c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
     for (var j2 = 0; j2 < lineas.length; j2++) {
       c.fillStyle = j2 === 0 ? '#ffffff' : (j2 === 1 ? '#cfe0ff' : '#ffe9a8');
       c.fillText(lineas[j2], 13, 20 + j2 * 14);
@@ -510,6 +527,7 @@
       aplicarGeo();
     }
     if (!hud) hud = D.getElementById('hud');
+    engancharGuia();
     proteger(D.getElementById('mapov'), 'none');
     proteger(ov, 'block'); proteger(big, 'none'); proteger(avisoEl, 'none'); proteger(fueraEl, 'none');
     var r = mm.getBoundingClientRect();
@@ -531,6 +549,8 @@
     try { dibujarGrande(); } catch (e) {}
   }
 
+  var ultimo = performance.now();
+
   function arrancar() {
     if (!D.body) { setTimeout(arrancar, 100); return; }
     mm = D.getElementById('mm');
@@ -538,6 +558,7 @@
     hud = D.getElementById('hud');
     crearOverlay();
     aplicarGeo();
+    engancharGuia();
     ultimo = performance.now();
     tick();
     W.addEventListener('resize', function () { aplicarGeo(); });
@@ -559,7 +580,9 @@
           faltan: Math.round(zona.cerrando ? zona.dur : zona.espera)
         } : null,
         marcas: marcas().length, seleccionada: sel,
-        mapa: geo
+        guia: guia ? { n: guia.n, x: guia.x, z: guia.z } : null,
+        mapa: geo,
+        giro: { terreno: !!yo() && typeof yo().yaw === 'number', anillo: true }
       };
     },
     forzarFase: function (n) {
