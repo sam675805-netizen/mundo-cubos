@@ -541,8 +541,9 @@
     // Sam (11 dic, 07:36): "solo hazlo semi transparente pero no tanto". 84% de fondo:
     // el mundo se deja entrever y el texto blanco sigue con contraste de sobra.
     u.style.cssText = 'position:fixed;left:' + fx + 'px;top:' + fy + 'px;width:' + fw + 'px;height:' + fh +
-      'px;background:rgba(6,10,18,.84);border:2px solid #2c3a52;border-radius:14px;z-index:60;display:flex;' +
+      'px;background:rgba(8,12,20,.62);border:2px solid rgba(255,255,255,.28);border-radius:14px;z-index:60;display:flex;' +
       'flex-direction:column;font:600 10px/1.25 system-ui,sans-serif;color:#fff;box-sizing:border-box;overflow:hidden;pointer-events:auto;' +
+      'text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 3px rgba(0,0,0,.75);' +
       'box-shadow:0 10px 30px rgba(0,0,0,.65)';
     u.__padOculto = true;
     // el tirador se vuelve a poner en el acto: el panel se repinta con cada mensaje
@@ -1703,4 +1704,39 @@
   })();
 
   window.__mcTamAplica = aplica;
+})();
+
+/* ---------- v34 (11 dic 2026): una sola regla de transparencia para las ventanas ----------
+   Sam: "Todas las ventanas flotantes deben ser semitransparentes", mismo nivel en todas
+   y el texto siempre legible. Decision de Main: rgba(8,12,20,.62) para todas.
+   Los selectores de abajo salieron de leer el DOM con cada panel abierto y del codigo de
+   cada modulo (id real, no inventado). Solo se toca el fondo de la ventana: los paneles
+   claros de adentro (los grises de ajustes, creditos y mapa) se quedan como estan, y la
+   sombra de texto va solo en las ventanas que escriben en blanco sobre fondo oscuro. */
+(function () {
+  if (window.__mcTransp) return;
+  window.__mcTransp = true;
+  var VENTANAS = [
+    '#mcChatUI',        /* chat de conversaciones */
+    '#mcEmotes',        /* panel de emotes */
+    '#inv',             /* mochila / inventario */
+    '#mapov',           /* mapa grande */
+    '.mcdr-panel',      /* panel de drones */
+    '#pPaleta',         /* paleta de texturas */
+    '#avatares',        /* biblioteca de avatares */
+    '#crPanel',         /* creditos */
+    '#texPanel',        /* panel de texturas */
+    '#mcPwPanel',       /* contrasena de sala del chat */
+    '#vzPanel',         /* panel de voz */
+    '#vzEntra',         /* aviso de entrada de voz */
+    '#smPanel'          /* ajustes */
+  ].join(',');
+  var TEXTO = ['#mcChatUI', '#mcEmotes', '#inv', '.mcdr-panel', '#pPaleta', '#avatares', '#mcPwPanel'].join(',');
+  var st = document.createElement('style');
+  st.id = 'mcTranspCss';
+  st.textContent =
+    VENTANAS + '{background-color:rgba(8,12,20,.62)!important;' +
+    'backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px)}' +
+    TEXTO + '{text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 3px rgba(0,0,0,.75)}';
+  (document.head || document.documentElement).appendChild(st);
 })();
