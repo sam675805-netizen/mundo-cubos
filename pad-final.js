@@ -144,6 +144,21 @@
     var a = window.__accion || {}, j = window.__juego, cam = window.__samAvatar && window.__samAvatar.camara;
     try {
       if (k === 'saltar') {
+        // Sam (11 dic, 03:16): el doble toque de SALTAR vuela SOLO en creativo; en
+        // supervivencia solo salta. Se hace aqui, que es donde se toca el boton.
+        if (on) {
+          try {
+            var mc = window.__w && window.__w.me;
+            if (mc && mc.mode === 'creative') {
+              var ahora2 = performance.now();
+              if (ahora2 - (window.__mcLastJump || 0) < 340) {
+                try { if (typeof window.toggleFly === 'function') window.toggleFly();
+                      else if (window.__accion && window.__accion.volar) window.__accion.volar(); } catch (e2) {}
+              }
+              window.__mcLastJump = ahora2;
+            }
+          } catch (e) {}
+        }
         try {
           window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: 'Space', key: ' ', bubbles: true }));
         } catch (e) {}
