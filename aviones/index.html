@@ -7,9 +7,10 @@
 <style>
   html,body{margin:0;height:100%;background:#0d1219;overflow:hidden;font-family:ui-monospace,Menlo,monospace;
     -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
-  #view,#hud{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #view{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+  #hud{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:2}
   #hud{pointer-events:none}
-  #ui{position:fixed;inset:0;pointer-events:none}
+  #ui{position:fixed;inset:0;pointer-events:none;z-index:3}
   .btn{position:absolute;right:22px;border-radius:12px;pointer-events:auto;
     background:rgba(14,24,34,.85);border:2px solid rgba(120,200,255,.4);color:#dff0ff;
     font:600 13px ui-monospace,Menlo,monospace;display:flex;align-items:center;justify-content:center;touch-action:none}
@@ -17,8 +18,24 @@
   #btn-mode{bottom:90px;width:150px;height:48px}
   #btn-cam{bottom:148px;width:150px;height:44px}
   #btn-ia{bottom:200px;width:150px;height:40px;border-color:rgba(255,209,102,.5);color:#ffe3a3}
+  #ia-size{position:absolute;right:22px;bottom:256px;width:150px;pointer-events:auto;display:flex;flex-direction:column;gap:3px}
+  .sz{display:flex;align-items:center;justify-content:space-between;border-radius:9px;padding:5px 8px;
+    background:rgba(14,24,34,.85);border:1.5px solid rgba(120,200,255,.28);color:#cfe6f7;font:600 11px ui-monospace,Menlo,monospace}
+  .sz.on{border-color:rgba(255,209,102,.9);color:#ffe3a3;background:rgba(46,36,10,.92)}
+  #ia-cap{font:600 8px ui-monospace,Menlo,monospace;color:#7f9bb0;line-height:1.22;margin-top:2px;letter-spacing:-.2px}
+  #ia-sum{display:none;align-items:center;justify-content:space-between;border-radius:9px;padding:6px 8px;
+    background:rgba(14,24,34,.9);border:1.5px solid rgba(255,209,102,.7);color:#ffe3a3;
+    font:600 11px ui-monospace,Menlo,monospace}
+  @media (max-height: 700px){
+    #ia-size .sz, #ia-size #ia-cap{display:none}
+    #ia-size #ia-sum{display:flex}
+    #ia-size.abierto .sz{display:flex}
+    #ia-size.abierto #ia-cap{display:block}
+    #ia-size.abierto #ia-sum{display:none}
+  }
   @media (max-aspect-ratio: 1/1){
     #btn-goal{bottom:96px} #btn-mode{bottom:164px} #btn-cam{bottom:222px} #btn-ia{bottom:274px}
+    #ia-size{bottom:330px}
   }
   #hint{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);color:#5d7d94;font-size:11px;pointer-events:none;white-space:nowrap}
   #rotate{display:none;position:fixed;left:50%;top:10px;transform:translateX(-50%);background:rgba(8,14,20,.6);
@@ -35,6 +52,13 @@
   <div id="btn-mode" class="btn">MODO: AUTO</div>
   <div id="btn-cam" class="btn">CAMARA</div>
   <div id="btn-ia" class="btn">IA: LOCAL</div>
+  <div id="ia-size">
+    <div id="ia-sum">IA: <span id="ia-sum-tam">MEDIANO</span> <span>&#9662;</span></div>
+    <div class="sz" data-tam="chico">CHICO <span>290 MB</span></div>
+    <div class="sz" data-tam="mediano">MEDIANO <span>705 MB</span></div>
+    <div class="sz" data-tam="grande">GRANDE <span>2,2 GB</span></div>
+    <div id="ia-cap">MEDIANO 705 MB. Se baja una sola vez y queda guardada.</div>
+  </div>
 </div>
 <div id="hint">el avion vuela solo. C: cambia camara</div>
 <div id="rotate">Se ve mejor en horizontal</div>
@@ -3901,7 +3925,10 @@ const IA = {
   motor: null, webllm: null, modelo: '',
   ocupado: false, decisiones: 0, errores: 0,
   msCarga: 0, msUltima: 0, msPrimera: 0, tokSeg: 0,
-  pct: 0, dichoPct: -10
+  pct: 0, dichoPct: -10, espera: 0, ultimoPct: -1, avisado: false,
+  cache: {}, cacheHits: 0, reglas: 0, maxDecisiones: 12, turno: 0,
+  ley: 'NORMAL', prot: 'ACTIVA', caja: [],
+  sim: /[?&]sim=1/.test(location.search) || window.__iaSim === true
 };
 
 const IA_MODELOS = {
@@ -3909,9 +3936,34 @@ const IA_MODELOS = {
   principal: 'Llama-3.2-1B-Instruct-q4f16_1-MLC'
 };
 
+// tres tamanos; IDs verificados en @mlc-ai/web-llm 0.2.89 (173 modelos)
+const IA_TAM = {
+  chico:   { nombre:'CHICO',   id:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', peso:'290 MB', vram:945,  nota:'sonda, el mas rapido' },
+  mediano: { nombre:'MEDIANO', id:'Llama-3.2-1B-Instruct-q4f16_1-MLC', peso:'705 MB', vram:879,  nota:'el caballo de batalla' },
+  grande:  { nombre:'GRANDE',  id:'Llama-3.2-3B-Instruct-q4f16_1-MLC', peso:'2,2 GB', vram:2264, nota:'necesita ~3,5 GB libres' }
+};
+IA.tam = (function(){ try { const v = localStorage.getItem('iaTam'); return IA_TAM[v] ? v : 'mediano'; } catch(e){ return 'mediano'; } })();
+IA.necesita = { chico: 1.0, mediano: 1.3, grande: 3.5 };   // GB libres estimados
+IA.mem = { dispositivo: (typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : null), bufferGB: null };
+IA.forzar = null;
+
+function iaVeredicto(t){
+  const d = IA.mem.dispositivo, n = IA.necesita[t] || 1.3;
+  if (!d) return { txt: 'memoria: no se pudo medir', estado: 'sin-dato', d: null, n: n };
+  if (d >= n) return { txt: 'tu telefono ~' + d + ' GB, necesita ~' + n + ' GB: cabe', estado: 'cabe', d: d, n: n };
+  if (d * 1.5 >= n) return { txt: 'tu telefono ~' + d + ' GB, necesita ~' + n + ' GB: al limite', estado: 'limite', d: d, n: n };
+  return { txt: 'tu telefono ~' + d + ' GB, necesita ~' + n + ' GB: NO cabe', estado: 'no', d: d, n: n };
+}
+
 const IA_SYS = 'Eres piloto de un avion. Eliges pasillo entre dos radares.\n' +
   'Regla: mas margen primero; con 30 m o mas, el de menos desvio.\n' +
   'Responde solo con dos lineas:\nPASILLO: oeste\nFRASE: por el oeste hay hueco, margen 64 m';
+
+const IA_PERSONAS = [
+  { nombre:'AGRESIVA', sys: IA_SYS + '\nEstilo: arriesga. Si un pasillo estrecho tiene 20 m o mas de margen y ahorra desvio, eligelo.' },
+  { nombre:'PRUDENTE', sys: IA_SYS + '\nEstilo: busca siempre el margen mas grande, aunque el desvio sea mayor.' },
+  { nombre:'CURIOSA',  sys: IA_SYS + '\nEstilo: si dos pasillos tienen margen parecido, elige el que no se uso antes.' }
+];
 
 function pasillos(){
   const m = MISSIONS[mission];
@@ -3921,6 +3973,20 @@ function pasillos(){
     const wp = new THREE.Vector3(dx, 0, m.goal.z*0.55);
     return { nombre:nombres[i], wp:wp, margen:Math.round(clearanceOf(wp, m)), desvio:Math.round(Math.abs(dx - m.goal.x)) };
   });
+}
+
+function pasillosDe(mi){
+  const m = MISSIONS[mi % MISSIONS.length];
+  const nombres = ['oeste','oeste-cerca','este-cerca','este'];
+  const dxs = [-430,-150,150,430];
+  return dxs.map(function(dx, i){
+    const wp = new THREE.Vector3(dx, 0, m.goal.z*0.55);
+    return { nombre:nombres[i], wp:wp, margen:Math.round(clearanceOf(wp, m)), desvio:Math.round(Math.abs(dx - m.goal.x)) };
+  });
+}
+
+function iaClave(ops){
+  return ops.map(function(o){ return o.margen + ':' + o.desvio; }).join('|');
 }
 
 function situacionTexto(ops){
@@ -3945,15 +4011,23 @@ function iaParse(txt, ops){
   return { op: op, frase: frase };
 }
 
+function caja(tipo, txt){
+  IA.caja.push({ t: +elapsed.toFixed(1), tipo: tipo, txt: txt });
+  if (IA.caja.length > 60) IA.caja.shift();
+  window.__cajaNegra = IA.caja;
+}
+
 function iaFalla(motivo){
   IA.estado = 'error'; IA.motivo = motivo;
-  say('IA local no cargo (' + motivo + '): vuelo con reglas');
+  if (IA.ley !== 'ALTERNADA') { IA.ley = 'ALTERNADA'; say('LEY ALTERNADA: IA fuera, reglas'); }
+  caja('ley', 'ALTERNADA por ' + motivo);
 }
 
 function iaProgreso(p){
   if (!p) return;
   const pct = Math.round((p.progress || 0) * 100);
   IA.pct = pct;
+  if (pct !== IA.ultimoPct) { IA.ultimoPct = pct; IA.espera = 0; IA.avisado = false; }
   if (pct >= IA.dichoPct + 20) {
     IA.dichoPct = pct;
     say('IA: bajando modelo ' + pct + '%');
@@ -3962,44 +4036,70 @@ function iaProgreso(p){
 
 async function iaInit(){
   if (IA.estado !== 'apagado') return;
+  if (IA.sim) {
+    IA.modelo = 'SIM'; IA.estado = 'listo'; IA.ley = 'NORMAL';
+    say('IA SIMULADA: este navegador no tiene WebGPU');
+    caja('ley', 'NORMAL (sim)');
+    return;
+  }
   IA.estado = 'cargando'; IA.fase = 'webgpu';
   if (!navigator.gpu) { iaFalla('sin WebGPU'); return; }
   let ad = null;
   try { ad = await navigator.gpu.requestAdapter(); } catch (e) {}
   if (!ad) { iaFalla('WebGPU sin adaptador'); return; }
-  say('IA: WebGPU ok, bajo sonda 0.5B (290 MB)');
+  try {
+    const mb = ad.limits && ad.limits.maxBufferSize;
+    if (mb) IA.mem.bufferGB = Math.round(mb / 1e9 * 10) / 10;
+  } catch (e) {}
+  const cfg = IA_TAM[IA.tam] || IA_TAM.mediano;
+  say('IA ' + cfg.nombre + ': WebGPU ok, bajo ' + cfg.peso + ' (una sola vez)');
   const t0 = performance.now();
   try {
     const webllm = await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
     IA.webllm = webllm;
-    IA.motor = await webllm.CreateMLCEngine(IA_MODELOS.sonda, { initProgressCallback: iaProgreso });
-    IA.modelo = IA_MODELOS.sonda;
+    IA.motor = await webllm.CreateMLCEngine(cfg.id, { initProgressCallback: iaProgreso });
+    IA.modelo = cfg.id;
     IA.msCarga = Math.round(performance.now() - t0);
-    const prueba = await iaCorrer('Pasillos (margen, desvio): oeste 64 110; este 55 470; oeste-cerca 12 170; este-cerca 8 470.');
-    say('IA sonda: ' + (IA.msCarga/1000).toFixed(1) + ' s de carga, ' + prueba.ms + ' ms por decision');
-    if (prueba.ms < 4000) {
-      say('IA: el telefono aguanta, subo al modelo de 1B');
-      try { await IA.motor.unload(); } catch (e) {}
-      IA.dichoPct = -10;
-      const t1 = performance.now();
-      IA.motor = await webllm.CreateMLCEngine(IA_MODELOS.principal, { initProgressCallback: iaProgreso });
-      IA.modelo = IA_MODELOS.principal;
-      IA.msCarga += Math.round(performance.now() - t1);
-      say('IA 1B lista: ' + (IA.msCarga/1000).toFixed(1) + ' s en total');
-    } else {
-      say('IA: telefono lento (' + prueba.ms + ' ms), me quedo con la sonda');
-    }
+    say('IA ' + cfg.nombre + ' lista: ' + (IA.msCarga/1000).toFixed(1) + ' s');
     IA.estado = 'listo';
+    if (IA.ley !== 'NORMAL') { IA.ley = 'NORMAL'; say('LEY NORMAL: IA al mando'); caja('ley', 'NORMAL'); }
   } catch (e) {
+    const cfgF = IA_TAM[IA.tam] || IA_TAM.mediano;
+    if (IA.tam !== 'mediano') {
+      IA.tam = 'mediano';
+      try { localStorage.setItem('iaTam', 'mediano'); } catch (err) {}
+      iaPintarTam();
+      say(cfgF.nombre + ' no cargo: vuelvo a MEDIANO, reglas mientras');
+    }
     iaFalla(String((e && e.message) || e).slice(0, 40));
   }
 }
 
-function iaCorrer(texto){
+function iaCorrer(texto, ops){
   const t0 = performance.now();
+  if (IA.sim) {
+    const lista = (ops || []).slice().sort(function(a,b){ return b.margen - a.margen; });
+    const pj = IA.turno;
+    const validos = lista.filter(function(o){ return o.margen >= 15 && o.desvio <= 520; });
+    let op;
+    if (pj === 2) {
+      op = lista.length ? lista[lista.length-1] : null;
+    } else {
+      op = validos[pj === 1 ? 1 : 0] || validos[0] || lista[0] || null;
+    }
+    const espera = 380 + Math.round(Math.random()*260);
+    return new Promise(function(res){
+      setTimeout(function(){
+        const txt = 'PASILLO: ' + (op ? op.nombre : 'oeste') + '\nFRASE: ' +
+          (op ? 'por el ' + op.nombre + ' hay hueco, margen ' + op.margen + ' m' : 'sin datos');
+        res({ texto: txt, ms: espera, primera: Math.round(espera*0.4), tokens: 18,
+              tokSeg: +(18/(espera/1000)).toFixed(1) });
+      }, espera);
+    });
+  }
   let t1 = 0, tokens = 0;
   return IA.motor.chat.completions.create({
-    messages: [{ role:'system', content: IA_SYS }, { role:'user', content: texto }],
+    messages: [{ role:'system', content: (IA_PERSONAS[IA.turno] || IA_PERSONAS[0]).sys }, { role:'user', content: texto }],
     temperature: 0, max_tokens: 48, stream: true
   }).then(async function(flujo){
     let txt = '';
@@ -4013,25 +4113,86 @@ function iaCorrer(texto){
   });
 }
 
+function iaProteger(dec){
+  const o = dec.op;
+  if (o.margen < 15) return 'margen ' + o.margen + ' m';
+  if (o.desvio > 520) return 'desvio ' + o.desvio + ' m';
+  if (S.pos.y < 25 && !S.onGround) return 'altitud ' + Math.round(S.pos.y) + ' m';
+  return null;
+}
+
+function iaPedir(ops, clave, adelanto){
+  if (IA.estado !== 'listo' || IA.ocupado) return;
+  IA.ocupado = true;
+  const quien = IA.turno;
+  const pj = IA_PERSONAS[quien];
+  iaCorrer(situacionTexto(ops), ops).then(function(r){
+    IA.ocupado = false;
+    IA.turno = (quien + 1) % IA_PERSONAS.length;
+    const dec = iaParse(r.texto, ops);
+    if (!dec) { IA.errores++; IA.reglas++; say('IA ' + (quien+1) + ' ' + pj.nombre + ' sin PASILLO: regla'); caja('regla', pj.nombre + ' sin PASILLO'); return; }
+    const fallo = iaProteger(dec);
+    if (fallo) {
+      IA.reglas++; IA.prot = 'RECHAZO';
+      say('PROTECCION: rechazo (' + fallo + ')');
+      caja('proteccion', 'rechazo ' + fallo + ' de ' + pj.nombre);
+      return;
+    }
+    IA.prot = 'ACTIVA';
+    IA.cache[clave] = { op:dec.op, frase:dec.frase };
+    IA.decisiones++; IA.msUltima = r.ms; IA.msPrimera = r.primera; IA.tokSeg = r.tokSeg;
+    if (adelanto) {
+      say('IA adelanta la siguiente (' + (r.ms/1000).toFixed(1) + ' s): ' + dec.op.nombre);
+      return;
+    }
+    say('IA ' + (quien+1) + ' ' + pj.nombre + ': pasillo ' + dec.op.nombre + ' (' + (r.ms/1000).toFixed(1) + ' s)');
+    caja('ia', (quien+1) + ' ' + pj.nombre + ' -> ' + dec.op.nombre);
+    if (AP.phase === 'despegue' || AP.phase === 'ruta') AP.wp.copy(dec.op.wp);
+    iaAdelantar();
+  }).catch(function(){
+    IA.ocupado = false; IA.errores++; IA.reglas++;
+    IA.turno = (quien + 1) % IA_PERSONAS.length;
+    say('IA ' + (quien+1) + ' ' + pj.nombre + ' fallo: deciden las reglas');
+  });
+}
+
+function iaAdelantar(){
+  if (IA.estado !== 'listo' || IA.ocupado) return;
+  const nops = pasillosDe(mission + 1);
+  const clave = iaClave(nops);
+  if (IA.cache[clave]) return;
+  iaPedir(nops, clave, true);
+}
+
 function iaDecide(){
-  if (IA.estado !== 'listo' || IA.ocupado) {
-    if (IA.estado === 'cargando') say('IA cargando ' + IA.pct + '%: por ahora decide el plan de reglas');
+  const ops = pasillos();
+  const clave = iaClave(ops);
+  if (IA.cache[clave]) {
+    const c = IA.cache[clave];
+    IA.cacheHits++;
+    say('IA (cache) elige ' + c.op.nombre);
+    caja('cache', 'reusa ' + c.op.nombre);
+    if (AP.phase === 'despegue' || AP.phase === 'ruta') AP.wp.copy(c.op.wp);
     return;
   }
-  const ops = pasillos();
-  IA.ocupado = true;
-  const t0 = performance.now();
-  iaCorrer(situacionTexto(ops)).then(function(r){
-    IA.ocupado = false;
-    const dec = iaParse(r.texto, ops);
-    if (!dec) { IA.errores++; say('IA fuera de formato: sigo con reglas'); return; }
-    IA.decisiones++; IA.msUltima = r.ms; IA.msPrimera = r.primera; IA.tokSeg = r.tokSeg;
-    say('IA elige ' + dec.op.nombre + ' (' + (r.ms/1000).toFixed(1) + ' s): ' + dec.frase);
-    if (AP.phase === 'despegue' || AP.phase === 'ruta') AP.wp.copy(dec.op.wp);
-  }).catch(function(){
-    IA.ocupado = false; IA.errores++;
-    say('IA fallo al decidir: sigo con reglas');
-  });
+  const orden = ops.slice().sort(function(a, b){ return b.margen - a.margen; });
+  if (orden[0].margen >= 120 && orden[0].margen - orden[1].margen >= 60) {
+    IA.reglas++;
+    say('margen claro ' + orden[0].margen + ' m: decide la regla');
+    caja('regla', 'margen claro ' + orden[0].margen + ' m');
+    return;
+  }
+  if (IA.decisiones >= IA.maxDecisiones) {
+    IA.reglas++;
+    say('IA al tope de ' + IA.maxDecisiones + ': decide la regla');
+    return;
+  }
+  if (IA.estado !== 'listo') {
+    IA.reglas++;
+    if (IA.estado === 'cargando') say('IA cargando ' + IA.pct + '%: deciden las reglas');
+    return;
+  }
+  iaPedir(ops, clave, false);
 }
 
 function iaBoton(){
@@ -4065,6 +4226,19 @@ function startMission(i, primera){
 }
 
 function autopilot(dt){
+  if (IA.estado === 'cargando') {
+    IA.espera += dt;
+    if (!IA.avisado && IA.espera > 20) {
+      IA.avisado = true;
+      say('IA: la descarga no avanza, deciden las reglas');
+    }
+    if (IA.espera > 90) {
+      IA.estado = 'error'; IA.motivo = 'descarga atascada';
+      IA.ley = 'ALTERNADA';
+      say('LEY ALTERNADA: IA atascada, reglas');
+      caja('ley', 'ALTERNADA por descarga atascada');
+    }
+  }
   let p = 0, r = 0;
   const m = MISSIONS[mission];
   const dGoal = Math.hypot(S.pos.x - GOAL.x, S.pos.z - GOAL.z);
@@ -4240,28 +4414,60 @@ function drawHud(){
 
   // panel de razonamiento
   const narrow = W < 560;
-  const lx = 16, ly = narrow ? 158 : 128, lw = narrow ? (W - 32) : Math.min(430, W*0.46), lh = 24 + AP.log.length*22;
+  const corto = H < 700;
+  const cajaSel = document.getElementById('ia-size');
+  const selAbierto = corto && cajaSel && cajaSel.classList.contains('abierto');
+  const recorta = function(txt, ancho){
+    let t = txt;
+    while (t.length > 6 && hx.measureText(t).width > ancho) t = t.slice(0, -2) + '\u2026';
+    return t;
+  };
+  const panelVisible = !selAbierto;
+  const lx = 16, ly = narrow ? (corto ? 152 : 158) : 128,
+        lw = narrow ? (corto ? (W - 176) : (W - 32)) : Math.min(430, W*0.46),
+        logs = corto ? AP.log.slice(-3) : AP.log,
+        paso = corto ? 20 : 22,
+        lh = 24 + logs.length*paso;
+  if (panelVisible) {
   hx.fillStyle = 'rgba(8,14,20,.62)'; hx.fillRect(lx, ly, lw, lh);
   hx.strokeStyle = 'rgba(120,200,255,.35)'; hx.strokeRect(lx+0.5, ly+0.5, lw-1, lh-1);
   hx.font = '600 11px ui-monospace,Menlo,monospace'; hx.fillStyle = '#8fd0ff';
-  hx.fillText(MODE === 'AUTO' ? 'PENSANDO (AUTONOMO)' : 'MODO MANUAL', lx+12, ly+17);
-  AP.log.forEach(function(e, i){
-    const y = ly + 38 + i*22;
-    const newest = i === AP.log.length-1;
+  const quienDecide = IA.ley === 'NORMAL'
+    ? 'IA ' + (IA.turno + 1) + ' ' + IA_PERSONAS[IA.turno].nombre
+    : 'REGLAS';
+  hx.fillText(recorta('LEY ' + IA.ley + ' . ' + quienDecide + ' . PROT ' + IA.prot, lw - 24), lx+12, ly+17);
+  logs.forEach(function(e, i){
+    const y = ly + (corto ? 34 : 38) + i*paso;
+    const newest = i === logs.length-1;
     hx.font = (newest ? '700 ' : '600 ') + '12px ui-monospace,Menlo,monospace';
     hx.fillStyle = newest ? '#eaf6ff' : '#9fb6c6';
-    hx.fillText('> ' + e.txt, lx+12, y);
+    let linea = '> ' + Math.round(e.t) + 's ' + e.txt;
+    while (linea.length > 12 && hx.measureText(linea).width > lw - 24) linea = linea.slice(0, -2) + '\u2026';
+    hx.fillText(linea, lx+12, y);
   });
 
   // estado de la IA
-  const iaTxt = IA.estado === 'listo'
+  const iaTxt = IA.sim && IA.estado === 'listo'
+    ? ('IA SIMULADA (sin GPU): DECIDE (' + IA.decisiones + ')')
+    : IA.estado === 'listo'
     ? ('IA ' + (IA.modelo.indexOf('0.5B') > -1 ? '0.5B' : '1B') + ': DECIDE (' + IA.decisiones + ')')
-    : IA.estado === 'cargando' ? ('IA LOCAL: BAJANDO ' + IA.pct + '%')
+    : IA.estado === 'cargando' ? ('IA ' + (IA_TAM[IA.tam]||IA_TAM.mediano).nombre + ': BAJANDO ' + IA.pct + '% (' + Math.round(IA.espera) + ' s)')
     : IA.estado === 'error' ? 'IA APAGADA: REGLAS' : 'IA APAGADA';
   hx.font = '600 11px ui-monospace,Menlo,monospace';
   hx.fillStyle = IA.estado === 'listo' ? (IA.errores ? '#ffd166' : '#7ef0b0')
     : IA.estado === 'error' ? '#ff8a66' : '#ffd166';
-  hx.fillText(iaTxt, lx, ly + lh + 15);
+  const d1 = corto ? 13 : 15, d2 = corto ? 26 : 30, d3 = corto ? 39 : 45;
+  hx.fillStyle = 'rgba(8,14,20,.72)';
+  hx.fillRect(lx-2, ly + lh + 2, corto ? (W - 196) : lw, corto ? 44 : 50);
+  hx.fillStyle = IA.estado === 'listo' ? (IA.errores ? '#ffd166' : '#7ef0b0')
+    : IA.estado === 'error' ? '#ff8a66' : '#ffd166';
+  hx.fillText(recorta(iaTxt, corto ? (W - 190) : lw), lx, ly + lh + d1);
+  hx.fillStyle = '#9fb6c6';
+  hx.fillText(recorta('IA ' + IA.decisiones + ' . reglas ' + IA.reglas + ' . cach\u00e9 ' + IA.cacheHits, corto ? (W - 190) : lw), lx, ly + lh + d2);
+  hx.fillText(IA_PERSONAS.map(function(p, i){
+    return (i === IA.turno ? '[' + (i+1) + ' ' + p.nombre + ']' : (i+1) + ' ' + p.nombre);
+  }).join(' . '), lx, ly + lh + d3);
+  }
 
   // camara
   hx.font = '600 12px ui-monospace,Menlo,monospace'; hx.fillStyle = 'rgba(8,14,20,.62)';
@@ -4276,7 +4482,21 @@ function drawHud(){
   }
 
   // indicador de giro
-  const cx = W/2, cy = H-70, half = 100;
+  const idsBtn = ['btn-goal','btn-mode','btn-cam','btn-ia'];
+  let techo = H, izq = W;
+  for (let i = 0; i < idsBtn.length; i++) {
+    const el = document.getElementById(idsBtn[i]);
+    if (!el) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width) continue;
+    izq = Math.min(izq, r.left);
+    techo = Math.min(techo, r.top);
+  }
+  const half = (W < 560) ? Math.max(52, Math.min(100, (izq - 24) / 2)) : 100;
+  const cx = (W < 560) ? Math.min(8 + half, izq - 12 - half) : W/2;
+  let cy = H - 70;
+  if (cx + half > izq - 4) cy = Math.min(cy, techo - 46);
+  cy = Math.max(cy, ly + lh + 60);
   hx.fillStyle = 'rgba(8,14,20,.62)'; hx.fillRect(cx-half-20, cy-30, half*2+40, 62);
   hx.strokeStyle = 'rgba(120,200,255,.45)'; hx.strokeRect(cx-half-19.5, cy-29.5, half*2+39, 61);
   hx.strokeStyle = 'rgba(160,200,225,.7)'; hx.beginPath(); hx.moveTo(cx-half, cy); hx.lineTo(cx+half, cy); hx.stroke();
@@ -4311,6 +4531,60 @@ if (btnMode) btnMode.addEventListener('click', function(){
 if (btnGoal) btnGoal.addEventListener('click', function(){ startMission(mission + 1, false); });
 const btnIA = document.getElementById('btn-ia');
 if (btnIA) btnIA.addEventListener('click', iaBoton);
+
+function iaPintarTam(){
+  const chips = document.querySelectorAll('#ia-size .sz');
+  for (let i = 0; i < chips.length; i++) {
+    chips[i].classList.toggle('on', chips[i].getAttribute('data-tam') === IA.tam);
+  }
+  const c = IA_TAM[IA.tam] || IA_TAM.mediano;
+  const cap = document.getElementById('ia-cap');
+  if (cap) {
+    const v = iaVeredicto(IA.tam);
+    cap.textContent = c.nombre + ' ' + c.peso + ' · ' + v.txt + ' · memoria estimada';
+    cap.style.color = v.estado === 'no' ? '#ff8a66' : (v.estado === 'limite' ? '#ffd166' : '#7f9bb0');
+  }
+  const sumTam = document.getElementById('ia-sum-tam');
+  if (sumTam) sumTam.textContent = c.nombre + ' ' + c.peso;
+}
+function iaElegirTam(t){
+  const caja = document.getElementById('ia-size');
+  if (!IA_TAM[t]) { iaPintarTam(); return; }
+  const v = iaVeredicto(t);
+  if (v.estado === 'no' && IA.forzar !== t) {
+    IA.forzar = t;
+    say(t.toUpperCase() + ' no cabe en este telefono (' + v.txt + '): toca otra vez para forzar');
+    const cap0 = document.getElementById('ia-cap');
+    if (cap0) { cap0.textContent = v.txt + '. Toca otra vez para forzar igual.'; cap0.style.color = '#ff8a66'; }
+    return;
+  }
+  IA.forzar = null;
+  if (caja) caja.classList.remove('abierto');
+  if (t === IA.tam) { iaPintarTam(); return; }
+  IA.tam = t;
+  try { localStorage.setItem('iaTam', t); } catch (e) {}
+  iaPintarTam();
+  const c = IA_TAM[t];
+  say('IA ' + c.nombre + ': ' + c.peso + ', se baja una sola vez');
+  if (t === 'grande') say('GRANDE: pide ~3,5 GB libres; si no entran, reglas');
+  if (IA.estado === 'listo' || IA.estado === 'cargando') {
+    try { if (IA.motor) IA.motor.unload(); } catch (e) {}
+    IA.motor = null; IA.estado = 'apagado'; IA.dichoPct = -10; IA.pct = 0; IA.espera = 0;
+    setTimeout(iaInit, 200);
+  }
+}
+(function(){
+  const chips = document.querySelectorAll('#ia-size .sz');
+  for (let i = 0; i < chips.length; i++) {
+    chips[i].addEventListener('click', function(){ iaElegirTam(this.getAttribute('data-tam')); });
+  }
+  say('memoria del navegador: estimacion; el numero real lo pone el sistema');
+  const sum = document.getElementById('ia-sum');
+  if (sum) sum.addEventListener('click', function(){
+    document.getElementById('ia-size').classList.toggle('abierto');
+  });
+  iaPintarTam();
+})();
 setTimeout(iaInit, 3000);
 window.addEventListener('keydown', function(e){
   S.keys[e.key] = true;
