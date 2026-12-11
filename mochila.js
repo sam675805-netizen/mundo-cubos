@@ -1,0 +1,111 @@
+/* Mundo Cubos - MOCHILA (inventario)
+   Tres cosas que el probador encontro con clics de verdad a 800x360:
+   A) el boton MOCHILA abria la tarjeta pero no la cerraba;
+   B) el unico "Cerrar" quedaba fuera de la vista (tarjeta de 302 px con 607 de contenido);
+   C) con la tarjeta desplazada, un clic real sobre "Cerrar" no disparaba nada.
+
+   Este archivo no toca index.html, ni el pad, ni el chat: se engancha por fuera.
+   - Cierra con el mismo boton MOCHILA (captura el pointerdown antes que el pad,
+     asi el pad no la vuelve a abrir), con Escape y tocando el fondo.
+   - Cierra en pointerdown sobre el boton, no en click: si la tarjeta se
+     redibuja entre el down y el up, el clic se pierde y el pointerdown no.
+   - Deja el "Cerrar" siempre a la vista: la cuadricula es lo que se desplaza.
+   - Si el chat se abre con la mochila abierta, la mochila se cierra.
+*/
+(function () {
+  'use strict';
+  if (window.__mcMochila) return;
+  window.__mcMochila = 1;
+
+  function inv() { return document.getElementById('inv'); }
+  function abierta() {
+    var i = inv();
+    return !!(i && i.style.display !== 'none' && i.style.display !== '' && i.offsetHeight > 0);
+  }
+  function cierra() {
+    var i = inv();
+    if (i) {
+      /* display:none la saca del dibujo y de los toques (no puede recibir
+         eventos), y se vacia la cuadricula para que no queden nodos viejos
+         ni el scroll de la vez anterior. */
+      i.style.display = 'none';
+      var g = document.getElementById('invgrid');
+      if (g) { try { g.innerHTML = ''; } catch (e) {} }
+      var box = i.querySelector('.box');
+      if (box) { try { box.scrollTop = 0; } catch (e) {} }
+      if (g) { try { g.scrollTop = 0; } catch (e) {} }
+    }
+    try { if (window.__w && window.__w.brk) window.__w.brk.holding = false; } catch (e) {}
+  }
+
+  /* ---------- estilo: cabecera fija, cuadricula con scroll, cierre a la vista ---------- */
+  function estilo() {
+    if (document.getElementById('mcMochilaEstilo')) return;
+    var st = document.createElement('style');
+    st.id = 'mcMochilaEstilo';
+    st.textContent =
+      '#inv .box{display:flex !important;flex-direction:column !important;overflow:hidden !important;' +
+      'max-height:86vh !important;max-height:86dvh !important;box-sizing:border-box}' +
+      '#inv h3{flex:0 0 auto}' +
+      '#inv .grid{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;' +
+      'padding-bottom:2px;overscroll-behavior:contain}' +
+      '#inv .close{flex:0 0 auto;position:sticky;bottom:0;margin-top:10px !important;' +
+      'box-shadow:0 -6px 12px #0006}' +
+      '@media (max-height:420px){#inv .box{padding:10px !important;width:min(94vw,520px) !important}' +
+      '#inv h3{margin:0 0 6px !important;font-size:14px !important}' +
+      '#inv .close{padding:10px !important;font-size:16px !important;margin-top:8px !important}' +
+      '#inv .grid{grid-template-columns:repeat(6,1fr) !important;gap:5px !important}}';
+    document.head.appendChild(st);
+  }
+
+  /* ---------- cerrar: pointerdown en el propio boton, Escape y fondo ---------- */
+  function engancha() {
+    var i = inv();
+    if (!i || i.__mcMochila) return !!i;
+    i.__mcMochila = 1;
+    /* pointerdown, no click: si la tarjeta se redibuja entre el down y el up el
+       clic se pierde; el pointerdown llega igual. */
+    i.addEventListener('pointerdown', function (e) {
+      if (e.target && e.target.closest && e.target.closest('#invclose,.close')) { e.preventDefault(); cierra(); return; }
+      if (e.target === i) cierra();               /* tocar el fondo oscuro */
+    }, true);
+    i.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('#invclose,.close')) { e.preventDefault(); cierra(); }
+    }, true);
+    return true;
+  }
+
+  /* ---------- el boton MOCHILA tambien cierra ---------- */
+  function enganchaPad() {
+    var b = document.querySelector('#padF [data-k="inventario"]');
+    if (!b || b.__mcMochila) return !!b;
+    b.__mcMochila = 1;
+    /* captura: corre antes que el pointerdown del pad, y si la mochila esta
+       abierta la cierra sin dejarlo abrirla otra vez */
+    b.addEventListener('pointerdown', function (e) {
+      if (!abierta()) return;
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      cierra();
+    }, true);
+    return true;
+  }
+
+  /* ---------- el chat no se abre encima: si aparece, la mochila se cierra ---------- */
+  function vigilaChat() {
+    var c = document.getElementById('mcChatUI');
+    if (!c) return;
+    var vis = c.style.display !== 'none' && c.offsetHeight > 0;
+    if (vis && abierta()) cierra();
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Escape' || e.key === 'Esc') && abierta()) { e.preventDefault(); cierra(); }
+  }, true);
+
+  estilo();
+  setInterval(function () { engancha(); enganchaPad(); vigilaChat(); }, 400);
+  setInterval(estilo, 1500);
+  document.addEventListener('DOMContentLoaded', function () { estilo(); engancha(); });
+
+  window.__mcMochila = { abierta: abierta, cerrar: cierra };
+})();
