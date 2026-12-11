@@ -10,7 +10,6 @@
     { k: 'inventario',n: 'MOCHILA',        x: 110,  y: 250, s: 96,  ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 250,  y: 330, s: 96,  ic: 'chat' },
     { k: 'voz',       n: 'BOCINA',         x: 110,  y: 400, s: 96,  ic: 'bocina' },
-    { k: 'hablar',    n: 'HABLAR',         x: 1030, y: 380, s: 96,  ic: 'bocina' },
     { k: 'correr',    n: 'CORRER',         x: 250,  y: 480, s: 96,  ic: 'correr' },
     { k: 'mover',     n: 'MOVERSE',        x: 150,  y: 600, s: 130, ic: 'mover' },
     { k: 'arma',      n: 'CAMBIAR ARMA',   x: 1050, y: 200, s: 96,  ic: 'arma' },
@@ -29,7 +28,6 @@
     { k: 'inventario',n: 'MOCHILA',        x: 110,  y: 250, s: 96,  ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 250,  y: 330, s: 96,  ic: 'chat' },
     { k: 'voz',       n: 'BOCINA',         x: 110,  y: 400, s: 96,  ic: 'bocina' },
-    { k: 'hablar',    n: 'HABLAR',         x: 1030, y: 380, s: 96,  ic: 'bocina' },
     { k: 'correr',    n: 'CORRER',         x: 250,  y: 480, s: 96,  ic: 'correr' },
     { k: 'mover',     n: 'MOVERSE',        x: 150,  y: 600, s: 130, ic: 'mover' },
     { k: 'arma',      n: 'CAMBIAR ARMA',   x: 1050, y: 200, s: 96,  ic: 'arma' },
@@ -49,7 +47,6 @@
     { k: 'inventario',n: 'MOCHILA',        x: 35, y: 1125, s: 112, ic: 'mochila' },
     { k: 'chat',      n: 'CHAT',           x: 160, y: 1125, s: 112, ic: 'chat' },
     { k: 'voz',       n: 'BOCINA',         x: 35, y: 1270, s: 112, ic: 'bocina' },
-    { k: 'hablar',    n: 'HABLAR',         x: 160, y: 980, s: 112, ic: 'bocina' },
     { k: 'correr',    n: 'CORRER',         x: 160, y: 1270, s: 112, ic: 'correr' },
     { k: 'mover',     n: 'MOVERSE',        x: 10, y: 1430, s: 300, ic: 'mover' },
     { k: 'arma',      n: 'CAMBIAR ARMA',   x: 567, y: 930,  s: 112, ic: 'arma' },
@@ -162,7 +159,8 @@
         if (on && j && j.minar) j.minar();
         return;
       }
-      if (k === 'hablar') { if (window.__vozGrabar) window.__vozGrabar(!!on); return; }
+      if (k === 'voz' && window.__vozGrabar) { window.__vozGrabar(!!on); return; }
+      if (!on) return;
       if (k === 'correr') {
         // Igual que el Modo Correr "Auto" de Free Fire: un toque corre y sigue corriendo
         // aunque sueltes; otro toque vuelve a caminar.
