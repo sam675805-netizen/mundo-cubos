@@ -2899,7 +2899,7 @@ $('bInv').addEventListener('click',()=>{buildInv();$('inv').style.display='flex'
 const LOOK_T=0.0068,LOOK_M=0.0024;
 function look(dx,dy,k){me.yaw-=dx*k;me.pitch-=dy*k;me.pitch=Math.max(-1.55,Math.min(1.55,me.pitch))}
 addEventListener('keydown',e=>{resumeAudio();if(e.repeat)return;keys[e.code]=true;
- if(e.code==='Space'){jLatchT=performance.now();const n=performance.now();if(n-(window.__lastSpace||0)<300)toggleFly();window.__lastSpace=n}
+ if(e.code==='Space'){jLatchT=performance.now();/* Sam (11 dic, 03:13): el doble toque de saltar activaba volar y parecia que saltabas en el aire. Volar queda solo con F. */}
  if(e.code==='KeyF')toggleFly();
  if(e.code==='F5'||e.code==='KeyV'){e.preventDefault();cycleCam();return}
  if(e.code>='Digit1'&&e.code<='Digit9')selSlot(+e.code.slice(5)-1);
