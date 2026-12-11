@@ -556,10 +556,16 @@
        hoja con important. Pegado a la izquierda de EVOLUCION, abajo casi al
        centro, con 12 px de aire. */
     var drCss = '';
-    var evo = document.querySelector('#padF [data-k="evolucion"]');
+    /* Sam (11 dic 10:03): el DRON va pegado a la IZQUIERDA DEL BOTON CURAR,
+       abajo a la derecha de la barra de vida. Antes se colgaba de EVOLUCION.
+       Se mide el CIRCULO de CURAR (no su caja con la etiqueta) y se pone a 12 px
+       a su izquierda, con el mismo alto; si asi se metiera debajo de la barra de
+       casillas, se sube lo justo para dejar 8 px de aire con la barra. */
+    var cur = document.querySelector('#padF [data-k="curar"]');
     var dr = document.querySelector('[aria-label^="Drones"]');
-    if (evo) {
-      var re = evo.getBoundingClientRect();
+    if (cur) {
+      var cdd = cur.querySelector('.d') || cur;
+      var re = cdd.getBoundingClientRect();
       /* el boton del dron mide 56, no 44: se mide su ancho REAL y se reserva
          ese, o el aire de 12 px se lo come el boton. */
       var dw = 56, dh = 44;
@@ -569,8 +575,13 @@
         if (r0.height > 4) dh = Math.round(r0.height);
       }
       if (re.width > 4) {
-        drCss = '[aria-label^="Drones"]{left:' + Math.round(re.left - 12 - dw) + 'px!important;' +
-          'top:' + Math.round(re.top + (re.height - dh) / 2) + 'px!important;' +
+        var L = Math.round(re.left - 12 - dw);
+        var T = Math.round(re.top + (re.height - dh) / 2);
+        var barra = document.getElementById('bar');
+        var rb2 = barra ? barra.getBoundingClientRect() : null;
+        if (rb2 && rb2.width > 40 && T + dh > rb2.top - 8) T = Math.round(rb2.top - 8 - dh);
+        drCss = '[aria-label^="Drones"]{left:' + L + 'px!important;' +
+          'top:' + T + 'px!important;' +
           'right:auto!important;bottom:auto!important}';
       }
     }
