@@ -137,3 +137,17 @@ PROBADO = comprobado sobre la pagina servida: HTTP 200, sha256 del archivo servi
 - 569: el motor inicia tras terminar su carga y registra una sola partida; tarjetas y carrusel conservan sus alturas; Carreras, Terror, Aventura y Fantasía tienen subsecciones distintas.
 
 - 570: el selector restaura la posición al volver; los mundos visitados con todos sus módulos guardados se abren en modo local sin internet (hasta seis; no incluye el avión).
+
+### Versiones 589 a 603, 12 de diciembre de 2026
+
+- 589-593: icono de descarga en el lobby (arriba del recuadro «Jugador», alineado a su borde derecho, 24 px). Sin texto visible; nombre accesible «Descargar e instalar aplicación». Se oculta cuando hay una ventana encima.
+- 594: el aviso de la notificación deja de filtrar por tipo: se muestra cualquier push con su título y su texto, y al tocarla abre la URL que trae.
+- 596: copia nueva del lobby (lobby596.js) para que el navegador no reutilice la anterior.
+- 597: fuera el icono de pantalla completa (#bFS) que creaba pad-final.js. La X se queda y la pantalla completa se sigue pidiendo sola en el primer toque.
+- 598: el service worker toma el control al instalarse (skipWaiting + clients.claim), para que la notificación nueva no salga con el aviso genérico de Chrome.
+- 599-600: aviso en el lobby con «Descargar actualización» cuando hay una copia descargada más vieja que la lista publicada; con ?actualizar=1 el panel se abre solo.
+- 601: los mundos descargados se actualizan solos al abrir el juego, en silencio, bajando solo los archivos que cambiaron; el aviso queda como respaldo si la descarga falla. La lista de descarga (manifiesto-mundos2.json) se sube en cada publicación: estaba clavada en la 586 y por eso el juego decía «al día» siempre.
+- 602: la actualización automática ya no arranca al abrir el juego (competía con la carga del motor y dejaba el INICIAR del selector sin efecto). Nuevo arranque602.js: si se toca INICIAR antes de que el motor esté listo, avisa «Preparando el mundo…» y reintenta el arranque en cuanto el motor aparece; si en un minuto no arranca, lo dice en pantalla.
+- 603: el aviso de arranque baja 50 px para no tapar el cartel de descarga; el manifiesto incluye descarga602.js y arranque602.js.
+
+Probado en la URL publicada: el flujo del selector (tarjeta «Mundo principal» → INICIAR de la tarjeta) entra al mundo con el procesador frenado a 4x; el aviso «Preparando el mundo…» aparece y desaparece al entrar; el INICIAR grande del lobby sigue igual.
