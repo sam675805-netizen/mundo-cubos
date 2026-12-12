@@ -463,55 +463,148 @@ var MUNDOS_NUEVOS = [
    guarda la rejilla y en cada revision, si no esta dentro del #wsel actual, se vuelve
    a meter. */
 var gridNuevos=null;
+/* 12 dic - Sam: el selector que tenia (carrusel "Lanzado recientemente", categorias por tipo
+   de juego y las tarjetas de dron y avion) se fue cuando se limpio el constructor duplicado
+   de juego.js. Vuelve aqui, dentro de lobby.js, encima de la rejilla y sin duplicar mundos. */
+function tarjetaMundo(m){
+  var b=document.createElement('button');
+  b.id='w_'+m[0];
+  var port=null;
+  try{ if(window.PORTADAS && window.PORTADAS[m[0]]) port=window.PORTADAS[m[0]]; }catch(e){}
+  if(!port){ port=portadaAuto(m[0]); }
+  b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;'+
+    'text-align:left;touch-action:manipulation;height:96px;'+
+    'background:'+(port?('#101820 url("'+port+'") center/cover no-repeat'):m[2]);
+  try{ if(port&&window.PORTADAS&&window.PORTADAS[m[0]]===port) b.__portadaAplicada=port; }catch(e){}
+  var cap=document.createElement('div');
+  cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:7px 9px;'+
+    'background:linear-gradient(180deg,#0000,#000c);color:#fff;font:800 14px system-ui;line-height:1.15';
+  var nom=document.createElement('div');
+  nom.className='lbNom';
+  nom.textContent=m[1];
+  cap.appendChild(nom);
+  if(m[3]){
+    var des=document.createElement('div');
+    des.textContent=m[3];
+    des.style.cssText='font:600 10px system-ui;color:#dbe6f5;margin-top:2px';
+    cap.appendChild(des);
+  }
+  b.appendChild(cap);
+  b.addEventListener('click',function(e){
+    try{e.preventDefault();e.stopPropagation()}catch(_e){}
+    seleccionaMundo(m[0],b);
+  });
+  return b;
+}
+function tituloSeccion(t){
+  var d=document.createElement('div');
+  d.textContent=t;
+  d.style.cssText='font:800 14px system-ui;color:#fff;margin-top:8px';
+  return d;
+}
 function rejillaNuevos(){
   if(gridNuevos) return gridNuevos;
   var g=document.createElement('div');
   g.id='lbMundosNuevos';
-  g.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:10px';
-  /* 12 dic - orden de Sam: la lista del selector sale de lista-mundos.js, la unica fuente,
-     con su nombre. Fuera duplicados y versiones viejas: mario2 es alias de mario y
-     fortnite-v16 es la version vieja de fortnite. */
+  g.style.cssText='display:flex;flex-direction:column;gap:8px;width:100%;margin-top:10px';
   var EXCL={'mario2':1,'fortnite-v16':1};
-  var DIRECTORIO=(function(){
-    var L=window.LISTA_MUNDOS, out=[];
-    if(L&&L.mundos){ L.mundos.forEach(function(m){
-      if(!m||!m.clave||EXCL[m.clave]) return;
-      out.push([m.clave, m.nombre||m.clave, '#222', m.lugar||'']);
-    }); }
-    return out;
-  })();
-  DIRECTORIO.forEach(function(m){
-    var b=document.createElement('button');
-    b.id='w_'+m[0];
-    var port=null;
-    try{ if(window.PORTADAS && window.PORTADAS[m[0]]) port=window.PORTADAS[m[0]]; }catch(e){}
-    if(!port){ port=portadaAuto(m[0]); }
-    b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;'+
-      'text-align:left;touch-action:manipulation;height:96px;'+
-      'background:'+(port?('#101820 url("'+port+'") center/cover no-repeat'):m[2]);
-    try{ if(port&&window.PORTADAS&&window.PORTADAS[m[0]]===port) b.__portadaAplicada=port; }catch(e){}
-    var cap=document.createElement('div');
-    cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:7px 9px;'+
-      'background:linear-gradient(180deg,#0000,#000c);color:#fff;font:800 14px system-ui;line-height:1.15';
-    var nom=document.createElement('div');
-    nom.className='lbNom';
-    nom.textContent=m[1];
-    cap.appendChild(nom);
-    if(m[3]){
-      var des=document.createElement('div');
-      des.textContent=m[3];
-      des.style.cssText='font:600 10px system-ui;color:#dbe6f5;margin-top:2px';
-      cap.appendChild(des);
-    }
-    b.appendChild(cap);
-    b.addEventListener('click',function(e){
-      /* 12 dic - orden de Sam: seleccionar un mundo NO recarga la pagina (al recargar
-         se salia de pantalla completa). El cambio se aplica en memoria. */
-      try{e.preventDefault();e.stopPropagation()}catch(_e){}
-      seleccionaMundo(m[0],b);
+  var LM=(window.LISTA_MUNDOS&&window.LISTA_MUNDOS.mundos)?window.LISTA_MUNDOS.mundos:[];
+  var PORCLAVE={};
+  LM.forEach(function(m){ if(m&&m.clave&&!EXCL[m.clave]) PORCLAVE[m.clave]=[m.clave,m.nombre||m.clave,'#222',m.lugar||'']; });
+  var PUBLICADOS=LM.filter(function(m){return m&&m.clave&&!EXCL[m.clave]&&m.publicado!==false}).map(function(m){return m.clave});
+  /* ---- 1) carrusel "Lanzado recientemente": destacados primero y despues los de los ultimos 7 dias ---- */
+  var FECHAS={};
+  LM.forEach(function(m){ if(m&&m.clave&&m.fecha) FECHAS[m.clave]=m.fecha; });
+  var esNuevo=function(k){ var f=FECHAS[k]; if(!f) return false; var t=Date.parse(f+'T00:00:00'); return isFinite(t)&&(Date.now()-t)<7*86400000; };
+  var DESTACADOS=PUBLICADOS.slice().sort(function(a,b){ return (FECHAS[b]||'').localeCompare(FECHAS[a]||''); }).slice(0,4);
+  var CAR=[];
+  DESTACADOS.forEach(function(k){ if(PORCLAVE[k]&&CAR.indexOf(k)<0) CAR.push(k); });
+  PUBLICADOS.forEach(function(k){ if(PORCLAVE[k]&&esNuevo(k)&&CAR.indexOf(k)<0) CAR.push(k); });
+  if(CAR.length){
+    g.appendChild(tituloSeccion('Lanzado recientemente'));
+    var rr=document.createElement('div');
+    rr.style.cssText='display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;width:100%;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch';
+    CAR.forEach(function(k){
+      var c=tarjetaMundo(PORCLAVE[k]);
+      c.id='wcar_'+k;   /* el carrusel repite mundos que tambien estan en su categoria: id propio para no duplicar ids */
+      c.style.flex='0 0 150px';c.style.scrollSnapAlign='start';
+      var esD=DESTACADOS.indexOf(k)>=0;
+      var tg=document.createElement('div');
+      tg.textContent=esD?'Destacado':'Nuevo';
+      tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:'+(esD?'#c2410c':'#d9a300')+';color:#fff;font:800 10px system-ui';
+      c.appendChild(tg);
+      rr.appendChild(c);
     });
-    g.appendChild(b);
+    var rrWrap=document.createElement('div');
+    rrWrap.style.cssText='position:relative;width:100%';
+    var arrCss='position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:34px;height:56px;border-radius:10px;border:0;background:#000a;color:#fff;font:800 26px system-ui;display:none;align-items:center;justify-content:center';
+    var arrIzq=document.createElement('button');arrIzq.textContent='\u2039';arrIzq.setAttribute('aria-label','Anterior');arrIzq.style.cssText=arrCss+';left:-6px';
+    var arrDer=document.createElement('button');arrDer.textContent='\u203a';arrDer.setAttribute('aria-label','Siguiente');arrDer.style.cssText=arrCss+';right:-6px';
+    arrIzq.onclick=function(){rr.scrollBy({left:-320,behavior:'smooth'})};
+    arrDer.onclick=function(){rr.scrollBy({left:320,behavior:'smooth'})};
+    function arrUpd(){var sobra=rr.scrollWidth-rr.clientWidth>8;
+      arrIzq.style.display=(sobra&&rr.scrollLeft>4)?'flex':'none';
+      arrDer.style.display=(sobra&&rr.scrollLeft<rr.scrollWidth-rr.clientWidth-4)?'flex':'none'}
+    rr.addEventListener('scroll',arrUpd);addEventListener('resize',arrUpd);setTimeout(arrUpd,400);
+    g.__arrUpd=arrUpd;   /* el panel esta oculto cuando se arma: las flechas se recalculan al abrirlo */
+    rrWrap.appendChild(rr);rrWrap.appendChild(arrIzq);rrWrap.appendChild(arrDer);
+    g.appendChild(rrWrap);
+  }
+  /* ---- 2) categorias por tipo de juego: cada mundo una vez, en la suya ---- */
+  var CATS=(window.LISTA_MUNDOS&&window.LISTA_MUNDOS.categorias&&window.LISTA_MUNDOS.categorias.length)
+    ?window.LISTA_MUNDOS.categorias.map(function(c){return [c.nombre,(c.mundos||[]).slice()]})
+    :[['Mundos del motor',['principal','plano','islas','desierto','nieve','flotantes','pueblo']],
+      ['Mundos de juego',['mario','bob','re','futurista','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans','cs2','warframe','poe2','gtavi','deadlock']]];
+  var PUESTOS={};
+  CATS.forEach(function(cat){
+    var ks=cat[1].filter(function(k){return PORCLAVE[k]&&!PUESTOS[k]});
+    if(!ks.length) return;
+    g.appendChild(tituloSeccion(cat[0]));
+    var gr=document.createElement('div');
+    gr.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
+    ks.forEach(function(k){PUESTOS[k]=1;gr.appendChild(tarjetaMundo(PORCLAVE[k]))});
+    g.appendChild(gr);
   });
+  var resto=Object.keys(PORCLAVE).filter(function(k){return !PUESTOS[k]});
+  if(resto.length){
+    g.appendChild(tituloSeccion('Otros mundos'));
+    var gr3=document.createElement('div');
+    gr3.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
+    resto.forEach(function(k){PUESTOS[k]=1;gr3.appendChild(tarjetaMundo(PORCLAVE[k]))});
+    g.appendChild(gr3);
+  }
+  /* ---- 3) juegos que no son de cubos: dron y avion, con su enlace propio ---- */
+  try{
+    window.PORTADAS=window.PORTADAS||{};
+    var __cub=function(dib){var cv=document.createElement('canvas');cv.width=320;cv.height=150;var gg=cv.getContext('2d');
+      var grd=gg.createLinearGradient(0,0,0,150);grd.addColorStop(0,'#7fb6e8');grd.addColorStop(.60,'#cfe6f7');grd.addColorStop(.61,'#3f6d3a');grd.addColorStop(1,'#2c4d2a');
+      gg.fillStyle=grd;gg.fillRect(0,0,320,150);
+      gg.fillStyle='#ffffff55';for(var i=0;i<4;i++){gg.beginPath();gg.ellipse(46+i*76,24+(i%2)*14,28,10,0,0,6.3);gg.fill()}
+      dib(gg);return cv.toDataURL('image/jpeg',.75)};
+    if(!window.PORTADAS.dron) window.PORTADAS.dron=__cub(function(gg){
+      gg.strokeStyle='#1b2430';gg.lineWidth=5;gg.beginPath();
+      gg.moveTo(150,66);gg.lineTo(114,50);gg.moveTo(170,66);gg.lineTo(206,50);
+      gg.moveTo(150,76);gg.lineTo(114,92);gg.moveTo(170,76);gg.lineTo(206,92);gg.stroke();
+      gg.fillStyle='#1b2430';[[114,50],[206,50],[114,92],[206,92]].forEach(function(p){gg.beginPath();gg.ellipse(p[0],p[1],17,5,0,0,6.3);gg.fill()});
+      gg.fillRect(144,62,32,18);gg.fillStyle='#3ecf7a';gg.fillRect(156,67,9,6)});
+    if(!window.PORTADAS.avion) window.PORTADAS.avion=__cub(function(gg){
+      gg.fillStyle='#eef2f6';gg.beginPath();
+      gg.moveTo(160,28);gg.lineTo(171,74);gg.lineTo(212,94);gg.lineTo(212,102);gg.lineTo(171,90);gg.lineTo(169,114);gg.lineTo(181,122);gg.lineTo(181,127);gg.lineTo(160,122);gg.lineTo(139,127);gg.lineTo(139,122);gg.lineTo(151,114);gg.lineTo(149,90);gg.lineTo(108,102);gg.lineTo(108,94);gg.lineTo(149,74);gg.closePath();gg.fill();
+      gg.fillStyle='#c3cfda';gg.fillRect(156,56,8,44)});
+    g.appendChild(tituloSeccion('Juegos que no son de cubos'));
+    var grNC=document.createElement('div');
+    grNC.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
+    var cdron=tarjetaMundo(['dron','Dron (dentro del mundo)','#222','Entra al mundo y toca DRON']);
+    cdron.addEventListener('click',function(){
+      try{closeP()}catch(e){}
+      seleccionaMundo('principal',null);
+      try{var b=document.getElementById('lbStart');if(b)b.click()}catch(e){}
+    });
+    var cavion=tarjetaMundo(['avion','Juego del avion','#222','Avion F16, pantalla aparte']);
+    cavion.addEventListener('click',function(){location.href='aviones/index.html'});
+    grNC.appendChild(cdron);grNC.appendChild(cavion);
+    g.appendChild(grNC);
+  }catch(e){}
   gridNuevos=g;
   try{marcaMundo(worldKey())}catch(e){}
   return g;
@@ -522,7 +615,7 @@ function marcaMundo(id){
   try{
     var g=document.getElementById('lbMundosNuevos');if(!g)return 0;
     var n=0;
-    [].slice.call(g.children).forEach(function(b){
+    [].slice.call(g.querySelectorAll('button[id^="w_"]')).forEach(function(b){
       if(b.id==='w_'+id){b.style.outline='3px solid #f5c211';b.style.outlineOffset='-3px';b.setAttribute('aria-current','true');n++}
       else{b.style.outline='';b.removeAttribute('aria-current')}
     });
@@ -573,6 +666,7 @@ function pintaMundosNuevos(){
     if(!w) return false;
     var g=rejillaNuevos();
     if(g.parentNode!==w) w.appendChild(g);
+    try{ if(g.__arrUpd) g.__arrUpd(); }catch(e){}
     refrescaPortadas();
     return true;
   }catch(e){ return false; }
