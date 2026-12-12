@@ -292,7 +292,14 @@
 
     /* personaje: si no es Sam, el muñeco de la biblioteca toma su lugar */
     var esSam = cfg.personaje === 'sam';
-    obj.scale.setScalar(esSam ? (obj.__escalaSam || (obj.__escalaSam = obj.scale.x)) : 0.0001);
+    /* La escala buena de Sam se guarda la primera vez que se ve el muñeco a tamaño
+       normal, ANTES de encogerlo. Antes se guardaba la que hubiera en ese momento:
+       si la partida arrancaba con un muñeco de biblioteca (encogido a 0.0001), se
+       quedaba con 0.0001 para siempre y al volver a Sam el articulado no se veia.
+       Nunca se cachea una escala menor a 0.01; sin dato bueno se usa 1. */
+    var escAhora = obj.scale.x;
+    if (escAhora > 0.01 && !(obj.__escalaSam > 0.01)) obj.__escalaSam = escAhora;
+    obj.scale.setScalar(esSam ? (obj.__escalaSam > 0.01 ? obj.__escalaSam : 1) : 0.0001);
     if (esSam) {
       if (muñeco || muñecos.length) { quitar(muñecos); muñeco = null; muñecoId = ''; cargandoId = ''; }   // al volver a Sam se va el muñeco de la biblioteca
       pintar(buscar(obj, 'outfit_top'), cfg.camisa);
