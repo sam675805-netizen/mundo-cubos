@@ -230,3 +230,34 @@
 #lbPanel4 .cats{display:flex;gap:.3vh;overflow:visible;margin:1vh 0 .7vh}
 #lbPanel4 .cat{flex:1 1 0;min-width:0;padding:.85vh .1vh;font-size:1.12vh;
   white-space:nowrap;overflow:hidden;text-overflow:clip;letter-spacing:0}
+
+/* ===== Lobby en vertical, 11 dic: fila de chips, tarjeta del mundo y barra
+   de abajo sin cortes. Solo tamaños y posiciones: mismos colores, fuentes e
+   iconos. Verificado a 576x1280 (CSS 288x640). ===== */
+@media (orientation:portrait){
+ /* 1+2: modo y dificultad juntos en UNA fila debajo del escenario (los pies del
+    muñeco caen en 71% del alto), sin taparlo ni tapar la linea de sistema. */
+ #lbModo{left:4% !important;right:auto !important;top:auto !important;bottom:23.55% !important;
+   width:44% !important;max-width:44% !important;height:4.2vh !important;
+   padding:0 .5vh !important;font-size:1.3vh !important;line-height:1 !important;
+   white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}
+ #lbDiff{left:52% !important;right:auto !important;top:auto !important;bottom:23.55% !important;
+   width:44% !important;max-width:44% !important;height:4.2vh !important;
+   padding:0 .5vh !important;font-size:1.3vh !important;line-height:1 !important;
+   white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}
+ /* 1: la linea de sistema queda entera, justo debajo de la fila de chips */
+ #lbChat{top:auto !important;bottom:19.25% !important;height:3.8vh !important;
+   width:92% !important;left:4% !important;font-size:1.6vh !important}
+ /* 4: la barra de abajo cabe entera, con el "pronto" de ESPECIAL dentro */
+ #lbBottom{top:auto !important;bottom:13.25% !important;height:5.3vh !important;width:92% !important;left:4% !important}
+ #lbBottom .it{font-size:1.42vh !important;padding:0 .15vh !important;letter-spacing:-.01em !important;gap:0 !important}
+ #lbBottom .it em{font-size:1.02vh !important;padding:0 .18vh !important;margin-left:.15vh !important}
+ /* 3: la tarjeta del mundo nunca esconde CAMBIAR: el nombre se recorta con ... */
+ #lbMode{top:auto !important;bottom:8.25% !important;height:4.4vh !important}
+ #lbMode .t2{display:flex !important;align-items:center !important;min-width:0 !important;gap:.3vh !important;white-space:nowrap !important}
+ #lbMundo{min-width:0 !important;overflow:hidden !important;text-overflow:ellipsis !important;white-space:nowrap !important;flex:0 1 auto !important}
+ #lbMode .t1{font-size:1.9vh !important}
+ #lbMode .t2{font-size:1.5vh !important}
+ /* la fila de INICIAR baja lo mismo para dejar aire arriba */
+ #lbStart,#lbSlot{top:92.3% !important;height:7vh !important}
+}
