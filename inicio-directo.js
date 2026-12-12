@@ -1,4 +1,4 @@
-/* inicio-directo.js v6 — orden de Instinct (Sam, 11 dic 23:27 y 23:30):
+/* inicio-directo.js v7 — orden de Instinct (Sam, 11 dic 23:27 y 23:30):
    "una sola pantalla completa y nada más" + "el lobi solo arranca en modo horizontal,
    elimina el modo vertical".
 
@@ -90,8 +90,12 @@
   }
   function pintarGira() {
     var d = document.getElementById('giraTel');
+    var v = vertical();
+    /* v7 · la bandera que para el motor del juego en vertical (index.html la mira en
+       su bucle: si esta puesta no dibuja ni avanza fisica, y sigue pidiendo cuadro). */
+    window.__mcVertical = v;
     if (!d) return;
-    if (vertical()) d.classList.add('on'); else d.classList.remove('on');
+    if (v) d.classList.add('on'); else d.classList.remove('on');
   }
   function pedirHorizontal() {           /* el navegador puede negarlo: se ignora */
     try {
