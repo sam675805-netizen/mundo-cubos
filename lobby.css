@@ -103,6 +103,30 @@
  font-weight:900;font-size:2.2vh;padding:1.2vh;border-radius:.8vh;border:.2vh solid #fff2b8}
 #lbPanel3 .x{position:absolute;right:1.2vh;top:1vh;font-weight:900;font-size:2.2vh;opacity:.8}
 
+/* --- vertical: se apila sin encimarse --- */
+@media (orientation:portrait){
+ #lbLogo{left:auto !important;right:3% !important;top:8.6% !important;font-size:2.1vh !important;max-width:46vh !important}
+ #lbProf{left:4% !important;top:1% !important}
+ #lbBars{left:4% !important;top:16% !important;width:56% !important}
+ #lbBars .bar{height:6.2vh;margin-bottom:1.3vh}
+ #lbBars .bar span{font-size:2.1vh}
+ #lbBars .bar svg{width:2.6vh;height:2.6vh}
+ #lbList{left:auto !important;right:2% !important;top:15% !important;width:34% !important;height:36% !important}
+ #lbList .pl span{max-width:16vh}
+ #lbChat{left:4% !important;top:auto !important;bottom:23% !important;width:92% !important;height:5vh !important}
+ #lbChat div:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #lbBottom{left:4% !important;top:auto !important;bottom:15.6% !important;width:92% !important;height:6.6vh !important}
+ #lbBottom .it{font-size:1.75vh;gap:0;padding:0 .2vh;letter-spacing:0}
+ #lbBottom .it svg{display:none}
+ #lbMode{left:4% !important;top:auto !important;bottom:9.6% !important;width:92% !important;height:5.4vh !important}
+ #lbMode .t1{font-size:2.2vh}
+ #lbMode .t2{font-size:1.9vh;max-width:70vh}
+ #lbSlot{left:4% !important;top:auto !important;bottom:1.6% !important;width:20% !important;height:7vh !important}
+ #lbStart{left:26% !important;top:auto !important;bottom:1.6% !important;width:70% !important;height:7vh !important;font-size:3.4vh}
+ #lbPanel,#lbPanel2,#lbPanel3{width:92vw !important;max-height:74vh !important}
+ #lbToast{bottom:27vh !important;font-size:2.2vh}
+}
+
 /* --- TU PERSONAJE (editor del lobby) --- */
 #lbPanel4{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;display:none;
   background:linear-gradient(180deg,#131c2e,#0a1120);border:.24vh solid #f5c211;border-radius:1vh;
@@ -145,6 +169,11 @@
 #lbPanel3 .invz{display:grid;grid-template-columns:1fr 1fr;gap:.6vh;text-align:left}
 #lbPanel3 .inv{display:flex;justify-content:space-between;background:#16203a;border-radius:.5vh;padding:.7vh 1vh;font-size:1.8vh}
 #lbPanel3 .inv b{font-weight:800}
+@media (orientation:portrait){
+ #lbPanel4{width:94vw !important;max-height:82vh !important}
+ #lbPanel4 .pvw{height:22vh}
+ #lbPanel4 .fila .tt{width:30%;font-size:1.7vh}
+}
 
 /* --- EQUIPO --- */
 #lbPanel5{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;display:none;
@@ -175,6 +204,16 @@
 #lbPanel5 .eqfila s{text-decoration:none;font-size:1.5vh;opacity:.7;flex:1}
 #lbPanel5 .eqfila .unir{background:#2a5db0;border-radius:.5vh;padding:.6vh 1.2vh;font-weight:900;font-size:1.7vh}
 
+/* MODO (el recuadro que dice MODO: SUPERVIVENCIA) en vertical:
+   el ancho en % que trae de la captura de escritorio no alcanza para el texto
+   y se salia por el borde derecho. Aqui se pega al borde derecho y el ancho lo
+   pone el propio texto, con dos lineas como maximo si la pantalla es angosta. */
+@media (orientation:portrait){
+ #lbModo{left:auto !important;right:2.4% !important;width:auto !important;max-width:62% !important;
+  padding:0 1.2vh !important;font-size:1.9vh !important;line-height:1.08 !important;
+  white-space:normal !important;overflow-wrap:break-word !important;text-align:center !important}
+}
+
 /* El ✕ de TU PERSONAJE y EQUIPO: zona de toque comoda (medía 16x21 px) y
    siempre a la vista. Antes solo cerraban los otros paneles. */
 #lobby #lbPanel4 .x,#lobby #lbPanel5 .x{width:5.4vh;height:5.4vh;min-width:38px;min-height:38px;
@@ -191,3 +230,36 @@
 #lbPanel4 .cats{display:flex;gap:.3vh;overflow:visible;margin:1vh 0 .7vh}
 #lbPanel4 .cat{flex:1 1 0;min-width:0;padding:.85vh .1vh;font-size:1.12vh;
   white-space:nowrap;overflow:hidden;text-overflow:clip;letter-spacing:0}
+
+/* ===== Lobby en vertical, 11 dic: fila de chips, tarjeta del mundo y barra
+   de abajo sin cortes. Solo tamaños y posiciones: mismos colores, fuentes e
+   iconos. Verificado a 576x1280 (CSS 288x640). ===== */
+@media (orientation:portrait){
+ /* 1+2: modo y dificultad juntos en UNA fila debajo del escenario (los pies del
+    muñeco caen en 71% del alto), sin taparlo ni tapar la linea de sistema. */
+ #lbModo{left:4% !important;right:auto !important;top:auto !important;bottom:23.55% !important;
+   width:44% !important;max-width:44% !important;height:4.2vh !important;
+   padding:0 .5vh !important;font-size:1.3vh !important;line-height:1 !important;
+   white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}
+ #lbDiff{left:52% !important;right:auto !important;top:auto !important;bottom:23.55% !important;
+   width:44% !important;max-width:44% !important;height:4.2vh !important;
+   padding:0 .5vh !important;font-size:1.3vh !important;line-height:1 !important;
+   white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}
+ /* 1: la linea de sistema queda entera, justo debajo de la fila de chips */
+ #lbChat{top:auto !important;bottom:19.25% !important;height:3.8vh !important;
+   width:92% !important;left:4% !important;font-size:1.6vh !important;
+   display:flex !important}   /* la linea de sistema siempre presente: sin ella
+   queda un hueco entre la fila de chips y la barra de abajo */
+ /* 4: la barra de abajo cabe entera, con el "pronto" de ESPECIAL dentro */
+ #lbBottom{top:auto !important;bottom:13.25% !important;height:5.3vh !important;width:92% !important;left:4% !important}
+ #lbBottom .it{font-size:1.42vh !important;padding:0 .15vh !important;letter-spacing:-.01em !important;gap:0 !important}
+ #lbBottom .it em{font-size:1.02vh !important;padding:0 .18vh !important;margin-left:.15vh !important}
+ /* 3: la tarjeta del mundo nunca esconde CAMBIAR: el nombre se recorta con ... */
+ #lbMode{top:auto !important;bottom:8.25% !important;height:4.4vh !important}
+ #lbMode .t2{display:flex !important;align-items:center !important;min-width:0 !important;gap:.3vh !important;white-space:nowrap !important}
+ #lbMundo{min-width:0 !important;overflow:hidden !important;text-overflow:ellipsis !important;white-space:nowrap !important;flex:0 1 auto !important}
+ #lbMode .t1{font-size:1.9vh !important}
+ #lbMode .t2{font-size:1.5vh !important}
+ /* la fila de INICIAR baja lo mismo para dejar aire arriba */
+ #lbStart,#lbSlot{top:92.3% !important;height:7vh !important}
+}
