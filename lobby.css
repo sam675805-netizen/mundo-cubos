@@ -3,6 +3,10 @@
   :root{--mcH:100vw}
   html,body{overflow:hidden!important;background:#0b0f1a}
   #lobby{width:100vh;height:100vw;inset:auto;top:0;left:0;transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}
+  /* el chip de dificultad se recoloca por JS con innerWidth/innerHeight y al girar sale
+     deformado (45x95 en vez de 167x26); en vertical se fija a las mismas proporciones
+     del chip de modo, una fila mas arriba */
+  #lbDiff{left:72.5%!important;top:62.5%!important;width:23.8%!important;height:6.4%!important;right:auto!important;bottom:auto!important}
 }
 /* Entrada de Mundo Cubos estilo Free Fire. Todo en fracciones de pantalla,
    medidas de la captura de Sam (1600x720). */
