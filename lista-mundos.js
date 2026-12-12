@@ -11,7 +11,7 @@ window.LISTA_MUNDOS = {
   version: 1,
   categorias: [
     { nombre: 'Mundos del motor', mundos: ['principal','plano','islas','desierto','nieve','flotantes','pueblo'] },
-    { nombre: 'Mundos de juego', mundos: ['mario','mario2','bob','re','futurista','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans','cs2','warframe','poe2','gtavi'] }
+    { nombre: 'Mundos de juego', mundos: ['mario','mario2','bob','re','futurista','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans','cs2','warframe','poe2','gtavi','deadlock'] }
   ],
   mundos: [
     { clave:'pueblo',        nombre:'Pueblo de Cubos',                    lugar:'Plaza, cine, restaurante y tienda', fecha:'2026-12-09', portada:null, enlace:'?w=pueblo',        publicado:true },
@@ -39,6 +39,7 @@ window.LISTA_MUNDOS = {
     { clave:'cs2',           nombre:'Counter-Strike',                     lugar:'Rondas 5v5, sitio de bomba y primera a 5', fecha:'2026-12-11', portada:null, enlace:'?w=cs2',      publicado:true },
     { clave:'warframe',      nombre:'Warframe',                           lugar:'Aguanta 5 oleadas y sal de la nave con vida', fecha:'2026-12-11', portada:null, enlace:'?w=warframe', publicado:true },
     { clave:'poe2',          nombre:'Path of Exile 2',                    lugar:'Mazmorra con botin y jefe',                fecha:'2026-12-11', portada:null, enlace:'?w=poe2',     publicado:true },
-    { clave:'gtavi',         nombre:'GTA VI',                            lugar:'Ciudad, coche, tres misiones y policia',   fecha:'2026-12-11', portada:null, enlace:'?w=gtavi',    publicado:true }
+    { clave:'gtavi',         nombre:'GTA VI',                            lugar:'Ciudad, coche, tres misiones y policia',   fecha:'2026-12-11', portada:null, enlace:'?w=gtavi',    publicado:true },
+    { clave:'deadlock',      nombre:'Deadlock',                             lugar:'Dos carriles, torretas, súbditos y 3 habilidades', fecha:'2026-12-11', portada:'portadas/deadlock.jpg', enlace:'?w=deadlock', publicado:true }
   ]
 };
