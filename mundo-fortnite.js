@@ -1924,9 +1924,19 @@ function tick(ts){
    W=win.__w;
    var nm=document.getElementById('nm');
    var jugando=nm&&getComputedStyle(nm).display==='none';
+   /* entrar con ?w=fortnite deja la portada (lobby) encima: la partida espera a que se cierre,
+      si no el dron vuela y te tira solo mientras sigues viendo el lobby */
+   var lob=document.getElementById('lobby');
+   var tapado=!!(lob&&getComputedStyle(lob).display!=='none');
    if(jugando){
     if(!RT.listo&&!RT.bloqueado)iniciar();
-    if(RT.listo&&G)paso(dt);
+    if(RT.listo&&G){
+     if(tapado){if(!RT.tapado)RT.tapado=1}
+     else{
+      if(RT.tapado){RT.tapado=0;if(fase==='bus'||fase==='suelo'||fase==='caida')mostrarBotones(true)}
+      paso(dt);
+     }
+    }
    }else{
     RT.bloqueado=false;
     if(RT.listo)mostrarBotones(false);
