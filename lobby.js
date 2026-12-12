@@ -546,7 +546,7 @@ function rejillaNuevos(){
       arrIzq.style.display=(sobra&&rr.scrollLeft>4)?'flex':'none';
       arrDer.style.display=(sobra&&rr.scrollLeft<rr.scrollWidth-rr.clientWidth-4)?'flex':'none';
       /* la tarjeta del carrusel tiene que medir lo mismo que la de la rejilla: se copia su alto */
-      try{var gm=g.querySelector('button[id^="w_"]');if(gm){var hh=Math.round(gm.getBoundingClientRect().height);
+      try{var gm=[].slice.call(g.querySelectorAll('button[id^="w_"]')).find(function(b){return b.offsetHeight>0});if(gm){var hh=gm.offsetHeight;
         if(hh>0)[].slice.call(rr.children).forEach(function(cc){cc.style.setProperty('height',hh+'px','important')})}}catch(e){}}
     rr.addEventListener('scroll',arrUpd);addEventListener('resize',arrUpd);setTimeout(arrUpd,400);
     g.__arrUpd=arrUpd;   /* el panel esta oculto cuando se arma: las flechas se recalculan al abrirlo */
@@ -558,24 +558,51 @@ function rejillaNuevos(){
     ?window.LISTA_MUNDOS.categorias.map(function(c){return [c.nombre,(c.mundos||[]).slice()]})
     :[['Mundos del motor',['principal','plano','islas','desierto','nieve','flotantes','pueblo']],
       ['Mundos de juego',['mario','bob','re','futurista','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans','cs2','warframe','poe2','gtavi','deadlock']]];
-  var PUESTOS={};
+  var PUESTOS={}, SECS=[];
   CATS.forEach(function(cat){
     var ks=cat[1].filter(function(k){return PORCLAVE[k]&&!PUESTOS[k]});
     if(!ks.length) return;
-    g.appendChild(tituloSeccion(cat[0]));
     var gr=document.createElement('div');
     gr.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
     ks.forEach(function(k){PUESTOS[k]=1;gr.appendChild(tarjetaMundo(PORCLAVE[k]))});
-    g.appendChild(gr);
+    SECS.push([cat[0],gr]);
   });
   var resto=Object.keys(PORCLAVE).filter(function(k){return !PUESTOS[k]});
   if(resto.length){
-    g.appendChild(tituloSeccion('Otros mundos'));
     var gr3=document.createElement('div');
     gr3.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
     resto.forEach(function(k){PUESTOS[k]=1;gr3.appendChild(tarjetaMundo(PORCLAVE[k]))});
-    g.appendChild(gr3);
+    SECS.push(['Otros mundos',gr3]);
   }
+  /* 12 dic - Sam: cada seccion en su pagina, con botones debajo del carrusel; no todas
+     apiladas. La seccion elegida se recuerda. */
+  var barra=document.createElement('div');
+  barra.id='lbSec';
+  barra.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px';
+  var secAct=0;
+  try{var gs=parseInt(localStorage.getItem('mc_sec')||'0',10);if(gs>=0)secAct=gs}catch(e){}
+  function pintaSec(i){
+    if(!SECS.length)return;
+    secAct=(i>=0&&i<SECS.length)?i:0;
+    [].slice.call(barra.children).forEach(function(b,ix){
+      var on=ix===secAct;
+      b.setAttribute("aria-pressed",String(on));
+      b.style.cssText='padding:7px 10px;border-radius:8px;border:2px solid '+(on?'#f5c211':'#3a4a66')+
+        ';background:'+(on?'#f5c211':'#16223a')+';color:'+(on?'#101820':'#dfe7f5')+';font:800 12px system-ui;touch-action:manipulation';
+    });
+    SECS.forEach(function(sec,ix){sec[1].style.display=(ix===secAct)?'grid':'none'});
+    try{localStorage.setItem('mc_sec',String(secAct))}catch(e){}
+    barra.__act=secAct;
+    if(g.__arrUpd)g.__arrUpd();
+  }
+  SECS.forEach(function(sec,ix){
+    var b=document.createElement('button');
+    b.textContent=sec[0];
+    b.addEventListener('click',function(e){try{e.preventDefault();e.stopPropagation()}catch(_e){}pintaSec(ix)});
+    barra.appendChild(b);
+  });
+  g.appendChild(barra);
+  SECS.forEach(function(sec){g.appendChild(sec[1])});
   /* ---- 3) juegos que no son de cubos: dron y avion, con su enlace propio ---- */
   try{
     window.PORTADAS=window.PORTADAS||{};
@@ -594,7 +621,6 @@ function rejillaNuevos(){
       gg.fillStyle='#eef2f6';gg.beginPath();
       gg.moveTo(160,28);gg.lineTo(171,74);gg.lineTo(212,94);gg.lineTo(212,102);gg.lineTo(171,90);gg.lineTo(169,114);gg.lineTo(181,122);gg.lineTo(181,127);gg.lineTo(160,122);gg.lineTo(139,127);gg.lineTo(139,122);gg.lineTo(151,114);gg.lineTo(149,90);gg.lineTo(108,102);gg.lineTo(108,94);gg.lineTo(149,74);gg.closePath();gg.fill();
       gg.fillStyle='#c3cfda';gg.fillRect(156,56,8,44)});
-    g.appendChild(tituloSeccion('Juegos que no son de cubos'));
     var grNC=document.createElement('div');
     grNC.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
     var cdron=tarjetaMundo(['dron','Dron (dentro del mundo)','#222','Entra al mundo y toca DRON']);
@@ -607,8 +633,15 @@ function rejillaNuevos(){
     var cavion=tarjetaMundo(['avion','Juego del avion','#222','Avion F16, pantalla aparte']);
     cavion.addEventListener('click',function(){pidePantallaCompleta();location.href='aviones/index.html'});
     grNC.appendChild(cdron);grNC.appendChild(cavion);
+    /* tambien es una seccion con su boton, como las categorias */
+    SECS.push(['Juegos que no son de cubos',grNC]);
+    var bNC=document.createElement('button');
+    bNC.textContent='Juegos que no son de cubos';
+    bNC.addEventListener('click',function(e){try{e.preventDefault();e.stopPropagation()}catch(_e){}pintaSec(SECS.length-1)});
+    barra.appendChild(bNC);
     g.appendChild(grNC);
   }catch(e){}
+  pintaSec(secAct);
   gridNuevos=g;
   try{marcaMundo(worldKey())}catch(e){}
   return g;
