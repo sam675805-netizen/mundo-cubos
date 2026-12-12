@@ -1,9 +1,10 @@
-/* orden de Sam (12 dic): al abrir no se ve nada mas que el lobby. Mientras inicio-directo
-   no suelta el lobby (clase lb-listo en body), todo lo que cuelga del body salvo #lobby
-   queda oculto desde la hoja, en el primer cuadro: fuera el mundo crudo con
-   "Clic para jugar", el pad, el HUD y el selector de mundos. */
+/* el chip de dificultad se recoloca por JS con getBoundingClientRect contra innerWidth e
+   innerHeight, y con la pantalla girada o en otros tamanos salia deformado (45x95 y el
+   texto partido, encima de la barra de abajo). Se fija a las mismas proporciones del chip
+   de modo, una fila mas arriba, en todos los tamanos: orden de Sam, 12 dic. */
+#lbDiff{left:72.5%!important;top:62.5%!important;width:23.8%!important;height:6.4%!important;right:auto!important;bottom:auto!important}
+/* fondo del lobby sin el mundo cargado */
 html,body{background:#0b0f1a}
-body:not(.lb-listo)>*:not(#lobby){visibility:hidden!important}
 /* orden de Sam (12 dic): al abrir la pagina se ve el lobby, nunca el selector de mundos.
    Va en la hoja, que se aplica en el primer cuadro, para que no dependa de que llegue el JS. */
 #nm{display:none!important}
@@ -12,10 +13,6 @@ body:not(.lb-listo)>*:not(#lobby){visibility:hidden!important}
   :root{--mcH:100vw}
   html,body{overflow:hidden!important;background:#0b0f1a}
   #lobby{width:100vh;height:100vw;inset:auto;top:0;left:0;transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}
-  /* el chip de dificultad se recoloca por JS con innerWidth/innerHeight y al girar sale
-     deformado (45x95 en vez de 167x26); en vertical se fija a las mismas proporciones
-     del chip de modo, una fila mas arriba */
-  #lbDiff{left:72.5%!important;top:62.5%!important;width:23.8%!important;height:6.4%!important;right:auto!important;bottom:auto!important}
 }
 /* Entrada de Mundo Cubos estilo Free Fire. Todo en fracciones de pantalla,
    medidas de la captura de Sam (1600x720). */
