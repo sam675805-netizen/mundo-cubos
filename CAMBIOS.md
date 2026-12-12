@@ -118,3 +118,16 @@ PROBADO = comprobado sobre la pagina servida: HTTP 200, sha256 del archivo servi
 2026-12-12 11:24 | index.html | el index se quedo vacio al publicar (1 byte): un trozo de base64 no llego al editor y el commit se hizo sin comprobar el largo del documento. const VER 554 -> 555 | orden de Sam | index vacio (1 B) | FALLADO: la pagina no servia nada. Se restauro en la 556 y desde entonces se lee doc.length antes de cada commit
 2026-12-12 11:32 | index.html, lobby.js y precarga.js | index restaurado (21.521 B) con el selector construido desde lista-mundos.js; precarga.js nuevo: con el lobby en pantalla calienta juego.js y el mundo seleccionado (mas 47 comunes) en tandas, sin arrancar nada; lobby.js ?v=41 inyecta precarga.js. const VER 555 -> 556 | orden de Sam (textual: «Lo unico que debe cargarse son los juegos al iniciarlos») | index 64e5bfd2e143eabc / lobby.js 820f27216ce1cf6e / precarga.js 293f3ad61ef2afee / juego.js bad10a9a3b2eca4e | PROBADO (URL publicada: la precarga arranca y solo pide juego.js y mundo-principal.js; INICIAR con la precarga hecha 2.945 ms)
 2026-12-12 11:58 | portadas.js, precarga.js, lobby.js e index.html | portadas propias de los 26 mundos, sacadas de su escenario con la camara dentro del juego (214 KB las 26, 480x160, ninguna con la imagen de relleno repetida); elegir mundo ya no recarga: guarda mc_world, deja la w con history.replaceState, marca la tarjeta, actualiza el nombre del lobby y pasa la precarga al mundo nuevo; lobby.js ?v=42, portadas.js ?v=5, precarga.js ?v=2; const VER 556 -> 557 | orden de Sam (textual: «Estos aun no tienen portada» y «al seleccionar un mundo se sale de la pantalla completa») | index df30d4aad963d768 (21.521 B) / lobby.js a0b94d11a0f5c244 (196.222 B) / portadas.js ed92d3d5e56bba2a (301.197 B) / precarga.js 4b6152082ba89f28 (2.630 B) | PROBADO (URL publicada: cuatro tarjetas seguidas sin recarga ni navegacion, la seleccion, la marca y la precarga siguen al mundo; el panel desliza hasta la ultima tarjeta). PENDIENTE: la pantalla completa en el telefono de Sam
+
+### Versiones 558 a 567, 12 de diciembre de 2026
+
+- 558: se recuperan el carrusel, las categorías y las tarjetas Dron y Avión.
+- 559: se ajustan las tarjetas del carrusel para que no desborde el texto.
+- 560: se ajustan tamaño y distribución del carrusel (lobby v45).
+- 561: pestañas MUNDOS y MISIONES.
+- 562: petición de pantalla completa al elegir juego o mundo.
+- 563: categorías conmutables, sin retirar el carrusel ni las pestañas.
+- 564: instalación base de la PWA y barra horizontal del carrusel fuera de vista.
+- 565: el avión abre y vuelve en el mismo documento; no sustituye la página de entrada.
+- 566: Crea tu mundo vuelve al selector. El formulario inicia Mundo plano sin navegar, arma los objetos reconocidos y permite deshacer.
+- 567: subsecciones, búsqueda, favoritos, últimos jugados, azar, Nuevo, vista previa, orden por partidas en el dispositivo y memoria de posición. Creados por ti separa Armados y Guardados; hasta 50 creaciones locales, con exportación e importación. La PWA añade los accesos Mundos, Misiones y Crea tu mundo, comparte enlaces y abre el selector sin conexión después de preparar el lobby en una visita en línea. La biblioteca compartida y las notificaciones están fuera de esta versión.
