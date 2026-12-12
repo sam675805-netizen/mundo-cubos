@@ -368,8 +368,8 @@
     var N = 16, cell = VENTANA / N;
     if (!hmCv) { hmCv = D.createElement('canvas'); hmCv.width = N; hmCv.height = N; hmCtx = hmCv.getContext('2d'); }
     var img = hmCtx.createImageData(N, N);
-    var sx0 = Math.max(0, Math.min(MUNDO - VENTANA, m.x - VENTANA / 2));
-    var sz0 = Math.max(0, Math.min(MUNDO - VENTANA, m.z - VENTANA / 2));
+    var sx0 = m.x - VENTANA / 2;
+    var sz0 = m.z - VENTANA / 2;
     var nAlto = 0, hmin = 1e9, hmax = -1e9;
     for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) {
       var wx = Math.floor(sx0 + (i + 0.5) * cell), wz = Math.floor(sz0 + (j + 0.5) * cell);
@@ -388,6 +388,14 @@
     hmKey = key; hmT = ahora;
     hmStats = { celdasAltas: nAlto, min: Math.round(hmin), max: Math.round(hmax) };
     return hmCv;
+  }
+
+  /* origen de la ventana del mapa (lo calcula index.html en mapBuild y lo
+     publica como __w.mapaOrigen). En un mundo sin borde el mapa ya no puede
+     ser "el mundo entero": es la zona de 320x320 alrededor del jugador. */
+  function origenMapa() {
+    try { var g = juego(); if (g && typeof g.mapaOrigen === 'function') return g.mapaOrigen() || { x: 0, z: 0 }; } catch (e) { }
+    return { x: 0, z: 0 };
   }
 
   /* ---------------- minimapa ---------------- */
@@ -417,8 +425,9 @@
 
     /* ventana del mapa: la misma que usa index.html para #mm */
     var Dd = size * ZOOM;
-    var sx = Math.max(0, Math.min(MUNDO - VENTANA, m.x - VENTANA / 2));
-    var sz = Math.max(0, Math.min(MUNDO - VENTANA, m.z - VENTANA / 2));
+    var org = origenMapa();
+    var sx = m.x - VENTANA / 2 - org.x;
+    var sz = m.z - VENTANA / 2 - org.z;
     var kk = Dd / VENTANA;
     var th = m.yaw || 0, co = Math.cos(th), si = Math.sin(th);
     /* un desplazamiento en el mundo (dx,dz) cae en pantalla girado con el jugador */
@@ -641,9 +650,16 @@
     var c = bigc;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, r.width, r.height);
+    /* el mundo no tiene borde: este mapa muestra la zona de 320x320 alrededor
+       del jugador. Se dice en pantalla para que no parezca que se encogio. */
+    c.font = '700 11px system-ui,sans-serif';
+    c.textAlign = 'left'; c.textBaseline = 'top';
+    c.fillStyle = 'rgba(255,255,255,.82)';
+    c.fillText('Mapa de la zona donde estas', 8, 8);
 
     var k = r.width / MUNDO;
-    function P(x, z) { return { x: (x + 0.5) * k, y: (z + 0.5) * k }; }
+    var orgG = origenMapa();
+    function P(x, z) { return { x: ((x + 0.5) - orgG.x) * k, y: ((z + 0.5) - orgG.z) * k }; }
     var pj = P(m.x, m.z);
 
     if (zona.activa) {
