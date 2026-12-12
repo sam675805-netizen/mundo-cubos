@@ -1,4 +1,4 @@
-/* inicio-directo.js v7 — orden de Instinct (Sam, 11 dic 23:27 y 23:30):
+/* inicio-directo.js v5 — orden de Instinct (Sam, 11 dic 23:27 y 23:30):
    "una sola pantalla completa y nada más" + "el lobi solo arranca en modo horizontal,
    elimina el modo vertical".
 
@@ -20,11 +20,6 @@
       Al girar, la pantalla se va sola y se ve lo que había.
    6) Red de seguridad: si a los 12 s no está completo, se suelta igual, pero
       nunca estando el teléfono vertical.
-   7) v6 · el sello de versión (#selloVersion) cuenta como pieza del lobby: antes
-      de descubrir se le pide a sello-juego.js que lo coloque (él mide cada 900 ms
-      y si mide antes de que el lobby esté armado no puede ponerlo en su sitio), y
-      solo se descubre cuando el sello ya está. Así el primer cuadro visible del
-      lobby ya lo trae, en su posición final.
 
    Ojo: en document_start todavía no existe documentElement, así que el <style>, la
    cortina y el observador se instalan en cuanto hay head/body. */
@@ -90,12 +85,8 @@
   }
   function pintarGira() {
     var d = document.getElementById('giraTel');
-    var v = vertical();
-    /* v7 · la bandera que para el motor del juego en vertical (index.html la mira en
-       su bucle: si esta puesta no dibuja ni avanza fisica, y sigue pidiendo cuadro). */
-    window.__mcVertical = v;
     if (!d) return;
-    if (v) d.classList.add('on'); else d.classList.remove('on');
+    if (vertical()) d.classList.add('on'); else d.classList.remove('on');
   }
   function pedirHorizontal() {           /* el navegador puede negarlo: se ignora */
     try {
@@ -117,8 +108,7 @@
   function completo() {
     return lobbyArriba() &&
       hay('lbBars') && hay('lbBottom') && hay('lbModo') && hay('lbDiff') &&
-      hay('lbChat') && hay('lbMode') && hay('lbStart') && hay('plist') &&
-      hay('selloVersion');
+      hay('lbChat') && hay('lbMode') && hay('lbStart') && hay('plist');
   }
   function soltar() {
     if (soltado) return;
@@ -134,14 +124,7 @@
     if (soltado) return;
     ponerCortina();
     if (vertical()) { taparCarga(); return; }     /* en vertical no se enseña el lobby */
-    if (completo()) {
-      /* el sello ya está en el DOM pero sello-juego.js todavía no lo ha puesto en su
-         sitio del lobby: se lo pedimos aquí, con el lobby armado y aún tapado. */
-      try { if (window.__selloJuego && window.__selloJuego.medir) window.__selloJuego.medir(); } catch (e) {}
-      soltar();
-      try { if (window.__selloJuego && window.__selloJuego.medir) window.__selloJuego.medir(); } catch (e) {}
-      return;
-    }
+    if (completo()) { soltar(); return; }
     taparCarga();
     if (Date.now() - t0 > 12000) soltar();
   }
