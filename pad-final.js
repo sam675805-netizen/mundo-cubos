@@ -277,7 +277,9 @@
   }
 
   var modoActual = '';
-  function modo() { return (window.innerHeight > window.innerWidth * 1.15) ? 'retrato' : 'paisaje'; }
+  /* 12 dic · Sam: «Todas las paginas, del lobi a los juegos, solo en horizontal.
+     El vertical no existe aqui.» El pad ya no tiene modo vertical: siempre PAISAJE. */
+  function modo() { return 'paisaje'; }
   function zona() {
     var W = window.innerWidth, H = window.innerHeight;
     var s = W / VW;
