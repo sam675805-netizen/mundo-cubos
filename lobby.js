@@ -466,7 +466,7 @@ var gridNuevos=null;
 /* 12 dic - Sam: el selector que tenia (carrusel "Lanzado recientemente", categorias por tipo
    de juego y las tarjetas de dron y avion) se fue cuando se limpio el constructor duplicado
    de juego.js. Vuelve aqui, dentro de lobby.js, encima de la rejilla y sin duplicar mundos. */
-function tarjetaMundo(m){
+function tarjetaMundo(m,compacto){
   var b=document.createElement('button');
   b.id='w_'+m[0];
   var port=null;
@@ -478,12 +478,12 @@ function tarjetaMundo(m){
   try{ if(port&&window.PORTADAS&&window.PORTADAS[m[0]]===port) b.__portadaAplicada=port; }catch(e){}
   var cap=document.createElement('div');
   cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:7px 9px;'+
-    'background:linear-gradient(180deg,#0000,#000c);color:#fff;font:800 14px system-ui;line-height:1.15';
+    'background:linear-gradient(180deg,#0000,#000c);color:#fff;font:800 '+(compacto?'12px':'14px')+' system-ui;line-height:1.15';
   var nom=document.createElement('div');
   nom.className='lbNom';
   nom.textContent=m[1];
   cap.appendChild(nom);
-  if(m[3]){
+  if(m[3]&&!compacto){
     var des=document.createElement('div');
     des.textContent=m[3];
     des.style.cssText='font:600 10px system-ui;color:#dbe6f5;margin-top:2px';
@@ -525,9 +525,10 @@ function rejillaNuevos(){
     var rr=document.createElement('div');
     rr.style.cssText='display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;width:100%;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch';
     CAR.forEach(function(k){
-      var c=tarjetaMundo(PORCLAVE[k]);
+      var c=tarjetaMundo(PORCLAVE[k],1);
       c.id='wcar_'+k;   /* el carrusel repite mundos que tambien estan en su categoria: id propio para no duplicar ids */
-      c.style.flex='0 0 150px';c.style.scrollSnapAlign='start';
+      c.style.flex='0 0 150px';c.style.width='150px';c.style.minWidth='150px';c.style.maxWidth='150px';c.style.scrollSnapAlign='start';
+      try{c.style.setProperty('height','96px','important')}catch(e){}
       var esD=DESTACADOS.indexOf(k)>=0;
       var tg=document.createElement('div');
       tg.textContent=esD?'Destacado':'Nuevo';
