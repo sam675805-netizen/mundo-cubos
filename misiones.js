@@ -175,8 +175,7 @@
       '#wsel button[id^="w_"] > div:nth-child(2){max-height:74% !important;overflow:hidden !important}' +
       '#wsel button[id^="w_"] > div:nth-child(2) > div:first-child{display:-webkit-box !important;-webkit-line-clamp:2 !important;-webkit-box-orient:vertical;overflow:hidden}' +
       '#wsel button[id^="w_"] > div:nth-child(2) > div:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-      '#wsel button[id^="w_"] > div[style*="top:6px"]{left:auto !important;right:6px !important}' +
-      '@media (orientation:portrait){#lbPanel{max-height:60vh !important;top:5vh !important;transform:translateX(-50%) !important}}';
+      '#wsel button[id^="w_"] > div[style*="top:6px"]{left:auto !important;right:6px !important}';
     document.head.appendChild(st);
   }
   estiloPanel();
