@@ -5,6 +5,7 @@ html,body{width:100vw;height:100vh;height:100dvh;margin:0;padding:0;overflow:hid
    texto partido, encima de la barra de abajo). Se fija a las mismas proporciones del chip
    de modo, una fila mas arriba, en todos los tamanos: orden de Sam, 12 dic. */
 #lbDiff{left:72.5%!important;top:62.5%!important;width:23.8%!important;height:6.4%!important;right:auto!important;bottom:auto!important}
+#lbModo,#lbDiff{font-size:calc(var(--mcH)*1.7/100)!important;line-height:1.05!important}
 /* fondo del lobby sin el mundo cargado */
 html,body{background:#0b0f1a}
 /* orden de Sam (12 dic): al abrir la pagina se ve el lobby, nunca el selector de mundos.
@@ -15,10 +16,13 @@ html,body{background:#0b0f1a}
   /* en un telefono real 100vh es el viewport GRANDE (con la barra de direcciones metida),
      asi que el lobby rotado salia mas grande que la zona visible y se cortaba por los
      cuatro lados. svh/svw son el viewport pequeno, el que de verdad se ve. */
-  :root{--mcH:100vw;--mcH:100svw}
+  /* el marco se mide con el viewport VISIBLE (visualViewport, lo pone el index en
+     --mcVH/--mcVW). 100vh es el viewport grande, con la barra de direcciones metida,
+     y por eso el lobby rotado salia mas alto que la pantalla y se cortaba. */
+  :root{--mcH:var(--mcVW,100vw)}
   html,body{overflow:hidden!important;background:#0b0f1a}
-  #lobby{width:100vh;height:100vw;inset:auto;top:0;left:0;transform-origin:0 0;transform:rotate(90deg) translateY(-100%);
-    width:100svh;height:100svw}
+  #lobby{inset:auto;top:0;left:0;transform-origin:0 0;transform:rotate(90deg) translateY(-100%);
+    width:var(--mcVH,100vh);height:var(--mcVW,100vw)}
 }
 /* Entrada de Mundo Cubos estilo Free Fire. Todo en fracciones de pantalla,
    medidas de la captura de Sam (1600x720). */
