@@ -115,7 +115,7 @@ html,body{background:#0b0f1a}
   box-shadow:0 calc(var(--mcH)*1/100) calc(var(--mcH)*3/100) #000c;padding:calc(var(--mcH)*1.6/100)}
 #lbPanel h4{margin:0 0 calc(var(--mcH)*1/100);font-size:calc(var(--mcH)*2.4/100);font-weight:900;letter-spacing:.04em}
 #lbPanel .x{position:absolute;right:calc(var(--mcH)*1.2/100);top:calc(var(--mcH)*1/100);font-weight:900;font-size:calc(var(--mcH)*2.2/100);opacity:.8}
-#lbPanel #wsel{width:100%}
+#lbPanel #wsel{width:100%;max-height:calc(var(--mcH)*52/100);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
 #lbPanel #wsel button{height:auto !important;min-height:calc(var(--mcH)*8/100) !important;border-radius:calc(var(--mcH)*.6/100) !important}
 #lbPanel input{width:100%;padding:calc(var(--mcH)*1.4/100);font-size:calc(var(--mcH)*2.2/100);border-radius:calc(var(--mcH)*.6/100);border:calc(var(--mcH)*.2/100) solid #f5c211;
   background:#fff;color:#111;box-sizing:border-box;text-align:center;font-weight:800}
