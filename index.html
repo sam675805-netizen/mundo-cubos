@@ -1,1 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script>/* el tamano que se ve de verdad (sin la barra del navegador): lo pone aqui en
+   --mcVH y --mcVW, y lobby.css lo usa para el marco del lobby girado. */
+(function(){function m(){try{var v=window.visualViewport;var h=(v&&v.height)||window.innerHeight;var w=(v&&v.width)||window.innerWidth;var s=document.documentElement.style;s.setProperty('--mcVH',Math.round(h)+'px');s.setProperty('--mcVW',Math.round(w)+'px');if(h>w){window.__mcFrameW=Math.round(h);window.__mcFrameH=Math.round(w)}else{window.__mcFrameW=null;window.__mcFrameH=null}}catch(e){}}
+m();addEventListener('resize',m);addEventListener('orientationchange',function(){m();setTimeout(m,300);setTimeout(m,900)});
+try{if(window.visualViewport){visualViewport.addEventListener('resize',m);visualViewport.addEventListener('scroll',m)}}catch(e){}})();</script>
+
+
+<script src="lista-mundos.js?v=3"></script><script src="inicio-directo.js?v=7"></script><script src="portadas.js?v=4"></script><script>try{if(new URLSearchParams(location.search).get('w')){sessionStorage.mc_auto='1';setTimeout(function(){try{sessionStorage.removeItem('mc_auto')}catch(e){}},8000)}}catch(e){}</script>
+<script>window.addEventListener("error",function(e){try{var d=document.getElementById("__err");if(!d){d=document.createElement("div");d.id="__err";d.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#7a1f1f;color:#fff;font:700 12px system-ui;padding:8px;white-space:pre-wrap;max-height:40%;overflow:auto";document.body.appendChild(d)}d.textContent="Error: "+(e.message||"")+" @ "+((e.filename||"").split("/").pop())+":"+(e.lineno||"")+" · v"+(window.__VER||"?");}catch(_){}});</script>
+<meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230e5a2a'/%3E%3Crect x='6' y='6' width='20' height='20' fill='%238a6141' stroke='%23373737' stroke-width='3'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#79b8ff">
+<!-- Sam (11 dic, 03:25): al compartir el enlace tiene que salir la miniatura del juego. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mundo Cubos">
+<meta property="og:title" content="Mundo Cubos">
+<meta property="og:description" content="Mundo abierto de cubos para jugar con tus Instinct.">
+<meta property="og:url" content="https://sam675805-netizen.github.io/mundo-cubos/">
+<meta property="og:image" content="https://sam675805-netizen.github.io/mundo-cubos/og-selector.png?v=1">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="720">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mundo Cubos">
+<meta name="twitter:image" content="https://sam675805-netizen.github.io/mundo-cubos/hud-final-1600x720.png?v=2">
+<title>Mundo Cubos · Multijugador online</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#79b8ff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;overscroll-behavior:none;touch-action:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#zone{position:fixed;inset:0;z-index:2;touch-action:none}
+#cross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;z-index:3}
+#cross:before,#cross:after{content:"";position:absolute;background:#fff;mix-blend-mode:difference}
+#cross:before{left:10px;top:0;width:2px;height:22px}#cross:after{top:10px;left:0;height:2px;width:22px}
+#hud{position:fixed;top:max(6px,env(safe-area-inset-top));left:6px;z-index:4;font-size:10px;font-weight:700;text-shadow:0 1px 2px #000;pointer-events:none;max-width:62vw}
+#hud .me{display:inline-block;padding:4px 10px;border-radius:12px;background:#0007;margin-bottom:4px}
+#plist{background:#0005;border-radius:7px;padding:2px 7px;line-height:1.2;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
+#status{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%);z-index:4;font-size:13px;font-weight:700;padding:4px 10px;border-radius:12px;background:#0007;pointer-events:none}
+.pbtn{position:fixed;z-index:6;border:0;border-radius:50%;font:inherit;font-weight:900;color:#fff;background:#0007;border:3px solid #fff8;touch-action:none;display:none;align-items:center;justify-content:center;padding:0}
+.pbtn:active,.pbtn.on{background:#fff9;color:#000}
+#bJump{right:20px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 62px);width:78px;height:78px;font-size:34px}
+#bDown{right:20px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 150px);width:62px;height:62px;font-size:26px}
+#bFly{top:calc(max(8px,env(safe-area-inset-top)) + 34px);right:8px;width:48px;height:48px;font-size:22px}
+#bInv{top:calc(max(8px,env(safe-area-inset-top)) + 90px);right:8px;width:48px;height:48px;font-size:22px}
+#stick{position:fixed;left:18px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 58px);width:132px;height:132px;border-radius:50%;background:#0004;border:3px solid #fff7;z-index:6;display:none;touch-action:none}
+#stick .arr{position:absolute;color:#fff9;font-size:20px;font-weight:900;pointer-events:none}
+#knob{position:absolute;left:41px;top:41px;width:50px;height:50px;border-radius:50%;background:#fffb;pointer-events:none}
+#bar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(6px,env(safe-area-inset-bottom));z-index:6;display:flex;gap:0;padding:1px;background:#0007;border:2px solid #555;border-radius:4px;align-items:center}
+#bar button{width:34px;height:34px;border:2px solid #6b6b6b;background:#8b8b8b;padding:1px;touch-action:manipulation;margin:0;border-radius:0}
+#bar.exp{background:#000d;border-color:#888}
+#bar.exp button{border-color:#777}
+#barNom{display:none;color:#fff;font:700 12px/1.2 system-ui,sans-serif;padding:0 8px 0 3px;white-space:nowrap;pointer-events:none;align-self:center;text-shadow:1px 1px 0 #000}
+#bar button.sel{border-color:#fff;background:#aaa}
+#bar canvas{width:100%;height:100%;image-rendering:pixelated;display:block}
+.panel-modal{position:fixed;z-index:9999!important}
+#inv{position:fixed;inset:0;z-index:9;background:#000b;display:none;align-items:center;justify-content:center;touch-action:manipulation}
+#inv .box{background:#c6c6c6;border:4px solid #373737;padding:14px;border-radius:6px;width:min(92vw,420px);color:#222}
+#inv h3{margin:0 0 10px;font-size:16px}
+#inv .box{max-height:86vh;overflow:auto}#inv .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#inv .grid button{aspect-ratio:1;border:3px solid #6b6b6b;background:#8b8b8b;padding:3px;touch-action:manipulation}
+#inv .grid canvas{width:100%;height:100%;image-rendering:pixelated;display:block}
+#chgrid button{aspect-ratio:1;border:3px solid #6b6b6b;background:#8b8b8b;padding:3px;touch-action:manipulation}#chgrid canvas{width:100%;height:100%;image-rendering:pixelated;display:block}
+#inv .close{margin-top:12px;width:100%;padding:14px;font-size:18px;font-weight:800;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation}
+#bMic{top:calc(max(8px,env(safe-area-inset-top)) + 146px);right:8px;width:48px;height:48px;font-size:22px}
+#bMic.on{background:#2fd16a;color:#fff;border-color:#fff}
+#hearts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(6px,env(safe-area-inset-bottom)) + 58px);z-index:5;width:170px;height:16px;image-rendering:pixelated;pointer-events:none}
+#dmg{position:fixed;inset:0;z-index:7;background:radial-gradient(transparent 40%,#f00 140%);opacity:0;pointer-events:none;transition:opacity .35s}
+#death{position:fixed;inset:0;z-index:12;background:#7a0000bb;display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;font-size:30px;font-weight:900;text-shadow:0 3px 0 #000;pointer-events:none;text-align:center}
+#tip{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:5;background:#000a;padding:10px 16px;border-radius:12px;font-size:14px;font-weight:700;text-align:center;pointer-events:none;transition:opacity .6s}
+#load{position:fixed;inset:0;z-index:10;background:linear-gradient(#79b8ff,#bfe3ff);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;color:#10335a}
+#load h1{margin:0;font-size:40px}
+</style>
+<style>#bVistaSam{left:284px!important;top:246px!important;right:auto!important;bottom:auto!important;width:62px!important;height:62px!important}#bMenuBib{left:308px!important;top:466px!important;right:auto!important;bottom:auto!important;width:44px!important;height:44px!important}#bDron{left:308px!important;top:118px!important;right:auto!important;bottom:auto!important;width:44px!important;height:44px!important}#ambQ{position:relative}#ambQ::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}#bManejar{left:50%!important;top:auto!important;right:auto!important;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 294px)!important;width:auto!important;height:auto!important;min-height:44px!important;border-radius:14px!important;border:0!important;background:rgba(16,20,28,.92)!important;color:#fff!important;font:700 13px system-ui,sans-serif!important;padding:8px 14px!important;box-shadow:0 4px 16px rgba(0,0,0,.45)!important;transform:translateX(-50%)!important;z-index:60!important}#mbAviso{bottom:246px!important}</style><link rel="stylesheet" href="hud.css?v=6"><style id="oculta-pad-viejo">#bJump,#bDown,#bFly,#bInv,#bMic,#bChat,#bBuild,#bMenuBib,#mcArmar,#bDron,#bAcc,#bVistaSam,#bPos,#bTex,#recBtn,#stick,#padDer button,#padMira,#padPanel{display:none !important}</style><script>(function(){var t0=Date.now();var t=setInterval(function(){try{if(document.getElementById("padF")){clearInterval(t);return;}if(Date.now()-t0>20000){var s=document.getElementById("oculta-pad-viejo");if(s)s.remove();clearInterval(t);}}catch(e){clearInterval(t);}},400);})();</script><script>(function(){function mk(){try{
+ if(document.getElementById('mcSalir2'))return;
+ var b=document.createElement('button');b.id='mcSalir2';b.setAttribute('aria-label','Salir al menu de mundos');b.textContent='\u2715';
+ b.style.cssText='position:fixed!important;left:auto!important;right:0.75vw!important;top:0.75vw!important;bottom:auto!important;width:4.25vw!important;height:4.25vw!important;min-width:30px!important;min-height:30px!important;transform:none!important;z-index:2147483001!important;display:flex!important;align-items:center!important;justify-content:center!important;background:rgba(0,0,0,.9)!important;color:#fff!important;border:2px solid #fff!important;border-radius:12px!important;font:800 15px system-ui,sans-serif!important;letter-spacing:.5px;padding:0!important;touch-action:manipulation;box-shadow:0 4px 14px rgba(0,0,0,.5)!important;pointer-events:auto!important;';
+ b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();
+   try{localStorage.setItem('mc_nombre',(window.__w&&window.__w.me&&window.__w.me.name)||'')}catch(x){}
+   location.href=location.pathname;});
+ b.__padOculto=true;document.body.appendChild(b);
+}catch(e){}}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mk);else mk();
+ setTimeout(mk,600);setTimeout(mk,2000);
+ setInterval(function(){try{var b=document.getElementById('mcSalir2');if(!b){mk;mk();return}if(!document.body.contains(b))document.body.appendChild(b);b.__padOculto=true;b.style.setProperty('display','flex','important');b.style.setProperty('z-index','2147483001','important');}catch(e){}},500);
+})();</script><link rel="stylesheet" href="lobby.css?v=30"><script src="aviso-franja.js?v=1"></script><script>(function(){
+/* 11 dic 20:35 · Sam: los avisos no deben tapar el pad. El pad (pad-final.js)
+   pone su aviso en un div sin id, a bottom:14%: cae justo sobre PICAR y
+   DISPARAR. Aqui ese texto se manda a la franja de arriba (aviso-franja.js) y
+   el globo de abajo no se muestra. No se toca nada mas del juego. */
+if(window.__padAvisoFranja)return;window.__padAvisoFranja=1;
+var ult='',ultT=0;
+function pasar(d){if(!d)return;var x=(d.textContent||'').replace(/\s+/g,' ').trim();
+  if(!x)return;var ahora=Date.now();
+  if(x===ult&&ahora-ultT<1500)return;
+  ult=x;ultT=ahora;try{window.__franja(x,{ms:1200})}catch(e){}}
+function adoptar(d){if(!d||d.__aFranja)return;d.__aFranja=1;
+  try{d.style.setProperty('display','none','important')}catch(e){}
+  try{new MutationObserver(function(){pasar(d)}).observe(d,{childList:true,characterData:true,subtree:true})}catch(e){}
+  pasar(d)}
+function buscar(){if(!document.body)return;var b=document.body.children;
+  for(var i=0;i<b.length;i++){var d=b[i];
+    if(d.tagName==='DIV'&&!d.id&&d.style&&d.style.bottom==='14%'&&d.style.left==='50%'&&!d.__aFranja)adoptar(d)}}
+buscar();setInterval(buscar,300);
+})();</script></head>
+<body>
+<script defer src="thumbs.js?v=101"></script>
+<script src="mundos.js?v=27"></script><script>(function(){try{var M=window.MUNDOS;if(!M||!M.ponerLetreros)return;var o=M.ponerLetreros;M.ponerLetreros=function(){try{var k=new URLSearchParams(location.search).get('w')||'principal';var e=M.escena&&M.escena[k];if(k!=='principal'&&(!e||!e.letreros))return false}catch(x){}return o.apply(this,arguments)}}catch(e){}})();</script>
+<script src="barras.js?v=6"></script>
+<script src="pelicula.js?v=1"></script>
+<script src="pueblo-cine.js?v=19"></script>
+
+<canvas id="gl"></canvas>
+<div id="zone"></div>
+<div id="cross"></div>
+<div id="hud"><div class="me" id="me">...</div><div id="plist"></div></div>
+<div id="status">conectando…</div>
+<div id="stick"><div id="knob"></div></div>
+<button class="pbtn" id="bJump" aria-label="Saltar">⤒</button>
+<button class="pbtn" id="bDown" aria-label="Bajar">⤓</button>
+<button class="pbtn" id="bFly" aria-label="Volar">🕊</button>
+<button class="pbtn" id="bMic" aria-label="Micrófono">🎤</button>
+<button class="pbtn" id="bInv" aria-label="Bloques">▦</button>
+<canvas id="hearts" width="170" height="16"></canvas>
+<div id="dmg"></div>
+<div id="death">Has muerto<div style="font-size:16px;font-weight:700">Reapareciendo…</div></div>
+<div id="bar"></div>
+<canvas id="mm" width="100" height="100" style="position:fixed;right:8px;top:calc(max(8px,env(safe-area-inset-top)) + 204px);z-index:6;border:3px solid #fff8;border-radius:6px;background:#0008;image-rendering:pixelated"></canvas>
+<div id="wpHud" style="position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 40px);z-index:5;background:#000a;color:#fff;padding:5px 12px;border-radius:14px;font:700 14px sans-serif;display:none;pointer-events:none"><span id="wpArr" style="display:inline-block;font-size:18px;color:#ffd400">➤</span> <span id="wpTxt"></span></div>
+<div id="mapov" style="position:fixed;inset:0;z-index:9;background:#000c;display:none;align-items:center;justify-content:center"><div style="background:#c6c6c6;border:4px solid #373737;padding:10px;border-radius:6px;width:min(94vw,360px);max-height:94vh;overflow:auto;color:#222;font:600 14px sans-serif"><canvas id="mapBig" width="320" height="320" style="width:100%;image-rendering:pixelated;border:3px solid #373737;background:#123;display:block"></canvas><div style="display:flex;gap:6px;margin-top:8px"><button id="mapMark" style="flex:1;padding:12px;font:800 15px sans-serif;border:0;border-radius:6px;background:#2d7a2d;color:#fff;touch-action:manipulation">Marcar aquí</button><button id="mapOff" style="padding:12px;font:800 15px sans-serif;border:0;border-radius:6px;background:#7a4d2d;color:#fff;touch-action:manipulation">Quitar guía</button><button id="mapClose" style="padding:12px;font:800 15px sans-serif;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation">Cerrar</button></div><div style="margin:6px 0 2px;font-size:12px">Toca el mapa para marcar un punto. Toca un lugar para que la flecha te guíe.</div><div id="mapList"></div></div></div>
+<div id="nm" style="position:fixed;inset:0;z-index:20;background:linear-gradient(#5aa0e0,#2a6a30);display:flex;align-items:center;justify-content:flex-start;flex-direction:column;gap:14px;font-family:sans-serif;color:#fff;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:18px 0 34px;box-sizing:border-box"><div style="font-size:34px;font-weight:900;text-shadow:0 3px #000a">Mundo Cubos</div><div style="font-size:16px;font-weight:700">Elige tu mundo</div><div id="wsel" style="display:flex;flex-direction:column;gap:8px;width:min(80vw,300px)"></div><div style="font-size:16px;font-weight:700">¿Cómo te llamas? (vacío = nombre automático)</div><input id="nmIn" maxlength="14" autocomplete="off" style="width:min(80vw,300px);padding:14px;font-size:20px;border:4px solid #373737;border-radius:6px;text-align:center;background:#fff;color:#222"><button id="nmGo" style="width:min(80vw,300px);padding:16px;font-size:22px;font-weight:900;border:4px solid #373737;border-radius:6px;background:#3a9a3a;color:#fff;touch-action:manipulation">Jugar</button></div>
+<div id="chest" style="position:fixed;inset:0;z-index:9;background:#000b;display:none;align-items:center;justify-content:center"><div class="box" style="background:#c6c6c6;border:4px solid #373737;padding:14px;border-radius:6px;width:min(92vw,420px);color:#222"><h3 style="margin:0 0 10px;font-size:16px">Cofre (toca para sacar)</h3><div id="chgrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px"></div><button id="chput" style="margin-top:12px;width:100%;padding:12px;font-size:16px;font-weight:800;border:0;border-radius:6px;background:#2d7a2d;color:#fff;touch-action:manipulation">Guardar bloque en mano</button><button id="chclose" style="margin-top:8px;width:100%;padding:12px;font-size:16px;font-weight:800;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation">Cerrar</button></div></div>
+<div id="inv"><div class="box"><h3>Bloques (se asigna a la casilla elegida)</h3><div class="grid" id="invgrid"></div><button class="close" id="invclose">Cerrar</button></div></div>
+<div id="tip"></div>
+
+
+<script>
+(function(){
+ /* 12 dic - orden de Sam: aqui se pintaba el selector clasico con una lista fija (W0, O0,
+    C0 y su rejilla). Se borra: el unico que pinta el selector es lobby.js, desde
+    lista-mundos.js. Aqui solo queda el aviso interno de cuando el juego esta listo. */
+ var go=document.getElementById('nmGo');
+ if(go){go.disabled=true;go.style.opacity='0.6';go.textContent='Cargando el juego...'}
+ var t0=Date.now();
+ var iv=setInterval(function(){
+  var p=0;
+  if(typeof THREE!=='undefined')p+=45;
+  if(typeof mqtt!=='undefined')p+=25;
+  if(window.__w)p+=30;
+  if(p>100)p=100;
+  if(p>=100){clearInterval(iv);window.__ready=1;if(go){go.disabled=false;go.style.opacity='1';go.textContent='Jugar'}}
+ },300);
+})();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script src="personaje-lobby.js?v=2"></script><script src="misiones.js?v=6"></script><script src="lobby.js?v=41"></script><script src="pad-final.js?v=64" defer></script><script src="mochila.js?v=2" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=40" defer></script><script src="emotes-panel.js?v=8" defer></script><script src="personaje-mundo.js?v=4" defer></script><script src="vitrina-3d.js?v=1" defer></script><script src="monturas.js?v=6" defer></script><script src="mapa.js?v=9" defer></script><script src="modo-creativo.js?v=1" defer></script><script src="fps-contador.js?v=1" defer></script>
+<div id="selloVersion" style="position:fixed;right:2px;bottom:1px;z-index:2147483000;font:600 9px/1 system-ui,sans-serif;color:#cfe4ff;background:#000000a8;padding:2px 4px;border-radius:4px;pointer-events:none;user-select:none">v0</div>
+<script>const VER=556;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
+<script src="sello-juego.js?v=1"></script>
+<script>/* 12 dic - orden de Sam: al abrir solo el lobby, en horizontal (en vertical el lobby
+   va girado 90 grados por CSS) y el primer toque pide pantalla completa y bloqueo en
+   horizontal, como estaba. El mundo se carga aqui, al pulsar INICIAR, y no antes. */
+(function(){
+ var pedido=false, cargado=false;
+ function entrar(){
+  if(!pedido){ pedido=true;
+   try{ var el=document.documentElement;
+     var p=el.requestFullscreen?el.requestFullscreen({navigationUI:'hide'}):(el.webkitRequestFullscreen?el.webkitRequestFullscreen():null);
+     if(p&&p.catch)p.catch(function(){});
+   }catch(e){}
+   try{ if(screen.orientation&&screen.orientation.lock){var q=screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){})} }catch(e){}
+  }
+ }
+ function arrancarMundo(){
+  if(cargado)return; cargado=true;
+  var s=document.createElement('script'); s.src='juego.js?v=2'; document.head.appendChild(s);
+ }
+ addEventListener('click',function(ev){
+  entrar();
+  var t=ev.target; while(t&&t.id!=='lbStart')t=t.parentNode;
+  if(t)arrancarMundo();
+ },true);
+ addEventListener('touchend',entrar,true);
+})();</script>
+</body>
+                </html>
 
