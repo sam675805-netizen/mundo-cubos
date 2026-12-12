@@ -1164,7 +1164,7 @@ function buildMeModel(){
 }
 function cycleCam(){setCamView((camView+1)%3)}
 function setCamView(v){camView=((v|0)%3+3)%3;
- showTip(camView===0?'Cámara: 1RA':(camView===1?'Cámara: 3RA (atrás)':'Cámara: 2DA (de frente)'));
+ showTip(camView===0?'Cámara: 1RA':(camView===1?'Cámara: 3RA (atrás)':'Cámara: 2DA (atrás, cerca)'));
  try{refreshSet()}catch(e){}}
 function setCam(t){
  const bob=(me.ground&&Math.hypot(me.vx,me.vz)>1)?Math.sin(t*0.012)*0.03:0;
@@ -1174,14 +1174,17 @@ function setCam(t){
  }else{
   const cp=Math.cos(me.pitch);
   const fx=-Math.sin(me.yaw)*cp,fy=Math.sin(me.pitch),fz=-Math.cos(me.yaw)*cp;
-  const sg=(camView===1)?-1:1;
-  // Sam (11 dic): en 2DA el personaje tapaba la pantalla a 3,0. Se aleja a 5,0 y se sube
-  // 1,2 para mirarlo en angulo desde arriba, y que quede medio cuadro libre para caminar.
-  const d2=(camView===2)?5.0:3.0;
-  const sube2=(camView===2)?1.2:0;
+  // Sam (11 dic): las dos terceras personas van DETRAS; no hay vista de frente. La 2DA es la
+  // tercera mas cercana (2,8) y algo mas alta que la 3RA, que se queda a 4,0 sin subir.
+  const sg=-1;
+  const d2=(camView===2)?2.8:CAMD;
+  let sube2=(camView===2)?1.0:0;
   let d=(camView===1)?CAMD:d2;
-  for(;d>0.7;d-=0.25){const px=me.x+fx*d*sg,py=hy+fy*d*sg+sube2,pz=me.z+fz*d*sg;
-   if(get(Math.floor(px),Math.floor(py),Math.floor(pz))===0)break}
+  const libreCam=(dd,uu)=>get(Math.floor(me.x+fx*dd*sg),Math.floor(hy+fy*dd*sg+uu),Math.floor(me.z+fz*dd*sg))===0;
+  for(;d>0.7;d-=0.25){if(libreCam(d,sube2))break}
+  // Sam (11 dic): en 2DA la camara no se pega al personaje. Si hay terreno detras, se queda
+  // a 2,5 como minimo y sube hasta encontrar hueco, en vez de acercarse a la cara.
+  if(camView===2&&d<2.5){d=2.5;let k=0;while(!libreCam(d,sube2)&&k<30){sube2+=0.25;k++}}
   camera.position.set(me.x+fx*d*sg,hy+fy*d*sg+sube2,me.z+fz*d*sg);
   camera.lookAt(me.x,me.y+1.35,me.z);
  }
@@ -1946,6 +1949,18 @@ function botDecide(p){
  const dH=Math.hypot(p.x-hm.bx,p.z-hm.bz);
  return dH>2.5?{type:'home',x:hm.x,z:hm.z,until:now+12000,porque:'volver a casa'}:{type:'look',x:p.x,z:p.z,until:now+2500,porque:'sin nada que hacer'};
 }
+// Sam (11 dic): ningun bot quita el bloque que esta debajo de un jugador, ni los de al lado.
+function bloqueBajoJugador(x,y,z){
+ try{
+  const lista=[me];try{for(const q of livePlayers())if(q&&q!==me)lista.push(q)}catch(e){}
+  for(const p of lista){
+   if(!p||p.dead)continue;
+   if(Math.floor(p.y)-1!==y)continue;
+   if(Math.abs(p.x-(x+0.5))<=1.6&&Math.abs(p.z-(z+0.5))<=1.6)return true;
+  }
+ }catch(e){}
+ return false;
+}
 function botStartJob(p){
  const j=botDecide(p);
  p.job=j;p.lastType=j.type;p.stuck=0;p.walked=0;
@@ -1984,6 +1999,7 @@ function botWork(p){
  const t=get(x,tp.y,z);
  if(t!==1&&t!==2&&t!==3)return;
  if(typeof inBuilt==='function'&&inBuilt(x,tp.y,z))return;
+ if(bloqueBajoJugador(x,tp.y,z))return;
  setBlock(x,tp.y,z,0);pub(PFX+'/b/'+x+'/'+tp.y+'/'+z,'0',true);
  botPlaced.push({x:x,y:tp.y,z:z,t:t,until:performance.now()+2200});
 }
@@ -2038,7 +2054,7 @@ function updateBots(dt){
     if(!j.done){
      j.done=true;
      try{
-      if(j.type==='mine'&&amHost()){const t=get(j.bx,j.by,j.bz);if(t===1||t===2||t===3||t===6||t===7||t===10){setBlock(j.bx,j.by,j.bz,0);pub(PFX+'/b/'+j.bx+'/'+j.by+'/'+j.bz,'0',true);if(!p.huecos)p.huecos=[];p.huecos.push({x:j.bx,y:j.by,z:j.bz,t:t,t0:performance.now()});p.ph+=2.2;p.fails=0}}
+      if(j.type==='mine'&&amHost()){const t=get(j.bx,j.by,j.bz);if(t===1||t===2||t===3||t===6||t===7||t===10){if(bloqueBajoJugador(j.bx,j.by,j.bz)){p.fails=(p.fails||0)+1}else{setBlock(j.bx,j.by,j.bz,0);pub(PFX+'/b/'+j.bx+'/'+j.by+'/'+j.bz,'0',true);if(!p.huecos)p.huecos=[];p.huecos.push({x:j.bx,y:j.by,z:j.bz,t:t,t0:performance.now()});p.ph+=2.2;p.fails=0}}}
       else if(j.type==="tapar"&&amHost()){
       if(get(j.bx,14,j.bz)===0&&get(j.bx,13,j.bz)){
         let nb=0,mat=0;const vs=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -3123,7 +3139,7 @@ function refreshSet(){const sb=(el,txt,on,fn)=>{const b=document.createElement('
  const m=smenu.querySelector('#smMode'),d=smenu.querySelector('#smDiff'),wx=smenu.querySelector('#smWx');m.innerHTML='';d.innerHTML='';wx.innerHTML='';const pm=smenu.querySelector('#smPerm');pm.innerHTML='';
  const rc=smenu.querySelector('#smRec');if(rc){rc.innerHTML='';sb(rc,'Empezar',!!recM,()=>recStart());sb(rc,'Parar',!recM,()=>recStop());
   const rd=smenu.querySelector('#smRecD');if(rd)rd.textContent=recM?('Grabando... '+((performance.now()-recT0)/1000).toFixed(0)+' s'):'Graba lo que ves y tu voz, y lo descarga como video.'}
- const cm=smenu.querySelector('#smCam');if(cm){cm.innerHTML='';[['1RA','1RA persona',0],['3RA','3RA (atrás)',1],['2DA','2DA (de frente)',2]].forEach(([t,n,v])=>sb(cm,t,camView===v,()=>setCamView(v)))}
+ const cm=smenu.querySelector('#smCam');if(cm){cm.innerHTML='';[['1RA','1RA persona',0],['3RA','3RA (atrás)',1],['2DA','2DA (atrás, cerca)',2]].forEach(([t,n,v])=>sb(cm,t,camView===v,()=>setCamView(v)))}
  const pt=document.createElement('button');pt.innerHTML='<div style="font:800 15px sans-serif">Romper y poner bloques a mano</div><div style="font:900 18px sans-serif;margin-top:3px">'+(NOBREAK?'BLOQUEADO para todos':'PERMITIDO para todos')+'</div>';pt.style.cssText='width:100%;padding:10px;border:3px solid #373737;border-radius:6px;color:#fff;touch-action:manipulation;background:'+(NOBREAK?'#a33b3b':'#2f8f4a');pt.addEventListener('click',()=>setNoBreak(!NOBREAK));pm.appendChild(pt);{const h=document.createElement('div');h.textContent=NOBREAK?'Nadie puede romper ni poner bloques a mano. Las construcciones del menú sí se pueden poner.':'Todos pueden romper y poner bloques a mano.';h.style.cssText='font:700 12px sans-serif;color:#333;line-height:1.3';pm.appendChild(h)}
  {const names=[me.name];try{for(const [id,pp] of peers)if(pp&&pp.name&&pp.name!==me.name)names.push(pp.name)}catch(e){}
   for(const n of names){const q=permOf(n);const row=document.createElement('div');row.style.cssText='border:2px solid #8a8a8a;border-radius:6px;padding:6px;background:#dedede';
@@ -3426,7 +3442,7 @@ $('mapMark').addEventListener('click',()=>addMark(me.x,me.z));$('mapOff').addEve
 $('mapBig').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const x=mapOx+(e.clientX-r.left)/r.width*SX,z=mapOz+(e.clientY-r.top)/r.height*SZ;addMark(x,z)});
 addEventListener('keydown',e=>{if(e.code==='KeyM')($('mapov').style.display==='flex')?$('mapov').style.display='none':openMap()});
 
-const VER=498;window.__VER=416;
+const VER=499;window.__VER=416;
 (()=>{const d=document.createElement('div');d.id='verTag';d.textContent='v'+VER;d.style.cssText='position:fixed;left:6px;top:44px;z-index:30;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px;pointer-events:none';try{const _stb=document.createElement('style');_stb.id='barraFix';_stb.textContent='@media (max-width:520px){html:not(.mkMundo) #bar{top:auto!important;bottom:max(6px,env(safe-area-inset-bottom))!important}}';document.head.appendChild(_stb)}catch(e){}try{console.log('Mundo Cubos v'+VER)}catch(e){}d.style.setProperty('display','block','important');try{(function(){var g=function(){var e=document.getElementById('verTag');if(!e)return;if(getComputedStyle(e).display==='none'){e.style.setProperty('display','block','important')}};var t=document.getElementById('verTag');if(t){try{new MutationObserver(g).observe(t,{attributes:true,attributeFilter:['style']})}catch(e){}}[0,300,1200,3000,6000].forEach(function(ms){setTimeout(g,ms)})})();}catch(e){}
  const nu=document.createElement('div');nu.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 196px);z-index:60;display:none;background:rgba(18,22,28,.93);color:#fff;font:700 12px system-ui,sans-serif;padding:9px 14px;border-radius:20px;border:2px solid rgba(255,255,255,.55);box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:auto;cursor:pointer;touch-action:manipulation;white-space:nowrap;max-width:92vw';nu.textContent='Hay versión nueva · tocar para recargar';nu.setAttribute('role','button');nu.setAttribute('aria-label','Hay versión nueva. Tocar para recargar.');nu.addEventListener('click',function(){try{go(String(Date.now()))}catch(e){location.reload()}});document.body.appendChild(nu);
  const go=v=>{const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())};
@@ -3898,7 +3914,7 @@ function revisar(){var z=zonas(),mal=[];
  try{var d=document.getElementById('__err');if(mal.length){if(!d){d=document.createElement('div');d.id='__err';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#7a1f1f;color:#fff;font:700 12px system-ui;padding:8px;white-space:pre-wrap;max-height:40%;overflow:auto';document.body.appendChild(d)}d.textContent='[zonas] '+mal.join(' | ')+' · '+((document.getElementById('verTag')||{}).textContent||'v?')}else if(d&&/^\[zonas\]/.test(d.textContent||'')){d.textContent='[zonas] sin cruces · '+((document.getElementById('verTag')||{}).textContent||'v?')}}catch(e){}
  return mal}
 window.__zonasRevisar=revisar;setInterval(revisar,1500);setTimeout(revisar,600);
-}catch(e){}})();</script><script>(function(){function init(){var ws=document.getElementById('wsel');if(!ws){setTimeout(init,400);return}if(document.getElementById('w_realista'))return;var grid=ws.querySelector('div[style*="grid-template-columns"]');if(!grid){setTimeout(init,400);return}var b=document.createElement('button');b.id='w_realista';b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;touch-action:manipulation;background:linear-gradient(180deg,#8fc0ea,#3d6a3d);height:96px;width:100%;text-align:left;color:#fff';var tg=document.createElement('div');tg.textContent='Nuevo';tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:#d9a300;color:#fff;font:800 10px system-ui';b.appendChild(tg);var cap=document.createElement('div');cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';cap.textContent='Mundo realista';var sub=document.createElement('div');sub.style.cssText='font:600 11px system-ui;opacity:.92;margin-top:2px';sub.textContent='Caminar por el campo';cap.appendChild(sub);b.appendChild(cap);b.addEventListener('click',function(e){e.preventDefault();try{localStorage.setItem('mc_world','realista')}catch(err){}location.href='escena-v2/'});grid.appendChild(b)}if(document.readyState!=='loading')init();else document.addEventListener('DOMContentLoaded',init);setTimeout(init,1500);setTimeout(init,4000)})();</script><script src="sam-avatar/control/conectar.js?v=41"></script><script src="personaje.js?v=10"></script><script src="personaje-lobby.js?v=2"></script><script src="equipo.js?v=1"></script><script src="misiones.js?v=5"></script><script src="lobby.js?v=25"></script><script src="pad-final.js?v=60" defer></script><script src="camara.js?v=2"></script><script src="mochila.js?v=2" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=38" defer></script><script src="emotes-panel.js?v=8" defer></script><script src="personaje-mundo.js?v=4" defer></script><script src="vitrina-3d.js?v=1" defer></script><script src="monturas.js?v=5" defer></script><script src="mapa.js?v=6" defer></script><script src="fps-contador.js?v=1" defer></script>
+}catch(e){}})();</script><script>(function(){function init(){var ws=document.getElementById('wsel');if(!ws){setTimeout(init,400);return}if(document.getElementById('w_realista'))return;var grid=ws.querySelector('div[style*="grid-template-columns"]');if(!grid){setTimeout(init,400);return}var b=document.createElement('button');b.id='w_realista';b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;touch-action:manipulation;background:linear-gradient(180deg,#8fc0ea,#3d6a3d);height:96px;width:100%;text-align:left;color:#fff';var tg=document.createElement('div');tg.textContent='Nuevo';tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:#d9a300;color:#fff;font:800 10px system-ui';b.appendChild(tg);var cap=document.createElement('div');cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';cap.textContent='Mundo realista';var sub=document.createElement('div');sub.style.cssText='font:600 11px system-ui;opacity:.92;margin-top:2px';sub.textContent='Caminar por el campo';cap.appendChild(sub);b.appendChild(cap);b.addEventListener('click',function(e){e.preventDefault();try{localStorage.setItem('mc_world','realista')}catch(err){}location.href='escena-v2/'});grid.appendChild(b)}if(document.readyState!=='loading')init();else document.addEventListener('DOMContentLoaded',init);setTimeout(init,1500);setTimeout(init,4000)})();</script><script src="sam-avatar/control/conectar.js?v=41"></script><script src="personaje.js?v=10"></script><script src="personaje-lobby.js?v=2"></script><script src="equipo.js?v=1"></script><script src="misiones.js?v=5"></script><script src="lobby.js?v=25"></script><script src="pad-final.js?v=61" defer></script><script src="camara.js?v=2"></script><script src="mochila.js?v=2" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=38" defer></script><script src="emotes-panel.js?v=8" defer></script><script src="personaje-mundo.js?v=4" defer></script><script src="vitrina-3d.js?v=1" defer></script><script src="monturas.js?v=5" defer></script><script src="mapa.js?v=7" defer></script><script src="modo-creativo.js?v=1" defer></script><script src="fps-contador.js?v=1" defer></script>
 <div id="selloVersion" style="position:fixed;right:2px;bottom:1px;z-index:2147483000;font:600 9px/1 system-ui,sans-serif;color:#cfe4ff;background:#000000a8;padding:2px 4px;border-radius:4px;pointer-events:none;user-select:none">v0</div>
 <script>window.VERSION_JUEGO='v60';(function(){var el=document.getElementById('selloVersion');if(el)el.textContent=window.VERSION_JUEGO;})();</script>
 </body>
