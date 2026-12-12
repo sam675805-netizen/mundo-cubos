@@ -1,22 +1,32 @@
-/* inicio-directo.js v3 — Sam (11 dic): al abrir el juego se cae directo en el lobby.
-   Dos cosas:
+/* inicio-directo.js v4 — orden de Instinct (Sam, 11 dic 23:27):
+   "una sola pantalla completa y nada más": el jugador ve UNA pantalla, ya completa.
+   Sin pantalla vacía antes, sin carga visible, sin piezas entrando después.
+
+   Cómo:
    1) #nm (la pantalla "Elige tu mundo") no se pinta nunca.
-   2) El mundo no se ve antes del lobby: index.html quita la capa #load en cuanto
-      termina de construir el terreno, y en ese hueco se veian cesped, arboles y el
-      aviso "Clic para jugar" durante 2-5 s. Aqui la capa #load se mantiene puesta
-      hasta que el lobby esta arriba (body.lb-on); en cuanto el lobby entra, se quita
-      y no se vuelve a poner (si no, taparia el juego al darle INICIAR).
-      Si a los 15 s el lobby no ha entrado, se suelta la capa igual (no dejamos al
-      jugador mirando "Cargando mundo..." para siempre).
-   Ojo: en document_start todavia no existe documentElement, asi que el <style> y el
-   observador se instalan en cuanto hay head. */
+   2) El mundo no se ve antes del lobby: la capa #load se mantiene puesta hasta el
+      final (si no, se veían césped, árboles y "Clic para jugar" durante 2-5 s).
+   3) Cortina del color del fondo del lobby (#0b0f1a, el mismo de #lobby) encima de
+      todo, y el lobby oculto (opacity 0) hasta que estén TODOS sus elementos:
+      perfil, logo, barras, chips MODO y DIFICULTAD, línea de sistema, barra de
+      abajo, tarjeta del mundo con CAMBIAR, INICIAR y lista de jugadores.
+   4) Cuando el conjunto está completo se quita la cortina, se suelta #load y se
+      enseña el lobby en el mismo cuadro. De ahí en adelante nada entra ni sale.
+   5) Red de seguridad: si a los 12 s no está completo, se suelta igual.
+
+   Ojo: en document_start todavía no existe documentElement, así que el <style>, la
+   cortina y el observador se instalan en cuanto hay head/body. */
 (function () {
   'use strict';
   if (window.__inicioDirecto) return;
   window.__inicioDirecto = 1;
 
-  var CSS = '#nm{display:none!important}';
+  var FONDO = '#0b0f1a';
+  var CSS = '#nm{display:none!important}' +
+            'body:not(.lb-listo) #lobby{opacity:0!important;visibility:hidden!important}' +
+            '#cortinaInicio{position:fixed;inset:0;z-index:2147483001;background:' + FONDO + '}';
   var soltado = false;
+  var t0 = Date.now();
 
   function ponerCss() {
     if (document.getElementById('cssInicioDirecto')) return true;
@@ -32,25 +42,42 @@
     var n = document.getElementById('nm');
     if (n && n.style.display !== 'none') n.style.display = 'none';
   }
+  function ponerCortina() {
+    if (document.getElementById('cortinaInicio')) return;
+    if (!document.body) return;
+    var c = document.createElement('div');
+    c.id = 'cortinaInicio';
+    document.body.appendChild(c);
+  }
+  function taparCarga() {                 /* devuelve la capa si index.html la quitó */
+    if (soltado) return;
+    var l = document.getElementById('load');
+    if (l && l.style.display === 'none') l.style.display = 'flex';
+  }
+  function hay(id) { return !!document.getElementById(id); }
   function lobbyArriba() {
     return !!(document.body && document.body.classList.contains('lb-on'));
   }
-  function tapar() {                      /* devuelve la capa si index.html la quito */
+  function completo() {
+    return lobbyArriba() &&
+      hay('lbBars') && hay('lbBottom') && hay('lbModo') && hay('lbDiff') &&
+      hay('lbChat') && hay('lbMode') && hay('lbStart') && hay('plist');
+  }
+  function soltar() {
     if (soltado) return;
+    soltado = true;
+    try { document.body.classList.add('lb-listo'); } catch (e) {}
+    var c = document.getElementById('cortinaInicio');
+    if (c) c.parentNode.removeChild(c);
     var l = document.getElementById('load');
-    if (!l) return;
-    if (l.style.display === 'none') l.style.display = 'flex';
+    if (l) l.style.display = 'none';
   }
   function revisar() {
-    ponerCss(); ocultarNm();
+    ponerCss(); ocultarNm(); ponerCortina();
     if (soltado) return;
-    if (lobbyArriba()) {                  /* ya hay lobby: soltar la capa y no volver */
-      soltado = true;
-      var l = document.getElementById('load');
-      if (l) l.style.display = 'none';
-      return;
-    }
-    tapar();
+    if (completo()) { soltar(); return; }
+    taparCarga();
+    if (Date.now() - t0 > 12000) soltar();
   }
 
   try {
@@ -58,15 +85,8 @@
       .observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
   } catch (e) {}
   document.addEventListener('DOMContentLoaded', revisar);
-
-  var n = 0;
-  var iv = setInterval(function () {
-    revisar();
-    if (++n > 150 && !soltado) {          /* 15 s: no dejamos la capa para siempre */
-      soltado = true;
-      var l = document.getElementById('load');
-      if (l) l.style.display = 'none';
-    }
-    if (n > 400) clearInterval(iv);
-  }, 100);
+  try {
+    var iv = setInterval(function () { revisar(); if (soltado) clearInterval(iv); }, 60);
+    setTimeout(function () { clearInterval(iv); revisar(); }, 12000);
+  } catch (e) {}
 })();
