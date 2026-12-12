@@ -40,6 +40,6 @@ window.LISTA_MUNDOS = {
     { clave:'warframe',      nombre:'Warframe',                           lugar:'Aguanta 5 oleadas y sal de la nave con vida', fecha:'2026-12-11', portada:null, enlace:'?w=warframe', publicado:true },
     { clave:'poe2',          nombre:'Path of Exile 2',                    lugar:'Mazmorra con botin y jefe',                fecha:'2026-12-11', portada:null, enlace:'?w=poe2',     publicado:true },
     { clave:'gtavi',         nombre:'GTA VI',                            lugar:'Ciudad, coche, tres misiones y policia',   fecha:'2026-12-11', portada:null, enlace:'?w=gtavi',    publicado:true },
-    { clave:'deadlock',      nombre:'Deadlock',                             lugar:'Dos carriles, torretas, súbditos y 3 habilidades', fecha:'2026-12-11', portada:'portadas/deadlock.jpg', enlace:'?w=deadlock', publicado:true }
+    { clave:'deadlock',      nombre:'Deadlock',                             lugar:'Dos carriles, torretas, súbditos y 3 habilidades', fecha:'2026-12-11', portada:null, enlace:'?w=deadlock', publicado:true }
   ]
 };
