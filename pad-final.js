@@ -68,6 +68,47 @@
        con window.__mcHuecoMundo.poner({...}). Centro medido libre a 800x360:
        748,160 -> caja 731-765 / 143-177, entre SALTAR y el borde derecho. */
   ];
+  var RETRATO = [
+    { k: 'emotes',    n: 'EMOTES',         x: 35, y: 980,  s: 112, ic: 'emote' },
+    { k: 'inventario',n: 'MOCHILA',        x: 35, y: 1125, s: 112, ic: 'mochila' },
+    { k: 'chat',      n: 'CHAT',           x: 190, y: 1125, s: 112, ic: 'chat' },
+    { k: 'voz',       n: 'BOCINA',         x: 35, y: 1270, s: 112, ic: 'micro' },
+    { k: 'correr',    n: 'CORRER',         x: 190, y: 1270, s: 112, ic: 'correr' },
+    /* Sam (11 dic 05:01): la rueda de MOVERSE caia con su centro en x=4, o
+       sea media rueda fuera de pantalla, y hacia la izquierda casi no se podia
+       mover. Ahora va entera dentro, pegada al borde izquierdo (borde a 3 px)
+       y un poco mas abajo para no pisar CORRER. */
+    { k: 'mover',     n: 'MOVERSE',        x: 158, y: 1521, s: 300, ic: 'mover' },
+    /* Sam (11 dic 05:38): la fila de herramientas tambien en vertical, arriba
+       al centro. #padF empieza en y=64, asi que la fila va con y negativa y
+       #padF pasa a overflow:visible. */
+    { k: 'w1',        n: 'PICO',           x: 641, y: 0, s: 62, ic: 'pico' },
+    { k: 'w2',        n: 'HACHA',          x: 558, y: 0, s: 62, ic: 'hacha' },
+    { k: 'w3',        n: 'PALA',           x: 475, y: 0, s: 62, ic: 'pala' },
+    { k: 'w4',        n: 'PUNO',           x: 392, y: 0, s: 62, ic: 'puno' },
+    /* 12 dic 2026 · VERTICAL 390x844 (el telefono de Sam). Medido en la pagina:
+       el pad tenia 13 solapes. DISPARAR tapaba CUERPO y PICAR 23 px, MARCAR y
+       EVOLUCION caian 21 px debajo de la camara de fotos (#camBtn, 326-378 /
+       523-575), las filas de la columna derecha se pisaban 2 px, MOCHILA/CHAT y
+       MIC/CORRER 8 px, y el PUNO 14 px debajo de la lista de jugadores.
+       La columna derecha pasa a una rejilla de 2x4 de 44 px (circulo 102) con
+       58 px de paso entre centros, de y 278 a y 506, a la izquierda de #camBtn
+       (326) y por debajo del boton de camara (272). DISPARAR se queda solo,
+       abajo a la derecha, en el pulgar. Las columnas de la izquierda se abren a
+       x 190 para no pisarse entre ellas. */
+    /* hueco libre a la derecha de ARMA y encima de MARCAR */
+    { k: 'camara',    n: 'CAMARA',         x: 745, y: 414,  s: 112, ic: 'cam1' },
+    { k: 'apuntar',   n: 'MIRILLA',        x: 563, y: 556, s: 102, ic: 'mira' },
+    { k: 'marcar',    n: 'MARCAR',         x: 563, y: 690, s: 102, ic: 'marcar' },
+    { k: 'recargar',  n: 'RECARGAR',       x: 678, y: 690, s: 102, ic: 'recargar' },
+    { k: 'evolucion', n: 'EVOLUCION',      x: 678, y: 824, s: 102, ic: 'evolucion' },
+    { k: 'curar',     n: 'CURAR',          x: 563, y: 824, s: 102, ic: 'curar' },
+    { k: 'picar',     n: 'PICAR',          x: 563, y: 958, s: 102, ic: 'picar' },
+    { k: 'cuerpo',    n: 'CUERPO',x: 678, y: 958, s: 102, ic: 'cuerpo' },
+    { k: 'saltar',    n: 'SALTAR',         x: 678, y: 556, s: 102, ic: 'saltar' },
+    { k: 'disparar',  n: 'DISPARAR',       x: 773, y: 1525, s: 210, ic: 'fuego' },
+
+  ];
   var GRUPO_IZQ = ['inventario', 'chat', 'voz', 'correr', 'mover'];
   var GRUPO_DER = ['camara', 'apuntar', 'saltar', 'marcar', 'recargar',
                    'evolucion', 'agacharse', 'curar', 'picar', 'cuerpo', 'disparar'];
@@ -911,9 +952,19 @@
     css();
     var m = modo();
     modoActual = m;
-    BOT = PAISAJE; VW = 1600; VH = 720;
+    if (m === 'retrato') { BOT = RETRATO; VW = 900; VH = 1800; } else { BOT = PAISAJE; VW = 1600; VH = 720; }
     var z = document.getElementById('padF');
     if (!z) { z = document.createElement('div'); z.id = 'padF'; document.body.appendChild(z); }
+    /* 11 dic 18:30 · En RETRATO los botones van en % de #padF, y el alto de #padF
+       solo lo ponia colocar(): hasta esa pasada el alto era 0 y todo lo que va en
+       % de alto nacia pegado arriba (el boton de camara entre ellos). El alto se
+       pone aqui, al crear, con la misma cuenta que colocar(), asi la posicion
+       final esta en el atributo desde el primer frame y no depende de un repaso. */
+    if (m === 'retrato') {
+      var q0 = zona();
+      z.style.top = q0.y0 + 'px';
+      z.style.height = (VH * q0.s) + 'px';
+    }
     z.innerHTML = '';
     BOT.forEach(function (b) {
       var w = document.createElement('div');
@@ -1109,9 +1160,10 @@
          lo oculta. Alinear contra el oculto era medir el elemento equivocado:
          por eso la fila seguia cayendo por debajo. Se prefiere mcSalir2. */
       /* 11 dic 17:59 · La altura de la fila de armas NO se corrige en tiempo de
-         ejecucion: colocar() reescribe top en % y cualquier
+         ejecucion: colocar() reescribe top en % (y en vertical en px) y cualquier
          correccion por pasada oscila. Se fija en la TABLA, que es donde el pad
-         decide posiciones: PAISAJE y=3 (mcSalir2 esta en y 6, 34x34). */
+         decide posiciones: PAISAJE y=3 (mcSalir2 esta en y 6, 34x34) y RETRATO
+         y=0 (mcSalir2 esta en y 3, 30x30). */
       /* 2) HORIZONTAL: si #bFS esta, la fila se corre a la izquierda lo justo.
          Se mide con el corrimiento puesto y solo se aumenta si todavia toca. */
       var fs = document.getElementById('bFS');
@@ -1160,7 +1212,8 @@
     try { aplicarVoz(); } catch (e) {}
     if (m !== modoActual) {
       modoActual = m;
-      BOT = PAISAJE; VW = 1600; VH = 720;
+      if (m === 'retrato') { BOT = RETRATO; VW = 900; VH = 1800; }
+      else { BOT = PAISAJE; VW = 1600; VH = 720; }
       montar();
       return;
     }
