@@ -3368,123 +3368,12 @@ const LM=(window.LISTA_MUNDOS&&window.LISTA_MUNDOS.mundos)||null;
 const LANZAMIENTO=(LM&&LM.length)?LM.filter(m=>m&&m.clave&&m.publicado!==false).map(m=>m.clave):['pueblo','principal','plano','flotantes','nieve','desierto','islas','mario','bob','mario2','futurista','re','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans'];
 let __playMap={};
 function __playTot(){const tot={},cli={};LANZAMIENTO.forEach(k=>{tot[k]=0;cli[k]=0});Object.keys(__playMap).forEach(t=>{const p=t.split('/');const k=p[2];if(tot[k]===undefined)return;const v=__playMap[t];if(typeof v!=='number'||isNaN(v))return;tot[k]+=v;cli[k]++});return {tot:tot,cli:cli}}
-function pintarCola(){const ws=$('wsel');ws.innerHTML='';
- const LUGAR={principal:'Bosque, castillo y aldea',plano:'Construir libre',islas:'Aventura entre islas',desierto:'Dunas, oasis y aldea',nieve:'Nieve, hielo y osos',flotantes:'Islas en el cielo',pueblo:'Plaza, cine, restaurante y tienda',mario:'Circuito, karts y 3 vueltas',bob:'Fondo de Bikini, medusas y el Crustaceo',mario2:'Circuito del desierto, otro trazado',futurista:'Ciudad de neón, torres y maglev',re:'Mansión Spencer y calles oscuras',montanas:'Picos nevados, refugios y cima',inframundo:'Cavernas, lava y el trono',fortnite:'Isla, autobús, tormenta y #1',dragonball:'Islas, esferas, nube y Shenron',pocoyo:'Pradera, fuente y picnic',harry:'Castillo, Quidditch y bosque',panales:'Casa, patio y mesa gigante',backyardigans:'Patio, pistas y tesoro pirata',highland:'Vereda entre pinos, cuesta arriba',canyon:'Canon de arenisca y pasarelas'};
- if(LM)LM.forEach(function(m){if(m&&m.clave&&m.lugar)LUGAR[m.clave]=m.lugar});
- const portada=(k)=>{try{
-  if(LM){for(var __p=0;__p<LM.length;__p++){var __pm=LM[__p];if(__pm&&__pm.clave===k&&__pm.portada)return __pm.portada}}
-  const cv=document.createElement('canvas');cv.width=320;cv.height=150;const g=cv.getContext('2d');
-  const ci=(window.MUNDOS&&MUNDOS.cielo&&MUNDOS.cielo[k])||null,no=(window.MUNDOS&&MUNDOS.noche&&MUNDOS.noche[k])||null;
-  const hexi=(v,d)=>'#'+('000000'+((v||d)>>>0).toString(16)).slice(-6);
-  const gr=g.createLinearGradient(0,0,0,150);gr.addColorStop(0,hexi(ci,0x9ec9e8));gr.addColorStop(1,hexi(no,0x2a5a3a));
-  g.fillStyle=gr;g.fillRect(0,0,320,150);
-  g.fillStyle='#ffffff22';for(let i=0;i<5;i++){g.beginPath();g.ellipse(40+i*62,26+(i%2)*12,26,9,0,0,6.3);g.fill()}
-  if(k==='desierto'){g.fillStyle='#e2c88e';g.fillRect(0,64,320,86);g.fillStyle='#d3b273';for(let i=0;i<4;i++){g.beginPath();g.ellipse(50+i*80,104,60,22,0,0,6.3);g.fill()}}
-  else if(k==='nieve'){g.fillStyle='#eef6ff';g.fillRect(0,64,320,86);g.fillStyle='#cfe2f0';for(let i=0;i<4;i++){g.beginPath();g.ellipse(60+i*80,102,54,20,0,0,6.3);g.fill()}}
-  else if(k==='islas'||k==='flotantes'){g.fillStyle='#2f6fa8';g.fillRect(0,64,320,86);g.fillStyle='#5aa04a';for(let i=0;i<5;i++){g.beginPath();g.ellipse(30+i*68,92+(i%2)*20,34,16,0,0,6.3);g.fill()}}
-  else if(k==='montanas'){g.fillStyle='#6b7280';for(let i=0;i<3;i++){g.beginPath();g.moveTo(20+i*110,150);g.lineTo(90+i*110,40);g.lineTo(160+i*110,150);g.closePath();g.fill()}g.fillStyle='#e5e7eb';for(let i=0;i<3;i++){g.beginPath();g.moveTo(74+i*110,72);g.lineTo(90+i*110,40);g.lineTo(106+i*110,72);g.closePath();g.fill()}}
- else if(k==='inframundo'){g.fillStyle='#2a1210';g.fillRect(0,64,320,86);g.fillStyle='#a83a1a';for(let i=0;i<6;i++){g.beginPath();g.ellipse(30+i*54,120+(i%2)*14,26,10,0,0,6.3);g.fill()}g.fillStyle='#ff7a2a';g.fillRect(0,120,320,6)}
- else if(k==='pueblo'){g.fillStyle='#6cb84f';g.fillRect(0,64,320,86);
-   g.fillStyle='#9a9a9a';g.fillRect(96,74,128,64);
-   g.fillStyle='#2f7fd0';g.fillRect(148,94,24,18);
-   g.fillStyle='#b5793a';g.fillRect(100,78,34,22);g.fillRect(186,78,34,22);g.fillRect(140,70,40,16);
-   g.fillStyle='#4a7f4a';g.fillRect(0,132,320,18)}
-  else if(k==='plano'){g.fillStyle='#7fd36a';g.fillRect(0,64,320,86);g.strokeStyle='#ffffff33';g.lineWidth=1;
-   for(let i=0;i<9;i++){g.beginPath();g.moveTo(i*40,64);g.lineTo(i*40,150);g.stroke()}
-   for(let j=0;j<4;j++){g.beginPath();g.moveTo(0,64+j*20);g.lineTo(320,64+j*20);g.stroke()}}
-  else{g.fillStyle='#4f9a44';g.fillRect(0,64,320,86);g.fillStyle='#3d7a35';for(let i=0;i<6;i++){g.beginPath();g.arc(30+i*52,88+(i%3)*18,13,0,6.3);g.fill()}
-   g.fillStyle='#8a8a8a';g.fillRect(150,96,26,30)}
-  if(window.PORTADAS&&window.PORTADAS[k])return window.PORTADAS[k];
-   try{const g2=localStorage.getItem('mc_cover_'+k);if(g2&&g2.length>800)return g2}catch(e){}
-  return cv.toDataURL('image/jpeg',0.72)}catch(e){return 'data:image/gif;base64,R0lGODlhAQABAIAAADpkMwAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=='}};
- const entrar=(k)=>{if(k===WORLD)return;try{localStorage.setItem('mc_world',k)}catch(e){}try{const nm=$('nmIn').value.trim();if(nm)localStorage.setItem('mc_name',nm)}catch(e){}var _hn=false;try{_hn=!!(localStorage.getItem('mc_name')||'').trim()}catch(e){}if(!_hn){window.__mundoPend=k;try{$('nmIn').focus();$('nmIn').scrollIntoView({block:'center'})}catch(e){}try{var _g=$('nmGo');if(_g)_g.textContent='Jugar en '+(WORLDS[k]||k)}catch(e){}return}try{sessionStorage.setItem('mc_auto','1')}catch(e){}const u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()};
- const tarjeta=(k,alto,ancho)=>{
-  const b=document.createElement('button');b.id='w_'+k;
-  b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;touch-action:manipulation;background:#222;height:'+alto+'px;width:'+ancho+';text-align:left';
-  const im=document.createElement('img');im.addEventListener('error',function(){im.style.background='#4a7a3f';im.removeAttribute('src')});im.src=portada(k);im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';b.appendChild(im);
-  const cap=document.createElement('div');cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';
-  var __nom=(function(){if(!LM)return null;for(var __i=0;__i<LM.length;__i++){var __m=LM[__i];if(__m&&__m.clave===k&&__m.nombre)return __m.nombre}return null})()||WORLDS[k];
-  cap.textContent=(k===WORLD?'\u2714 ':'')+__nom;
-  const sub=document.createElement('div');sub.style.cssText='font:600 11px system-ui;opacity:.92;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';sub.textContent=LUGAR[k]||'Mundo';
-  cap.appendChild(sub);b.appendChild(cap);
-  b.addEventListener('click',()=>entrar(k));
-  return b};
- ws.style.cssText='display:flex;flex-direction:column;gap:10px;width:100%;max-width:520px;margin:0 auto';
- let __saved=null;try{__saved=localStorage.getItem('mc_world')}catch(e){}
- const __hay=!!__saved||/[?&]w=/.test(location.search);
- if(__hay){const dest=document.createElement('div');dest.style.cssText='width:100%';const bigC=tarjeta(WORLD,140,'100%');dest.appendChild(bigC);const bcap=bigC.querySelector('div');if(bcap&&bcap.firstChild)bcap.firstChild.nodeValue='Continuar en '+WORLDS[WORLD];ws.appendChild(dest)}
-  const LOC={};LANZAMIENTO.forEach(k=>{LOC[k]=+(localStorage.getItem('mc_plays_'+k)||0)});
- const SH=__playTot();const haySH=LANZAMIENTO.some(k=>SH.cli[k]>0);
- const PL=haySH?SH.tot:LOC;
- window.__plays={local:LOC,compartido:SH.tot,clientes:SH.cli};
- const maxP=Math.max(0,...LANZAMIENTO.map(k=>PL[k]||0));
- const DESTACADOS=maxP>0?LANZAMIENTO.filter(k=>WORLDS[k]&&(PL[k]||0)===maxP):[];
- const FECHAS={'principal':'2026-12-09','plano':'2026-12-09','islas':'2026-12-09','desierto':'2026-12-09','nieve':'2026-12-09','flotantes':'2026-12-09','pueblo':'2026-12-09','mario':'2026-12-09','mario2':'2026-12-09','bob':'2026-12-09','re':'2026-12-09','futurista':'2026-12-09','montanas':'2026-12-09','inframundo':'2026-12-09','fortnite':'2026-12-09','dragonball':'2026-12-09','pocoyo':'2026-12-09','harry':'2026-12-09','panales':'2026-12-09','backyardigans':'2026-12-09'};
- if(LM)LM.forEach(function(m){if(m&&m.clave&&m.fecha)FECHAS[m.clave]=m.fecha});
- const DIAS_NUEVO=7;
- const esNuevo=(k)=>{const f=FECHAS[k];if(!f)return false;const t=Date.parse(f+'T00:00:00');return isFinite(t)&&(Date.now()-t)<DIAS_NUEVO*86400000};
- const CAR=[];
- DESTACADOS.forEach(k=>{if(WORLDS[k]&&CAR.indexOf(k)<0)CAR.push(k)});
- LANZAMIENTO.forEach(k=>{if(WORLDS[k]&&esNuevo(k)&&CAR.indexOf(k)<0)CAR.push(k)});
- const tt=document.createElement('div');tt.textContent='Lanzado recientemente';tt.style.cssText='font:800 14px system-ui;color:#fff;margin-top:6px';
- ws.appendChild(tt);
- const rr=document.createElement('div');rr.style.cssText='display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;width:100%;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch';
- CAR.forEach(k=>{const c=tarjeta(k,96,'150px');c.style.flex='0 0 150px';c.style.scrollSnapAlign='start';const esD=DESTACADOS.indexOf(k)>=0;const tg=document.createElement('div');tg.textContent=esD?'Destacado':'Nuevo';tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:'+(esD?'#c2410c':'#d9a300')+';color:#fff;font:800 10px system-ui';c.appendChild(tg);rr.appendChild(c)});
- const rrWrap=document.createElement('div');rrWrap.style.cssText='position:relative;width:100%';const arrCss='position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:34px;height:56px;border-radius:10px;border:0;background:#000a;color:#fff;font:800 26px system-ui;display:none;align-items:center;justify-content:center';const arrIzq=document.createElement('button');arrIzq.textContent='\u2039';arrIzq.setAttribute('aria-label','Anterior');arrIzq.style.cssText=arrCss+';left:-6px';const arrDer=document.createElement('button');arrDer.textContent='\u203a';arrDer.setAttribute('aria-label','Siguiente');arrDer.style.cssText=arrCss+';right:-6px';arrIzq.onclick=()=>{rr.scrollBy({left:-320,behavior:'smooth'})};arrDer.onclick=()=>{rr.scrollBy({left:320,behavior:'smooth'})};function arrUpd(){const sobra=rr.scrollWidth-rr.clientWidth>8;arrIzq.style.display=(sobra&&rr.scrollLeft>4)?'flex':'none';arrDer.style.display=(sobra&&rr.scrollLeft<rr.scrollWidth-rr.clientWidth-4)?'flex':'none'}rr.addEventListener('scroll',arrUpd);addEventListener('resize',arrUpd);setTimeout(arrUpd,400);rrWrap.appendChild(rr);rrWrap.appendChild(arrIzq);rrWrap.appendChild(arrDer);ws.appendChild(rrWrap);
- const CATS=(window.LISTA_MUNDOS&&window.LISTA_MUNDOS.categorias&&window.LISTA_MUNDOS.categorias.length)?window.LISTA_MUNDOS.categorias.map(c=>[c.nombre,(c.mundos||[]).slice()]):[['Mundos del motor',['principal','plano','islas','desierto','nieve','flotantes','pueblo']],['Mundos de juego',['mario','mario2','bob','re','futurista','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans']]];
- const CATDE={};CATS.forEach(c=>c[1].forEach(k=>{CATDE[k]=c[0]}));
- const ORDEN=[];CATS.forEach(c=>c[1].forEach(k=>{if(WORLDS[k]&&ORDEN.indexOf(k)<0)ORDEN.push(k)}));LANZAMIENTO.forEach(k=>{if(WORLDS[k]&&ORDEN.indexOf(k)<0)ORDEN.push(k)});
- const gr2=document.createElement('div');gr2.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
- let __catAct=null;
- for(const k of ORDEN){if(!WORLDS[k])continue;const __cat=CATDE[k]||'Otros';if(__cat!==__catAct){__catAct=__cat;const __hd=document.createElement('div');__hd.textContent=__cat;__hd.style.cssText='grid-column:1/-1;font:800 13px system-ui;color:#fff;opacity:.92;margin-top:6px';gr2.appendChild(__hd)}try{gr2.appendChild(tarjeta(k,96,'100%'))}catch(e){}}
- window.__menu={fechas:FECHAS,re:pintarCola,esNuevo:esNuevo};
- /* ---- JUEGOS QUE NO SON DE CUBOS: inserto, no toca el resto del selector ---- */
- try{
-  LUGAR.dron='Entra al mundo y toca DRON';LUGAR.avion='Avion F16, pantalla aparte';
-  WORLDS.dron='Dron (dentro del mundo)';WORLDS.avion='Juego del avion';
-  window.PORTADAS=window.PORTADAS||{};
-  const __cub=(dib)=>{const cv=document.createElement('canvas');cv.width=320;cv.height=150;const g=cv.getContext('2d');
-   const gr=g.createLinearGradient(0,0,0,150);gr.addColorStop(0,'#7fb6e8');gr.addColorStop(.60,'#cfe6f7');gr.addColorStop(.61,'#3f6d3a');gr.addColorStop(1,'#2c4d2a');
-   g.fillStyle=gr;g.fillRect(0,0,320,150);
-   g.fillStyle='#ffffff55';for(let i=0;i<4;i++){g.beginPath();g.ellipse(46+i*76,24+(i%2)*14,28,10,0,0,6.3);g.fill()}
-   dib(g);return cv.toDataURL('image/jpeg',.75)};
-  window.PORTADAS.dron=__cub(g=>{
-   g.strokeStyle='#1b2430';g.lineWidth=5;g.beginPath();
-   g.moveTo(150,66);g.lineTo(114,50);g.moveTo(170,66);g.lineTo(206,50);
-   g.moveTo(150,76);g.lineTo(114,92);g.moveTo(170,76);g.lineTo(206,92);g.stroke();
-   g.fillStyle='#1b2430';[[114,50],[206,50],[114,92],[206,92]].forEach(p=>{g.beginPath();g.ellipse(p[0],p[1],17,5,0,0,6.3);g.fill()});
-   g.fillRect(144,62,32,18);g.fillStyle='#3ecf7a';g.fillRect(156,67,9,6)});
-  window.PORTADAS.avion=__cub(g=>{
-   g.fillStyle='#eef2f6';g.beginPath();
-   g.moveTo(160,28);g.lineTo(171,74);g.lineTo(212,94);g.lineTo(212,102);g.lineTo(171,90);g.lineTo(169,114);g.lineTo(181,122);g.lineTo(181,127);g.lineTo(160,122);g.lineTo(139,127);g.lineTo(139,122);g.lineTo(151,114);g.lineTo(149,90);g.lineTo(108,102);g.lineTo(108,94);g.lineTo(149,74);g.closePath();g.fill();
-   g.fillStyle='#c3cfda';g.fillRect(156,56,8,44)});
-  const __frag=document.createDocumentFragment();
-  const __sec=document.createElement('div');__sec.textContent='JUEGOS QUE NO SON DE CUBOS';
-  __sec.style.cssText='grid-column:1/-1;font:800 13px system-ui;color:#fff;opacity:.92;margin-top:6px';
-  __frag.appendChild(__sec);
-  const __nueva=(k,accion)=>{const c=tarjeta(k,96,'100%').cloneNode(true);c.addEventListener('click',accion);return c};
-  __frag.appendChild(__nueva('dron',()=>{try{const __pp=document.getElementById('lbPanel');if(__pp)__pp.style.display='none'}catch(e){}if(WORLD==='principal'){try{const __b=document.getElementById('lbStart');if(__b)__b.click();else if(window.__entrarMundo)window.__entrarMundo()}catch(e){}}else{entrar('principal')}}));
-  __frag.appendChild(__nueva('avion',()=>{location.href='aviones/index.html'}));
-  const __pos=[].slice.call(gr2.children).filter(n=>n.textContent===((CATS&&CATS[1]&&CATS[1][0])||'Mundos de juego'))[0]||null;
-  gr2.insertBefore(__frag,__pos);
- }catch(e){}
-
- const PROX=[];
- for(const P of PROX){const b=document.createElement('button');b.id='w_'+P.k;
-  b.style.cssText='position:relative;padding:0;border:4px dashed #5a5a5a;border-radius:10px;overflow:hidden;touch-action:manipulation;background:#222;height:96px;width:100%;text-align:left;opacity:.95';
-  const im=document.createElement('img');im.src=portada(P.k);im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(.3) brightness(.85)';b.appendChild(im);
-  const tg=document.createElement('div');tg.textContent='En construcción';tg.style.cssText='position:absolute;top:6px;left:6px;padding:3px 7px;border-radius:6px;background:#7a4a12;color:#fff;font:800 10px system-ui';b.appendChild(tg);
-  const cap=document.createElement('div');cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';cap.textContent=P.n;
-  const sub=document.createElement('div');sub.style.cssText='font:600 11px system-ui;opacity:.92;margin-top:2px';sub.textContent='Todavía no se puede jugar';cap.appendChild(sub);b.appendChild(cap);
-  b.addEventListener('click',()=>{try{showTip(P.n+': en construcción, todavía no se puede jugar')}catch(e){}});
-  gr2.appendChild(b)}
- window.__menuBuilt=1;ws.appendChild(gr2)}
-pintarCola();
-let __reT=0;
-function __reRender(){try{clearTimeout(__reT)}catch(e){}__reT=setTimeout(()=>{try{pintarCola()}catch(e){}},700)}
+/* 12 dic - orden de Sam: aqui vivia el segundo constructor del selector de mundos
+   (pintarCola), que era el codigo viejo del index y ya no hace falta: el panel lo pinta
+   lobby.js. Se borra, no se esconde. */
 // Este bloque solo cuenta partidas por mundo para el directorio. Ver a otros jugadores en vivo
 // va por el canal del juego y no depende de la lista de mundos.
-try{if(typeof mqtt!=='undefined'){__mcMenu=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mcm_'+CID,clean:true,connectTimeout:6000,reconnectPeriod:0});__mcMenu.on('connect',()=>{try{__mcMenu.subscribe(LANZAMIENTO.map(k=>'mc/plays/'+k+'/+'),{qos:0})}catch(e){}});__mcMenu.on('message',(t,b)=>{const p=t.split('/');if(p[0]!=='mc'||p[1]!=='plays')return;const vv=parseInt(b.toString(),10);if(isNaN(vv))return;if(__playMap[t]===vv)return;__playMap[t]=vv;__reRender()});__mcMenu.on('error',()=>{})}}catch(e){}
+try{if(typeof mqtt!=='undefined'){__mcMenu=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mcm_'+CID,clean:true,connectTimeout:6000,reconnectPeriod:0});__mcMenu.on('connect',()=>{try{__mcMenu.subscribe(LANZAMIENTO.map(k=>'mc/plays/'+k+'/+'),{qos:0})}catch(e){}});__mcMenu.on('message',(t,b)=>{const p=t.split('/');if(p[0]!=='mc'||p[1]!=='plays')return;const vv=parseInt(b.toString(),10);if(isNaN(vv))return;if(__playMap[t]===vv)return;__playMap[t]=vv});__mcMenu.on('error',()=>{})}}catch(e){}
 requestAnimationFrame(frame);
 // ================= Elevador (v126) =================
 const LIFTS=[];
