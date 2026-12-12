@@ -40,13 +40,13 @@
        el dibujo del arma en vez del icono por nombre, y su sitio pegado al
        borde: se dibujan de derecha a izquierda (4, 3, 2, 1) y el cuarto queda
        cortado por el borde, que es lo que Sam circulo en su captura. */
-    { k: 'w1',        n: '1',                 x: 760,  y: 72,  s: 30,  ic: 'arma' },
-    { k: 'w2',        n: '2',                 x: 722,  y: 72,  s: 30,  ic: 'arma' },
-    { k: 'w3',        n: '3',                 x: 684,  y: 72,  s: 30,  ic: 'arma' },
+    { k: 'w1',        n: '1',                 x: 760,  y: 3,  s: 30,  ic: 'arma' },
+    { k: 'w2',        n: '2',                 x: 722,  y: 3,  s: 30,  ic: 'arma' },
+    { k: 'w3',        n: '3',                 x: 684,  y: 3,  s: 30,  ic: 'arma' },
     /* el 4 (puno) NO lleva ic:'arma': se queda con el icono de hoy, el
        iconos/ff/17-puno.svg de FFICO['w4'], que es el que no depende de fuentes.
        El emoji del puno del v36 salia como cuadro vacio en el telefono de Sam. */
-    { k: 'w4',        n: '4',                 x: 646,  y: 72,  s: 30,  ic: 'arma' },
+    { k: 'w4',        n: '4',                 x: 646,  y: 3,  s: 30,  ic: 'arma' },
     { k: 'camara',    n: 'CAMARA',        x: 508,  y: 166, s: 34,  ic: 'cam1' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 558,  y: 166, s: 34,  ic: 'mira' },
     { k: 'saltar',    n: 'SALTAR',         x: 625,  y: 166, s: 34,  ic: 'saltar' },
@@ -83,18 +83,16 @@
     /* Sam (11 dic 05:38): la fila de herramientas tambien en vertical, arriba
        al centro. #padF empieza en y=64, asi que la fila va con y negativa y
        #padF pasa a overflow:visible. */
-    { k: 'w1',        n: 'PICO',           x: 595, y: -100, s: 62, ic: 'pico' },
-    { k: 'w2',        n: 'HACHA',          x: 512, y: -100, s: 62, ic: 'hacha' },
-    { k: 'w3',        n: 'PALA',           x: 429, y: -100, s: 62, ic: 'pala' },
-    { k: 'w4',        n: 'PUNO',           x: 346, y: -100, s: 62, ic: 'puno' },
-    { k: 'arma',      n: 'ARMA',   x: 567, y: 930,  s: 112, ic: 'arma' },
+    { k: 'w1',        n: 'PICO',           x: 595, y: 0, s: 62, ic: 'pico' },
+    { k: 'w2',        n: 'HACHA',          x: 512, y: 0, s: 62, ic: 'hacha' },
+    { k: 'w3',        n: 'PALA',           x: 429, y: 0, s: 62, ic: 'pala' },
+    { k: 'w4',        n: 'PUNO',           x: 346, y: 0, s: 62, ic: 'puno' },
     /* hueco libre a la derecha de ARMA y encima de MARCAR */
     { k: 'camara',    n: 'CAMARA',         x: 745, y: 930,  s: 112, ic: 'cam1' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 585, y: 1060, s: 112, ic: 'mira' },
     { k: 'marcar',    n: 'MARCAR',         x: 745, y: 1060, s: 112, ic: 'marcar' },
     { k: 'recargar',  n: 'RECARGAR',       x: 585, y: 1190, s: 112, ic: 'recargar' },
     { k: 'evolucion', n: 'EVOLUCION',      x: 745, y: 1190, s: 112, ic: 'evolucion' },
-    { k: 'agacharse', n: 'AGACHADO',       x: 585, y: 1320, s: 112, ic: 'agachar' },
     { k: 'curar',     n: 'CURAR',          x: 745, y: 1320, s: 112, ic: 'curar' },
     { k: 'picar',     n: 'PICAR',          x: 585, y: 1450, s: 112, ic: 'picar' },
     { k: 'cuerpo',    n: 'CUERPO',x: 715, y: 1450, s: 112, ic: 'cuerpo' },
@@ -1094,37 +1092,39 @@
       /* 1) ALTURA: la fila va en la misma fila que la X de cerrar (Sam). Se mide
          la X y se centra la fila con ella. Va ANTES del esquive de #bFS porque
          si #bFS no existe no hay que salir sin alinear. */
-      var xs = document.getElementById('mcSalir');
-      if (xs) {
-        var cs2 = getComputedStyle(xs);
-        if (cs2.display !== 'none' && cs2.visibility !== 'hidden') {
-          var rx = xs.getBoundingClientRect();
-          if (rx.width > 4) {
-            var cy = rx.top + rx.height / 2;
-            for (i = 0; i < ids.length; i++) {
-              e = document.querySelector('#padF [data-k="' + ids[i] + '"]');
-              if (!e) continue;
-              /* correccion iterativa: se mide donde quedo el boton y se mueve
-                 la diferencia. Converge en dos o tres pasadas y no depende de
-                 saber la escala ni el margen del contenedor. !important porque
-                 colocar() reescribe top en % en cada pasada. */
-              var q0 = e.getBoundingClientRect();
-              if (q0.height < 4) continue;
-              var t0 = parseFloat(getComputedStyle(e).top) || 0;
-              var nuevo = Math.round(t0 + (cy - (q0.top + q0.height / 2)));
-              if (Math.abs(nuevo - t0) >= 1) e.style.setProperty('top', nuevo + 'px', 'important');
-            }
-          }
-        }
-      }
+      /* 11 dic 17:53 · La X que Sam ve y toca es mcSalir2 (arriba a la DERECHA,
+         34x34 en 760,6 a 800x360), no #mcSalir, que es el boton viejo y el pad
+         lo oculta. Alinear contra el oculto era medir el elemento equivocado:
+         por eso la fila seguia cayendo por debajo. Se prefiere mcSalir2. */
+      /* 11 dic 17:59 · La altura de la fila de armas NO se corrige en tiempo de
+         ejecucion: colocar() reescribe top en % (y en vertical en px) y cualquier
+         correccion por pasada oscila. Se fija en la TABLA, que es donde el pad
+         decide posiciones: PAISAJE y=3 (mcSalir2 esta en y 6, 34x34) y RETRATO
+         y=0 (mcSalir2 esta en y 3, 30x30). */
       /* 2) HORIZONTAL: si #bFS esta, la fila se corre a la izquierda lo justo.
          Se mide con el corrimiento puesto y solo se aumenta si todavia toca. */
       var fs = document.getElementById('bFS');
-      if (!fs) { window.__padEsquiva = 0; for (i = 0; i < ids.length; i++) { e = document.querySelector('#padF [data-k="' + ids[i] + '"]'); if (e) e.style.transform = ''; } return; }
-      var cf = getComputedStyle(fs);
-      if (cf.display === 'none' || cf.visibility === 'hidden') return;
-      var r = fs.getBoundingClientRect();
-      if (r.width < 4 || r.height < 4) return;
+      var x2 = document.getElementById('mcSalir2');
+      if (x2 && (getComputedStyle(x2).display === 'none' || getComputedStyle(x2).visibility === 'hidden')) x2 = null;
+      if (!fs && !x2) { window.__padEsquiva = 0; for (i = 0; i < ids.length; i++) { e = document.querySelector('#padF [data-k="' + ids[i] + '"]'); if (e) e.style.transform = ''; } return; }
+      var r = null;
+      if (fs) {
+        var cf = getComputedStyle(fs);
+        if (cf.display !== 'none' && cf.visibility !== 'hidden') {
+          var rf = fs.getBoundingClientRect();
+          if (rf.width >= 4 && rf.height >= 4) r = rf;
+        }
+      }
+      /* 11 dic 17:53 · la X visible (mcSalir2) tambien cuenta: si la fila queda
+         debajo, la tapa. Se corre a la izquierda igual que por #bFS. */
+      if (x2) {
+        var rx2 = x2.getBoundingClientRect();
+        if (rx2.width >= 4) {
+          if (!r) r = rx2;
+          else r = { left: Math.min(r.left, rx2.left), right: Math.max(r.right, rx2.right), top: Math.min(r.top, rx2.top), bottom: Math.max(r.bottom, rx2.bottom) };
+        }
+      }
+      if (!r) return;
       var GAP = 8;
       var off = window.__padEsquiva || 0;
       var peor = 0;
@@ -1191,7 +1191,11 @@
         /* Sam (11 dic 07:27): las armas se quedan ARRIBA, donde estaban: la
            fila no se mueve (y 6-42 a 360x608). El que se mueve es el micro del
            panel de voz, que fue el que llego encima. */
-        if (kk === 'w1' || kk === 'w2' || kk === 'w3' || kk === 'w4') ns[i].style.top = '24px';
+        /* 11 dic 18:00 · En vertical la fila va a la altura de mcSalir2 (y 3,
+           30x30): su centro es 18 y la caja de la fila mide 40, asi que top 0
+           deja los centros a 2 px, sin cortar nada. Estaba en 24px y por eso la
+           fila caia 46 px por debajo de la X. */
+        if (kk === 'w1' || kk === 'w2' || kk === 'w3' || kk === 'w4') ns[i].style.top = '0px';
       } else {
         if (kk === 'w1' || kk === 'w2' || kk === 'w3' || kk === 'w4') ns[i].style.top = (BOT[i].y / VH * 100) + '%';
       }
