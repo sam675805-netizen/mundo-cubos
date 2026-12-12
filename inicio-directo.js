@@ -1,4 +1,4 @@
-/* inicio-directo.js v5 — orden de Instinct (Sam, 11 dic 23:27 y 23:30):
+/* inicio-directo.js v6 — orden de Instinct (Sam, 11 dic 23:27 y 23:30):
    "una sola pantalla completa y nada más" + "el lobi solo arranca en modo horizontal,
    elimina el modo vertical".
 
@@ -32,16 +32,6 @@
   var CSS = '#nm{display:none!important}' +
             'body:not(.lb-listo) #lobby{opacity:0!important;visibility:hidden!important}' +
             '#cortinaInicio{position:fixed;inset:0;z-index:2147483001;background:' + FONDO + '}' +
-            '#giraTel{position:fixed;inset:0;z-index:2147483002;background:' + FONDO + ';display:none;' +
-              'align-items:center;justify-content:center;flex-direction:column;gap:4vh;box-sizing:border-box;' +
-              'padding:0 8vw;text-align:center;color:#e8eefc;' +
-              'font:800 6vh/1.15 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
-            '#giraTel.on{display:flex!important}' +
-            '#giraTel .tel{width:13vh;height:22vh;border:1vh solid #f5c211;border-radius:2.6vh;' +
-              'position:relative;transform:rotate(-90deg);flex:0 0 auto}' +
-            '#giraTel .tel:after{content:"";position:absolute;left:50%;bottom:1.6vh;width:2.4vh;height:.8vh;' +
-              'border-radius:1vh;background:#f5c211;transform:translateX(-50%)}' +
-            '#giraTel small{font-size:2.6vh;font-weight:700;line-height:1.35;opacity:.85;max-width:74vw}';
   var soltado = false;
   var t0 = Date.now();
 
@@ -65,28 +55,6 @@
     var c = document.createElement('div');
     c.id = 'cortinaInicio';
     document.body.appendChild(c);
-  }
-  function ponerGira() {
-    if (document.getElementById('giraTel')) return;
-    if (!document.body) return;
-    var d = document.createElement('div');
-    d.id = 'giraTel';
-    var tel = document.createElement('div'); tel.className = 'tel';
-    var t1 = document.createElement('div'); t1.textContent = 'Gira el teléfono';
-    var t2 = document.createElement('small'); t2.textContent = 'El lobby se juega en horizontal';
-    d.appendChild(tel); d.appendChild(t1); d.appendChild(t2);
-    document.body.appendChild(d);
-  }
-  function vertical() {
-    var vv = window.visualViewport;
-    var w = Math.round(vv && vv.width ? vv.width : window.innerWidth);
-    var h = Math.round(vv && vv.height ? vv.height : window.innerHeight);
-    return h > w;
-  }
-  function pintarGira() {
-    var d = document.getElementById('giraTel');
-    if (!d) return;
-    if (vertical()) d.classList.add('on'); else d.classList.remove('on');
   }
   function pedirHorizontal() {           /* el navegador puede negarlo: se ignora */
     try {
@@ -120,10 +88,9 @@
     if (l) l.style.display = 'none';
   }
   function revisar() {
-    ponerCss(); ocultarNm(); ponerGira(); pintarGira();
+    ponerCss(); ocultarNm();
     if (soltado) return;
     ponerCortina();
-    if (vertical()) { taparCarga(); return; }     /* en vertical no se enseña el lobby */
     if (completo()) { soltar(); return; }
     taparCarga();
     if (Date.now() - t0 > 12000) soltar();
