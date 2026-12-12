@@ -466,7 +466,7 @@ var gridNuevos=null;
 /* 12 dic - Sam: el selector que tenia (carrusel "Lanzado recientemente", categorias por tipo
    de juego y las tarjetas de dron y avion) se fue cuando se limpio el constructor duplicado
    de juego.js. Vuelve aqui, dentro de lobby.js, encima de la rejilla y sin duplicar mundos. */
-function tarjetaMundo(m,compacto){
+function tarjetaMundo(m,compacto,accion){
   var b=document.createElement('button');
   b.id='w_'+m[0];
   var port=null;
@@ -492,7 +492,7 @@ function tarjetaMundo(m,compacto){
   b.appendChild(cap);
   b.addEventListener('click',function(e){
     try{e.preventDefault();e.stopPropagation()}catch(_e){}
-    seleccionaMundo(m[0],b);
+    if(accion)accion();else seleccionaMundo(m[0],b);
   });
   return b;
 }
@@ -623,15 +623,13 @@ function rejillaNuevos(){
       gg.fillStyle='#c3cfda';gg.fillRect(156,56,8,44)});
     var grNC=document.createElement('div');
     grNC.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
-    var cdron=tarjetaMundo(['dron','Dron (dentro del mundo)','#222','Entra al mundo y toca DRON']);
-    cdron.addEventListener('click',function(){
+    var cdron=tarjetaMundo(['dron','Dron (dentro del mundo)','#222','Entra al mundo y toca DRON'],false,function(){
       pidePantallaCompleta();
       try{closeP()}catch(e){}
       seleccionaMundo('principal',null);
       try{var b=document.getElementById('lbStart');if(b)b.click()}catch(e){}
     });
-    var cavion=tarjetaMundo(['avion','Juego del avion','#222','Avion F16, pantalla aparte']);
-    cavion.addEventListener('click',function(){pidePantallaCompleta();location.href='aviones/index.html'});
+    var cavion=tarjetaMundo(['avion','Juego del avión','#222','Simulador de vuelo F16'],false,abreAvion);
     grNC.appendChild(cdron);grNC.appendChild(cavion);
     /* tambien es una seccion con su boton, como las categorias */
     SECS.push(['Juegos que no son de cubos',grNC]);
@@ -649,12 +647,28 @@ function rejillaNuevos(){
 /* 12 dic - Sam: no todos los mundos nuevos se abrian en pantalla completa. La peticion
    vivia en un solo toque del index y si ese fallaba no se volvia a pedir. Ahora se pide en
    cada toque de tarjeta y en INICIAR, para todos los mundos, dron y avion incluidos. */
+function abreAvion(){
+  if(document.getElementById('mcVuelo'))return;
+  pidePantallaCompleta();
+  closeP();
+  var wrap=document.createElement('section'),frame=document.createElement('iframe'),back=document.createElement('button');
+  wrap.id='mcVuelo';wrap.style.cssText='position:absolute;inset:0;z-index:2147483646;background:#08121c';
+  var sealStyle=document.createElement('style');sealStyle.textContent='body:has(#mcVuelo) #selloVersion{visibility:hidden!important}';wrap.appendChild(sealStyle);
+  frame.title='Juego del avión';frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0';
+  frame.addEventListener('load',function(){
+    try{var doc=frame.contentDocument;if(doc&&doc.getElementById('view')){var st=doc.createElement('style');st.textContent='#gira{display:none!important}';doc.head.appendChild(st);}}catch(e){}
+  });
+  frame.src='aviones/index.html';
+  back.type='button';back.textContent='Volver';back.style.cssText='position:absolute;z-index:1;left:50%;transform:translateX(-50%);top:12px;padding:9px 12px;border-radius:8px;background:#0a1926;color:#fff;border:1px solid #9ab6d2';
+  back.onclick=function(){wrap.remove();abreMundosPanel()};
+  wrap.appendChild(frame);wrap.appendChild(back);L.appendChild(wrap);
+}
 function pidePantallaCompleta(){
   try{
     if(document.fullscreenElement) return true;
     var el=document.documentElement;
     var p=el.requestFullscreen?el.requestFullscreen({navigationUI:'hide'}):(el.webkitRequestFullscreen?el.webkitRequestFullscreen():null);
-    if(p&&p.catch)p.catch(function(){});
+    if(p&&p.then)p.then(function(){if(screen.orientation&&screen.orientation.lock)return screen.orientation.lock('landscape')}).catch(function(){});
   }catch(e){}
   try{ if(screen.orientation&&screen.orientation.lock){var q=screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){})} }catch(e){}
   return false;
