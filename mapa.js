@@ -43,7 +43,7 @@
 
   /* ---------------- funciones de mapa por mundo ---------------- */
   var FUNCIONES = {
-    principal:     { brujula: 1, coords: 1, ruta: 1, zona: 1, altura: 0 }, // supervivencia
+    principal:     { brujula: 1, coords: 1, ruta: 1, zona: 0, altura: 0 }, // supervivencia (sin zona: la zona es solo del mundo de combate)
     islas:         { brujula: 1, coords: 1, ruta: 1, zona: 1, altura: 0 }, // aventura / BR
     fortnite:      { brujula: 1, coords: 1, ruta: 1, zona: 1, altura: 0 }, // battle royale
     plano:         { brujula: 1, coords: 1, ruta: 1, zona: 0, altura: 0 }, // construir
@@ -654,12 +654,17 @@
        del jugador. Se dice en pantalla para que no parezca que se encogio. */
     c.font = '700 11px system-ui,sans-serif';
     c.textAlign = 'left'; c.textBaseline = 'bottom';
+    /* el alto util es el del lienzo, no el del elemento: #mapBig se estira en
+       alto (317x516) y el lienzo es cuadrado (317x317). Con r.height el rotulo
+       caia fuera del lienzo y no se veia. */
+    var altoZona = big.height / dpr;
+    var anchoLienzo = big.width / dpr;
     var rotZona = 'Mapa de la zona donde estas';
     var anchoZona = c.measureText(rotZona).width;
     c.fillStyle = 'rgba(0,0,0,.55)';
-    c.fillRect(6, r.height - 22, anchoZona + 12, 16);
+    c.fillRect(6, altoZona - 22, Math.min(anchoZona + 12, anchoLienzo - 12), 16);
     c.fillStyle = 'rgba(255,255,255,.92)';
-    c.fillText(rotZona, 12, r.height - 8);
+    c.fillText(rotZona, 12, altoZona - 8);
 
     var k = r.width / MUNDO;
     var orgG = origenMapa();
