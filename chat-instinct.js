@@ -1406,6 +1406,8 @@
     b.textContent = pw ? (ok ? '🔒' : '⏳') : '🔓';
     b.style.color = pw ? (ok ? '#8f8' : '#fd5') : '#fd5';
     b.title = pw ? ('Sala ' + sala + (ok ? ' · cifrado' : ' · conectando')) : 'Sin contrasena: el chat no manda nada';
+    var sb = document.getElementById('mcPwSala');
+    if (sb) sb.textContent = 'SALA ' + (sala || '—');
     var t = document.getElementById('mcPwEstado');
     if (t) t.textContent = pw
       ? ('Sala ' + sala + ' · ' + (ok ? 'cifrado y conectado' : (estado === 'error' ? 'sin conexion' : 'conectando...')))
@@ -1439,6 +1441,11 @@
         'box-shadow:0 12px 34px rgba(0,0,0,.7)';
       var h = document.createElement('div');
       h.textContent = 'Contrasena de la sala';
+      // el codigo de sala, grande: dos personas lo comparan sin decirse la contrasena
+      var salaBig = document.createElement('div');
+      salaBig.id = 'mcPwSala';
+      salaBig.style.cssText = 'font:800 22px/1.1 system-ui;letter-spacing:2px;color:#9fe0a8;margin:2px 0 8px';
+      salaBig.textContent = 'SALA ' + (sala || '—');
       h.style.cssText = 'font:800 15px system-ui;margin-bottom:6px';
       var ex = document.createElement('div');
       ex.textContent = 'El chat se cifra en tu telefono con esta contrasena antes de salir. ' +
@@ -1466,13 +1473,17 @@
         return b;
       }
       var guardar = boton('Guardar y conectar', '#2c7a3f', function () {
+        // Sam: se limpian los espacios de los extremos y se avisa; mayusculas y
+        // simbolos se quedan como los escribio (cambiarlos seria adivinar su clave).
         var v = (i.value || '').trim();
         if (v.length < 4) { est.textContent = 'Pon al menos 4 caracteres.'; return; }
+        var limpiado = (i.value || '') !== v;
         try { localStorage.setItem(LS_PW, v); } catch (e) {}
         pw = v;
         cierraPanel();
         prepara();
-        avisa('Contrasena guardada. Sala ' + (sala || '...'));
+        avisa('Contrasena guardada.' + (limpiado ? ' Quite espacios al principio o al final.' : ''));
+        setTimeout(function () { avisa('Sala ' + (sala || '...')); }, 1100);
       });
       var borrar = boton('Borrar contrasena', '#7a2f2f', function () {
         try { localStorage.removeItem(LS_PW); } catch (e) {}
@@ -1484,7 +1495,7 @@
         avisa('Contrasena borrada. El chat no manda nada.');
       });
       var cerrar = boton('Cerrar', '#1b2637', cierraPanel);
-      c.appendChild(h); c.appendChild(ex); c.appendChild(i); c.appendChild(est);
+      c.appendChild(h); c.appendChild(salaBig); c.appendChild(ex); c.appendChild(i); c.appendChild(est);
       c.appendChild(guardar); c.appendChild(borrar); c.appendChild(cerrar);
       d.appendChild(c);
       d.addEventListener('pointerdown', function (e) { if (e.target === d) cierraPanel(); }, true);
