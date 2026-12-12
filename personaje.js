@@ -955,10 +955,14 @@
     if (dc < 1.15) return true;                 // la camara esta dentro o pegada
     var primera = (typeof w.camView === 'number' ? w.camView : 0) === 0;
     if (!primera) return false;
+    /* En primera persona la mascota camina al lado: a menos de 2,6 m de la camara
+       se esconde, este delante o al costado. Asi no se mete en la cara cuando te
+       giras ni tapa la pantalla, y en tercera no se esconde nada. */
+    if (dc < 2.6) return true;
     if (dc > 3.4) return false;
-    try { cam.getWorldDirection(petDir); } catch (e) { return dc < 2.2; }
+    try { cam.getWorldDirection(petDir); } catch (e) { return false; }
     var adelante = (dx * petDir.x + dy * petDir.y + dz * petDir.z) / (dc || 1);
-    return adelante > 0.35 && dc < 3.0;
+    return adelante > 0.35;
   }
 
   function mascotaTick(ahora, dt, me, yaw) {
