@@ -443,29 +443,11 @@ function crearHud(){
  tir.style.setProperty('bottom','calc(max(12px,env(safe-area-inset-bottom)) + 6px)','important');
  tir.style.setProperty('right','calc(env(safe-area-inset-right) + 106px)','important');
  document.body.appendChild(tir);
- /* 12 dic · PARCHE 3 (solo vertical). En vertical el engranaje de ajustes del
-    motor (⚙, z-index 12, x 232-276 y 794-838) caia encima de TIRARSE
-    (x 236-284 y 778-826) y le tapaba media etiqueta. Aqui solo se mueve
-    TIRARSE, y solo cuando la pantalla es vertical: centrado y mas grande,
-    por encima de los pulgares. En horizontal se queda exactamente donde
-    estaba. No se toca el engranaje ni pad-final.js: este boton es de este
-    modulo. Va con una rama por orientacion en vez de @media porque los
-    valores de posicion de TIRARSE ya van con setProperty(...,'important')
-    en linea, y un estilo en linea con !important le gana a cualquier regla
-    de hoja de estilos, tambien a una con @media. */
  function colocaTirar(){
   var t=document.getElementById('fntTirar');if(!t)return;
-  var vertical=win.innerHeight>win.innerWidth;
-  if(vertical){
-   t.style.setProperty('left','50%','important');
-   t.style.setProperty('right','auto','important');
-   t.style.setProperty('transform','translateX(-50%)','important');
-   t.style.setProperty('bottom','calc(max(6px,env(safe-area-inset-bottom)) + 150px)','important');
-   t.style.setProperty('width','104px','important');
-   t.style.setProperty('height','58px','important');
-   t.style.setProperty('font-size','19px','important');
-   t.style.setProperty('z-index','10','important');
-  }else{
+  /* 12 dic · fuera la rama por orientacion (Sam: el vertical no existe en el
+     juego): queda solo la posicion de horizontal, la misma de antes. */
+
    t.style.setProperty('left','auto','important');
    t.style.setProperty('right','calc(env(safe-area-inset-right) + 106px)','important');
    t.style.setProperty('transform','none','important');
@@ -474,7 +456,6 @@ function crearHud(){
    t.style.setProperty('height','','important');
    t.style.setProperty('font-size','','important');
    t.style.setProperty('z-index','9','important');
-  }
  }
  colocaTirar();
  win.addEventListener('resize',colocaTirar);
