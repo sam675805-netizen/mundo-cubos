@@ -1,3 +1,9 @@
+/* orden de Sam (12 dic): al abrir no se ve nada mas que el lobby. Mientras inicio-directo
+   no suelta el lobby (clase lb-listo en body), todo lo que cuelga del body salvo #lobby
+   queda oculto desde la hoja, en el primer cuadro: fuera el mundo crudo con
+   "Clic para jugar", el pad, el HUD y el selector de mundos. */
+html,body{background:#0b0f1a}
+body:not(.lb-listo)>*:not(#lobby){visibility:hidden!important}
 /* orden de Sam (12 dic): al abrir la pagina se ve el lobby, nunca el selector de mundos.
    Va en la hoja, que se aplica en el primer cuadro, para que no dependa de que llegue el JS. */
 #nm{display:none!important}
