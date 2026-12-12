@@ -599,12 +599,13 @@ function rejillaNuevos(){
     grNC.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
     var cdron=tarjetaMundo(['dron','Dron (dentro del mundo)','#222','Entra al mundo y toca DRON']);
     cdron.addEventListener('click',function(){
+      pidePantallaCompleta();
       try{closeP()}catch(e){}
       seleccionaMundo('principal',null);
       try{var b=document.getElementById('lbStart');if(b)b.click()}catch(e){}
     });
     var cavion=tarjetaMundo(['avion','Juego del avion','#222','Avion F16, pantalla aparte']);
-    cavion.addEventListener('click',function(){location.href='aviones/index.html'});
+    cavion.addEventListener('click',function(){pidePantallaCompleta();location.href='aviones/index.html'});
     grNC.appendChild(cdron);grNC.appendChild(cavion);
     g.appendChild(grNC);
   }catch(e){}
@@ -612,6 +613,23 @@ function rejillaNuevos(){
   try{marcaMundo(worldKey())}catch(e){}
   return g;
 }
+/* 12 dic - Sam: no todos los mundos nuevos se abrian en pantalla completa. La peticion
+   vivia en un solo toque del index y si ese fallaba no se volvia a pedir. Ahora se pide en
+   cada toque de tarjeta y en INICIAR, para todos los mundos, dron y avion incluidos. */
+function pidePantallaCompleta(){
+  try{
+    if(document.fullscreenElement) return true;
+    var el=document.documentElement;
+    var p=el.requestFullscreen?el.requestFullscreen({navigationUI:'hide'}):(el.webkitRequestFullscreen?el.webkitRequestFullscreen():null);
+    if(p&&p.catch)p.catch(function(){});
+  }catch(e){}
+  try{ if(screen.orientation&&screen.orientation.lock){var q=screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){})} }catch(e){}
+  return false;
+}
+window.__mcPantallaCompleta=pidePantallaCompleta;
+/* Regla central, no una lista: cualquier toque en la pagina, de cualquier juego presente
+   o futuro, pide pantalla completa y horizontal si aun no se esta en ella. */
+try{document.addEventListener('click',function(){try{if(!document.fullscreenElement)pidePantallaCompleta()}catch(e){}},true)}catch(e){}
 /* Marca la tarjeta del mundo elegido. Solo cambia el borde de esa tarjeta; no
    toca el dibujo, ni el tamano, ni el texto. */
 function marcaMundo(id){
@@ -630,6 +648,7 @@ function marcaMundo(id){
    tarjeta, actualiza el nombre en la tarjeta del lobby y pasa la precarga al
    mundo nuevo soltando el anterior. La pantalla completa no se toca. */
 function seleccionaMundo(id,b){
+  pidePantallaCompleta();
   try{localStorage.setItem('mc_world',id)}catch(e){}
   try{var u=new URL(location.href);u.searchParams.set('w',id);u.searchParams.set('v',Date.now());history.replaceState(null,'',u.toString())}catch(e){}
   marcaMundo(id);
@@ -879,6 +898,7 @@ function volverAlaEntradaVieja(){
   var inn=document.getElementById('nmIn');if(inn&&inn.parentNode!==nm0)nm0.appendChild(inn);nm0.style.display='flex'}}catch(e){}
 }
 start.addEventListener('click',function(){tried=true;
+ try{pidePantallaCompleta()}catch(e){}
  try{var em=window.EQUIPO&&window.EQUIPO.mundoParaEntrar();if(em){localStorage.setItem('mc_world',em)}}catch(e){}window.__triedLobby=true;toast('Entrando a '+worldName()+'…');entrarAlJuego()});
 var dpr=Math.min(2,window.devicePixelRatio||1);
 function scene(c,w,h,ts){
