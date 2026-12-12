@@ -68,7 +68,18 @@ var panel=mk('div',null,L,'<div class="x tap">&#10005;</div><h4>Elige tu mundo</
 var host=mk('div',null,panel);
 var pname=mk('div',null,L,'<div class="x tap">&#10005;</div><h4>¿Cómo te llamas?</h4>');pname.id='lbPanel2';
 var toastEl=mk('div',null,L);toastEl.id='lbToast';
-var ESTADO={'TIENDA':'no','LUCK ROYALE':'no','PASE BOOYAH':'no','MISIONES':'no','EVENTOS':'no',
+/* 11 dic 19:56 · la tarjeta LUCK ROYALE vuelve a entrar al mundo de fortnite.
+   El commit de las 01:45Z (tarjetas de cs2/warframe/poe2) se llevo el enlace y
+   la barra volvio a decir "pronto". Aqui vuelve, con la misma forma que las
+   tarjetas de mundo: pone w y v en la URL y navega. */
+function entraMundo(id){
+ if(window.__ready){
+  try{var u=new URL(location.href);u.searchParams.set('w',id);u.searchParams.set('v',Date.now());location.href=u.toString();return}catch(e){}
+ }
+ var p=document.getElementById('__prog');
+ if(p)p.textContent='Todavia cargando el juego, espera un momento';
+}
+var ESTADO={'TIENDA':'no','LUCK ROYALE':'si','PASE BOOYAH':'no','MISIONES':'no','EVENTOS':'no',
  'INVENTARIO':'si','ARMAS':'si','PRESET':'si','ESPECIAL':'no'};
 var PAN={'TIENDA':'La tienda todavía no existe: no hay monedas que gastar ni cosas que comprar. Cuando haya bloques o trajes de verdad, se abrirá aquí.',
  'LUCK ROYALE':'La ruleta de la suerte todavía no existe: no hay premios que dar.',
@@ -233,11 +244,15 @@ var MUNDOS_NUEVOS = [
   ['warframe', 'Warframe',       '#3a3f5a', 'Aguanta 5 oleadas y sal de la nave con vida'],
   ['gtavi',    'GTA VI',         '#7a5a2b', '']
 ];
-function pintaMundosNuevos(){
-  var w=document.getElementById('wsel');
-  if(!w||w.__nuevos) return;
-  w.__nuevos=true;
+/* OJO: el index reconstruye #wsel con innerHTML='' (lo hace en dos sitios), asi que la
+   rejilla se puede quedar fuera. Por eso NO se usa una bandera de "ya dibujado": se
+   guarda la rejilla y en cada revision, si no esta dentro del #wsel actual, se vuelve
+   a meter. */
+var gridNuevos=null;
+function rejillaNuevos(){
+  if(gridNuevos) return gridNuevos;
   var g=document.createElement('div');
+  g.id='lbMundosNuevos';
   g.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:10px';
   MUNDOS_NUEVOS.forEach(function(m){
     var b=document.createElement('button');
@@ -270,11 +285,30 @@ function pintaMundosNuevos(){
     });
     g.appendChild(b);
   });
-  w.appendChild(g);
+  gridNuevos=g;
+  return g;
+}
+function pintaMundosNuevos(){
+  try{
+    var w=document.getElementById('wsel');
+    if(!w) return false;
+    var g=rejillaNuevos();
+    if(g.parentNode!==w) w.appendChild(g);
+    return true;
+  }catch(e){ return false; }
 }
 pintaMundosNuevos();
-setTimeout(pintaMundosNuevos,800);
-setTimeout(pintaMundosNuevos,2500);
+/* reintento permanente y barato: si el index reconstruye la lista, la rejilla vuelve */
+setInterval(pintaMundosNuevos,600);
+try{
+  var ultimoIntento=0;
+  new MutationObserver(function(){
+    var ahora=Date.now();
+    if(ahora-ultimoIntento<250) return;
+    ultimoIntento=ahora;
+    pintaMundosNuevos();
+  }).observe(document.body,{childList:true,subtree:true});
+}catch(e){}
 /* El panel de mundos tiene que deslizar: con dieciseis tarjetas en dos columnas, en un
    telefono las ultimas quedan fuera. Se hace deslizar SOLO la rejilla de mundos, para
    que el titulo y la ✕ se queden quietos arriba. */
@@ -323,7 +357,9 @@ mode.addEventListener('click',function(){closeP();panel.style.display='block'});
 slot.addEventListener('click',function(){abreEquipo()});
 prof.addEventListener('click',function(e){closeP();if(e.target.closest('.id')){pname.style.display='block';return}abrePersonaje('personaje')});
 L.addEventListener('click',function(e){
- var p=e.target.closest('[data-p]');if(p){var k=p.getAttribute('data-p');if(k==='PRESET'){abrePersonaje('personaje')}else{openInfo(k)}return}
+ var p=e.target.closest('[data-p]');if(p){var k=p.getAttribute('data-p');
+ if(k==='LUCK ROYALE'){entraMundo('fortnite');return}
+ if(k==='PRESET'){abrePersonaje('personaje')}else{openInfo(k)}return}
  var t=e.target.closest('[data-t]');if(t)toast(t.getAttribute('data-t'))},true);
 function refreshList(){
  var n=nameOf(),out=[{n:n,me:1}];
