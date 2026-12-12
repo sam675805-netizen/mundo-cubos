@@ -653,9 +653,13 @@
     /* el mundo no tiene borde: este mapa muestra la zona de 320x320 alrededor
        del jugador. Se dice en pantalla para que no parezca que se encogio. */
     c.font = '700 11px system-ui,sans-serif';
-    c.textAlign = 'left'; c.textBaseline = 'top';
-    c.fillStyle = 'rgba(255,255,255,.82)';
-    c.fillText('Mapa de la zona donde estas', 8, 8);
+    c.textAlign = 'left'; c.textBaseline = 'bottom';
+    var rotZona = 'Mapa de la zona donde estas';
+    var anchoZona = c.measureText(rotZona).width;
+    c.fillStyle = 'rgba(0,0,0,.55)';
+    c.fillRect(6, r.height - 22, anchoZona + 12, 16);
+    c.fillStyle = 'rgba(255,255,255,.92)';
+    c.fillText(rotZona, 12, r.height - 8);
 
     var k = r.width / MUNDO;
     var orgG = origenMapa();
