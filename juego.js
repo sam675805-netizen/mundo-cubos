@@ -3712,7 +3712,7 @@ setInterval(()=>{
 },150);
 addEventListener('pagehide',()=>{try{for(let i=0;i<bots.length;i++)pub(PFX+'/p/bot'+i,'',false)}catch(e){}try{pub(PFX+'/p/'+me.id,'',false);client&&client.end(true)}catch(e){}});
 })();
-
+;
 (function(){var n=0;function k(){try{var w=window.__w;if(!w||!w.me){if(++n<400)setTimeout(k,300);return}var W=new URLSearchParams(location.search).get('w')||'principal';var M=window.MUNDOS;var cfg=M&&M.drones&&M.drones[W];if(cfg&&window.CUBOS_DRONES&&window.CUBOS_DRONES.estado&&window.CUBOS_DRONES.estado().drones===0){window.CUBOS_DRONES.montar({})}if(window.CUBOS_DRONES&&!window.DRONES){window.DRONES={montar:function(t){return window.CUBOS_DRONES.llamar(t||'recreativo')},bajar:function(){try{window.CUBOS_DRONES.parar()}catch(e){}},estado:function(){return window.CUBOS_DRONES.estado()}}}}catch(e){}}setTimeout(k,1500)})();
 
 /* barra de vida sobre la cabeza de cada bot y de cada jugador (solo lee vida y posiciones) */
@@ -3735,9 +3735,9 @@ try{
   CUBOS_GOLPE.montar({bots:_lista,camera:function(){return window.__w.camera},vidaBot:function(o){return o.hp},hpMaxBot:function(o){return o.hpMax}}).empezar();
  }
 }catch(e){}
-
+;
 MundoEdificios.auto()
-
+;
 (function(){
   function init(){
     if(!window.__texturas){setTimeout(init,400);return}
@@ -3765,11 +3765,11 @@ MundoEdificios.auto()
   }
   if(document.readyState!=='loading')init();else document.addEventListener('DOMContentLoaded',init);
 })();
-
+;
 (function(){function init(){if(!window.__postura){setTimeout(init,400);return}if(document.getElementById('bPos'))return;var b=document.createElement('button');b.id='bPos';b.setAttribute('aria-label','Postura');b.style.cssText='position:fixed;right:176px;top:calc(max(8px,env(safe-area-inset-top)) + 40px);height:44px;min-width:44px;padding:0 8px;border-radius:22px;border:3px solid #373737;background:#2b5d2b;color:#fff;font:800 12px system-ui,sans-serif;z-index:7;touch-action:manipulation';var NM=['De pie','Agacha','Acosta'];function et(){var p=0;try{p=window.__postura.get()}catch(e){}b.textContent=NM[p]||'De pie';b.style.background=p===0?'#2b5d2b':(p===1?'#7a5a13':'#5a2b2b')}b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();try{window.__postura.ciclo()}catch(err){}et()});document.body.appendChild(b);et();setInterval(et,1200)}if(document.readyState!=='loading')init();else document.addEventListener('DOMContentLoaded',init)})();
 if(new URLSearchParams(location.search).get('tex')==='1'){var s=document.createElement('script');s.src='texturas-pack.js?v=1';s.async=false;document.head.appendChild(s);}
 if(new URLSearchParams(location.search).get('tex')==='2'){var s=document.createElement('script');s.src='texturas-luke.js?v=1';s.async=false;document.head.appendChild(s);}
-if(new URLSearchParams(location.search).get('tex')==='3'){var s=document.createElement('script');s.src='texturas-full.js?v=1';s.async=false;document.head.appendChild(s);}
+if(new URLSearchParams(location.search).get('tex')==='3'){var s=document.createElement('script');s.src='texturas-full.js?v=1';s.async=false;document.head.appendChild(s);};
 (function(){function auto(){try{if(window.__autoInicio===false)return;if(sessionStorage.getItem('mc_auto')!=='1')return;sessionStorage.removeItem('mc_auto');var n=0;var iv=setInterval(function(){try{if(window.__autoInicio===false){clearInterval(iv);return}var g=document.getElementById('nmGo');if(window.__ready===1&&g&&!g.disabled){clearInterval(iv);g.click()}}catch(e){}if(++n>400)clearInterval(iv)},100)}catch(e){}}if(document.readyState==='complete')setTimeout(auto,0);else addEventListener('load',auto)})();
 (function(){try{
 if(!/[?&]zonas=1/.test(location.search))return;
