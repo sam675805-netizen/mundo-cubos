@@ -116,7 +116,7 @@ var pv=mk('div',null,L,'<div class="x tap">&#10005;</div><h4 id="lbPvT"></h4><di
 pv.id='lbPanel3';
 /* ---------- TU PERSONAJE: personaje, ropa, peinado, estilo y mascota ---------- */
 var per=mk('div',null,L,'<div class="x tap">&#10005;</div><h4>TU PERSONAJE</h4>'+
- '<div class="pvw"><canvas id="lbAvaCv"></canvas></div>'+
+ '<div class="pvw"><canvas id="lbAvaCv"></canvas><div id="lbAvaMascota"></div></div>'+
  '<div class="cats" id="lbAvaCat"></div><div id="lbAvaFilas"></div>'+
  '<div class="pacc"><div class="tap" id="lbAvaAzar">Al azar</div><div class="tap" id="lbAvaOk">Listo</div></div>');
 per.id='lbPanel4';
@@ -125,6 +125,48 @@ var catAct='personaje';
 var FILAS={ropa:[['piel','Piel'],['camisa','Camisa'],['pantalon','Pantalón'],['zapatos','Zapatos']],
  peinado:[['pelo','Color de pelo']],estilo:[['gorro','Gorra'],['gafas','Gafas']]};
 function PJ(){return window.PERSONAJE}
+/* ---------- miniaturas de mascota (11 dic 2026) ----------
+   Se dibujan con un atlas de imagenes ya generadas (26 celdas de 96x96): nada de cargar
+   26 modelos en el telefono. La imagen se sirve como mascotas-atlas.png al lado del
+   juego. Nova sale con marcador neutro porque su modelo esta roto y hay que volver a
+   subirlo; las mascotas que no estan en el atlas tambien llevan el marcador. */
+var ATLAS_MASCOTAS = {"cell":96,"cols":7,"rows":4,"celdas":{"ninguna":{"x":0,"y":0},"astronaut":{"x":96,"y":0},"bao-samurai":{"x":192,"y":0},"cactus-boy":{"x":288,"y":0},"cool-alien":{"x":384,"y":0},"cool-bee":{"x":480,"y":0},"cool-pineapple":{"x":576,"y":0},"cool-taco":{"x":0,"y":96},"crimsom":{"x":96,"y":96},"cyberpal":{"x":192,"y":96},"eugenia":{"x":288,"y":96},"froggy":{"x":384,"y":96},"juanita":{"x":480,"y":96},"kiba":{"x":576,"y":96},"megan-the-fox":{"x":0,"y":192},"mushroom-fairy":{"x":96,"y":192},"old-moustache":{"x":192,"y":192},"robothead":{"x":288,"y":192},"shark-person":{"x":384,"y":192},"skull":{"x":480,"y":192},"teddy":{"x":576,"y":192},"two-tails":{"x":0,"y":288},"ember":{"x":96,"y":288},"kai":{"x":192,"y":288},"nova":{"x":288,"y":288},"sky":{"x":384,"y":288}}};
+var ATLAS_MASC_URL = 'mascotas-atlas.png?v=1';
+function ATLAS_MASC(id,px){
+  try{
+    if(!id) id='ninguna';          /* la mascota vacia usa la celda "ninguna" del atlas */
+    var c=ATLAS_MASCOTAS.celdas[id];
+    if(!c) return '';
+    if(id==='nova') return '';   /* su modelo esta roto: marcador neutro, no imagen rota */
+    var f=px/ATLAS_MASCOTAS.cell;
+    var w=ATLAS_MASCOTAS.cols*ATLAS_MASCOTAS.cell*f, h=ATLAS_MASCOTAS.rows*ATLAS_MASCOTAS.cell*f;
+    return 'width:'+px+'px;height:'+px+'px;background-image:url('+ATLAS_MASC_URL+');'+
+      'background-size:'+Math.round(w)+'px '+Math.round(h)+'px;'+
+      'background-position:'+Math.round(-c.x*f)+'px '+Math.round(-c.y*f)+'px';
+  }catch(e){ return ''; }
+}
+function pintaMascotaArriba(id){
+  try{
+    var d=document.getElementById('lbAvaMascota'); if(!d) return;
+    var px=Math.round(Math.min(innerWidth,innerHeight)*0.075);
+    var mini=ATLAS_MASC(id,px);
+    if(!mini){ d.style.display='none'; return; }
+    d.style.cssText+=';'+mini; d.style.display='block';
+  }catch(e){}
+}
+(function cssMascotas(){
+  if(document.getElementById('lbMascCss')) return;
+  var st=document.createElement('style'); st.id='lbMascCss';
+  st.textContent=
+    '#lbPanel4 .fila .mni{flex:0 0 auto;width:34px;height:34px;border-radius:.6vh;background-repeat:no-repeat;'+
+    'background-color:#1b2434;border:.2vh solid #37455e;image-rendering:pixelated}'+
+    '#lbPanel4 .fila .mni.sin{display:flex;align-items:center;justify-content:center;color:#8fa3bf;font:900 16px system-ui}'+
+    '#lbPanel4 .pvw{position:relative}'+
+    '#lbAvaMascota{position:absolute;right:3%;bottom:3%;background-repeat:no-repeat;background-color:#1b2434;'+
+    'border:.2vh solid #37455e;border-radius:.8vh;image-rendering:pixelated;display:none;z-index:2}';
+  document.head.appendChild(st);
+})();
+
 function pintaCat(){
  var h='';CATS.forEach(function(c){h+='<div class="cat tap'+(c[0]===catAct?' on':'')+'" data-cat="'+c[0]+'">'+c[1]+'</div>'});
  document.getElementById('lbAvaCat').innerHTML=h;
@@ -133,8 +175,13 @@ function pintaCat(){
   PJ().PERSONAJES.forEach(function(p){filas+='<div class="fila"><div class="tt">'+p.nombre+(p.ropa?'':' <i>tal cual</i>')+'</div><div class="sw">'+
    '<div class="op tap'+(cfg.personaje===p.id?' on':'')+'" data-campo="personaje" data-valor="'+p.id+'">'+(cfg.personaje===p.id?'✓':'')+'</div></div></div>'});
  }else if(catAct==='mascota'){
-  PJ().MASCOTAS.forEach(function(m){filas+='<div class="fila"><div class="tt">'+m.nombre+(m.ventaja?' <i>'+m.ventaja+'</i>':'')+'</div><div class="sw">'+
+  PJ().MASCOTAS.forEach(function(m){
+   var mini=ATLAS_MASC(m.id,34);
+   filas+='<div class="fila">'+
+     (mini?'<div class="mni" style="'+mini+'"></div>':'<div class="mni sin">–</div>')+
+     '<div class="tt">'+m.nombre+(m.ventaja?' <i>'+m.ventaja+'</i>':'')+'</div><div class="sw">'+
    '<div class="op tap'+(cfg.mascota===m.id?' on':'')+'" data-campo="mascota" data-valor="'+m.id+'">'+(cfg.mascota===m.id?'✓':'')+'</div></div></div>'});
+  pintaMascotaArriba(cfg.mascota);
  }else{
   if(cfg.personaje!=='sam'){filas='<div class="nota">'+nombrePers(cfg.personaje)+' viene tal cual: para cambiar ropa, pelo o accesorios elige el personaje Sam.</div>'}
   else (FILAS[catAct]||[]).forEach(function(f){
