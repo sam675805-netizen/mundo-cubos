@@ -232,6 +232,21 @@ function crearBots(){
   });
  }
 }
+/* las nubes del motor se ven como losas grises con cielo oscuro: se ocultan aqui */
+var nubesOcultas=[];
+function ocultarNubesMotor(){
+ if(!escena)return;
+ for(var i=0;i<escena.children.length;i++){
+  var c=escena.children[i];
+  if(c.type!=='Mesh'||!c.geometry||c.geometry.type!=='BoxGeometry')continue;
+  if(!c.position||c.position.y<44)continue;
+  if(c.material&&c.material.fog===false&&c.visible){c.visible=false;nubesOcultas.push(c)}
+ }
+}
+function mostrarNubesMotor(){
+ for(var i=0;i<nubesOcultas.length;i++){try{nubesOcultas[i].visible=true}catch(e){}}
+ nubesOcultas=[];
+}
 function crearEscena(){
  escena=W.camera.parent;
  G=new THREE.Group();
@@ -757,6 +772,8 @@ function iniciar(){
  try{
   crearEscena();crearHud();
   try{W.setWeather&&W.setWeather('clear')}catch(e){}
+  ocultarNubesMotor();
+  if(!RT.nubesT)RT.nubesT=setInterval(ocultarNubesMotor,2000);
   instalarPad();
   reiniciarPartida();
   limpiarAjenos();
@@ -794,6 +811,8 @@ function quitarPad(){
 function limpiar(){
  fase='espera';RT.listo=false;
  if(RT.ajenosT){clearInterval(RT.ajenosT);RT.ajenosT=0}
+ if(RT.nubesT){clearInterval(RT.nubesT);RT.nubesT=0}
+ mostrarNubesMotor();
  restaurarAjenos();
  quitarPad();
  var ids=['cs2Hud','cs2Arma','cs2Otra','cs2Planta'];
