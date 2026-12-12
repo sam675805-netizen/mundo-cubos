@@ -36,7 +36,9 @@ M.lugares.gtavi={centro:[160,140]};
 M.mobs.gtavi={suelo:[],pasivos:[],hostiles:[],aldeano:{k:'villager',n:'Aldeano',t:0xffffff}};
 M.bots=M.bots||{};M.bots.gtavi={n:0,mina:0,construye:0};
 try{win.CUBOS_DRONES_AUTO=false}catch(e){}
-M.yaGenerado.gtavi=true;
+/* la bandera MUNDOS.yaGenerado.gtavi es la que usa el motor
+   (MUNDOS.yaGeneradoEn) para saber si este mundo ya levanto lo suyo: se pone
+   SOLO cuando la ciudad esta construida de verdad, aqui o al arrancar. */
 
 /* --------------------------------- la ciudad ------------------------------ */
 var FY=20;                       /* altura de la calle */
@@ -46,16 +48,25 @@ var CX=160;
 
 M.gen.gtavi=function(ctx){
  var world=ctx.world,idx=ctx.idx,SX=ctx.SX,SY=ctx.SY,SZ=ctx.SZ,HM=ctx.heightMap;
+ ciudad(function(x,y,z,t){if(x<0||x>=SX||z<0||z>=SZ||y<0||y>=SY)return;world[idx(x,y,z)]=t},HM,SX);
+ M.yaGenerado.gtavi=true;
+ return true;
+};
+/* la ciudad, con un "poner bloque" cualquiera: sirve igual para generar el
+   mundo (ctx.world) que para construirla despues sobre un mundo ya hecho */
+function ciudad(put,HM,SXv0){
  var x,y,z,i;
- function put(x,y,z,t){if(x<0||x>=SX||z<0||z>=SZ||y<0||y>=SY)return;world[idx(x,y,z)]=t}
  function box(x0,y0,z0,x1,y1,z1,t){
   for(var yy=y0;yy<=y1;yy++)for(var xx=x0;xx<=x1;xx++)for(var zz=z0;zz<=z1;zz++)put(xx,yy,zz,t);
  }
+ /* aire limpio por encima de la calle: si el mundo ya venia hecho con arboles
+    o colinas dentro de la ciudad, no se quedan dentro */
+ box(X0-1,FY+1,Z0-1,X1+1,FY+34,Z1+1,B.AIRE);
  /* suelo de la ciudad */
  for(z=Z0-1;z<=Z1+1;z++)for(x=X0-1;x<=X1+1;x++){
   for(y=0;y<FY;y++)put(x,y,z,B.PIEDRA);
   put(x,FY,z,B.ADOQUIN);
-  HM[z*SX+x]=FY;
+  if(HM)HM[z*(SXv0||320)+x]=FY;
  }
  /* calles: asfalto cada PASO casillas, en las dos direcciones */
  var esCalleX=function(x){var r=(x-X0)%PASO;return r>=0&&r<7};
@@ -69,13 +80,12 @@ M.gen.gtavi=function(ctx){
   var cx3=(x-X0)%PASO,cz3=(z-Z0)%PASO;
   if(cx3===7||cz3===7)put(x,FY,z,B.MARMOL);
  }
- /* manzanas: edificios de cubos, con ventanas de cristal y neón arriba */
+ /* manzanas: edificios de cubos, con ventanas de cristal y neon arriba */
  var colores=[B.LADRILLO,B.HORMIGON,B.MARMOL,B.SBRICK,B.TERRACOTA];
  for(var bz=Z0;bz<=Z1-PASO;bz+=PASO){
   for(var bx=X0;bx<=X1-PASO;bx+=PASO){
    var ix0=bx+8,iz0=bz+8,ix1=bx+PASO-1,iz1=bz+PASO-1;
    if(ix1-ix0<5||iz1-iz0<5)continue;
-   /* 2 o 3 edificios por manzana */
    var nEd=2+(Math.abs(bx*bz)%2);
    for(i=0;i<nEd;i++){
     var w=6+((Math.abs(bx+bz+i*7))%6),d=6+((Math.abs(bx*3+bz+i*5))%6);
@@ -86,14 +96,12 @@ M.gen.gtavi=function(ctx){
     var alto=8+((Math.abs(bx*7+bz*3+i*11))%22);
     var col=colores[(Math.abs(bx+bz)+i)%colores.length];
     box(ex,FY+1,ez,ex+w-1,FY+alto,ez+d-1,col);
-    /* ventanas */
     for(y=FY+4;y<FY+alto;y+=4)for(x=ex+1;x<ex+w-1;x+=2){
      put(x,y,ez,B.CRISTAL);put(x,y,ez+d-1,B.CRISTAL);
     }
     for(y=FY+4;y<FY+alto;y+=4)for(z=ez+1;z<ez+d-1;z+=2){
      put(ex,y,z,B.CRISTAL);put(ex+w-1,y,z,B.CRISTAL);
     }
-    /* azotea con neón */
     box(ex,FY+alto+1,ez,ex+w-1,FY+alto+1,ez+d-1,B.MADERAOSC);
     put(ex+1,FY+alto+2,ez+1,B.NEON);put(ex+w-2,FY+alto+2,ez+d-2,B.NEON);
    }
@@ -109,7 +117,40 @@ M.gen.gtavi=function(ctx){
  box(X0-1,FY+1,Z0-1,X0-1,FY+3,Z1+1,B.HORMIGON);
  box(X1+1,FY+1,Z0-1,X1+1,FY+3,Z1+1,B.HORMIGON);
  return true;
-};
+}
+/* El registro MUNDOS.gen.gtavi solo se usa si este archivo se carga ANTES de
+   generar el mundo. Si el archivo entra con defer (como lo carga index.html),
+   el mundo ya esta hecho cuando llegamos y hay que levantar la ciudad aqui. */
+function construirCiudadEnVivo(){
+ try{
+  var wd=W&&W.world,idxF=W&&W.idx;
+  if(!wd||!idxF)return false;
+  var SXv=idxF(0,0,1)||320;
+  var SZv=Math.round((idxF(0,1,0)||SXv*320)/SXv)||320;
+  var SYv=Math.round(wd.length/(SXv*SZv))||48;
+  ciudad(function(x,y,z,t){
+   if(x<0||x>=SXv||z<0||z>=SZv||y<0||y>=SYv)return;
+   wd[idxF(x,y,z)]=t;
+  },null,SXv);
+  /* rehacer los trozos de mundo que toca la ciudad (el motor rehace 2 por frame) */
+  var CHv=16,NCXv=Math.round(SXv/CHv),dirty=W.MI&&W.MI.dirty;
+  if(dirty){
+   for(var cz=Math.floor((Z0-2)/CHv);cz<=Math.floor((Z1+2)/CHv);cz++)
+    for(var cx=Math.floor((X0-2)/CHv);cx<=Math.floor((X1+2)/CHv);cx++)
+     dirty.add(cz*NCXv+cx);
+  }
+  M.yaGenerado.gtavi=true;
+  enVivoN++;
+  return true;
+ }catch(e){return false}
+}
+/* el criterio es el del motor, no uno propio: MUNDOS.yaGeneradoEn */
+function ciudadHecha(){
+ try{
+  if(M.yaGeneradoEn)return !!M.yaGeneradoEn('gtavi');
+  return !!M.yaGenerado.gtavi;
+ }catch(e){return !!M.yaGenerado.gtavi}
+}
 
 /* ================================ ESTADO ================================== */
 var W=null,escena=null,RT={listo:false,bloq:false,err:0};
@@ -152,7 +193,7 @@ function css(){
   '#gtSubir b{font-size:14px;font-weight:900}'+
   '#gtSubir s{font-size:9px;font-weight:800;opacity:.9;margin-top:2px;text-decoration:none}'+
   /* pad del coche, estilo Mario Kart: volante a un lado, A y B al otro */
-  '#gtPad{position:fixed;inset:0;pointer-events:none;z-index:8;display:none}'+
+  '#gtPad{position:fixed;inset:0;pointer-events:none;z-index:40;display:none}'+
   '#gtPad .gp{position:absolute;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;'+
    'display:flex;align-items:center;justify-content:center;box-sizing:border-box;color:#fff;'+
    'font-family:system-ui,sans-serif;box-shadow:0 3px 10px #0007}'+
@@ -209,7 +250,7 @@ function aviso(txt,ms){
  clearTimeout(avisT);avisT=setTimeout(function(){el.style.opacity='0'},ms||1800);
 }
 /* ---------------------- pad del coche (volante + A/B) -------------------- */
-var acelPad=0,frenoPad=0,giroPad=0;
+var acelPad=0,frenoPad=0,giroPad=0,enVivoN=0;
 function intentarSubir(){
  if(enCarro)return true;
  var m=W&&W.me;
@@ -240,6 +281,7 @@ function colocarPad(){
  /* el boton de foto del motor se coloca solo en el primer hueco libre: se le
     pide que se aparte en cuanto el pad cambia de sitio */
  try{if(win.__camara&&win.__camara.coloca)win.__camara.coloca()}catch(e){}
+ setTimeout(function(){try{if(win.__camara&&win.__camara.coloca)win.__camara.coloca()}catch(e){}},700);
 }
 function crearPad(){
  if(document.getElementById('gtPad'))return;
@@ -680,6 +722,9 @@ function iniciar(){
  W=win.__w;
  if(!W.camera||!W.camera.parent)return false;
  escena=W.camera.parent;
+ /* si el mundo ya estaba generado cuando llegamos (archivo con defer), la
+    ciudad no existe: se levanta aqui antes de colocar al jugador */
+ if(!ciudadHecha())construirCiudadEnVivo();
  try{if(win.__texPanel&&win.__texPanel.cerrar)win.__texPanel.cerrar()}catch(e){}
  quitarBotsMotor();
  crearGeo();crearHud();
@@ -768,6 +813,8 @@ win.GTAVI={
    jugador:m?{x:+m.x.toFixed(1),y:+m.y.toFixed(1),z:+m.z.toFixed(1),yaw:+m.yaw.toFixed(2)}:null};
  },
  subir:subirCoche,bajar:bajarCoche,alternar:alternarCoche,reiniciar:reiniciar,
+ ciudad:function(){return {enVivo:enVivoN,yaGenerado:!!(M.yaGenerado&&M.yaGenerado.gtavi),
+  criterio:!!(M.yaGeneradoEn&&M.yaGeneradoEn('gtavi')),bloque:W&&W.get?W.get(CX,FY,150):null}},
  pad:function(){
   var p=document.getElementById('gtPad');
   function r(id){var e=document.getElementById(id);if(!e)return null;var q=e.getBoundingClientRect();
