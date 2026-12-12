@@ -16,7 +16,7 @@ var A=window.__AMBIENTE={v:2,estado:'esperando',calidad:'media'};
    ?amb=1  o  ?amb=principal   -> solo el principal
    ?amb=principal,fortnite     -> esos dos
    ========================================================================= */
-var MUNDOS_SIN_BANDERA=['pueblo','principal','plano','flotantes','nieve','desierto','islas','mario','bob','mario2','futurista','re','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans']; /* mundos que van encendidos sin bandera; vacio = apagado */
+var MUNDOS_SIN_BANDERA=['pueblo','principal','plano','flotantes','nieve','desierto','islas','mario','bob','mario2','futurista','re','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans','poe2','warframe','gtavi']; /* mundos que van encendidos sin bandera; vacio = apagado */
 var MUNDOS=[];
 (function(){
   var q='';
