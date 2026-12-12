@@ -41,7 +41,7 @@ var bottom=mk('div',null,L);bottom.id='lbBottom';box(bottom,P.bottom);
 [['pack','INVENTARIO'],['gun','ARMAS'],['shirt','PRESET'],['bolt','ESPECIAL']].forEach(function(o){
  mk('div','it tap',bottom,'<s>'+ic(o[0])+'</s>'+o[1]).setAttribute('data-p',o[1]);});
 
-var mode=mk('div',null,L,'<div><div class="t1">MUNDO CUBOS</div><div class="t2"><span id="lbMundo">Mundo</span></div></div><div class="side tap">'+ic('list')+'</div>');
+var mode=mk('div',null,L,'<div><div class="t1">MUNDO CUBOS</div><div class="t2"><span id="lbMundo">Mundo</span> \u00b7 CAMBIAR \u25b8</div></div><div class="side tap">'+ic('list')+'</div>');
 mode.id='lbMode';box(mode,P.mode);
 var slot=mk('div',null,L,'1<small>MUNDO</small>');slot.id='lbSlot';box(slot,P.slot);slot.classList.add('tap');
 var start=mk('div',null,L,'INICIAR');start.id='lbStart';box(start,P.start);
@@ -117,9 +117,11 @@ pv.id='lbPanel3';
 /* ---------- TU PERSONAJE: personaje, ropa, peinado, estilo y mascota ---------- */
 var per=mk('div',null,L,'<div class="x tap">&#10005;</div><h4>TU PERSONAJE</h4>'+
  '<div class="pvw"><canvas id="lbAvaCv"></canvas><div id="lbAvaMascota"></div></div>'+
- '<div class="cats" id="lbAvaCat"></div><div id="lbAvaFilas"></div>'+
+ '<div class="cats" id="lbAvaCat"></div><input id="lbPBuscar" type="text" placeholder="Buscar personaje" autocomplete="off" spellcheck="false"><div id="lbAvaFilas"></div>'+
  '<div class="pacc"><div class="tap" id="lbAvaAzar">Al azar</div><div class="tap" id="lbAvaOk">Listo</div></div>');
 per.id='lbPanel4';
+(function(){var ib=document.getElementById('lbPBuscar');
+ if(ib) ib.addEventListener('input',function(){filtroPj=normaliza(ib.value.trim());pintaCat();});})();
 var CATS=[['personaje','PERSONAJE'],['ropa','ROPA'],['peinado','PEINADO'],['estilo','ESTILO'],['mascota','MASCOTA']];
 var catAct='personaje';
 var FILAS={ropa:[['piel','Piel'],['camisa','Camisa'],['pantalon','Pantalón'],['zapatos','Zapatos']],
@@ -184,13 +186,88 @@ function pintaMascotaArriba(id){
   document.head.appendChild(st);
 })();
 
+/* ---------- rejilla de personajes con monito (12 dic 2026) ----------
+   Antes la pestaña PERSONAJE eran 26 renglones de puro nombre: los 25
+   descargados se veian igual que Sam y parecia que solo estaba el de cubos.
+   Ahora cada uno es una tarjeta con su monito (del atlas que ya esta subido),
+   su nombre, y el elegido con borde y palomita. Sam se dibuja con la misma
+   funcion del muñeco de cubos, asi que no hace falta ninguna imagen nueva. */
+var filtroPj='';
+function normaliza(t){
+  try{ return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+  catch(e){ return String(t||'').toLowerCase(); }
+}
+/* miniatura de Sam: dibuja el muñeco de cubos en un canvas aparte y recorta
+   el cuadro al muñeco, para que no salga chiquito en medio de un cuadro vacio */
+function miniaturaSam(){
+  try{
+    var cv=document.createElement('canvas');cv.width=160;cv.height=160;
+    var c=cv.getContext('2d');
+    var viejo=window.__personajeLobby;
+    window.__personajeLobby=null;          /* que dibuje el de cubos, no el .glb elegido */
+    try{ avatar(c,160,160,0,PJ().leer()); }finally{ window.__personajeLobby=viejo; }
+    try{
+      var d=c.getImageData(0,0,160,160).data, x0=160,y0=160,x1=-1,y1=-1;
+      for(var y=0;y<160;y++)for(var x=0;x<160;x++){
+        if(d[(y*160+x)*4+3]>8){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+      }
+      if(x1>x0&&y1>y0){
+        var m=6, w=x1-x0+1+2*m, h=y1-y0+1+2*m;
+        var lado=Math.max(w,h);
+        var cv2=document.createElement('canvas');cv2.width=lado;cv2.height=lado;
+        var c2=cv2.getContext('2d');
+        c2.drawImage(cv, x0-m-(lado-w)/2, y0-m-(lado-h)/2, w, h, 0,0, w,h);
+        return cv2.toDataURL('image/png');
+      }
+    }catch(e){}
+    return cv.toDataURL('image/png');
+  }catch(e){ return ''; }
+}
+(function cssRejillaPj(){
+  if(document.getElementById('lbPjCss')) return;
+  var st=document.createElement('style'); st.id='lbPjCss';
+  st.textContent=
+    '#lbPanel4 #lbPBuscar{display:none;width:100%;box-sizing:border-box;margin:0 0 .8vh;padding:.9vh 1vh;'+
+    'border-radius:.6vh;background:#0b1220;border:.14vh solid #33405c;color:#dfe7f5;'+
+    'font:800 1.7vh system-ui;outline:none}'+
+    '#lbPanel4 #lbPBuscar::placeholder{color:#8fa3bf}'+
+    '#lbPanel4 .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:.8vh}'+
+    '@media (min-width:520px){#lbPanel4 .pgrid{grid-template-columns:repeat(4,1fr)}}'+
+    '#lbPanel4 .pcel{position:relative;display:flex;flex-direction:column;align-items:center;gap:.5vh;'+
+    'padding:.7vh .3vh;border-radius:.8vh;background:#141c2b;border:.2vh solid #2a3547}'+
+    '#lbPanel4 .pcel.on{border-color:#f5c211;background:#1d2740;box-shadow:0 0 1vh #f5c21155}'+
+    '#lbPanel4 .pcel .pimg{width:64px;height:64px;border-radius:.6vh;background-color:#1b2434;'+
+    'background-repeat:no-repeat;border:.16vh solid #37455e}'+
+    '#lbPanel4 .pcel .pimg.sin{display:flex;align-items:center;justify-content:center;color:#8fa3bf;font:900 20px system-ui}'+
+    '#lbPanel4 .pcel .pnom{font:800 1.3vh system-ui;line-height:1.15;text-align:center;width:100%;'+
+    'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#dfe7f5}'+
+    '#lbPanel4 .pcel.gris .pimg{filter:grayscale(1) brightness(.62)}'+
+    '#lbPanel4 .pcel.gris .pnom{opacity:.55}'+
+    '#lbPanel4 .pcel .pchk{position:absolute;right:.3vh;top:.3vh;background:#1f7a4d;color:#fff;border-radius:50%;'+
+    'width:2.4vh;height:2.4vh;min-width:16px;min-height:16px;display:flex;align-items:center;'+
+    'justify-content:center;font:900 1.4vh system-ui}';
+  document.head.appendChild(st);
+})();
+
 function pintaCat(){
  var h='';CATS.forEach(function(c){h+='<div class="cat tap'+(c[0]===catAct?' on':'')+'" data-cat="'+c[0]+'">'+c[1]+'</div>'});
  document.getElementById('lbAvaCat').innerHTML=h;
  var cfg=PJ().leer(),filas='';
  if(catAct==='personaje'){
-  PJ().PERSONAJES.forEach(function(p){filas+='<div class="fila"><div class="tt">'+p.nombre+(p.ropa?'':' <i>tal cual</i>')+'</div><div class="sw">'+
-   '<div class="op tap'+(cfg.personaje===p.id?' on':'')+'" data-campo="personaje" data-valor="'+p.id+'">'+(cfg.personaje===p.id?'✓':'')+'</div></div></div>'});
+  var miniSamUrl=miniaturaSam(),nPj=0;
+  filas='<div class="pgrid">';
+  PJ().PERSONAJES.forEach(function(p){
+   if(filtroPj&&normaliza(p.nombre).indexOf(filtroPj)<0&&normaliza(p.id).indexOf(filtroPj)<0) return;
+   nPj++;
+   var on=cfg.personaje===p.id,css=(p.id==='sam')?'':ATLAS_CSS(p.id,64),img;
+   if(p.id==='sam'&&miniSamUrl) img='<div class="pimg" style="background-image:url(\''+miniSamUrl+'\');background-size:contain;background-position:center"></div>';
+   else if(css) img='<div class="pimg" style="'+css+'"></div>';
+   else img='<div class="pimg sin">–</div>';
+   filas+='<div class="pcel tap'+(on?' on':'')+(p.id==='nova'?' gris':'')+'" data-campo="personaje" data-valor="'+p.id+'">'+
+     img+'<div class="pnom">'+p.nombre+'</div>'+(on?'<div class="pchk">✓</div>':'')+'</div>';
+  });
+  filas+='</div>';
+  if(!nPj) filas='<div class="nota">Ninguno se llama asi. Borra el buscador para ver los 26.</div>';
  }else if(catAct==='mascota'){
   PJ().MASCOTAS.forEach(function(m){
    var mini=ATLAS_CSS(m.id,34);
@@ -210,6 +287,9 @@ function pintaCat(){
    filas+='</div></div>'});
  }
  document.getElementById('lbAvaFilas').innerHTML=filas;
+ var ib=document.getElementById('lbPBuscar');
+ if(ib){ ib.style.display=(catAct==='personaje')?'block':'none';
+  if(catAct!=='personaje'&&ib.value){ ib.value='';filtroPj=''; } }
 }
 function nombrePers(id){var p=PJ().PERSONAJES.filter(function(x){return x.id===id})[0];return p?p.nombre:id}
 function pintaAva(){
@@ -296,7 +376,66 @@ var ws=document.getElementById('wsel');if(ws)host.appendChild(ws);
    cuando el publicador lo suba. Los iconos y las descripciones no los invento: van
    pendientes de lo que mande el agente de cada mundo. */
 /* [id, nombre, color de respaldo, descripcion (opcional)].
-   La portada sale de window.PORTADAS[id] si el mundo la dejo; si no, queda el color. */
+   La portada sale de window.PORTADAS[id] si el mundo la dejo; si no, se dibuja una automatica. */
+/* Portada automatica: el mismo dibujo que hace el index cuando un mundo no trae
+   imagen propia (cielo, suelo y bultos en un canvas de 320x150). Asi ninguna
+   tarjeta del lobby se queda en color plano. */
+var __portadasAuto={};
+function portadaAuto(k){
+  try{
+    if(__portadasAuto[k]) return __portadasAuto[k];
+    var cv=document.createElement('canvas');cv.width=320;cv.height=150;
+    var g=cv.getContext('2d');
+    var ci=null,no=null;
+    try{ ci=(window.MUNDOS&&window.MUNDOS.cielo&&window.MUNDOS.cielo[k])||null; }catch(e){}
+    try{ no=(window.MUNDOS&&window.MUNDOS.noche&&window.MUNDOS.noche[k])||null; }catch(e){}
+    var hexi=function(v,d){ return '#'+('000000'+((v||d)>>>0).toString(16)).slice(-6); };
+    var gr=g.createLinearGradient(0,0,0,150);gr.addColorStop(0,hexi(ci,0x9ec9e8));gr.addColorStop(1,hexi(no,0x2a5a3a));
+    g.fillStyle=gr;g.fillRect(0,0,320,150);
+    g.fillStyle='#ffffff22';
+    for(var i=0;i<5;i++){g.beginPath();g.ellipse(40+i*62,26+(i%2)*12,26,9,0,0,6.3);g.fill();}
+    if(k==='desierto'){g.fillStyle='#e2c88e';g.fillRect(0,64,320,86);g.fillStyle='#d3b273';
+      for(var i=0;i<4;i++){g.beginPath();g.ellipse(50+i*80,104,60,22,0,0,6.3);g.fill();}}
+    else if(k==='nieve'){g.fillStyle='#eef6ff';g.fillRect(0,64,320,86);g.fillStyle='#cfe2f0';
+      for(var i=0;i<4;i++){g.beginPath();g.ellipse(60+i*80,102,54,20,0,0,6.3);g.fill();}}
+    else if(k==='islas'||k==='flotantes'){g.fillStyle='#2f6fa8';g.fillRect(0,64,320,86);g.fillStyle='#5aa04a';
+      for(var i=0;i<5;i++){g.beginPath();g.ellipse(30+i*68,92+(i%2)*20,34,16,0,0,6.3);g.fill();}}
+    else if(k==='montanas'){g.fillStyle='#6b7280';
+      for(var i=0;i<3;i++){g.beginPath();g.moveTo(20+i*110,150);g.lineTo(90+i*110,40);g.lineTo(160+i*110,150);g.closePath();g.fill();}
+      g.fillStyle='#e5e7eb';
+      for(var i=0;i<3;i++){g.beginPath();g.moveTo(74+i*110,72);g.lineTo(90+i*110,40);g.lineTo(106+i*110,72);g.closePath();g.fill();}}
+    else if(k==='inframundo'){g.fillStyle='#2a1210';g.fillRect(0,64,320,86);g.fillStyle='#a83a1a';
+      for(var i=0;i<6;i++){g.beginPath();g.ellipse(30+i*54,120+(i%2)*14,26,10,0,0,6.3);g.fill();}
+      g.fillStyle='#ff7a2a';g.fillRect(0,120,320,6);}
+    else if(k==='pueblo'){g.fillStyle='#6cb84f';g.fillRect(0,64,320,86);
+      g.fillStyle='#9a9a9a';g.fillRect(96,74,128,64);
+      g.fillStyle='#2f7fd0';g.fillRect(148,94,24,18);
+      g.fillStyle='#b5793a';g.fillRect(100,78,34,22);g.fillRect(186,78,34,22);g.fillRect(140,70,40,16);
+      g.fillStyle='#4a7f4a';g.fillRect(0,132,320,18);}
+    else if(k==='plano'){g.fillStyle='#7fd36a';g.fillRect(0,64,320,86);g.strokeStyle='#ffffff33';g.lineWidth=1;
+      for(var i=0;i<9;i++){g.beginPath();g.moveTo(i*40,64);g.lineTo(i*40,150);g.stroke();}
+      for(var j=0;j<4;j++){g.beginPath();g.moveTo(0,64+j*20);g.lineTo(320,64+j*20);g.stroke();}}
+    else{g.fillStyle='#4f9a44';g.fillRect(0,64,320,86);g.fillStyle='#3d7a35';
+      for(var i=0;i<6;i++){g.beginPath();g.arc(30+i*52,88+(i%3)*18,13,0,6.3);g.fill();}
+      g.fillStyle='#8a8a8a';g.fillRect(150,96,26,30);}
+    var url=cv.toDataURL('image/jpeg',0.72);
+    __portadasAuto[k]=url;
+    return url;
+  }catch(e){ return null; }
+}
+/* Un mundo sin archivo no se muestra: una tarjeta que abre la nada es peor que
+   no tener tarjeta. Estos cuatro se estan construyendo; en cuanto su
+   mundo-<clave>.js responda 200, la tarjeta aparece sola, sin tocar el archivo. */
+var MUNDOS_LISTOS={cs2:1,deadlock:1,warframe:1,poe2:1};
+function probarMundo(k,cuando){
+  try{
+    if(!window.fetch) return;
+    window.fetch('mundo-'+k+'.js',{method:'HEAD'}).then(function(r){
+      try{ if(r&&r.ok) cuando(true); }catch(e){}
+    })['catch'](function(){});
+  }catch(e){}
+}
+
 var MUNDOS_NUEVOS = [
   ['cs2',      'Counter-Strike', '#8a6a2b', 'Rondas 5v5, sitio de bomba y primera a 5'],
   ['deadlock', 'Deadlock',       '#3f5f8a', ''],
@@ -324,9 +463,15 @@ function rejillaNuevos(){
     b.id='w_'+m[0];
     var port=null;
     try{ if(window.PORTADAS && window.PORTADAS[m[0]]) port=window.PORTADAS[m[0]]; }catch(e){}
+    if(!port){ port=portadaAuto(m[0]); }
     b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;'+
       'text-align:left;touch-action:manipulation;height:96px;'+
       'background:'+(port?('#101820 url("'+port+'") center/cover no-repeat'):m[2]);
+    try{ if(port&&window.PORTADAS&&window.PORTADAS[m[0]]===port) b.__portadaAplicada=port; }catch(e){}
+    if(!MUNDOS_LISTOS[m[0]]){
+      b.style.display='none';
+      probarMundo(m[0],function(){ MUNDOS_LISTOS[m[0]]=1; b.style.display=''; });
+    }
     var cap=document.createElement('div');
     cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:7px 9px;'+
       'background:linear-gradient(180deg,#0000,#000c);color:#fff;font:800 14px system-ui;line-height:1.15';
@@ -354,12 +499,34 @@ function rejillaNuevos(){
   gridNuevos=g;
   return g;
 }
+/* Si window.PORTADAS trae el dibujo de un mundo DESPUES de que la rejilla se
+   dibujo (pasa cuando el archivo de portadas carga tarde o cuando otro agente
+   agrega su mundo), la tarjeta se quedaba con el color o con la portada
+   automatica para siempre. Esto repasa el fondo de cada tarjeta y solo lo
+   cambia cuando el dibujo es otro. */
+function refrescaPortadas(){
+  try{
+    if(!window.PORTADAS) return 0;
+    var n=0;
+    for(var i=0;i<MUNDOS_NUEVOS.length;i++){
+      var id=MUNDOS_NUEVOS[i][0],b=document.getElementById('w_'+id);
+      if(!b) continue;
+      var p=window.PORTADAS[id];
+      if(!p||b.__portadaAplicada===p) continue;
+      b.__portadaAplicada=p;
+      b.style.background='#101820 url("'+p+'") center/cover no-repeat';
+      n++;
+    }
+    return n;
+  }catch(e){ return 0; }
+}
 function pintaMundosNuevos(){
   try{
     var w=document.getElementById('wsel');
     if(!w) return false;
     var g=rejillaNuevos();
     if(g.parentNode!==w) w.appendChild(g);
+    refrescaPortadas();
     return true;
   }catch(e){ return false; }
 }
@@ -419,7 +586,20 @@ function openInfo(k){closeP();document.getElementById('lbPvT').textContent=k;
   (e?'':'<p class="nota">No se finge nada: esta opción se abre cuando exista de verdad.</p>');
  pv.style.display='block'}
 pv.querySelector('.volver').addEventListener('click',closeP);
-mode.addEventListener('click',function(){closeP();panel.style.display='block'});
+function abreMundosPanel(){
+  closeP();
+  try{
+    var w=document.getElementById('wsel');
+    /* el index se lleva #wsel de vuelta a la pantalla de entrada al empezar el
+       mundo (restoreNm); sin esto el panel se abre vacio. */
+    if(w&&w.parentNode!==host) host.appendChild(w);
+    var g=rejillaNuevos();
+    if(w&&g.parentNode!==w) w.appendChild(g);
+    refrescaPortadas();
+  }catch(e){}
+  panel.style.display='block';
+}
+mode.addEventListener('click',abreMundosPanel);
 slot.addEventListener('click',function(){abreEquipo()});
 prof.addEventListener('click',function(e){closeP();if(e.target.closest('.id')){pname.style.display='block';return}abrePersonaje('personaje')});
 L.addEventListener('click',function(e){
