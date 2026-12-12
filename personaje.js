@@ -843,7 +843,7 @@
     id: '', listo: false, x: 0, y: 0, z: 0, yaw: 0, vy: 0, vel: 0, suelo: true,
     fase: 0, modo: 'quieta', atasco: 0, lado: 1, rodeoT: 0, alto: 0.85, lejos: 0,
     huesos: null, base: null, oculta: false, mirar: 0, mirarT: 0, ax: 0, az: 0,
-    tAx: 0, vueltas: 0
+    tAx: 0, vueltas: 0, dMin: 999, tCerca: 0
   };
   var petEjeX = null, petQ = null, petV = null, petV2 = null, petDir = null;
 
@@ -972,8 +972,8 @@
     var r = Math.max(0.16, Math.min(0.42, alto * 0.30));   // radio de la caja que choca
 
     if (!PET.listo || PET.id !== mascotaId) {
-      var p0 = petSitio(me.x + Math.sin(yaw) * 1.8 + Math.cos(yaw) * 0.9, me.y,
-        me.z + Math.cos(yaw) * 1.8 - Math.sin(yaw) * 0.9, r);
+      var p0 = petSitio(me.x + Math.sin(yaw) * 0.55 + Math.cos(yaw) * 2.05, me.y,
+        me.z + Math.cos(yaw) * 0.55 - Math.sin(yaw) * 2.05, r);
       PET.id = mascotaId; PET.listo = true;
       PET.x = p0.x; PET.y = p0.y; PET.z = p0.z;
       PET.yaw = yaw + Math.PI; PET.vy = 0; PET.vel = 0; PET.fase = 0;
@@ -982,7 +982,10 @@
     }
 
     /* 1. A donde quiere llegar: detras y a un lado, nunca encima del jugador. */
-    var atras = 1.75, lado = 1.05;
+    /* A un lado y apenas detras: con la camara en tercera la mascota tiene que
+       quedar EN CUADRO. Detras del jugador se metia justo donde va la camara y no
+       se veia (medido: visible=true en la escena y fuera de la pantalla). */
+    var atras = 0.55, lado = 2.05;
     var tx = me.x + Math.sin(yaw) * atras + Math.cos(yaw) * lado;
     var tz = me.z + Math.cos(yaw) * atras - Math.sin(yaw) * lado;
     var dxp = me.x - PET.x, dzp = me.z - PET.z;
@@ -1033,9 +1036,11 @@
     } else if (mejor !== null && PET.rodeoT <= 0) PET.lado = ladoAct;
 
     if (mejor === null) {
-      /* sin salida: se frena y gira buscando hueco (nunca se queda empujando) */
+      /* sin salida: salta si cabe (escalon de un bloque) y, si tampoco, gira
+         buscando hueco. Nunca se queda empujando la pared. */
       PET.vel = 0;
       PET.atasco += dt;
+      if (PET.suelo && petLibre(PET.x, PET.y + 1, PET.z, r) && PET.vy <= 0) PET.vy = 8;
       PET.yaw += 1.8 * dt * (PET.lado || 1);
       PET.modo = 'atascada';
     } else {
@@ -1079,13 +1084,19 @@
       PET.ax = PET.x; PET.az = PET.z; PET.tAx = 0;
     } else PET.tAx += dt;
     if (distJug > 8) PET.lejos = (PET.lejos || 0) + dt; else PET.lejos = 0;
+    /* si la distancia al jugador no baja en 2,5 s, se acerca apareciendo: es la
+       red que evita que se quede atorada detras de una loma o de una pared */
+    if (distJug <= 3 || distJug < (PET.dMin || 999) - 0.25) { PET.dMin = distJug; PET.tCerca = 0; }
+    else PET.tCerca = (PET.tCerca || 0) + dt;
     var caida = Math.abs(me.y - PET.y) > 3.5;   // se quedo arriba o abajo de un barranco
     var perdida = distJug > 22 || PET.y < -4 || (PET.lejos > 1.2) ||
-      (PET.tAx > 2.5 && distJug > 3.5) || (PET.atasco > 1.8 && distJug > 4) || (caida && PET.atasco > 0.8);
+      (PET.tAx > 2.5 && distJug > 3.5) || (PET.atasco > 1.8 && distJug > 4) ||
+      (PET.tCerca > 2.5 && distJug > 3) || (caida && PET.atasco > 0.8);
     if (perdida) {
       var ps = petSitio(tx, me.y, tz, r);
       PET.x = ps.x; PET.y = ps.y; PET.z = ps.z;
-      PET.vy = 0; PET.vel = 0; PET.atasco = 0; PET.tAx = 0; PET.lejos = 0; PET.ax = PET.x; PET.az = PET.z;
+      PET.vy = 0; PET.vel = 0; PET.atasco = 0; PET.tAx = 0; PET.lejos = 0; PET.tCerca = 0; PET.dMin = 999;
+      PET.ax = PET.x; PET.az = PET.z;
       PET.yaw = yaw + Math.PI;
       PET.vueltas = (PET.vueltas || 0) + 1;
       if (perdida && window.__mascota) window.__mascota.ultimaAparicion = ahora;
