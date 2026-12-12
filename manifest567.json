@@ -1,0 +1,77 @@
+{
+  "id": "./",
+  "name": "Mundo Cubos",
+  "short_name": "Mundo Cubos",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "landscape",
+  "theme_color": "#0b0f1a",
+  "background_color": "#0b0f1a",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "app-cubo-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "app-cubo-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Mundos",
+      "url": "./?abrir=mundos",
+      "icons": [
+        {
+          "src": "app-cubo-192.svg",
+          "sizes": "192x192",
+          "type": "image/svg+xml",
+          "purpose": "any"
+        }
+      ]
+    },
+    {
+      "name": "Misiones",
+      "url": "./?abrir=misiones",
+      "icons": [
+        {
+          "src": "app-cubo-192.svg",
+          "sizes": "192x192",
+          "type": "image/svg+xml",
+          "purpose": "any"
+        }
+      ]
+    },
+    {
+      "name": "Crea tu mundo",
+      "url": "./?abrir=crear",
+      "icons": [
+        {
+          "src": "app-cubo-192.svg",
+          "sizes": "192x192",
+          "type": "image/svg+xml",
+          "purpose": "any"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "params": {
+      "title": "titulo_compartido",
+      "text": "texto_compartido",
+      "url": "url_compartida"
+    }
+  }
+}
