@@ -135,3 +135,5 @@ PROBADO = comprobado sobre la pagina servida: HTTP 200, sha256 del archivo servi
 - 568: el historial cuenta al confirmar el inicio en el juego, aunque la entrada tarde más que la espera del lobby.
 
 - 569: el motor inicia tras terminar su carga y registra una sola partida; tarjetas y carrusel conservan sus alturas; Carreras, Terror, Aventura y Fantasía tienen subsecciones distintas.
+
+- 570: el selector restaura la posición al volver; los mundos visitados con todos sus módulos guardados se abren en modo local sin internet (hasta seis; no incluye el avión).
