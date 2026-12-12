@@ -36,16 +36,7 @@ var topR=mk('div',null,L,'<div class="ic tap" data-t="Amigos: el que esté conec
 topR.id='lbTopR';box(topR,P.icons);topR.style.display='none';
 var bars=mk('div',null,L);bars.id='lbBars';box(bars,P.bars);
 [['cart','TIENDA'],['clover','LUCK ROYALE'],['ticket','PASE BOOYAH'],['list','MISIONES'],['gift','EVENTOS']].forEach(function(o){
- var b=mk('div','bar tap',bars,'<s>'+ic(o[0])+'</s><span>'+o[1]+'</span>');b.setAttribute('data-p',o[1]);
- /* Sam (11 dic): Luck Royale ya no dice "pronto". La tarjeta abre el mundo de
-    combate (mundo-fortnite.js), que es un battle royale completo: dron, caida,
-    tormenta que se cierra con dano progresivo, bots y ultimo en pie.
-    Se entra con ?w=fortnite, que ya arranca la partida solo. */
- if(o[1]==='LUCK ROYALE')b.addEventListener('click',function(e){
-  e.preventDefault();e.stopPropagation();
-  try{localStorage.setItem('mc_world','fortnite')}catch(x){}
-  location.href=location.pathname+'?w=fortnite';
- },true);});
+ var b=mk('div','bar tap',bars,'<s>'+ic(o[0])+'</s><span>'+o[1]+'</span>');b.setAttribute('data-p',o[1]);});
 var bottom=mk('div',null,L);bottom.id='lbBottom';box(bottom,P.bottom);
 [['pack','INVENTARIO'],['gun','ARMAS'],['shirt','PRESET'],['bolt','ESPECIAL']].forEach(function(o){
  mk('div','it tap',bottom,'<s>'+ic(o[0])+'</s>'+o[1]).setAttribute('data-p',o[1]);});
@@ -77,7 +68,7 @@ var panel=mk('div',null,L,'<div class="x tap">&#10005;</div><h4>Elige tu mundo</
 var host=mk('div',null,panel);
 var pname=mk('div',null,L,'<div class="x tap">&#10005;</div><h4>¿Cómo te llamas?</h4>');pname.id='lbPanel2';
 var toastEl=mk('div',null,L);toastEl.id='lbToast';
-var ESTADO={'TIENDA':'no','LUCK ROYALE':'si','PASE BOOYAH':'no','MISIONES':'no','EVENTOS':'no',
+var ESTADO={'TIENDA':'no','LUCK ROYALE':'no','PASE BOOYAH':'no','MISIONES':'no','EVENTOS':'no',
  'INVENTARIO':'si','ARMAS':'si','PRESET':'si','ESPECIAL':'no'};
 var PAN={'TIENDA':'La tienda todavía no existe: no hay monedas que gastar ni cosas que comprar. Cuando haya bloques o trajes de verdad, se abrirá aquí.',
  'LUCK ROYALE':'La ruleta de la suerte todavía no existe: no hay premios que dar.',
@@ -224,6 +215,77 @@ eqp.addEventListener('click',function(ev){
 });
 try{EQ().alCambiar(function(){if(eqp.style.display!=='none')pintaEq()})}catch(e){}
 var ws=document.getElementById('wsel');if(ws)host.appendChild(ws);
+/* ---------- nueve mundos nuevos (11 dic 2026) ----------
+   Cada tarjeta entra a ?w=<id>, igual que las de siempre: pone w y v en la URL y
+   navega. Si el mundo todavia no esta subido, la tarjeta va igual y el mundo carga
+   cuando el publicador lo suba. Los iconos y las descripciones no los invento: van
+   pendientes de lo que mande el agente de cada mundo. */
+/* [id, nombre, color de respaldo, descripcion (opcional)].
+   La portada sale de window.PORTADAS[id] si el mundo la dejo; si no, queda el color. */
+var MUNDOS_NUEVOS = [
+  ['cs2',      'Counter-Strike', '#8a6a2b', 'Rondas 5v5, sitio de bomba y primera a 5'],
+  ['deadlock', 'Deadlock',       '#3f5f8a', ''],
+  ['dota',     'Dota 2',         '#7a2b2b', ''],
+  ['rivals',   'Marvel Rivals',  '#2b4f8a', ''],
+  ['robrun',   'ROB RUN',        '#2b7a6a', ''],
+  ['bongo',    'Bongo Cat',      '#8a5a2b', ''],
+  ['poe2',     'Path of Exile 2','#5a3a2b', 'Mazmorra con botin y jefe'],
+  ['warframe', 'Warframe',       '#3a3f5a', 'Aguanta 5 oleadas y sal de la nave con vida'],
+  ['gtavi',    'GTA VI',         '#7a5a2b', '']
+];
+function pintaMundosNuevos(){
+  var w=document.getElementById('wsel');
+  if(!w||w.__nuevos) return;
+  w.__nuevos=true;
+  var g=document.createElement('div');
+  g.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:10px';
+  MUNDOS_NUEVOS.forEach(function(m){
+    var b=document.createElement('button');
+    b.id='w_'+m[0];
+    var port=null;
+    try{ if(window.PORTADAS && window.PORTADAS[m[0]]) port=window.PORTADAS[m[0]]; }catch(e){}
+    b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;'+
+      'text-align:left;touch-action:manipulation;height:96px;'+
+      'background:'+(port?('#101820 url("'+port+'") center/cover no-repeat'):m[2]);
+    var cap=document.createElement('div');
+    cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:7px 9px;'+
+      'background:linear-gradient(180deg,#0000,#000c);color:#fff;font:800 14px system-ui;line-height:1.15';
+    var nom=document.createElement('div');
+    nom.textContent=m[1];
+    cap.appendChild(nom);
+    if(m[3]){
+      var des=document.createElement('div');
+      des.textContent=m[3];
+      des.style.cssText='font:600 10px system-ui;color:#dbe6f5;margin-top:2px';
+      cap.appendChild(des);
+    }
+    b.appendChild(cap);
+    b.addEventListener('click',function(){
+      if(window.__ready){
+        try{var u=new URL(location.href);u.searchParams.set('w',m[0]);u.searchParams.set('v',Date.now());location.href=u.toString();}catch(e){}
+      } else {
+        var p=document.getElementById('__prog');
+        if(p)p.textContent='Todavia cargando el juego, espera un momento';
+      }
+    });
+    g.appendChild(b);
+  });
+  w.appendChild(g);
+}
+pintaMundosNuevos();
+setTimeout(pintaMundosNuevos,800);
+setTimeout(pintaMundosNuevos,2500);
+/* El panel de mundos tiene que deslizar: con dieciseis tarjetas en dos columnas, en un
+   telefono las ultimas quedan fuera. Se hace deslizar SOLO la rejilla de mundos, para
+   que el titulo y la ✕ se queden quietos arriba. */
+(function panelDesliza(){
+  if(document.getElementById('lbPanelScroll')) return;
+  var st=document.createElement('style'); st.id='lbPanelScroll';
+  st.textContent='#lbPanel #wsel{max-height:62vh;overflow-y:auto;overflow-x:hidden;'+
+    '-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-right:2px}'+
+    '#lbPanel #wsel::-webkit-scrollbar{width:0;height:0}';
+  document.head.appendChild(st);
+})();
 var nmIn=document.getElementById('nmIn');if(nmIn)pname.appendChild(nmIn);
 /* tocar fuera de un panel lo cierra: antes el de TU PERSONAJE se quedaba encima */
 L.addEventListener('click',function(e){
@@ -459,4 +521,76 @@ function paint(){var w=window.innerWidth,h=window.innerHeight;cv.width=Math.roun
 function loop(ts){var c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);scene(c,window.innerWidth,window.innerHeight,ts);requestAnimationFrame(loop)}
 paint();refreshList();requestAnimationFrame(loop);
 window.addEventListener('resize',paint);
+})();
+
+/* ---------- el lobby se aparta cuando se abre un panel del juego ----------
+   El lobby va en z-index 26 y el mapa grande y el panel de drones en 9 y 8, asi que el
+   lobby los tapaba. Si el lobby esta en pantalla y se abre uno de esos dos, se esconde;
+   al cerrarlos vuelve. Solo esos dos, por lista. */
+(function () {
+  if (window.__lbTapa) return;
+  window.__lbTapa = true;
+  var st = document.createElement('style');
+  st.id = 'lbTapadoCss';
+  st.textContent = 'body.lb-tapado #lobby{display:none!important}';
+  document.head.appendChild(st);
+  function seVe(el) {
+    if (!el) return false;
+    var cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') === 0) return false;
+    var r = el.getBoundingClientRect();
+    return r.width > 40 && r.height > 40;
+  }
+  function tick() {
+    var t = seVe(document.getElementById('mapov')) || seVe(document.querySelector('.mcdr-panel'));
+    if (t !== document.body.classList.contains('lb-tapado')) document.body.classList.toggle('lb-tapado', t);
+  }
+  setInterval(tick, 250);
+  window.__lbTapaTick = tick;
+})();
+
+/* ---------- mascota al arrancar (11 dic 2026) ----------
+   Si el jugador no tiene mascota elegida, al entrar al lobby se abre el selector de
+   mascota, el mismo del panel TU PERSONAJE, en su pestana. Si lo cierra sin elegir,
+   o si algo falla, se le asigna una al azar y se guarda: nunca se queda sin mascota
+   sin haber decidido. Si ya tiene mascota no se pregunta nada. Todo va en try/catch y
+   con retraso, para que no frene el arranque del juego. */
+(function mascotaAlArrancar(){
+  if (window.__lbMascotaArranque) return;
+  window.__lbMascotaArranque = true;
+  function necesita(){
+    try{
+      if(window.PERSONAJE && typeof window.PERSONAJE.necesitaMascota==='function') return !!window.PERSONAJE.necesitaMascota();
+      if(window.PERSONAJE && window.PERSONAJE.leer) return !window.PERSONAJE.leer().mascota;
+    }catch(e){}
+    return false;
+  }
+  function alAzarMascota(){
+    try{
+      var P=window.PERSONAJE; if(!P) return;
+      var ms=(P.MASCOTAS||[]); if(!ms.length) return;
+      var id=ms[Math.floor(Math.random()*ms.length)].id;
+      var c=P.leer(); c.mascota=id; P.guardar(c);
+    }catch(e){}
+  }
+  function abrir(){
+    if(!necesita()) return;
+    var eligio=false;
+    try{
+      if(window.PERSONAJE && window.PERSONAJE.alCambiar){
+        window.PERSONAJE.alCambiar(function(c){ try{ if(c && c.mascota) eligio=true; }catch(e){} });
+      }
+    }catch(e){}
+    abrePersonaje('mascota');
+    var t=setInterval(function(){
+      try{
+        if(!per || per.style.display==='none'){
+          clearInterval(t);
+          if(!eligio && necesita()) alAzarMascota();
+        }
+      }catch(e){ clearInterval(t); alAzarMascota(); }
+    },400);
+    setTimeout(function(){ clearInterval(t); if(necesita()) alAzarMascota(); },120000);
+  }
+  setTimeout(function(){ try{ abrir(); }catch(e){} },1500);
 })();
