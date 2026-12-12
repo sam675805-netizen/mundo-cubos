@@ -133,3 +133,5 @@ PROBADO = comprobado sobre la pagina servida: HTTP 200, sha256 del archivo servi
 - 567: subsecciones, búsqueda, favoritos, últimos jugados, azar, Nuevo, vista previa, orden por partidas en el dispositivo y memoria de posición. Creados por ti separa Armados y Guardados; hasta 50 creaciones locales, con exportación e importación. La PWA añade los accesos Mundos, Misiones y Crea tu mundo, comparte enlaces y abre el selector sin conexión después de preparar el lobby en una visita en línea. La biblioteca compartida y las notificaciones están fuera de esta versión.
 
 - 568: el historial cuenta al confirmar el inicio en el juego, aunque la entrada tarde más que la espera del lobby.
+
+- 569: el motor inicia tras terminar su carga y registra una sola partida; tarjetas y carrusel conservan sus alturas; Carreras, Terror, Aventura y Fantasía tienen subsecciones distintas.
