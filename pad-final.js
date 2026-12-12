@@ -1418,18 +1418,35 @@
       try { return !!(w.get(x, y, z) && w.get(x, y + 1, z)); } catch (e) { return false; }
     }
     function rescatar(motivo) {
+      /* 11 dic 18:20 · El rescate mentia: subia solo mientras el bloque de arriba
+         fuera solido, asi que con aire arriba no daba ni una vuelta y aun asi
+         devolvia true (medido: jugador en y=25 con superficie en 30, devolvia
+         true y lo dejaba en y=25). Ahora busca la superficie de la columna de
+         arriba abajo y devuelve true SOLO si de verdad movio al jugador. */
       var w = window.__w, me = w && w.me;
       if (!w || !me || typeof w.get !== 'function' || rescatando) return false;
+      var x = Math.floor(me.x), z = Math.floor(me.z), yy, t, sup = -1;
+      for (yy = 47; yy >= 0; yy--) {
+        t = 0; try { t = w.get(x, yy, z); } catch (e) { t = 0; }
+        if (t && t !== 10) { sup = yy; break; }
+      }
+      if (sup < 0) return false;                    /* columna vacia: no hay a donde sacarlo */
+      if (me.y >= sup + 0.9) return false;          /* ya esta sobre la superficie: no rescato nada */
+      var libre = sup + 1;
+      for (yy = sup + 1; yy < 47; yy++) {
+        var a = 0, b = 0;
+        try { a = w.get(x, yy, z); b = w.get(x, yy + 1, z); } catch (e) { }
+        if (!a && !b) { libre = yy; break; }
+      }
+      var antes = me.y;
       rescatando = true;
       try {
-        var x = Math.floor(me.x), z = Math.floor(me.z), y = Math.floor((me.y || 0) + 0.6), yy = y;
-        while (yy < 120 && w.get(x, yy + 1, z)) yy++;
-        me.y = yy + 1.06; me.vy = 0; me.vx = 0; me.vz = 0;
+        me.y = libre + 0.06; me.vy = 0; me.vx = 0; me.vz = 0;
         if (w.brk) w.brk.holding = false;
         try { aviso(motivo || 'Te saque del terreno'); } catch (e) {}
       } catch (e) {}
       setTimeout(function () { rescatando = false; }, 600);
-      return true;
+      return (me.y - antes) > 0.5;                  /* true solo si de verdad lo movi */
     }
     window.__mcRescatar = rescatar;
 
