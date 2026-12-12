@@ -830,6 +830,314 @@
     munecoHtml.scale.setScalar(bib ? 0.0001 : 1);
   }
 
+  /* ---------- la mascota camina sola ----------
+     Antes la mascota no tenia posicion propia: en cada cuadro se colocaba a 1,15
+     bloques detras y 1,55 al lado del jugador, con dos senos. Por eso parecia
+     colgada del hombro y atravesaba paredes. Ahora tiene su posicion en el mundo
+     y llega a su sitio caminando: arranca y frena con el jugador, corre si se
+     aleja, rodea lo que se le cruza, sube escalones de un bloque y, si se pierde,
+     aparece cerca. La animacion tambien es suya: los .glb de la biblioteca no
+     traen clips, pero si el esqueleto de Mixamo, asi que se le mueven las piernas
+     y los brazos al ritmo de los pasos. */
+  var PET = {
+    id: '', listo: false, x: 0, y: 0, z: 0, yaw: 0, vy: 0, vel: 0, suelo: true,
+    fase: 0, modo: 'quieta', atasco: 0, lado: 1, rodeoT: 0, alto: 0.85, lejos: 0,
+    huesos: null, base: null, oculta: false, mirar: 0, mirarT: 0, ax: 0, az: 0,
+    tAx: 0, vueltas: 0
+  };
+  var petEjeX = null, petQ = null, petV = null, petV2 = null, petDir = null;
+
+  /* Un bloque solido ocupa la celda de los pies y la de arriba: solidBox(x,y,z,r)
+     prueba justo esas dos. Con y = los pies, la celda de abajo se prueba restando
+     una milesima. */
+  function petLibre(x, y, z, r) {
+    var w = window.__w;
+    if (!w || !w.solidBox) return true;
+    try { return !w.solidBox(x, y, z, r); } catch (e) { return true; }
+  }
+  function petPisa(x, y, z, r) {
+    var w = window.__w;
+    if (!w || !w.solidBox) return true;
+    try { return w.solidBox(x, y - 0.001, z, r); } catch (e) { return true; }
+  }
+  /* Suelo mas cercano a esa altura en esa columna (escalon arriba o borde abajo). */
+  function petAltura(px, py, pz, r) {
+    for (var d = 0; d <= 4; d++) {
+      if (petLibre(px, py + d, pz, r) && petPisa(px, py + d, pz, r)) return py + d;
+      if (d && petLibre(px, py - d, pz, r) && petPisa(px, py - d, pz, r)) return py - d;
+    }
+    return null;
+  }
+  /* Primer sitio con piso alrededor del punto pedido: para aparecer y para el
+     arranque, nunca dentro de una pared ni en el aire. */
+  function petSitio(px, py, pz, r) {
+    for (var i = 0; i < 16; i++) {
+      var ang = i * 0.79, rad = i === 0 ? 0 : 0.45 + i * 0.32;
+      var x = px + Math.cos(ang) * rad, z = pz + Math.sin(ang) * rad;
+      var y = petAltura(x, py, z, r);
+      if (y !== null) return { x: x, y: y, z: z };
+    }
+    return { x: px, y: py, z: pz };
+  }
+  function petGiraHacia(actual, meta, k) {
+    var d = meta - actual;
+    while (d > Math.PI) d -= 6.283185307;
+    while (d < -Math.PI) d += 6.283185307;
+    return actual + d * k;
+  }
+  function petHuesos() {
+    if (PET.huesos) return PET.huesos;
+    var T = T3();
+    if (!T || !mascotaObj) return null;
+    var h = null;
+    try {
+      mascotaObj.traverse(function (o) {
+        if (!o.isBone) return;
+        var n = String(o.name || '').replace(/^.*:/, '');
+        if (!h) h = {};
+        if (/^LeftUpLeg$/i.test(n)) h.musloI = o;
+        else if (/^RightUpLeg$/i.test(n)) h.musloD = o;
+        else if (/^LeftLeg$/i.test(n)) h.rodillaI = o;
+        else if (/^RightLeg$/i.test(n)) h.rodillaD = o;
+        else if (/^LeftArm$/i.test(n)) h.brazoI = o;
+        else if (/^RightArm$/i.test(n)) h.brazoD = o;
+        else if (/^Tail01$/i.test(n)) h.cola = o;
+      });
+    } catch (e) { h = null; }
+    if (!h || (!h.musloI && !h.musloD)) { PET.huesos = null; return null; }
+    PET.huesos = h;
+    PET.base = {};
+    for (var k in h) if (h[k] && h[k].quaternion) PET.base[k] = h[k].quaternion.clone();
+    return PET.huesos;
+  }
+  /* Gira un hueso sobre su eje X local partiendo de la pose original del modelo,
+     asi no se acumula el giro de un cuadro en otro. */
+  function petGira(hueso, base, ang) {
+    if (!hueso || !base || !petQ) return;
+    petQ.setFromAxisAngle(petEjeX, ang);
+    hueso.quaternion.copy(base).multiply(petQ);
+  }
+  function petAnimar(dt) {
+    var T = T3();
+    if (!T) return;
+    petQ = petQ || new T.Quaternion();
+    petEjeX = petEjeX || new T.Vector3(1, 0, 0);
+    var v = PET.vel;
+    var andando = v > 0.35;
+    /* el paso va mas rapido cuanto mas corre; quieta solo respira */
+    PET.fase += (andando ? (1.2 + Math.min(v, 8) * 1.45) : 1.1) * dt;
+    var amp = Math.min(1, v / 4.2);
+    var h = petHuesos();
+    var sw = Math.sin(PET.fase);
+    if (h && PET.base) {
+      petGira(h.musloI, PET.base.musloI, sw * 0.78 * amp);
+      petGira(h.musloD, PET.base.musloD, -sw * 0.78 * amp);
+      petGira(h.rodillaI, PET.base.rodillaI, Math.max(0, -sw) * 0.95 * amp);
+      petGira(h.rodillaD, PET.base.rodillaD, Math.max(0, sw) * 0.95 * amp);
+      petGira(h.brazoI, PET.base.brazoI, -sw * 0.45 * amp);
+      petGira(h.brazoD, PET.base.brazoD, sw * 0.45 * amp);
+      if (h.cola) petGira(h.cola, PET.base.cola, Math.sin(PET.fase * 0.6) * (0.22 + amp * 0.15));
+    }
+  }
+  /* Primera persona: si la mascota queda delante de la camara y cerca, se esconde
+     para que no tape la pantalla. Detras no se esconde: ahi no se ve. */
+  function petTapaCamara(alto) {
+    var w = window.__w, T = T3();
+    if (!T || !w) return false;
+    var cam = w.camera;
+    if (!cam || !cam.getWorldPosition) return false;
+    petV = petV || new T.Vector3();
+    petV2 = petV2 || new T.Vector3();
+    petDir = petDir || new T.Vector3();
+    cam.getWorldPosition(petV);
+    var dx = PET.x - petV.x, dy = (PET.y + alto * 0.5) - petV.y, dz = PET.z - petV.z;
+    var dc = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (dc < 1.15) return true;                 // la camara esta dentro o pegada
+    var primera = (typeof w.camView === 'number' ? w.camView : 0) === 0;
+    if (!primera) return false;
+    if (dc > 3.4) return false;
+    try { cam.getWorldDirection(petDir); } catch (e) { return dc < 2.2; }
+    var adelante = (dx * petDir.x + dy * petDir.y + dz * petDir.z) / (dc || 1);
+    return adelante > 0.35 && dc < 3.0;
+  }
+
+  function mascotaTick(ahora, dt, me, yaw) {
+    var cfg = leer();
+    if (!mascotaObj) { PET.listo = false; PET.id = ''; PET.huesos = null; PET.base = null; return; }
+    if (!(dt > 0)) dt = 0.04;
+    if (dt > 0.1) dt = 0.1;
+    var alto = 0.85;
+    try { if (window.__mascotasAlto && window.__mascotasAlto[mascotaId]) alto = window.__mascotasAlto[mascotaId]; } catch (e) {}
+    PET.alto = alto;
+    var r = Math.max(0.16, Math.min(0.42, alto * 0.30));   // radio de la caja que choca
+
+    if (!PET.listo || PET.id !== mascotaId) {
+      var p0 = petSitio(me.x + Math.sin(yaw) * 1.8 + Math.cos(yaw) * 0.9, me.y,
+        me.z + Math.cos(yaw) * 1.8 - Math.sin(yaw) * 0.9, r);
+      PET.id = mascotaId; PET.listo = true;
+      PET.x = p0.x; PET.y = p0.y; PET.z = p0.z;
+      PET.yaw = yaw + Math.PI; PET.vy = 0; PET.vel = 0; PET.fase = 0;
+      PET.atasco = 0; PET.rodeoT = 0; PET.huesos = null; PET.base = null;
+      PET.ax = PET.x; PET.az = PET.z; PET.tAx = 0;
+    }
+
+    /* 1. A donde quiere llegar: detras y a un lado, nunca encima del jugador. */
+    var atras = 1.75, lado = 1.05;
+    var tx = me.x + Math.sin(yaw) * atras + Math.cos(yaw) * lado;
+    var tz = me.z + Math.cos(yaw) * atras - Math.sin(yaw) * lado;
+    var dxp = me.x - PET.x, dzp = me.z - PET.z;
+    var distJug = Math.sqrt(dxp * dxp + dzp * dzp);
+    var dx = tx - PET.x, dz = tz - PET.z;
+    var distT = Math.sqrt(dx * dx + dz * dz);
+
+    /* 2. Velocidad: camina cerca, corre si te alejas, frena cuando llega. */
+    var velJug = 0;
+    try { velJug = Math.sqrt((me.vx || 0) * (me.vx || 0) + (me.vz || 0) * (me.vz || 0)); } catch (e) {}
+    var objetivo = 0;
+    /* camina un poco mas lento que el jugador (4,8): se queda atras de verdad y
+       cuando la distancia pasa de 2,6 corre para alcanzarte. Si corres, corre. */
+    if (distT > 0.42) objetivo = (distT > 2.6 || velJug > 5.2) ? 7.4 : 4.6;
+    if (distJug > 12) objetivo = 8.4;
+    if (distT > 0.42 && distJug > 1.2) {
+      var acel = objetivo > PET.vel ? 13 : 24;   // arranca suave, frena antes
+      var paso = acel * dt, dif = objetivo - PET.vel;
+      PET.vel += Math.max(-paso, Math.min(paso, dif));
+    } else PET.vel = Math.max(0, PET.vel - 24 * dt);
+    if (PET.vel < 0.02) PET.vel = 0;
+
+    /* 3. Direccion, con rodeo: se prueba el angulo directo y despues abrirse a un
+       lado. El lado elegido se mantiene un rato para no zigzaguear en la esquina. */
+    var ang = distT > 0.001 ? Math.atan2(dx, dz) : PET.yaw;
+    if (PET.rodeoT > 0) PET.rodeoT -= dt;
+    var ladoAct = PET.lado || 1;
+    var desvio = [0, 0.5, 1.0, 1.5, 2.0, 2.5];
+    var orden = [0];
+    for (var i = 1; i < desvio.length; i++) {
+      orden.push(desvio[i] * ladoAct);
+      orden.push(-desvio[i] * ladoAct);
+    }
+    var sonda = Math.max(0.32, PET.vel * dt + 0.22);
+    var mejor = null, escalon = false, desvioUsado = 0;
+    for (var j = 0; j < orden.length; j++) {
+      var a = ang + orden[j];
+      var nx = PET.x + Math.sin(a) * sonda, nz = PET.z + Math.cos(a) * sonda;
+      /* no se tira por un barranco si el jugador esta cerca: prefiere rodear */
+      var hayPiso = petPisa(nx, PET.y, nz, r) || petPisa(nx, PET.y - 1, nz, r);
+      if (petLibre(nx, PET.y, nz, r) && (hayPiso || distJug > 6)) { mejor = a; escalon = false; desvioUsado = orden[j]; break; }
+      if (petLibre(nx, PET.y + 1, nz, r) && petPisa(nx, PET.y + 1, nz, r)) {
+        mejor = a; escalon = true; desvioUsado = orden[j]; break;
+      }
+    }
+    if (mejor !== null && desvioUsado) {
+      if (PET.rodeoT <= 0) { PET.lado = desvioUsado > 0 ? 1 : -1; PET.rodeoT = 1.1; }
+    } else if (mejor !== null && PET.rodeoT <= 0) PET.lado = ladoAct;
+
+    if (mejor === null) {
+      /* sin salida: se frena y gira buscando hueco (nunca se queda empujando) */
+      PET.vel = 0;
+      PET.atasco += dt;
+      PET.yaw += 1.8 * dt * (PET.lado || 1);
+      PET.modo = 'atascada';
+    } else {
+      if (escalon) { PET.y += 1; PET.vy = 0; }      // escalon de un bloque
+      var vx = Math.sin(mejor) * PET.vel, vz = Math.cos(mejor) * PET.vel;
+      /* eje por eje: resbala por la pared en vez de clavarse de frente */
+      var px = PET.x + vx * dt;
+      if (petLibre(px, PET.y, PET.z, r)) PET.x = px;
+      var pz = PET.z + vz * dt;
+      if (petLibre(PET.x, PET.y, pz, r)) PET.z = pz;
+      if (PET.vel > 0.4) {
+        PET.yaw = petGiraHacia(PET.yaw, Math.atan2(vx, vz), Math.min(1, dt * 12));
+        PET.atasco = 0;
+      }
+      PET.modo = PET.vel > 6 ? 'corriendo' : (PET.vel > 0.4 ? 'caminando' : 'quieta');
+    }
+
+    /* 4. Gravedad: se cae si el borde no tiene piso y se acomoda al aterrizar. */
+    if (petPisa(PET.x, PET.y, PET.z, r)) {
+      PET.vy = 0; PET.suelo = true;
+      var red = Math.round(PET.y);
+      if (Math.abs(PET.y - red) < 0.25) PET.y = red;
+    } else {
+      PET.suelo = false;
+      PET.vy -= 26 * dt;
+      PET.y += PET.vy * dt;
+      if (petPisa(PET.x, PET.y, PET.z, r)) { PET.y = Math.floor(PET.y) + 1; PET.vy = 0; PET.suelo = true; }
+    }
+    /* en el agua flota en la superficie en vez de hundirse */
+    try {
+      var w = window.__w;
+      if (w && w.get && w.get(Math.floor(PET.x), Math.floor(PET.y + 0.25), Math.floor(PET.z)) === 10) {
+        PET.vy = 0; PET.y += Math.min(1.4, 1.6 * dt);
+      }
+    } catch (e) {}
+
+    /* 5. Si se pierde: sin avance durante un rato, o muy lejos, o se cayo del
+       mundo. Aparece cerca del jugador, en un sitio libre, sin quedarse atorada. */
+    if (PET.ax === undefined) { PET.ax = PET.x; PET.az = PET.z; PET.tAx = 0; }
+    if (Math.sqrt((PET.x - PET.ax) * (PET.x - PET.ax) + (PET.z - PET.az) * (PET.z - PET.az)) > 0.6) {
+      PET.ax = PET.x; PET.az = PET.z; PET.tAx = 0;
+    } else PET.tAx += dt;
+    if (distJug > 8) PET.lejos = (PET.lejos || 0) + dt; else PET.lejos = 0;
+    var caida = Math.abs(me.y - PET.y) > 3.5;   // se quedo arriba o abajo de un barranco
+    var perdida = distJug > 22 || PET.y < -4 || (PET.lejos > 1.2) ||
+      (PET.tAx > 2.5 && distJug > 3.5) || (PET.atasco > 1.8 && distJug > 4) || (caida && PET.atasco > 0.8);
+    if (perdida) {
+      var ps = petSitio(tx, me.y, tz, r);
+      PET.x = ps.x; PET.y = ps.y; PET.z = ps.z;
+      PET.vy = 0; PET.vel = 0; PET.atasco = 0; PET.tAx = 0; PET.lejos = 0; PET.ax = PET.x; PET.az = PET.z;
+      PET.yaw = yaw + Math.PI;
+      PET.vueltas = (PET.vueltas || 0) + 1;
+      if (perdida && window.__mascota) window.__mascota.ultimaAparicion = ahora;
+    }
+
+    /* 6. Se dibuja: el vaiven es solo del cuerpo, la posicion es la del mundo. */
+    var kvel = Math.min(1, PET.vel / 4.2);
+    var bob = Math.sin(PET.fase * 2) * (PET.vel > 0.35 ? 0.035 * kvel : 0.008);
+    mascotaObj.position.set(PET.x, PET.y + bob, PET.z);
+    if (mascotaObj.rotation.order !== 'YXZ') mascotaObj.rotation.order = 'YXZ';
+    mascotaObj.rotation.y = PET.yaw;
+    mascotaObj.rotation.x = -0.10 * Math.min(1, PET.vel / 6.5);
+    mascotaObj.rotation.z = Math.sin(PET.fase) * 0.05 * kvel;
+    petAnimar(dt);
+
+    /* 7. Que no tape la camara (primera persona ni camara dentro del modelo). */
+    PET.oculta = petTapaCamara(alto);
+    mascotaObj.visible = cfg.visible !== false && !PET.oculta;
+
+    if (creciendo) {
+      var kc = Math.min(1, (ahora - creciendo) / 1000);
+      mascotaObj.scale.setScalar(0.55 + 0.45 * kc);
+      if (kc >= 1) { creciendo = 0; mascotaObj.scale.setScalar(1); }
+    } else if (mascotaObj.scale.x !== 1) mascotaObj.scale.setScalar(1);
+  }
+
+  /* Para medir desde fuera (pruebas en la pagina servida): posicion real de la
+     mascota, distancia al jugador y a la camara, y si camina, corre o esta quieta. */
+  window.__mascota = {
+    estado: function () {
+      var w = window.__w, me = w && w.me;
+      var d = null, dc = null;
+      if (me) d = Math.sqrt((PET.x - me.x) * (PET.x - me.x) + (PET.z - me.z) * (PET.z - me.z));
+      try {
+        var T = T3(), cam = w && w.camera;
+        if (T && cam && cam.getWorldPosition) {
+          var v = new T.Vector3(); cam.getWorldPosition(v);
+          dc = Math.sqrt((PET.x - v.x) * (PET.x - v.x) + (PET.y + PET.alto * 0.5 - v.y) * (PET.y + PET.alto * 0.5 - v.y) + (PET.z - v.z) * (PET.z - v.z));
+        }
+      } catch (e) {}
+      return {
+        id: PET.id, listo: PET.listo, x: +PET.x.toFixed(2), y: +PET.y.toFixed(2), z: +PET.z.toFixed(2),
+        yaw: +PET.yaw.toFixed(2), vel: +PET.vel.toFixed(2), modo: PET.modo,
+        dist: d === null ? null : +d.toFixed(2), distCam: dc === null ? null : +dc.toFixed(2),
+        visible: !!(mascotaObj && mascotaObj.visible), oculta: !!PET.oculta,
+        alto: PET.alto, huesos: !!PET.huesos, apariciones: PET.vueltas || 0
+      };
+    },
+    /* devuelve la posicion de la mascota al sitio de arranque (para repetir pruebas) */
+    reiniciar: function () { PET.listo = false; PET.id = ''; return true; }
+  };
+
   /* ---------- seguimiento por cuadro ---------- */
   var t0 = performance.now(), ultimo = 0;
   function cuadro() {
@@ -843,7 +1151,6 @@
     pintaMunecoHtml();
     if (cfg.personaje !== 'sam' && !muñeco) ponerMuñeco(cfg.personaje);
     if (cfg.mascota !== mascotaId) ponerMascota(cfg.mascota);
-    if (mascotaObj) mascotaObj.visible = cfg.visible !== false;
     var yaw = typeof me.yaw === 'number' ? me.yaw : 0;
     /* La comprobacion corre SIEMPRE, no solo cuando hay muñeco de la biblioteca:
        con el avatar normal (personaje 'sam') el que tapa la camara es el cuerpo
@@ -868,21 +1175,7 @@
           : me.y + (mon.lomo || 1.3) - 0.62;
       } else muñeco.position.y = me.y + Math.abs(Math.sin(ahora / 260)) * 0.06;
     }
-    if (mascotaObj) {
-      // Al lado y detras del hombro, como en Free Fire: nunca delante de la camara
-      // ni sobre la mira. El juego mira a (-sin(yaw), -cos(yaw)) y la derecha es
-      // (cos(yaw), -sin(yaw)); por eso "atras" suma y no resta.
-      var atras = 1.15, lado = 1.55;
-      var bx = me.x + Math.sin(yaw) * atras + Math.cos(yaw) * lado + Math.cos(ahora / 700) * 0.06;
-      var bz = me.z + Math.cos(yaw) * atras - Math.sin(yaw) * lado + Math.sin(ahora / 700) * 0.06;
-      mascotaObj.position.set(bx, me.y + 0.02 + Math.sin(ahora / 380) * 0.04, bz);
-      mascotaObj.rotation.y = yaw + Math.PI;
-      if (creciendo) {
-        var kc = Math.min(1, (ahora - creciendo) / 1000);
-        mascotaObj.scale.setScalar(0.55 + 0.45 * kc);
-        if (kc >= 1) { creciendo = 0; mascotaObj.scale.setScalar(1); }
-      } else if (mascotaObj.scale.x !== 1) mascotaObj.scale.setScalar(1);
-    }
+    mascotaTick(ahora, dt, me, yaw);
     revisarEvolucion(ahora);
   }
 
