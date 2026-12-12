@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es" style="background:#0b0f1a">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>prueba iframe</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0f1a;overflow:hidden}
+#capa{position:fixed;inset:0;z-index:10;background:#0b0f1a;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4vh;color:#e8eefc;font:800 min(6vh,9vw)/1.15 system-ui,sans-serif;text-align:center}
+#juego{position:fixed;inset:0;border:0;width:100%;height:100%;display:none;z-index:5}
+#estado{position:fixed;left:4px;bottom:4px;z-index:20;color:#9fb;font:600 10px monospace;background:#000a;padding:3px 5px;border-radius:4px}
+</style></head>
+<body>
+<div id="capa"><div>Gira y da clic en pantalla</div></div>
+<iframe id="juego" src="index.html" allow="autoplay; fullscreen"></iframe>
+<div id="estado">cargando…</div>
+<script>
+(function(){
+ var capa=document.getElementById('capa'), fr=document.getElementById('juego'), est=document.getElementById('estado');
+ /* 12 dic · el iframe se queda SIEMPRE en horizontal: lado largo x lado corto de la
+    pantalla. Antes, al hacer clic, pasaba a 100% y en un telefono vertical eso lo ponia
+    en vertical (400x700 medido): el juego se recalculaba para vertical justo cuando se
+    hacia visible. Ahora nunca cambia de forma. */
+ var L=Math.max(screen.width||innerWidth, screen.height||innerHeight);
+ var C=Math.min(screen.width||innerWidth, screen.height||innerHeight);
+ function medidas(){ var w=Math.max(innerWidth,innerHeight), h=Math.min(innerWidth,innerHeight);
+   fr.style.width=w+'px'; fr.style.height=h+'px';
+   fr.style.left=((innerWidth-w)/2)+'px'; fr.style.top=((innerHeight-h)/2)+'px'; }
+ fr.style.position='fixed'; fr.style.display='block';   /* visible desde el principio: la capa opaca lo tapa */
+ medidas(); addEventListener('resize',medidas);
+ window.__prueba={};
+ fr.addEventListener('load',function(){ est.textContent='iframe cargado'; window.__prueba.cargado=true; });
+ function entrar(){
+  try{ var el=document.documentElement;
+    var p=el.requestFullscreen?el.requestFullscreen({navigationUI:'hide'}):null;
+    if(p&&p.catch)p.catch(function(){});
+  }catch(e){}
+  try{ if(screen.orientation&&screen.orientation.lock){var q=screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){})} }catch(e){}
+  capa.style.display='none';
+  medidas();                       /* misma forma horizontal; la capa se va y queda el juego */
+  var w=fr.contentWindow, d=fr.contentDocument;
+  var info={fs:!!document.fullscreenElement};
+  try{ var ac=new (w.AudioContext||w.webkitAudioContext)(); info.audio=ac.state; window.__prueba.ac=ac; }catch(e){ info.audio='error '+e.message; }
+  /* 12 dic · NO se pulsa INICIAR: antes lo pulsaba y por eso el juego se saltaba el lobby
+     y se iba directo al mundo ("cargando"). Ahora despues del clic se ve el lobby y el
+     jugador entra con su boton, como siempre. */
+  try{ var b=d.getElementById('lbStart'); info.boton=!!b; }catch(e){ info.boton='error '+e.message; }
+  try{ info.listo=d.body.classList.contains('lb-listo'); }catch(e){}
+  window.__prueba.tras=info;
+  est.textContent=JSON.stringify(info);
+ }
+ addEventListener('click',entrar,true);
+})();
+</script>
+</body></html>
