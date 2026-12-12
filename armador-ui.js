@@ -7,7 +7,7 @@
   if (window.__armadorUI) return;
   window.__armadorUI = 1;
 
-  var B = { DIRT: 2, STONE: 3, LOGT: 5, LEAF: 6, SAND: 7, BRICK: 8, PLANK: 12, COBBLE: 13, TORCH: 25, GLASS: 9 };
+  var B = { DIRT: 2, STONE: 3, LOGT: 4, LEAF: 5, SAND: 6, BRICK: 7, PLANK: 11, COBBLE: 12, TORCH: 27, GLASS: 8 };
 
   var PALABRAS = [
     { k: 'arbol',   p: ['arbol', 'arboles', 'pino', 'pinos', 'abeto', 'abedul', 'roble'], forma: 'arbol' },
@@ -15,9 +15,11 @@
     { k: 'casa',    p: ['casa', 'casas', 'casita', 'vivienda', 'choza', 'cabana'], forma: 'casa' },
     { k: 'camino',  p: ['camino', 'senda', 'vereda', 'andador', 'calle'], forma: 'camino' },
     { k: 'cerca',   p: ['cerca', 'valla', 'cerco', 'reja'], forma: 'cerca' },
-    { k: 'torre',   p: ['torre', 'castillo', 'atalaya'], forma: 'torre' },
+    { k: 'torre',   p: ['torre','torres','castillo','castillos','atalaya','atalayas'], forma: 'torre' },
     { k: 'mesa',    p: ['mesa', 'mesas', 'banca'], forma: 'mesa' },
-    { k: 'agua',    p: ['agua', 'rio', 'lago', 'mar', 'estanque'], forma: 'agua' },
+    { k: 'río', p: ['rio','rios','arroyo'],forma: 'rio' },
+    { k: 'agua', p: ['agua','lago','mar','estanque'],forma: 'agua' },
+    { k: 'plaza', p: ['plaza','plazas'],forma: 'plaza' },
     { k: 'arena',   p: ['arena', 'playa', 'duna', 'dunas'], forma: 'arena' },
     { k: 'flor',    p: ['flor', 'flores', 'jardin'], forma: 'flor' }
   ];
@@ -32,39 +34,40 @@
 
   function leer(frase) {
     var r = { items: [], avisos: [] };
-    var partes = plano(frase).split(/\s*(?:,|;|\by\b)\s*/).filter(Boolean);
-    var usados = {};
-    for (var i = 0; i < partes.length; i++) {
-      var ws = partes[i].split(/\s+/).filter(Boolean);
-      var n = null, zona = 'centro', hallado = null;
-      for (var j = 0; j < ws.length; j++) {
-        var w = ws[j];
-        if (NUM[w] != null) { n = NUM[w]; continue; }
-        if (/^\d+$/.test(w)) { n = parseInt(w, 10); continue; }
-        var z = null;
-        for (var zi = 0; zi < ZONAS.length; zi++) if (ZONAS[zi][1].indexOf(w) >= 0) { z = ZONAS[zi][0]; break; }
-        if (z) { zona = z; continue; }
-        if (!hallado) {
-          for (var k = 0; k < PALABRAS.length; k++) {
-            var P = PALABRAS[k];
-            for (var q = 0; q < P.p.length; q++) if (P.p[q] === w || P.p[q] === sing(w)) { hallado = P; break; }
-            if (hallado) break;
-          }
-        }
-      }
-      if (!hallado) { if (ws.length) r.avisos.push('No entendi "' + partes[i] + '".'); continue; }
-      var cant = n != null ? n : 1;
-      var base = usados[zona] || 0;
-      for (var u = 0; u < cant; u++) r.items.push({ forma: hallado.forma, clave: hallado.k, zona: zona, i: base + u, n: cant });
-      usados[zona] = base + cant;
+    var usado={};
+    function poner(P,cant,zona){
+      cant=Math.max(0,Math.min(cant,20,80-r.items.length));
+      var i0=usado[zona]||0;
+      for(var u=0;u<cant;u++)r.items.push({forma:P.forma,clave:P.k,zona:zona,i:i0+u,n:cant});
+      usado[zona]=i0+cant;
     }
-    if (!r.items.length && !r.avisos.length) r.avisos.push('Escribe que quieres, por ejemplo: tres pinos a la izquierda y una casa al centro.');
+    var partes=plano(frase.slice(0,320)).replace(/[^a-z0-9,; ]+/g,' ').split(/\s*(?:,|;|\b(?:y|con)\b)\s*/).filter(Boolean);
+    for(var i=0;i<partes.length;i++){
+      var ws=partes[i].trim().split(/\s+/), hallados=[];
+      for(var j=0;j<ws.length;j++){
+        var palabra=ws[j], P=PALABRAS.find(function(p){return p.p.indexOf(palabra)>=0||p.p.indexOf(sing(palabra))>=0});
+        if(P)hallados.push([j,P]);
+      }
+      if(!hallados.length){
+        if(/\bpueblo\b/.test(partes[i])&&partes.slice(i+1).some(function(p){return /\bcasas?\b/.test(p)}))continue;
+        r.avisos.push('No reconocí «'+partes[i].trim()+'».');continue;
+      }
+      for(var k=0;k<hallados.length;k++){
+        var at=hallados[k][0], P=hallados[k][1], prev=ws[at-1], zona='centro';
+        var n=NUM[prev];if(n==null&&/^\d+$/.test(prev))n=Number(prev);
+        if(n==null)n=/s$/.test(ws[at])?3:1;
+        var stop=k+1<hallados.length?hallados[k+1][0]:ws.length;
+        for(var z=at+1;z<stop;z++)for(var zi=0;zi<ZONAS.length;zi++)if(ZONAS[zi][1].indexOf(ws[z])>=0)zona=ZONAS[zi][0];
+        poner(P,n,zona);
+      }
+    }
+    if(!r.items.length&&!r.avisos.length)r.avisos.push('Escribe una frase. Ejemplo: una casa con árboles y un río.');
     return r;
   }
 
   function punto(zona, i, sep) {
-    var R = 12, fila = Math.floor(i / 4), col = i % 4, off = (col - 1.5) * sep;
-    if (zona === 'alrededor') { var a = (i * 2 * Math.PI) / 8; return [Math.round(Math.cos(a) * R), Math.round(Math.sin(a) * R)]; }
+    var R = 15, fila = Math.floor(i / 4), col = i % 4, off = (col - 1.5) * sep;
+    if (zona === 'alrededor') { var a = (i * 2 * Math.PI) / 8 - Math.PI/2; return [Math.round(Math.cos(a) * R), Math.round(Math.sin(a) * R)]; }
     if (zona === 'izquierda') return [-R - fila * sep, off];
     if (zona === 'derecha')   return [ R + fila * sep, off];
     if (zona === 'atras')     return [off, -R - fila * sep];
@@ -79,6 +82,7 @@
   }
 
   function bloques(forma, x, z) {
+    x=Math.round(x);z=Math.round(z);
     var y = sueldo(x, z); if (y == null) return [];
     var L = [];
     function b(dx, dy, dz, t) { L.push([x + dx, y + dy, z + dz, t]); }
@@ -107,8 +111,12 @@
       for (var tx = -1; tx <= 1; tx++) for (var tz = -1; tz <= 1; tz++) for (var ty = 0; ty < 8; ty++) b(tx, ty, tz, B.STONE);
     } else if (forma === 'mesa') {
       b(0, 0, 0, B.PLANK); b(1, 0, 0, B.PLANK); b(0, 1, 0, B.PLANK); b(1, 1, 0, B.PLANK);
+    } else if (forma === 'rio') {
+      for(var d=-9;d<=9;d++)for(var q=-1;q<=1;q++)b(q+Math.round(2*Math.sin(d/4)),-1,d,10);
+    } else if (forma === 'plaza') {
+      for(var a=-4;a<=4;a++)for(var c=-4;c<=4;c++)b(a,0,c,B.COBBLE);
     } else if (forma === 'agua') {
-      for (var wx = -2; wx <= 2; wx++) for (var wz = -2; wz <= 2; wz++) b(wx, -1, wz, 11);
+      for (var wx = -2; wx <= 2; wx++) for (var wz = -2; wz <= 2; wz++) b(wx, -1, wz, 10);
     } else if (forma === 'arena') {
       for (var sx = -3; sx <= 3; sx++) for (var sz = -3; sz <= 3; sz++) b(sx, 0, sz, B.SAND);
     } else if (forma === 'flor') {
@@ -117,17 +125,26 @@
     return L;
   }
 
-  var cola = [], armando = false;
+  var cola = [], armando = false, cambios = new Map(), ultima = null;
   function armar(items) {
     var w = window.__w;
-    if (!w || !w.setBlock) { estado('El mundo todavia no esta listo. Espera a que cargue.', true); return; }
+    if (!w || !w.setBlock || w.WORLD!=='plano') { estado('El mundo todavia no esta listo. Espera a que cargue.', true); return; }
     var me = w.me || { x: 0, z: 0 };
     var ox = Math.round(me.x), oz = Math.round(me.z);
-    cola = [];
+    if(armando)return;
+    if(!document.getElementById('mcReabrirArmador')){
+      var botonVolver=document.createElement('button');botonVolver.id='mcReabrirArmador';botonVolver.type='button';botonVolver.textContent='Crea tu mundo';
+      botonVolver.style.cssText='position:fixed;z-index:2147482990;top:8px;left:50%;transform:translateX(-50%);padding:8px 12px;color:white;background:#162238;border:1px solid #9eb6cf;border-radius:8px';
+      botonVolver.onclick=abrir;document.body.appendChild(botonVolver);
+    }
+    cola = [];cambios=new Map();
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
+      if(it.forma==='plaza'){cola.push.apply(cola,bloques('plaza',ox,oz-6));continue;}
+      if(it.forma==='rio'){cola.push.apply(cola,bloques('rio',ox+14+it.i*5,oz-5));continue;}
       var sep = it.forma === 'casa' ? 7 : (it.forma === 'torre' ? 5 : 4);
       var pt = punto(it.zona, it.i, sep);
+      if(it.zona==='alrededor')pt[1]-=6;
       var L = bloques(it.forma, ox + pt[0], oz + pt[1]);
       for (var j = 0; j < L.length; j++) cola.push(L[j]);
     }
@@ -138,13 +155,34 @@
     var w = window.__w, n = 0;
     while (cola.length && n < 60) {
       var b = cola.shift();
-      try { w.setBlock(b[0], b[1], b[2], b[3]); } catch (e) {}
+      try { var key=b.slice(0,3).join(',');var old=w.get(b[0],b[1],b[2]);if(w.setBlock(b[0],b[1],b[2],b[3])){if(!cambios.has(key))cambios.set(key,[b[0],b[1],b[2],old,b[3]]);else cambios.get(key)[4]=b[3];} } catch (e) {}
       n++;
     }
     if (cola.length) requestAnimationFrame(paso);
-    else { armando = false; estado('Listo. Ya puedes caminar lo que armaste.', false); }
+    else { armando = false; ultima=cambios; priorizaMallas(w,cambios); estado('Listo. Ya puedes recorrer lo que armaste.', false); }
   }
 
+  function priorizaMallas(w,ediciones){
+    var d=w.MI&&w.MI.dirty;if(!d)return;
+    var cercanos=new Set();
+    ediciones.forEach(function(b){
+      for(var dz=-1;dz<=1;dz++)for(var dx=-1;dx<=1;dx++){
+        var cx=Math.floor((b[0]+dx)/16),cz=Math.floor((b[2]+dz)/16);
+        cercanos.add(cx>=0&&cx<20&&cz>=0&&cz<20?cz*20+cx:cx+','+cz);
+      }
+    });
+    var resto=Array.from(d);d.clear();cercanos.forEach(function(c){d.add(c)});resto.forEach(function(c){d.add(c)});
+  }
+  function deshacer(){
+    var w=window.__w;
+    if(armando||!ultima||!w||w.WORLD!=='plano'){estado('No hay un armado que se pueda deshacer.',true);return;}
+    ultima.forEach(function(b){if(w.get(b[0],b[1],b[2])===b[4])w.setBlock(b[0],b[1],b[2],b[3]);});
+    priorizaMallas(w,ultima);ultima=null;estado('Se deshizo el último armado.',false);
+  }
+  function resumen(r){
+    var c={};r.items.forEach(function(x){var k=x.clave+' · '+x.zona;c[k]=(c[k]||0)+1;});
+    return Object.keys(c).map(function(k){return c[k]+' × '+k;}).join(' / ');
+  }
   var bloque = null, campo = null, linea = null, msg = null, panelPropio = null;
 
   function estado(t, mal) { if (!msg) return; msg.textContent = t; msg.style.color = mal ? '#ffb4b4' : '#bff5c0'; }
@@ -154,6 +192,7 @@
   }
   function enlace(frase) {
     var u = new URL(location.href);
+    u.searchParams.set('w','plano');
     u.searchParams.set('f', frase);
     return u.toString();
   }
@@ -170,7 +209,9 @@
     caja.appendChild(t);
 
     campo = document.createElement('textarea');
-    campo.value = '';
+    campo.maxLength=320;
+    try{campo.value=localStorage.getItem('mc_frase')||'';}catch(e){}
+    campo.oninput=function(){var r=leer(campo.value);linea.textContent=resumen(r);estado(r.avisos.join(' '),!r.items.length);};
     campo.placeholder = 'Ejemplo: tres pinos a la izquierda y una casa al centro';
     campo.style.cssText = 'width:100%;height:54px;box-sizing:border-box;border-radius:10px;border:1px solid #ffffff33;background:#0d1114;color:#fff;font:600 14px system-ui;padding:8px;resize:none';
     caja.appendChild(campo);
@@ -192,18 +233,25 @@
         if (msg) msg.style.color = '#ffe9a8';
         return;
       }
+      var revisado=leer(frase);linea.textContent=resumen(revisado);
+      if(!revisado.items.length){estado(revisado.avisos.join(' '),true);return;}
       guardar(frase);
       var w = window.__w;
       if (!w || !w.setBlock) {
         estado('Abriendo tu mundo con esa frase...', false);
-        location.href = '?w=plano&f=' + encodeURIComponent(frase);
+        var r0=leer(frase);
+        if(!r0.items.length){estado(r0.avisos.join(' '),true);return;}
+        if(typeof window.__mcIniciarArmador!=='function'||!window.__mcIniciarArmador(r0.items)){estado('El mundo no esta listo para arrancar.',true);return;}
+        cerrar();
         return;
       }
-      var r = leer(frase);
-      linea.textContent = r.items.map(function (x) { return x.n > 1 ? x.n + ' ' + x.clave : x.clave; }).join(', ');
+      if(w.WORLD!=='plano'){estado('Para armar, abre Mundo plano desde el selector.',true);return;}
+      var r=revisado;
       estado(r.avisos.length ? r.avisos.join(' ') : 'Armando ' + r.items.length + ' pieza(s)...', r.avisos.length > 0 && !r.items.length);
       armar(r.items);
     });
+    boton('Deshacer',deshacer);
+    boton('Volver a empezar',function(){if(ultima)deshacer();campo.value='';linea.textContent='';campo.focus();});
     boton('Guardar', function () { guardar((campo.value || '').trim()); estado('Guardado en este telefono.', false); });
     boton('Compartir', function () {
       var frase = (campo.value || '').trim();
@@ -226,7 +274,7 @@
 
   /* La puerta: el panel de materiales con el campo de la frase arriba. */
   function abrir() {
-    var mb = window.__menuBiblioteca;
+    var mb = panelPropio ? null : window.__menuBiblioteca;
     if (mb && typeof mb.abrir === 'function') {
       try { mb.abrir(); } catch (e) {}
       var mp = document.getElementById('mbPanel');
@@ -248,9 +296,10 @@
       x.style.cssText = 'position:absolute;top:6px;right:8px;width:32px;height:32px;border-radius:9px;border:0;background:#ffffff1f;color:#fff;font:800 16px system-ui;line-height:1';
       x.onclick = function (e) { e.preventDefault(); e.stopPropagation(); cerrar(); };
       panelPropio.appendChild(x);
-      document.body.appendChild(panelPropio);
+      (document.getElementById('lobby')||document.body).appendChild(panelPropio);
       document.addEventListener('pointerdown', fuera, true);
     }
+    (window.__w?document.body:(document.getElementById('lobby')||document.body)).appendChild(panelPropio);
     panelPropio.style.display = 'block';
   }
   function cerrar() { if (panelPropio) panelPropio.style.display = 'none'; }
@@ -340,7 +389,7 @@
     if (document.getElementById('w_crear')) return true;
     var ws = document.getElementById('wsel');
     if (!ws) return false;
-    var grid = ws.querySelector('div[style*="grid-template-columns"]') || ws;
+    var grid = ws.querySelector('#lbMundosNuevos') || ws;
     var b = document.createElement('button');
     b.id = 'w_crear';
     b.type = 'button';
@@ -362,6 +411,9 @@
     grid.appendChild(b);
     return true;
   }
+
+  window.__mcMontarArmador=cuadroCrear;
+  window.__mcAplicarArmador=armar;
 
   /* El mundo dice si construye con el estilo en linea de la grua. Mi propia regla
      tambien la esconde, asi que el estilo calculado no sirve como senal. */
