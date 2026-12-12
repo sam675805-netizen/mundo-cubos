@@ -468,7 +468,19 @@ function rejillaNuevos(){
   var g=document.createElement('div');
   g.id='lbMundosNuevos';
   g.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:10px';
-  MUNDOS_NUEVOS.forEach(function(m){
+  /* 12 dic - orden de Sam: la lista del selector sale de lista-mundos.js, la unica fuente,
+     con su nombre. Fuera duplicados y versiones viejas: mario2 es alias de mario y
+     fortnite-v16 es la version vieja de fortnite. */
+  var EXCL={'mario2':1,'fortnite-v16':1};
+  var DIRECTORIO=(function(){
+    var L=window.LISTA_MUNDOS, out=[];
+    if(L&&L.mundos){ L.mundos.forEach(function(m){
+      if(!m||!m.clave||EXCL[m.clave]) return;
+      out.push([m.clave, m.nombre||m.clave, '#222', m.lugar||'']);
+    }); }
+    return out;
+  })();
+  DIRECTORIO.forEach(function(m){
     var b=document.createElement('button');
     b.id='w_'+m[0];
     var port=null;
@@ -478,10 +490,6 @@ function rejillaNuevos(){
       'text-align:left;touch-action:manipulation;height:96px;'+
       'background:'+(port?('#101820 url("'+port+'") center/cover no-repeat'):m[2]);
     try{ if(port&&window.PORTADAS&&window.PORTADAS[m[0]]===port) b.__portadaAplicada=port; }catch(e){}
-    if(!MUNDOS_LISTOS[m[0]]){
-      b.style.display='none';
-      probarMundo(m[0],function(){ MUNDOS_LISTOS[m[0]]=1; b.style.display=''; });
-    }
     var cap=document.createElement('div');
     cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:7px 9px;'+
       'background:linear-gradient(180deg,#0000,#000c);color:#fff;font:800 14px system-ui;line-height:1.15';
@@ -497,12 +505,7 @@ function rejillaNuevos(){
     }
     b.appendChild(cap);
     b.addEventListener('click',function(){
-      if(window.__ready){
-        try{var u=new URL(location.href);u.searchParams.set('w',m[0]);u.searchParams.set('v',Date.now());location.href=u.toString();}catch(e){}
-      } else {
-        var p=document.getElementById('__prog');
-        if(p)p.textContent='Todavia cargando el juego, espera un momento';
-      }
+      try{localStorage.setItem('mc_world',m[0]);var u=new URL(location.href);u.searchParams.set('w',m[0]);u.searchParams.set('v',Date.now());location.href=u.toString();}catch(e){}
     });
     g.appendChild(b);
   });
@@ -609,6 +612,9 @@ function abreMundosPanel(){
   }catch(e){}
   panel.style.display='block';
 }
+/* 12 dic - orden de Sam: el selector se construye ANTES de que se abra, mientras el lobby
+   ya esta en pantalla, para que al tocar CAMBIAR salga completo en el primer cuadro. */
+try{(function(){var g0=rejillaNuevos();var w0=document.getElementById('wsel');if(w0&&g0.parentNode!==w0)w0.appendChild(g0);refrescaPortadas();})()}catch(e){}
 mode.addEventListener('click',abreMundosPanel);
 slot.addEventListener('click',function(){abreEquipo()});
 prof.addEventListener('click',function(e){closeP();if(e.target.closest('.id')){pname.style.display='block';return}abrePersonaje('personaje')});
