@@ -1880,21 +1880,58 @@
     function enFS() {
       return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
     }
-    function pedir() {
-      if (enFS()) return;
-      var el = document.documentElement;
-      try {
-        var r = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' })
-              : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
-        if (r && r.catch) r.catch(function () {});
-      } catch (e) {}
-      try {
-        if (screen.orientation && screen.orientation.lock) {
+    /* 11 dic 21:40 · Sam: «Nunca debe entrar un juego en vertical, siempre en horizontal»
+       (11 dic 21:21). Dos cosas que antes no pasaban: el lock se pedia en el mismo instante
+       que requestFullscreen, y se rechaza si la pantalla completa aun no esta; y pedir()
+       salia en if (enFS()) return, asi que cuando la pantalla completa ya estaba puesta el
+       lock no se pedia nunca. Ahora se pide cuando la promesa de requestFullscreen ya
+       resolvio, y si falla se reintenta a los 300 ms y a los 1200 ms. A la tercera no se
+       insiste mas y no se avisa de nada. */
+    var ESPERAS = [0, 300, 1200];
+    var intentos = 0;
+    var lockOk = false;
+    function intentarLock() {
+      if (lockOk || intentos >= ESPERAS.length) return;
+      var espera = ESPERAS[intentos];
+      intentos++;
+      setTimeout(function () {
+        if (lockOk || !enFS()) return;
+        try {
+          if (!screen.orientation || !screen.orientation.lock) return;
           var q = screen.orientation.lock('landscape');
-          if (q && q.catch) q.catch(function () {});
+          if (q && q.then) q.then(function () { lockOk = true; }, function () { intentarLock(); });
+          else intentarLock();
+        } catch (e) { intentarLock(); }
+      }, espera);
+    }
+    function pedir() {
+      var el = document.documentElement;
+      var p = null;
+      try {
+        if (!enFS()) {
+          p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' })
+                : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
         }
       } catch (e) {}
+      /* El lock se pide tambien cuando la pantalla completa ya estaba puesta: antes pedir()
+         salia ahi y por eso nunca se llegaba a bloquear la orientacion. */
+      var tras = function () { intentarLock(); };
+      if (p && p.then) p.then(tras, tras); else tras();
     }
+    /* 11 dic 21:40 · el bloqueo no se queda pegado: al salir de pantalla completa se suelta,
+       igual que en la v5 de capa-comun.js. */
+    var soltado = false;
+    function soltar() {
+      try {
+        if (enFS()) { soltado = false; return; }
+        if (soltado) return;   // Chrome dispara fullscreenchange y webkitfullscreenchange: se suelta una vez
+        soltado = true;
+        lockOk = false; intentos = 0;
+        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+      } catch (e) {}
+    }
+    document.addEventListener('fullscreenchange', soltar);
+    document.addEventListener('webkitfullscreenchange', soltar);
     function reintentar() { setTimeout(pedir, 260); setTimeout(pedir, 900); }
     // primer toque en cualquier parte: gesto valido, se pide una sola vez por carga
     document.addEventListener('pointerdown', function () {
