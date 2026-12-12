@@ -58,32 +58,32 @@
      pide (o una evolucion futura) sin tocar el resto del codigo. */
   var MASCOTAS = [
     { id: '', nombre: 'Ninguna', modelo: '', escala: 0 },
-    { id: 'astronaut', nombre: 'Astronauta', modelo: 'biblioteca/models/av-astronaut.glb', escala: 0.85 },
-    { id: 'bao-samurai', nombre: 'Samurái Bao', modelo: 'biblioteca/models/av-bao-samurai.glb', escala: 0.75 },
-    { id: 'cactus-boy', nombre: 'Cactus', modelo: 'biblioteca/models/av-cactus-boy.glb', escala: 0.75 },
-    { id: 'cool-alien', nombre: 'Alien', modelo: 'biblioteca/models/av-cool-alien.glb', escala: 0.80 },
-    { id: 'cool-bee', nombre: 'Abeja', modelo: 'biblioteca/models/av-cool-bee.glb', escala: 0.30 },
-    { id: 'cool-pineapple', nombre: 'Piña', modelo: 'biblioteca/models/av-cool-pineapple.glb', escala: 0.55 },
-    { id: 'cool-taco', nombre: 'Taco', modelo: 'biblioteca/models/av-cool-taco.glb', escala: 0.45 },
-    { id: 'crimsom', nombre: 'Carmesí', modelo: 'biblioteca/models/av-crimsom.glb', escala: 0.80 },
-    { id: 'cyberpal', nombre: 'Cyberpal', modelo: 'biblioteca/models/av-cyberpal.glb', escala: 0.80 },
-    { id: 'eugenia', nombre: 'Eugenia', modelo: 'biblioteca/models/av-eugenia.glb', escala: 0.90 },
-    { id: 'froggy', nombre: 'Rana', modelo: 'biblioteca/models/av-froggy.glb', escala: 0.35 },
-    { id: 'juanita', nombre: 'Juanita', modelo: 'biblioteca/models/av-juanita.glb', escala: 0.85 },
-    { id: 'kiba', nombre: 'Kiba', modelo: 'biblioteca/models/av-kiba.glb', escala: 0.70 },
-    { id: 'megan-the-fox', nombre: 'Megan la Zorra', modelo: 'biblioteca/models/av-megan-the-fox.glb', escala: 0.60 },
-    { id: 'mushroom-fairy', nombre: 'Hada Hongo', modelo: 'biblioteca/models/av-mushroom-fairy.glb', escala: 0.35 },
-    { id: 'old-moustache', nombre: 'Bigote Viejo', modelo: 'biblioteca/models/av-old-moustache.glb', escala: 0.80 },
-    { id: 'robothead', nombre: 'Robot', modelo: 'biblioteca/models/av-robothead.glb', escala: 0.70 },
-    { id: 'shark-person', nombre: 'Tiburón', modelo: 'biblioteca/models/av-shark-person.glb', escala: 1.00 },
-    { id: 'skull', nombre: 'Calavera', modelo: 'biblioteca/models/av-skull.glb', escala: 0.60 },
-    { id: 'teddy', nombre: 'Osito', modelo: 'biblioteca/models/av-teddy.glb', escala: 0.55 },
-    { id: 'two-tails', nombre: 'Dos Colas', modelo: 'biblioteca/models/av-two-tails.glb', escala: 0.60 }
+    { id: 'astronaut', nombre: 'Astronauta', modelo: 'biblioteca/models/av-astronaut.glb', escala: 1.80 },
+    { id: 'bao-samurai', nombre: 'Samurái Bao', modelo: 'biblioteca/models/av-bao-samurai.glb', escala: 1.70 },
+    { id: 'cactus-boy', nombre: 'Cactus', modelo: 'biblioteca/models/av-cactus-boy.glb', escala: 1.70 },
+    { id: 'cool-alien', nombre: 'Alien', modelo: 'biblioteca/models/av-cool-alien.glb', escala: 1.75 },
+    { id: 'cool-bee', nombre: 'Abeja', modelo: 'biblioteca/models/av-cool-bee.glb', escala: 0.15 },
+    { id: 'cool-pineapple', nombre: 'Piña', modelo: 'biblioteca/models/av-cool-pineapple.glb', escala: 0.30 },
+    { id: 'cool-taco', nombre: 'Taco', modelo: 'biblioteca/models/av-cool-taco.glb', escala: 0.15 },
+    { id: 'crimsom', nombre: 'Carmesí', modelo: 'biblioteca/models/av-crimsom.glb', escala: 1.75 },
+    { id: 'cyberpal', nombre: 'Cyberpal', modelo: 'biblioteca/models/av-cyberpal.glb', escala: 1.75 },
+    { id: 'eugenia', nombre: 'Eugenia', modelo: 'biblioteca/models/av-eugenia.glb', escala: 1.80 },
+    { id: 'froggy', nombre: 'Rana', modelo: 'biblioteca/models/av-froggy.glb', escala: 0.15 },
+    { id: 'juanita', nombre: 'Juanita', modelo: 'biblioteca/models/av-juanita.glb', escala: 1.75 },
+    { id: 'kiba', nombre: 'Kiba', modelo: 'biblioteca/models/av-kiba.glb', escala: 0.60 },
+    { id: 'megan-the-fox', nombre: 'Megan la Zorra', modelo: 'biblioteca/models/av-megan-the-fox.glb', escala: 0.40 },
+    { id: 'mushroom-fairy', nombre: 'Hada Hongo', modelo: 'biblioteca/models/av-mushroom-fairy.glb', escala: 0.40 },
+    { id: 'old-moustache', nombre: 'Bigote Viejo', modelo: 'biblioteca/models/av-old-moustache.glb', escala: 1.75 },
+    { id: 'robothead', nombre: 'Robot', modelo: 'biblioteca/models/av-robothead.glb', escala: 0.80 },
+    { id: 'shark-person', nombre: 'Tiburón', modelo: 'biblioteca/models/av-shark-person.glb', escala: 1.60, mide: 'largo' },
+    { id: 'skull', nombre: 'Calavera', modelo: 'biblioteca/models/av-skull.glb', escala: 1.70 },
+    { id: 'teddy', nombre: 'Osito', modelo: 'biblioteca/models/av-teddy.glb', escala: 0.45 },
+    { id: 'two-tails', nombre: 'Dos Colas', modelo: 'biblioteca/models/av-two-tails.glb', escala: 0.30 }
 ,
-    { id: 'ember', nombre: 'Ember', modelo: 'biblioteca/models/avatar-ember.glb', escala: 0.90 },
-    { id: 'kai', nombre: 'Kai', modelo: 'biblioteca/models/avatar-kai.glb', escala: 0.90 },
-    { id: 'nova', nombre: 'Nova', modelo: 'biblioteca/models/avatar-nova.glb', escala: 0.90 },
-    { id: 'sky', nombre: 'Sky', modelo: 'biblioteca/models/avatar-sky.glb', escala: 0.90 }
+    { id: 'ember', nombre: 'Ember', modelo: 'biblioteca/models/avatar-ember.glb', escala: 1.80 },
+    { id: 'kai', nombre: 'Kai', modelo: 'biblioteca/models/avatar-kai.glb', escala: 1.80 },
+    { id: 'nova', nombre: 'Nova', modelo: 'biblioteca/models/avatar-nova.glb', escala: 1.80 },
+    { id: 'sky', nombre: 'Sky', modelo: 'biblioteca/models/avatar-sky.glb', escala: 1.80 }
   ];
   MASCOTAS = [MASCOTAS[0]].concat(MASCOTAS.slice(1).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); }));
 
@@ -424,15 +424,15 @@
     for (var i = 0; i < MASCOTAS.length; i++) if (MASCOTAS[i].id === id) return MASCOTAS[i];
     return null;
   }
-  /* Tamano por especie y evolucion: base de la tabla, x1,25 y x1,55, con tope 1,30
-     (siempre por debajo del personaje, 1,85). La etapa entra cuando exista. */
-  var EVO = [1, 1.25, 1.55], TOPE_MASCOTA = 1.30;
+  /* Tamano real por especie (1 bloque = 1 metro, el personaje mide 1,85) y evolucion:
+     x1,25 y x1,55 sobre la talla real, con tope practico de 1,80. La etapa entra cuando exista. */
+  var EVO = [1, 1.25, 1.55];
   function alturaMascota(id, etapa) {
     var m = mascotaPor(id);
     if (!m) return 0;
     var base = m.escala > 0 ? m.escala : 0.85;
     var k = EVO[etapa | 0] || 1;
-    return Math.min(TOPE_MASCOTA, +(base * k).toFixed(3));
+    return Math.min(1.80, +(base * k).toFixed(3));   // tope practico: nunca mas alto que el personaje
   }
   var mascotaFallo = '';
   function ponerMascota(id) {
@@ -452,7 +452,9 @@
       var obj = gl.scene || (gl.scenes && gl.scenes[0]);
       if (!obj) { mascotaFallo = token; return; }
       var caja = new T.Box3().setFromObject(obj);
-      var alto = Math.max(0.001, caja.max.y - caja.min.y);
+      var alto = m.mide === 'largo'
+        ? Math.max(0.001, Math.max(caja.max.z - caja.min.z, caja.max.x - caja.min.x))
+        : Math.max(0.001, caja.max.y - caja.min.y);
       var altoPuesto = alturaMascota(token, 0);          // alto de la tabla por especie
       obj.scale.setScalar(altoPuesto / alto);
       caja.setFromObject(obj);
