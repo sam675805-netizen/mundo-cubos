@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es" style="background:#0b0f1a">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>prueba iframe</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0f1a;overflow:hidden}
+#capa{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4vh;color:#e8eefc;font:800 min(6vh,9vw)/1.15 system-ui,sans-serif;text-align:center}
+#juego{position:fixed;inset:0;border:0;width:100%;height:100%;display:none;z-index:5}
+#estado{position:fixed;left:4px;bottom:4px;z-index:20;color:#9fb;font:600 10px monospace;background:#000a;padding:3px 5px;border-radius:4px}
+</style></head>
+<body>
+<div id="capa"><div>Gira y da clic en pantalla</div></div>
+<iframe id="juego" src="index.html" allow="autoplay; fullscreen"></iframe>
+<div id="estado">cargando…</div>
+<script>
+(function(){
+ var capa=document.getElementById('capa'), fr=document.getElementById('juego'), est=document.getElementById('estado');
+ var W=700,H=400;                       /* el juego se carga en horizontal aunque el telefono este vertical */
+ fr.style.width=W+'px'; fr.style.height=H+'px'; fr.style.display='block'; fr.style.visibility='hidden';
+ window.__prueba={};
+ fr.addEventListener('load',function(){ est.textContent='iframe cargado'; window.__prueba.cargado=true; });
+ function entrar(){
+  try{ var el=document.documentElement;
+    var p=el.requestFullscreen?el.requestFullscreen({navigationUI:'hide'}):null;
+    if(p&&p.catch)p.catch(function(){});
+  }catch(e){}
+  try{ if(screen.orientation&&screen.orientation.lock){var q=screen.orientation.lock('landscape');if(q&&q.catch)q.catch(function(){})} }catch(e){}
+  capa.style.display='none';
+  fr.style.visibility='visible'; fr.style.width='100%'; fr.style.height='100%';
+  var w=fr.contentWindow, d=fr.contentDocument;
+  var info={fs:!!document.fullscreenElement};
+  try{ var ac=new (w.AudioContext||w.webkitAudioContext)(); info.audio=ac.state; window.__prueba.ac=ac; }catch(e){ info.audio='error '+e.message; }
+  try{ var b=d.getElementById('lbStart'); info.boton=!!b; if(b) b.click(); }catch(e){ info.boton='error '+e.message; }
+  try{ info.listo=d.body.classList.contains('lb-listo'); }catch(e){}
+  window.__prueba.tras=info;
+  est.textContent=JSON.stringify(info);
+ }
+ addEventListener('click',entrar,true);
+})();
+</script>
+</body></html>
