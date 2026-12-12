@@ -525,10 +525,9 @@ function rejillaNuevos(){
     var rr=document.createElement('div');
     rr.style.cssText='display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;width:100%;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch';
     CAR.forEach(function(k){
-      var c=tarjetaMundo(PORCLAVE[k],1);
+      var c=tarjetaMundo(PORCLAVE[k]);   /* misma tarjeta que la rejilla, no miniatura */
       c.id='wcar_'+k;   /* el carrusel repite mundos que tambien estan en su categoria: id propio para no duplicar ids */
-      c.style.flex='0 0 150px';c.style.width='150px';c.style.minWidth='150px';c.style.maxWidth='150px';c.style.scrollSnapAlign='start';
-      try{c.style.setProperty('height','96px','important')}catch(e){}
+      c.style.flex='0 0 calc(50% - 5px)';c.style.minWidth='calc(50% - 5px)';c.style.maxWidth='calc(50% - 5px)';c.style.scrollSnapAlign='start';
       var esD=DESTACADOS.indexOf(k)>=0;
       var tg=document.createElement('div');
       tg.textContent=esD?'Destacado':'Nuevo';
@@ -545,7 +544,10 @@ function rejillaNuevos(){
     arrDer.onclick=function(){rr.scrollBy({left:320,behavior:'smooth'})};
     function arrUpd(){var sobra=rr.scrollWidth-rr.clientWidth>8;
       arrIzq.style.display=(sobra&&rr.scrollLeft>4)?'flex':'none';
-      arrDer.style.display=(sobra&&rr.scrollLeft<rr.scrollWidth-rr.clientWidth-4)?'flex':'none'}
+      arrDer.style.display=(sobra&&rr.scrollLeft<rr.scrollWidth-rr.clientWidth-4)?'flex':'none';
+      /* la tarjeta del carrusel tiene que medir lo mismo que la de la rejilla: se copia su alto */
+      try{var gm=g.querySelector('button[id^="w_"]');if(gm){var hh=Math.round(gm.getBoundingClientRect().height);
+        if(hh>0)[].slice.call(rr.children).forEach(function(cc){cc.style.setProperty('height',hh+'px','important')})}}catch(e){}}
     rr.addEventListener('scroll',arrUpd);addEventListener('resize',arrUpd);setTimeout(arrUpd,400);
     g.__arrUpd=arrUpd;   /* el panel esta oculto cuando se arma: las flechas se recalculan al abrirlo */
     rrWrap.appendChild(rr);rrWrap.appendChild(arrIzq);rrWrap.appendChild(arrDer);
