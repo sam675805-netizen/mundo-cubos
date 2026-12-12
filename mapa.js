@@ -483,7 +483,7 @@
     try {
       c.translate(R, R);
       c.rotate(th);
-      c.drawImage(mm, -(m.x - sx) * kk, -(m.z - sz) * kk, Dd, Dd);
+      c.drawImage(mm, -(VENTANA / 2) * kk, -(VENTANA / 2) * kk, Dd, Dd);
     } catch (e) {}
     c.restore();
 
@@ -497,7 +497,7 @@
         c.beginPath(); recorte(c); c.clip();
         c.translate(R, R); c.rotate(th);
         c.imageSmoothingEnabled = true;
-        try { c.drawImage(hc, -(m.x - sx) * kk, -(m.z - sz) * kk, Dd, Dd); } catch (e) {}
+        try { c.drawImage(hc, -(VENTANA / 2) * kk, -(VENTANA / 2) * kk, Dd, Dd); } catch (e) {}
         c.restore();
       }
     }
