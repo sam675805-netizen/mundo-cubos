@@ -666,12 +666,16 @@
   // Sam (11 dic, 02:42): en Contactos van TODOS los conectados, con buscador, y cada uno
   // con su boton de mensaje y su boton de llamada.
   function nombresContactos() {
-    var out = [], yo = '';
+    var out = [], yo = '', porNombre = {};
     try { yo = (window.__w && window.__w.me && window.__w.me.name) || ''; } catch (e) {}
+    try {
+      var ps0 = window.__w && window.__w.peers;
+      if (ps0 && ps0.forEach) ps0.forEach(function (p, id) { if (p && p.name) porNombre[p.name] = id; });
+    } catch (e) {}
     function mete(n) {
       if (!n || n === yo) return;
-      if (out.indexOf(n) >= 0) return;
-      out.push(n);
+      for (var i = 0; i < out.length; i++) if (out[i].n === n) return;
+      out.push({ n: n, id: porNombre[n] || null });
     }
     try {
       var ps = window.__w && window.__w.peers;
@@ -688,7 +692,7 @@
       });
     } catch (e) {}
     Object.keys(convos).forEach(function (n) { if (n !== 'Mundo') mete(n); });
-    out.sort(function (a, b) { return a.localeCompare(b); });
+    out.sort(function (a, b) { return a.n.localeCompare(b.n); });
     return out;
   }
   var __avT = null;
@@ -704,7 +708,8 @@
       clearTimeout(__avT); __avT = setTimeout(function () { d.style.opacity = 0; }, 2200);
     } catch (e) {}
   }
-  function filaContacto(n) {
+  function filaContacto(c) {
+    var n = c.n, id = c.id;
     var d = document.createElement('div');
     d.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid #1c2534';
     var i = document.createElement('div');
@@ -727,13 +732,12 @@
     bl.onclick = function (e) {
       if (e) e.stopPropagation();
       var r = null;
-      try { r = (window.__w && window.__w.llamarPorNombre) ? window.__w.llamarPorNombre(n) : null; } catch (x) {}
+      try {
+        if (id && window.__w && window.__w.llamarA) r = window.__w.llamarA(id);
+        else r = (window.__w && window.__w.llamarPorNombre) ? window.__w.llamarPorNombre(n) : null;
+      } catch (x) {}
       if (r && r.ok) avisoVoz('Llamando a ' + n + ' (privado)');
-      else {
-        var v = document.getElementById('bVoice');
-        if (v) { try { v.click(); } catch (x) {} }
-        avisoVoz((r && r.error) ? r.error : 'No se pudo llamar');
-      }
+      else avisoVoz((r && r.error) ? r.error : 'No se pudo llamar');
       cerrar();
     };
     d.appendChild(i); d.appendChild(c); d.appendChild(bm); d.appendChild(bl);
@@ -792,7 +796,7 @@
       var pintaFiltro = function (f) {
         cuerpo.innerHTML = '';
         var q = (f || '').toLowerCase().trim();
-        var lista2 = todosC.filter(function (n) { return !q || n.toLowerCase().indexOf(q) >= 0; });
+        var lista2 = todosC.filter(function (c) { return !q || c.n.toLowerCase().indexOf(q) >= 0; });
         if (!lista2.length) {
           var v0 = document.createElement('div');
           v0.textContent = todosC.length ? 'Nadie con ese nombre' : 'Todavia no hay nadie conectado';
@@ -800,7 +804,7 @@
           cuerpo.appendChild(v0);
           return;
         }
-        lista2.forEach(function (n) { cuerpo.appendChild(filaContacto(n)); });
+        lista2.forEach(function (c) { cuerpo.appendChild(filaContacto(c)); });
       };
       bi.addEventListener('input', function () { pintaFiltro(bi.value); });
       pintaFiltro('');
