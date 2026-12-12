@@ -73,6 +73,10 @@ var toastEl=mk('div',null,L);toastEl.id='lbToast';
    la barra volvio a decir "pronto". Aqui vuelve, con la misma forma que las
    tarjetas de mundo: pone w y v en la URL y navega. */
 function entraMundo(id){
+ /* 12 dic · la tarjeta guarda el mundo igual que el selector del index: antes
+    solo ponia la w en la URL, y al salir con la ✕ el lobby volvia a
+    "Continuar en Mundo plano" porque localStorage seguia con el mundo viejo. */
+ try{localStorage.setItem('mc_world',id)}catch(e){}
  if(window.__ready){
   try{var u=new URL(location.href);u.searchParams.set('w',id);u.searchParams.set('v',Date.now());location.href=u.toString();return}catch(e){}
  }
