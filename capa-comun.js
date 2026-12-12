@@ -215,18 +215,40 @@
     if (d) return d;
     d = document.createElement('div');
     d.id = 'mcGira';
-    d.style.cssText = 'position:fixed;inset:0;z-index:99998;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#10161ddd;color:#fff;font:800 20px system-ui,sans-serif;text-align:center;padding:24px';
-    d.innerHTML = '<div style="font-size:52px">📱↻</div><div>Gira el teléfono para jugar en horizontal</div>';
+    /* Sam (11 dic): el cartel NUNCA atrapa toques. El fondo no recibe eventos y el unico
+       elemento que los recibe es el boton de seguir jugando, asi que el pad sigue vivo
+       aunque el cartel aparezca. */
+    d.style.cssText = 'position:fixed;inset:0;z-index:99998;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#10161ddd;color:#fff;font:800 20px system-ui,sans-serif;text-align:center;padding:24px;pointer-events:none';
+    var icono = document.createElement('div');
+    icono.style.cssText = 'font-size:52px';
+    icono.textContent = '\ud83d\udcf1\u21bb';
+    var texto = document.createElement('div');
+    texto.textContent = 'Se ve mejor en horizontal';
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'Seguir jugando';
+    b.style.cssText = 'pointer-events:auto;margin-top:6px;padding:12px 18px;border:0;border-radius:12px;background:#3a9a3a;color:#fff;font:800 16px system-ui,sans-serif;touch-action:manipulation';
+    b.addEventListener('click', function (e) {
+      try { e.preventDefault(); e.stopPropagation(); } catch (err) {}
+      window.__giraNoMostrar = true;
+      d.style.display = 'none';
+    });
+    d.appendChild(icono); d.appendChild(texto); d.appendChild(b);
     document.body.appendChild(d);
     return d;
   }
 
   function revisarOrientacion() {
     var d = avisoGirar();
-    var vertical = window.innerHeight > window.innerWidth;
-    var esIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-    var pantallaCompleta = !!(document.fullscreenElement || document.webkitFullscreenElement);
-    d.style.display = (esIOS && vertical && pantallaCompleta) ? 'flex' : 'none';
+    var vv = window.visualViewport;
+    var w = Math.round(vv && vv.width ? vv.width : window.innerWidth);
+    var h = Math.round(vv && vv.height ? vv.height : window.innerHeight);
+    /* Sam (11 dic): el juego se juega en vertical. El cartel solo sale si de verdad no
+       cabe (pantalla muy estrecha), nunca por estar en vertical, y nunca exige pantalla
+       completa. Si el jugador lo quita, no vuelve en toda la sesion. */
+    var estrecho = Math.min(w, h) < 300;
+    var vertical = h > w;
+    d.style.display = (vertical && estrecho && !window.__giraNoMostrar) ? 'flex' : 'none';
   }
 
   function pantallaCompleta() {
@@ -237,20 +259,22 @@
       try {
         var el = document.documentElement;
         var p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
-        var bloquear = function () {
-          try {
-            if (screen.orientation && screen.orientation.lock) {
-              var r = screen.orientation.lock('landscape');
-              if (r && r.catch) r.catch(function () {});
-            }
-          } catch (e) {}
-          setTimeout(revisarOrientacion, 300);
-        };
-        if (p && p.then) p.then(bloquear).catch(bloquear); else bloquear();
+        /* Sam (11 dic): no se bloquea la orientacion. El bloqueo dejaba el movil pegado en
+           horizontal y no se soltaba nunca; si se ve mejor en horizontal lo dice el cartel,
+           no lo impone el juego. */
+        if (p && p.catch) p.catch(function () {});
+        setTimeout(revisarOrientacion, 300);
       } catch (e) {}
     }, true);
     addEventListener('resize', revisarOrientacion);
-    addEventListener('orientationchange', function () { setTimeout(revisarOrientacion, 250); });
+    addEventListener('orientationchange', function () { setTimeout(revisarOrientacion, 150); setTimeout(revisarOrientacion, 600); });
+    try {
+      if (window.visualViewport) {
+        visualViewport.addEventListener('resize', revisarOrientacion);
+        visualViewport.addEventListener('scroll', revisarOrientacion);
+      }
+    } catch (e) {}
+    setInterval(revisarOrientacion, 400);
   }
 
   /* ============ 3. CAPA DE CONTROL: LIBRERIA O PROPIA ============ */
