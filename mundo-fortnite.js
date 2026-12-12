@@ -39,7 +39,10 @@ var B={AIRE:0,PASTO:1,TIERRA:2,PIEDRA:3,TRONCO:4,HOJAS:5,ARENA:6,LADRILLO:7,CRIS
 M.nombres=M.nombres||{};M.cielo=M.cielo||{};M.noche=M.noche||{};M.clima=M.clima||{};
 M.semillas=M.semillas||{};M.spawn=M.spawn||{};M.lugares=M.lugares||{};
 M.gen=M.gen||{};M.yaGenerado=M.yaGenerado||{};M.mobs=M.mobs||{};
-M.nombres.fortnite='Isla Fortnite';
+/* 11 dic 21:57 · Sam (18:46) pide el mundo "Luck Royale": la tarjeta LUCK ROYALE
+   del lobby abre este mismo mundo (?w=fortnite) y aqui se presenta con ese
+   nombre, en el HUD y en las pantallas de final. La isla no cambia. */
+M.nombres.fortnite='Luck Royale';
 M.cielo.fortnite=0x8ec6ea;
 M.noche.fortnite=0x0d1630;
 M.clima.fortnite='clear';
@@ -1137,6 +1140,10 @@ function reiniciarPartida(){
  me.pitch=-0.62;me.yaw=-Math.PI/2;
  try{W.setCamView(1)}catch(e){}
  crearHud();mostrarBotones(true);pintarHud();instalarDron();
+ /* 11 dic 21:58 · Sam pide que el mundo se presente como "Luck Royale": el
+   nombre va en el aviso de arranque de cada partida (el nombre del mundo ya
+   sale en el lobby y en la lista de jugadores). */
+ try{aviso('LUCK ROYALE',2600)}catch(e){}
  if(RT.chatT)clearInterval(RT.chatT);RT.chatT=setInterval(taparCharlaBots,800);taparCharlaBots();
 }
 function tirarse(){
@@ -1724,6 +1731,10 @@ function pantallaFin(gano){
  big.textContent=gano?'#1':'ELIMINADO';
  big.style.cssText='font:900 '+(gano?'112px':'52px')+' system-ui;letter-spacing:-3px;line-height:1;'+
   'color:'+(gano?'#ffd54a':'#ff6b6b')+';text-shadow:0 7px 0 #0007';
+ var marca=document.createElement('div');
+ marca.textContent='LUCK ROYALE';
+ marca.style.cssText='font:900 13px system-ui;letter-spacing:3px;color:#ffd54a;opacity:.95';
+ d.appendChild(marca);
  d.appendChild(big);
  var t1=document.createElement('div');
  t1.textContent=gano?'¡Victoria! El último en pie':'Te eliminaron';
