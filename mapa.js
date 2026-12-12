@@ -823,6 +823,7 @@
     proteger(D.getElementById('mapov'), 'none');
     proteger(ov, 'block'); proteger(big, 'none'); proteger(avisoEl, 'none'); proteger(fueraEl, 'none');
     rescateTick(dt);   // corre aunque el minimapa este oculto (en fortnite #mm no se ve)
+    avisoTick();       // idem: el aviso y su cuenta atras tienen que salir tambien en fortnite
     var r = mm.getBoundingClientRect();
     if (r.width < 6) {
       if (ov) ov.style.display = 'none';
@@ -836,7 +837,6 @@
     var f = funciones();
     if (f.zona && !zona.activa && yo()) iniciarZona();
     tickZona(dt);
-    avisoTick();
 
     try { dibujarMini(); } catch (e) {}
     try { dibujarGrande(); } catch (e) {}
