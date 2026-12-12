@@ -1,3 +1,9 @@
+/* 12 dic - orden de Sam: en vertical el lobby va girado 90 grados dentro de un marco de
+   800x412 (medidas intercambiadas). El canvas del lobby se dimensionaba con el viewport
+   (innerWidth/innerHeight), asi que se dibujaba para una pantalla vertical y el muneco
+   salia diminuto. Ahora usa el marco cuando el index lo publica en __mcFrameW/__mcFrameH. */
+var __mcW=function(){return window.__mcFrameW||window.innerWidth};
+var __mcH=function(){return window.__mcFrameH||window.innerHeight};
 /* Entrada de Mundo Cubos con la distribución de la captura de Free Fire de Sam.
    Posiciones medidas en fracción de ancho y alto (captura 1600x720). */
 (function(){
@@ -164,7 +170,7 @@ function ATLAS_CSS(id,px){
 function pintaMascotaArriba(id){
   try{
     var d=document.getElementById('lbAvaMascota'); if(!d) return;
-    var px=Math.round(Math.min(innerWidth,innerHeight)*0.075);
+    var px=Math.round(Math.min(__mcW(),__mcH())*0.075);
     var m=ATLAS_MASC(id,px);
     if(!m){ d.style.display='none'; return; }
     d.style.width=m.px+'px';
@@ -803,8 +809,8 @@ function avatar(c,w,h,bob,p){
 }
 function osc(hex,k){var P=window.PERSONAJE;if(P)return P.oscuro(hex,k);return hex}
 function claro(hex,k){var P=window.PERSONAJE;if(P)return P.claro(hex,k);return hex}
-function paint(){var w=window.innerWidth,h=window.innerHeight;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
-function loop(ts){var c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);scene(c,window.innerWidth,window.innerHeight,ts);requestAnimationFrame(loop)}
+function paint(){var w=__mcW(),h=__mcH();cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+function loop(ts){var c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);scene(c,__mcW(),__mcH(),ts);requestAnimationFrame(loop)}
 paint();refreshList();requestAnimationFrame(loop);
 window.addEventListener('resize',paint);
 })();
