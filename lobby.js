@@ -737,6 +737,7 @@ function pintaMundosNuevos(){
     if(g.parentNode!==w) w.appendChild(g);
     try{ if(g.__arrUpd) g.__arrUpd(); }catch(e){}
     montaPestanas();
+    if(window.__mcMontarArmador)window.__mcMontarArmador();
     try{var bar=document.getElementById('lbPest');
       if(bar&&bar.__act===0){var mis2=document.getElementById('lbMisiones');if(mis2&&mis2.style.display!=='none')mis2.style.display='none'}
     }catch(e){}
@@ -944,6 +945,17 @@ function volverAlaEntradaVieja(){
  try{var nm0=document.getElementById('nm');if(nm0){var wsn=document.getElementById('wsel');if(wsn&&wsn.parentNode!==nm0)nm0.appendChild(wsn);
   var inn=document.getElementById('nmIn');if(inn&&inn.parentNode!==nm0)nm0.appendChild(inn);nm0.style.display='flex'}}catch(e){}
 }
+window.__mcIniciarArmador=function(items){
+ if(window.__w||window.__armadorPendiente||!items.length)return false;
+ seleccionaMundo('plano',document.getElementById('w_plano'));
+ window.__armadorPendiente=items;
+ var n=0,iv=setInterval(function(){
+   if(window.__w&&window.__w.WORLD==='plano'&&window.__w.me&&window.__w.hasMesh>0){
+     clearInterval(iv);var ar=window.__armadorPendiente;window.__armadorPendiente=null;window.__mcAplicarArmador(ar);
+   }else if(++n>=150){clearInterval(iv);window.__armadorPendiente=null;toast('No se pudo abrir el mundo plano.');}
+ },200);
+ start.click();return true;
+};
 start.addEventListener('click',function(){tried=true;
  try{pidePantallaCompleta()}catch(e){}
  try{var em=window.EQUIPO&&window.EQUIPO.mundoParaEntrar();if(em){localStorage.setItem('mc_world',em)}}catch(e){}window.__triedLobby=true;toast('Entrando a '+worldName()+'…');entrarAlJuego()});
