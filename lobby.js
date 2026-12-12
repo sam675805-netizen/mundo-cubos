@@ -504,14 +504,48 @@ function rejillaNuevos(){
       cap.appendChild(des);
     }
     b.appendChild(cap);
-    b.addEventListener('click',function(){
-      try{localStorage.setItem('mc_world',m[0]);var u=new URL(location.href);u.searchParams.set('w',m[0]);u.searchParams.set('v',Date.now());location.href=u.toString();}catch(e){}
+    b.addEventListener('click',function(e){
+      /* 12 dic - orden de Sam: seleccionar un mundo NO recarga la pagina (al recargar
+         se salia de pantalla completa). El cambio se aplica en memoria. */
+      try{e.preventDefault();e.stopPropagation()}catch(_e){}
+      seleccionaMundo(m[0],b);
     });
     g.appendChild(b);
   });
   gridNuevos=g;
+  try{marcaMundo(worldKey())}catch(e){}
   return g;
 }
+/* Marca la tarjeta del mundo elegido. Solo cambia el borde de esa tarjeta; no
+   toca el dibujo, ni el tamano, ni el texto. */
+function marcaMundo(id){
+  try{
+    var g=document.getElementById('lbMundosNuevos');if(!g)return 0;
+    var n=0;
+    [].slice.call(g.children).forEach(function(b){
+      if(b.id==='w_'+id){b.style.outline='3px solid #f5c211';b.style.outlineOffset='-3px';b.setAttribute('aria-current','true');n++}
+      else{b.style.outline='';b.removeAttribute('aria-current')}
+    });
+    return n;
+  }catch(e){return 0}
+}
+/* Selecciona un mundo sin recargar: guarda mc_world, deja la w en la URL con
+   history.replaceState (para que juego.js lea ese mundo al INICIAR), marca la
+   tarjeta, actualiza el nombre en la tarjeta del lobby y pasa la precarga al
+   mundo nuevo soltando el anterior. La pantalla completa no se toca. */
+function seleccionaMundo(id,b){
+  try{localStorage.setItem('mc_world',id)}catch(e){}
+  try{var u=new URL(location.href);u.searchParams.set('w',id);u.searchParams.set('v',Date.now());history.replaceState(null,'',u.toString())}catch(e){}
+  marcaMundo(id);
+  var nom=id;
+  try{var nm=b&&b.querySelector('.lbNom');if(nm&&nm.textContent)nom=nm.textContent}catch(e){}
+  try{var m=document.getElementById('lbMundo');if(m)m.textContent=nom}catch(e){}
+  try{if(window.__mcPrecargaMundo)window.__mcPrecargaMundo(id)}catch(e){}
+  try{closeP()}catch(e){}
+  try{toast('Mundo: '+nom)}catch(e){}
+  return nom;
+}
+window.__mcSeleccionaMundo=seleccionaMundo;
 /* Si window.PORTADAS trae el dibujo de un mundo DESPUES de que la rejilla se
    dibujo (pasa cuando el archivo de portadas carga tarde o cuando otro agente
    agrega su mundo), la tarjeta se quedaba con el color o con la portada
@@ -617,7 +651,7 @@ function abreMundosPanel(){
 try{(function(){var g0=rejillaNuevos();var w0=document.getElementById('wsel');if(w0&&g0.parentNode!==w0)w0.appendChild(g0);refrescaPortadas();})()}catch(e){}
 /* 12 dic - orden de Sam: con el lobby ya en pantalla se precarga el mundo seleccionado por
    detras, en tandas, sin arrancar nada. INICIAR funciona igual aunque la precarga falle. */
-try{setTimeout(function(){var sc=document.createElement('script');sc.src='precarga.js?v=1';sc.async=true;document.head.appendChild(sc)},900)}catch(e){}
+try{setTimeout(function(){var sc=document.createElement('script');sc.src='precarga.js?v=2';sc.async=true;document.head.appendChild(sc)},900)}catch(e){}
 mode.addEventListener('click',abreMundosPanel);
 slot.addEventListener('click',function(){abreEquipo()});
 prof.addEventListener('click',function(e){closeP();if(e.target.closest('.id')){pname.style.display='block';return}abrePersonaje('personaje')});
