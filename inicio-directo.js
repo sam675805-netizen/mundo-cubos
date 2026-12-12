@@ -1,6 +1,6 @@
-/* inicio-directo.js v4 — orden de Instinct (Sam, 11 dic 23:27):
-   "una sola pantalla completa y nada más": el jugador ve UNA pantalla, ya completa.
-   Sin pantalla vacía antes, sin carga visible, sin piezas entrando después.
+/* inicio-directo.js v5 — orden de Instinct (Sam, 11 dic 23:27 y 23:30):
+   "una sola pantalla completa y nada más" + "el lobi solo arranca en modo horizontal,
+   elimina el modo vertical".
 
    Cómo:
    1) #nm (la pantalla "Elige tu mundo") no se pinta nunca.
@@ -12,7 +12,14 @@
       abajo, tarjeta del mundo con CAMBIAR, INICIAR y lista de jugadores.
    4) Cuando el conjunto está completo se quita la cortina, se suelta #load y se
       enseña el lobby en el mismo cuadro. De ahí en adelante nada entra ni sale.
-   5) Red de seguridad: si a los 12 s no está completo, se suelta igual.
+   5) Solo en horizontal (v5), en TODA la sesión y en todas las pantallas del
+      juego: si el teléfono está vertical no se juega nada. Sale "Gira el
+      teléfono" encima de todo (lobby, mundos, pad, HUD, paneles, chat) y no
+      pasa ni un toque. Se pide el bloqueo de orientación cuando el navegador lo
+      permite (en el arranque y en el primer toque, que es cuando lo acepta).
+      Al girar, la pantalla se va sola y se ve lo que había.
+   6) Red de seguridad: si a los 12 s no está completo, se suelta igual, pero
+      nunca estando el teléfono vertical.
 
    Ojo: en document_start todavía no existe documentElement, así que el <style>, la
    cortina y el observador se instalan en cuanto hay head/body. */
@@ -24,7 +31,17 @@
   var FONDO = '#0b0f1a';
   var CSS = '#nm{display:none!important}' +
             'body:not(.lb-listo) #lobby{opacity:0!important;visibility:hidden!important}' +
-            '#cortinaInicio{position:fixed;inset:0;z-index:2147483001;background:' + FONDO + '}';
+            '#cortinaInicio{position:fixed;inset:0;z-index:2147483001;background:' + FONDO + '}' +
+            '#giraTel{position:fixed;inset:0;z-index:2147483002;background:' + FONDO + ';display:none;' +
+              'align-items:center;justify-content:center;flex-direction:column;gap:4vh;box-sizing:border-box;' +
+              'padding:0 8vw;text-align:center;color:#e8eefc;' +
+              'font:800 6vh/1.15 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
+            '#giraTel.on{display:flex!important}' +
+            '#giraTel .tel{width:13vh;height:22vh;border:1vh solid #f5c211;border-radius:2.6vh;' +
+              'position:relative;transform:rotate(-90deg);flex:0 0 auto}' +
+            '#giraTel .tel:after{content:"";position:absolute;left:50%;bottom:1.6vh;width:2.4vh;height:.8vh;' +
+              'border-radius:1vh;background:#f5c211;transform:translateX(-50%)}' +
+            '#giraTel small{font-size:2.6vh;font-weight:700;line-height:1.35;opacity:.85;max-width:74vw}';
   var soltado = false;
   var t0 = Date.now();
 
@@ -48,6 +65,36 @@
     var c = document.createElement('div');
     c.id = 'cortinaInicio';
     document.body.appendChild(c);
+  }
+  function ponerGira() {
+    if (document.getElementById('giraTel')) return;
+    if (!document.body) return;
+    var d = document.createElement('div');
+    d.id = 'giraTel';
+    var tel = document.createElement('div'); tel.className = 'tel';
+    var t1 = document.createElement('div'); t1.textContent = 'Gira el teléfono';
+    var t2 = document.createElement('small'); t2.textContent = 'El lobby se juega en horizontal';
+    d.appendChild(tel); d.appendChild(t1); d.appendChild(t2);
+    document.body.appendChild(d);
+  }
+  function vertical() {
+    var vv = window.visualViewport;
+    var w = Math.round(vv && vv.width ? vv.width : window.innerWidth);
+    var h = Math.round(vv && vv.height ? vv.height : window.innerHeight);
+    return h > w;
+  }
+  function pintarGira() {
+    var d = document.getElementById('giraTel');
+    if (!d) return;
+    if (vertical()) d.classList.add('on'); else d.classList.remove('on');
+  }
+  function pedirHorizontal() {           /* el navegador puede negarlo: se ignora */
+    try {
+      if (screen.orientation && screen.orientation.lock) {
+        var p = screen.orientation.lock('landscape');
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (e) {}
   }
   function taparCarga() {                 /* devuelve la capa si index.html la quitó */
     if (soltado) return;
@@ -73,8 +120,10 @@
     if (l) l.style.display = 'none';
   }
   function revisar() {
-    ponerCss(); ocultarNm(); ponerCortina();
+    ponerCss(); ocultarNm(); ponerGira(); pintarGira();
     if (soltado) return;
+    ponerCortina();
+    if (vertical()) { taparCarga(); return; }     /* en vertical no se enseña el lobby */
     if (completo()) { soltar(); return; }
     taparCarga();
     if (Date.now() - t0 > 12000) soltar();
@@ -85,8 +134,25 @@
       .observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
   } catch (e) {}
   document.addEventListener('DOMContentLoaded', revisar);
+  addEventListener('resize', revisar);
+  addEventListener('orientationchange', function () { revisar(); setTimeout(revisar, 150); setTimeout(revisar, 600); });
   try {
-    var iv = setInterval(function () { revisar(); if (soltado) clearInterval(iv); }, 60);
-    setTimeout(function () { clearInterval(iv); revisar(); }, 12000);
+    if (window.visualViewport) visualViewport.addEventListener('resize', revisar);
   } catch (e) {}
+  try {
+    var pedido = false;
+    var alTocar = function () {
+      if (pedido) return;
+      pedido = true;
+      pedirHorizontal();
+      setTimeout(revisar, 200);
+    };
+    ['pointerdown', 'touchstart', 'click'].forEach(function (t) {
+      document.addEventListener(t, alTocar, { capture: true, passive: true });
+    });
+  } catch (e) {}
+  try {
+    var iv = setInterval(function () { revisar(); if (soltado) clearInterval(iv); }, 100);
+  } catch (e) {}
+  pedirHorizontal();
 })();
