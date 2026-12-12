@@ -86,6 +86,15 @@
     espera: 0, dur: 0, cerrando: false, avisada: false, terminada: false
   };
 
+  /* ---------------- rescate: que nadie se quede atorado fuera ----------------
+     El aviso "Fuera de la zona" solo avisaba: si el jugador se quedaba fuera
+     (la zona se achica hasta 16 bloques alrededor de 160,160) podia quedarse
+     ahi para siempre. Ahora, si esta fuera del circulo y NO se mueve, a los
+     12 s se le devuelve dentro, al borde, sobre suelo firme. Al que va
+     caminando de vuelta no se le toca: caminar reinicia la cuenta. */
+  var RS_QUIETO = 12;          // segundos sin moverse, fuera del circulo
+  var RS = { fuera: 0, quieto: 0, x: 0, z: 0, hechos: 0 };
+
   function juego() { return W.__w || null; }
   function yo() { var g = juego(); return g && g.me ? g.me : null; }
   function marcas() { var g = juego(); return g && g.marks ? g.marks : []; }
@@ -232,7 +241,10 @@
           'z-index:8;pointer-events:none;display:none;border:2px solid #ff8a8a';
         D.body.appendChild(fueraEl);
       }
-      fueraEl.textContent = 'Fuera de la zona: vuelve al circulo';
+      var q = RS.quieto;
+      fueraEl.textContent = q > 2
+        ? ('Fuera de la zona: vuelve al circulo · rescate en ' + Math.max(1, Math.ceil(RS_QUIETO - q)) + ' s')
+        : 'Fuera de la zona: vuelve al circulo';
       fueraEl.style.display = 'block';
     } else if (fueraEl) fueraEl.style.display = 'none';
   }
@@ -268,6 +280,34 @@
       if (sig) { zona.espera = sig.espera; zona.dur = sig.dur; }
       else zona.terminada = true;
     }
+  }
+
+  /* devuelve al jugador dentro del circulo, al borde.
+     OJO: teleportTo(x, z) del juego recibe solo x y z (la altura la busca el
+     mismo, en el suelo que hay debajo) y ya limita al tamaño del mundo. */
+  function rescatar() {
+    var m = yo(), g = juego();
+    if (!m || !g || typeof g.teleportTo !== 'function') return false;
+    var dx = m.x - zona.cx, dz = m.z - zona.cz;
+    var d = Math.hypot(dx, dz);
+    if (d < 0.001) { dx = 0; dz = 1; d = 1; }
+    var rr = Math.max(6, zona.r * 0.82);
+    var x = zona.cx + (dx / d) * rr, z = zona.cz + (dz / d) * rr;
+    try { g.teleportTo(x, z); } catch (e) { return false; }
+    RS.fuera = 0; RS.quieto = 0; RS.x = x; RS.z = z; RS.hechos++;
+    avisar('Te devolvimos al circulo', false);
+    return true;
+  }
+
+  /* cada cuadro: cuenta el tiempo fuera y sin moverse; si se pasa, rescata */
+  function rescateTick(dt) {
+    var m = yo();
+    if (!zona.activa || !m || m.dead || m.hp === 0) { RS.fuera = 0; RS.quieto = 0; return; }
+    if (!fueraDeZona()) { RS.fuera = 0; RS.quieto = 0; RS.x = m.x; RS.z = m.z; return; }
+    RS.fuera += dt;
+    if (Math.hypot(m.x - RS.x, m.z - RS.z) > 1.2) { RS.x = m.x; RS.z = m.z; RS.quieto = 0; }
+    else RS.quieto += dt;
+    if (RS.quieto >= RS_QUIETO) rescatar();
   }
 
   function distZona() {
@@ -782,6 +822,7 @@
     engancharGuia();
     proteger(D.getElementById('mapov'), 'none');
     proteger(ov, 'block'); proteger(big, 'none'); proteger(avisoEl, 'none'); proteger(fueraEl, 'none');
+    rescateTick(dt);   // corre aunque el minimapa este oculto (en fortnite #mm no se ve)
     var r = mm.getBoundingClientRect();
     if (r.width < 6) {
       if (ov) ov.style.display = 'none';
@@ -831,6 +872,7 @@
           cerrando: zona.cerrando, terminada: zona.terminada, fuera: fueraDeZona(),
           faltan: Math.round(zona.cerrando ? zona.dur : zona.espera)
         } : null,
+        rescate: { fuera: +RS.fuera.toFixed(1), quieto: +RS.quieto.toFixed(1), hechos: RS.hechos, espera: RS_QUIETO },
         marcas: marcas().length, seleccionada: sel,
         guia: guia ? { n: guia.n, x: guia.x, z: guia.z } : null,
         mapa: geo,
