@@ -1175,10 +1175,14 @@ function setCam(t){
   const cp=Math.cos(me.pitch);
   const fx=-Math.sin(me.yaw)*cp,fy=Math.sin(me.pitch),fz=-Math.cos(me.yaw)*cp;
   const sg=(camView===1)?-1:1;
-  let d=(camView===1)?CAMD:3.0;
-  for(;d>0.7;d-=0.25){const px=me.x+fx*d*sg,py=hy+fy*d*sg,pz=me.z+fz*d*sg;
+  // Sam (11 dic): en 2DA el personaje tapaba la pantalla a 3,0. Se aleja a 5,0 y se sube
+  // 1,2 para mirarlo en angulo desde arriba, y que quede medio cuadro libre para caminar.
+  const d2=(camView===2)?5.0:3.0;
+  const sube2=(camView===2)?1.2:0;
+  let d=(camView===1)?CAMD:d2;
+  for(;d>0.7;d-=0.25){const px=me.x+fx*d*sg,py=hy+fy*d*sg+sube2,pz=me.z+fz*d*sg;
    if(get(Math.floor(px),Math.floor(py),Math.floor(pz))===0)break}
-  camera.position.set(me.x+fx*d*sg,hy+fy*d*sg,me.z+fz*d*sg);
+  camera.position.set(me.x+fx*d*sg,hy+fy*d*sg+sube2,me.z+fz*d*sg);
   camera.lookAt(me.x,me.y+1.35,me.z);
  }
  if(!meModel)meModel=buildMeModel();
