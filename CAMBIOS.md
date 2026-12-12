@@ -131,3 +131,5 @@ PROBADO = comprobado sobre la pagina servida: HTTP 200, sha256 del archivo servi
 - 565: el avión abre y vuelve en el mismo documento; no sustituye la página de entrada.
 - 566: Crea tu mundo vuelve al selector. El formulario inicia Mundo plano sin navegar, arma los objetos reconocidos y permite deshacer.
 - 567: subsecciones, búsqueda, favoritos, últimos jugados, azar, Nuevo, vista previa, orden por partidas en el dispositivo y memoria de posición. Creados por ti separa Armados y Guardados; hasta 50 creaciones locales, con exportación e importación. La PWA añade los accesos Mundos, Misiones y Crea tu mundo, comparte enlaces y abre el selector sin conexión después de preparar el lobby en una visita en línea. La biblioteca compartida y las notificaciones están fuera de esta versión.
+
+- 568: el historial cuenta al confirmar el inicio en el juego, aunque la entrada tarde más que la espera del lobby.
