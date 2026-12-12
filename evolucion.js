@@ -30,10 +30,10 @@
   var RADIO_EMPUJE = 2.2;      /* a cuantos bloques empuja la forma que empuja */
 
   var FORMAS = {
-    rebote: { c: 0x36c8ff, nombre: 'forma que empuja', escala: 1.30, ms: 12000, empuja: 6.0 },
-    aturde: { c: 0xb15cff, nombre: 'forma enorme',    escala: 1.55, ms: 18000, empuja: 0 }
+    rebote: { c: 0x36c8ff, nombre: 'forma que empuja', escala: 1.15, ms: 12000, empuja: 6.0 },
+    aturde: { c: 0xb15cff, nombre: 'forma enorme',    escala: 1.25, ms: 18000, empuja: 0 }
   };
-  var FORMA_DEFECTO = { c: 0x36c8ff, nombre: 'forma nueva', escala: 1.30, ms: 12000, empuja: 0 };
+  var FORMA_DEFECTO = { c: 0x36c8ff, nombre: 'forma nueva', escala: 1.15, ms: 12000, empuja: 0 };
 
   var est = {
     activa: false, desde: 0, hasta: 0, enfria: 0, opcion: '',
@@ -98,7 +98,7 @@
     var mejor = null, mejorN = 0;
     for (i = 0; i < hijos.length; i++) {
       o = hijos[i];
-      if (!o || !o.position || !o.visible) continue;
+      if (!o || !o.position) continue;
       if (o.isMesh || o.isPoints || o.isLight || o.isCamera || o.isSprite) continue;
       if (ajenos.indexOf(o) >= 0) continue;
       if (Math.hypot(o.position.x - me.x, o.position.z - me.z) > 0.7) continue;
@@ -136,27 +136,43 @@
     }
   }
 
-  function montarAura(cuerpo, color) {
-    var T = T3();
-    if (!T) return;
+  function montarAura(color) {
+    var T = T3(), es = escena();
+    if (!T || !es) return;
     var c = new T.Color(color);
     var aura = new T.Mesh(
       new T.SphereGeometry(1.05, 18, 14),
       new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false })
     );
-    aura.name = 'evAura'; aura.position.y = 0.95;
+    aura.name = 'evAura';
     var anillo = new T.Mesh(
       new T.RingGeometry(0.62, 0.98, 28),
       new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.7, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })
     );
-    anillo.name = 'evAnillo'; anillo.rotation.x = -Math.PI / 2; anillo.position.y = 0.06;
+    anillo.name = 'evAnillo'; anillo.rotation.x = -Math.PI / 2;
     var luz = new T.PointLight(color, 1.1, 7);
-    luz.name = 'evLuz'; luz.position.y = 1.2;
-    cuerpo.add(aura); cuerpo.add(anillo); cuerpo.add(luz);
+    luz.name = 'evLuz';
+    es.add(aura); es.add(anillo); es.add(luz);
     est.piezas = [aura, anillo, luz];
   }
-  function quitarAura(cuerpo) {
-    for (var i = 0; i < est.piezas.length; i++) { try { cuerpo.remove(est.piezas[i]); } catch (e) {} }
+  /* el aura cuelga de la escena, no del cuerpo: en primera persona el juego
+     esconde tu cuerpo y el aura se iria con el. Se coloca cada cuadro. */
+  function colocarAura() {
+    var w = W();
+    if (!w || !w.me) return;
+    var me = w.me;
+    for (var i = 0; i < est.piezas.length; i++) {
+      var o = est.piezas[i];
+      if (o.name === 'evAnillo') o.position.set(me.x, me.y + 0.06, me.z);
+      else if (o.name === 'evLuz') o.position.set(me.x, me.y + 1.2, me.z);
+      else o.position.set(me.x, me.y + 0.95, me.z);
+    }
+  }
+  function quitarAura() {
+    for (var i = 0; i < est.piezas.length; i++) {
+      var o = est.piezas[i];
+      try { if (o.parent) o.parent.remove(o); } catch (e) {}
+    }
     est.piezas = [];
   }
 
@@ -271,13 +287,25 @@
     est.hasta = est.desde + forma.ms;
     est.activa = true;
     est.mats = tintar(cuerpo, forma.c);
-    montarAura(cuerpo, forma.c);
+    montarAura(forma.c);
+    colocarAura();
+    /* en primera persona tu cuerpo esta escondido y no verias la forma:
+       se pasa a tercera persona mientras dura y al final se devuelve. */
+    var w = W();
+    est.camAntes = (w && typeof w.camView === 'number') ? w.camView : null;
+    if (est.camAntes === 0 && w && typeof w.setCamView === 'function') {
+      try { w.setCamView(1); } catch (e) {}
+    }
     publicar(op, forma.ms);
   }
   function deshacer() {
     var cuerpo = est.cuerpo;
+    if (est.camAntes === 0) {
+      try { var ww = W(); if (ww && typeof ww.setCamView === 'function') ww.setCamView(0); } catch (e) {}
+    }
+    est.camAntes = null;
     if (cuerpo) {
-      quitarAura(cuerpo);
+      quitarAura();
       try { cuerpo.scale.setScalar(est.base); } catch (e) {}
     }
     destintar(est.mats);
@@ -334,11 +362,10 @@
       var k = 1 + (est.forma.escala - 1) * (1 - Math.pow(1 - p, 3));
       try { est.cuerpo.scale.setScalar(est.base * k); } catch (e) {}
       var pulso = 0.5 + 0.5 * Math.sin((t - est.desde) / 170);
-      var aura = est.cuerpo.getObjectByName('evAura');
+      colocarAura();
+      var aura = est.piezas[0], anillo = est.piezas[1], luz = est.piezas[2];
       if (aura) aura.material.opacity = 0.14 + 0.16 * pulso;
-      var anillo = est.cuerpo.getObjectByName('evAnillo');
       if (anillo) { anillo.rotation.z = (t - est.desde) / 900; anillo.material.opacity = 0.42 + 0.34 * pulso; }
-      var luz = est.cuerpo.getObjectByName('evLuz');
       if (luz) luz.intensity = 0.7 + 0.7 * pulso;
       var w = W();
       if (est.forma.empuja && w && w.me && t - ultimoEmpuje > 250) {
