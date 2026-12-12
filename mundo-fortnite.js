@@ -434,6 +434,11 @@ function crearHud(){
   'padding:12px 18px;border-radius:14px;border:3px solid #fff;background:#e8462d;color:#fff;font:900 17px system-ui;'+
   'display:none;touch-action:manipulation;pointer-events:auto;box-shadow:0 4px 16px #0008';
  tir.textContent='TIRARSE';
+ /* biblioteca/controles.js lo manda a top:410px (fuera de pantalla en horizontal): se fija abajo a la derecha */
+ tir.style.setProperty('top','auto','important');
+ tir.style.setProperty('left','auto','important');
+ tir.style.setProperty('bottom','calc(max(12px,env(safe-area-inset-bottom)) + 6px)','important');
+ tir.style.setProperty('right','calc(env(safe-area-inset-right) + 106px)','important');
  document.body.appendChild(tir);
  /* la salida al menú vive en la raíz (icono global): aquí no se dibuja ✕ */
  /* hotbar de 6 abajo al centro, con el bote de basura al final */
@@ -864,7 +869,8 @@ function mostrarBotones(on){
  var ct2=document.getElementById('fntConta');if(ct2)ct2.style.display=on?'block':'none';
  var bj2=document.getElementById('fntBruj');if(bj2)bj2.style.display=on?'block':'none';
  var oj2=document.getElementById('fntObj');if(oj2)oj2.style.display=on?'block':'none';
- var t=document.getElementById('fntTirar');if(t)t.style.display=(on&&fase==='bus')?'block':'none';
+ /* ojo: combate-hud.js trae '#fntTirar{display:none !important}': el inline normal no gana */
+ var t=document.getElementById('fntTirar');if(t)t.style.setProperty('display',(on&&fase==='bus')?'block':'none','important');
 }
 function restaurarMotor(){
  var css=document.getElementById('fntCss');if(css&&css.parentNode)css.parentNode.removeChild(css);
