@@ -17,25 +17,78 @@
 
   /* Personajes: 'sam' es el modelo articulado (se le cambia ropa, pelo y accesorios).
      Los demas son muñecos de la biblioteca del juego, tal cual, sin cambios de ropa. */
+  /* Personajes: Sam y los 25 modelos descargados de la biblioteca. Los cuatro avatar-*
+     pesan 5-8 MB y solo se abren cuando se eligen. ropa:false = el modelo va tal cual. */
   var PERSONAJES = [
     { id: 'sam', nombre: 'Sam', modelo: '', ropa: true, nota: 'Se le puede cambiar la ropa' },
-    { id: 'robothead', nombre: 'Robot', modelo: 'biblioteca/models/av-robothead.glb', ropa: false },
-    { id: 'skull', nombre: 'Calavera', modelo: 'biblioteca/models/av-skull.glb', ropa: false },
+    { id: 'astronaut', nombre: 'Astronauta', modelo: 'biblioteca/models/av-astronaut.glb', ropa: false },
+    { id: 'bao-samurai', nombre: 'Samurái Bao', modelo: 'biblioteca/models/av-bao-samurai.glb', ropa: false },
+    { id: 'cactus-boy', nombre: 'Cactus', modelo: 'biblioteca/models/av-cactus-boy.glb', ropa: false },
+    { id: 'cool-alien', nombre: 'Alien', modelo: 'biblioteca/models/av-cool-alien.glb', ropa: false },
+    { id: 'cool-bee', nombre: 'Abeja', modelo: 'biblioteca/models/av-cool-bee.glb', ropa: false },
+    { id: 'cool-pineapple', nombre: 'Piña', modelo: 'biblioteca/models/av-cool-pineapple.glb', ropa: false },
+    { id: 'cool-taco', nombre: 'Taco', modelo: 'biblioteca/models/av-cool-taco.glb', ropa: false },
+    { id: 'crimsom', nombre: 'Carmesí', modelo: 'biblioteca/models/av-crimsom.glb', ropa: false },
+    { id: 'cyberpal', nombre: 'Cyberpal', modelo: 'biblioteca/models/av-cyberpal.glb', ropa: false },
+    { id: 'eugenia', nombre: 'Eugenia', modelo: 'biblioteca/models/av-eugenia.glb', ropa: false },
     { id: 'froggy', nombre: 'Rana', modelo: 'biblioteca/models/av-froggy.glb', ropa: false },
+    { id: 'juanita', nombre: 'Juanita', modelo: 'biblioteca/models/av-juanita.glb', ropa: false },
+    { id: 'kiba', nombre: 'Kiba', modelo: 'biblioteca/models/av-kiba.glb', ropa: false },
+    { id: 'megan-the-fox', nombre: 'Megan la Zorra', modelo: 'biblioteca/models/av-megan-the-fox.glb', ropa: false },
+    { id: 'mushroom-fairy', nombre: 'Hada Hongo', modelo: 'biblioteca/models/av-mushroom-fairy.glb', ropa: false },
+    { id: 'old-moustache', nombre: 'Bigote Viejo', modelo: 'biblioteca/models/av-old-moustache.glb', ropa: false },
+    { id: 'robothead', nombre: 'Robot', modelo: 'biblioteca/models/av-robothead.glb', ropa: false },
+    { id: 'shark-person', nombre: 'Tiburón', modelo: 'biblioteca/models/av-shark-person.glb', ropa: false },
+    { id: 'skull', nombre: 'Calavera', modelo: 'biblioteca/models/av-skull.glb', ropa: false },
     { id: 'teddy', nombre: 'Osito', modelo: 'biblioteca/models/av-teddy.glb', ropa: false },
-    { id: 'shark-person', nombre: 'Tiburón', modelo: 'biblioteca/models/av-shark-person.glb', ropa: false }
+    { id: 'two-tails', nombre: 'Dos Colas', modelo: 'biblioteca/models/av-two-tails.glb', ropa: false },
+    { id: 'ember', nombre: 'Ember', modelo: 'biblioteca/models/avatar-ember.glb', ropa: false },
+    { id: 'kai', nombre: 'Kai', modelo: 'biblioteca/models/avatar-kai.glb', ropa: false },
+    { id: 'nova', nombre: 'Nova', modelo: 'biblioteca/models/avatar-nova.glb', ropa: false },
+    { id: 'sky', nombre: 'Sky', modelo: 'biblioteca/models/avatar-sky.glb', ropa: false }
   ];
+  PERSONAJES = [PERSONAJES[0]].concat(PERSONAJES.slice(1).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); }));
 
   /* Mascotas: cada una acompaña y da una ventaja de verdad. */
+  /* Mascotas: los 21 modelos descargados de la biblioteca. Ninguna mascota se dibuja por codigo:
+     cada una carga su .glb la primera vez que se elige. */
+  /* Mascotas: los 21 modelos descargados. Ninguna se dibuja por codigo.
+     escala = alto en bloques al ponerse (el personaje mide 1,85). Base 0,85: de la
+     rodilla a la cintura. Una mascota puede declarar otra escala si su naturaleza lo
+     pide (o una evolucion futura) sin tocar el resto del codigo. */
   var MASCOTAS = [
-    { id: '', nombre: 'Ninguna', ventaja: '' },
-    { id: 'buho', nombre: 'Búho', ventaja: 'Alumbra de noche' },
-    { id: 'gatito', nombre: 'Gatito', ventaja: 'Te cura poco a poco' },
-    { id: 'perro', nombre: 'Perro', ventaja: 'Ladra si hay un monstruo cerca' }
+    { id: '', nombre: 'Ninguna', modelo: '', escala: 0 },
+    { id: 'astronaut', nombre: 'Astronauta', modelo: 'biblioteca/models/av-astronaut.glb', escala: 0.85 },
+    { id: 'bao-samurai', nombre: 'Samurái Bao', modelo: 'biblioteca/models/av-bao-samurai.glb', escala: 0.75 },
+    { id: 'cactus-boy', nombre: 'Cactus', modelo: 'biblioteca/models/av-cactus-boy.glb', escala: 0.75 },
+    { id: 'cool-alien', nombre: 'Alien', modelo: 'biblioteca/models/av-cool-alien.glb', escala: 0.80 },
+    { id: 'cool-bee', nombre: 'Abeja', modelo: 'biblioteca/models/av-cool-bee.glb', escala: 0.30 },
+    { id: 'cool-pineapple', nombre: 'Piña', modelo: 'biblioteca/models/av-cool-pineapple.glb', escala: 0.55 },
+    { id: 'cool-taco', nombre: 'Taco', modelo: 'biblioteca/models/av-cool-taco.glb', escala: 0.45 },
+    { id: 'crimsom', nombre: 'Carmesí', modelo: 'biblioteca/models/av-crimsom.glb', escala: 0.80 },
+    { id: 'cyberpal', nombre: 'Cyberpal', modelo: 'biblioteca/models/av-cyberpal.glb', escala: 0.80 },
+    { id: 'eugenia', nombre: 'Eugenia', modelo: 'biblioteca/models/av-eugenia.glb', escala: 0.90 },
+    { id: 'froggy', nombre: 'Rana', modelo: 'biblioteca/models/av-froggy.glb', escala: 0.35 },
+    { id: 'juanita', nombre: 'Juanita', modelo: 'biblioteca/models/av-juanita.glb', escala: 0.85 },
+    { id: 'kiba', nombre: 'Kiba', modelo: 'biblioteca/models/av-kiba.glb', escala: 0.70 },
+    { id: 'megan-the-fox', nombre: 'Megan la Zorra', modelo: 'biblioteca/models/av-megan-the-fox.glb', escala: 0.60 },
+    { id: 'mushroom-fairy', nombre: 'Hada Hongo', modelo: 'biblioteca/models/av-mushroom-fairy.glb', escala: 0.35 },
+    { id: 'old-moustache', nombre: 'Bigote Viejo', modelo: 'biblioteca/models/av-old-moustache.glb', escala: 0.80 },
+    { id: 'robothead', nombre: 'Robot', modelo: 'biblioteca/models/av-robothead.glb', escala: 0.70 },
+    { id: 'shark-person', nombre: 'Tiburón', modelo: 'biblioteca/models/av-shark-person.glb', escala: 1.00 },
+    { id: 'skull', nombre: 'Calavera', modelo: 'biblioteca/models/av-skull.glb', escala: 0.60 },
+    { id: 'teddy', nombre: 'Osito', modelo: 'biblioteca/models/av-teddy.glb', escala: 0.55 },
+    { id: 'two-tails', nombre: 'Dos Colas', modelo: 'biblioteca/models/av-two-tails.glb', escala: 0.60 }
+,
+    { id: 'ember', nombre: 'Ember', modelo: 'biblioteca/models/avatar-ember.glb', escala: 0.90 },
+    { id: 'kai', nombre: 'Kai', modelo: 'biblioteca/models/avatar-kai.glb', escala: 0.90 },
+    { id: 'nova', nombre: 'Nova', modelo: 'biblioteca/models/avatar-nova.glb', escala: 0.90 },
+    { id: 'sky', nombre: 'Sky', modelo: 'biblioteca/models/avatar-sky.glb', escala: 0.90 }
   ];
+  MASCOTAS = [MASCOTAS[0]].concat(MASCOTAS.slice(1).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); }));
 
   var DEF = { v: 1, personaje: 'sam', piel: '#e0ac69', pelo: '#2a2118', camisa: '#2b2f3a',
-    pantalon: '#192b3e', zapatos: '#14161c', gorro: '', gafas: '', mascota: '', visible: true };
+    pantalon: '#192b3e', zapatos: '#14161c', gorro: '', gafas: '', mascota: '', visible: true, elegida: false };
 
   function hex(v, alt) { return /^#[0-9a-f]{6}$/i.test(v || '') ? String(v).toLowerCase() : alt; }
   function limpia(c) {
@@ -47,7 +100,8 @@
       pantalon: hex(c.pantalon, DEF.pantalon), zapatos: hex(c.zapatos, DEF.zapatos),
       gorro: hex(c.gorro, ''), gafas: hex(c.gafas, ''),
       mascota: MASCOTAS.some(function (m) { return m.id === c.mascota; }) ? c.mascota : '',
-      visible: c.visible === false ? false : true   // mostrar u ocultar la mascota
+      visible: c.visible === false ? false : true,  // mostrar u ocultar la mascota
+      elegida: c.elegida === true                   // ya eligio mascota (aunque sea "Ninguna")
     };
   }
 
@@ -66,7 +120,7 @@
     aplicar3D(true);
     return actual;
   }
-  function cambiar(campo, valor) { var c = limpia(leer()); c[campo] = valor; return guardar(c); }
+  function cambiar(campo, valor) { var c = limpia(leer()); c[campo] = valor; if (campo === 'mascota') c.elegida = true; return guardar(c); }
   function alCambiar(f) { if (typeof f === 'function') { oyentes.push(f); try { f(leer()); } catch (e) {} } }
   function alAzar() {
     function uno(l) { return l[Math.floor(Math.random() * l.length)]; }
@@ -74,8 +128,18 @@
       personaje: uno(PERSONAJES).id, piel: uno(PALETA.piel), pelo: uno(PALETA.pelo),
       camisa: uno(PALETA.camisa), pantalon: uno(PALETA.pantalon), zapatos: uno(PALETA.zapatos),
       gorro: Math.random() < 0.45 ? uno(PALETA.gorro) : '', gafas: Math.random() < 0.4 ? uno(PALETA.gafas) : '',
-      mascota: uno(MASCOTAS).id
+      mascota: uno(MASCOTAS).id, elegida: true
     });
+  }
+
+  /* Al iniciar: si nunca eligio mascota, el lobby abre el selector.
+     Plan B (si el selector no se puede abrir o se cierra sin elegir): una al azar. */
+  function necesitaMascota() { return leer().elegida !== true; }
+  function mascotaAzar() {
+    var lista = MASCOTAS.slice(1);
+    var m = lista[Math.floor(Math.random() * lista.length)] || MASCOTAS[0];
+    cambiar('mascota', m.id);
+    return m.id;
   }
 
   function rgb(h) {
@@ -175,6 +239,9 @@
     trajes: function () { return TRAJES.slice(); },
     aplicarTraje: aplicarTraje, trajeActual: trajeActual, agregaTraje: agregaTraje,
     aplicar3D: function (f) { aplicar3D(f); },
+    necesitaMascota: necesitaMascota,
+    alturaMascota: alturaMascota,
+    mascotaAzar: mascotaAzar,
     /* el muñeco de biblioteca que se ve ahora en el mundo (o null). Es el bueno:
        si hay cargas cruzadas puede haber mas de uno en la escena. */
     muneco3D: function () { return (muñeco && muñeco.parent) ? muñeco : null; },
@@ -327,12 +394,13 @@
     muñeco = null; muñecoId = id; cargandoId = id;
     var p = PERSONAJES.filter(function (x) { return x.id === id; })[0];
     if (!p || !p.modelo || !T.GLTFLoader) return;
+    window.__cargandoM = id;   // el lobby muestra "cargando" mientras baja el modelo
     new T.GLTFLoader().load(p.modelo, function (gl) {
       try {
         var o = gl.scene;
         o.updateMatrixWorld(true);
         var caja = new T.Box3().setFromObject(o), alto = Math.max(0.001, caja.max.y - caja.min.y);
-        var esc = 1.78 / alto;
+        var esc = 1.85 / alto;   // mismo alto que el personaje: 1,85
         o.scale.setScalar(esc);
         o.updateMatrixWorld(true);
         var c2 = new T.Box3().setFromObject(o);
@@ -345,48 +413,64 @@
         muñeco = o;
         muñecoId = id;
         cargandoId = '';
+        window.__cargandoM = '';
         if (leer().personaje === id) firma = '';
       } catch (e) { cargandoId = ''; }
-    }, undefined, function () { muñeco = null; muñecoId = ''; cargandoId = ''; });
+    }, undefined, function () { muñeco = null; muñecoId = ''; cargandoId = ''; window.__cargandoM = ''; });
   }
 
   /* ---------- mascota ---------- */
+  function mascotaPor(id) {
+    for (var i = 0; i < MASCOTAS.length; i++) if (MASCOTAS[i].id === id) return MASCOTAS[i];
+    return null;
+  }
+  /* Tamano por especie y evolucion: base de la tabla, x1,25 y x1,55, con tope 1,30
+     (siempre por debajo del personaje, 1,85). La etapa entra cuando exista. */
+  var EVO = [1, 1.25, 1.55], TOPE_MASCOTA = 1.30;
+  function alturaMascota(id, etapa) {
+    var m = mascotaPor(id);
+    if (!m) return 0;
+    var base = m.escala > 0 ? m.escala : 0.85;
+    var k = EVO[etapa | 0] || 1;
+    return Math.min(TOPE_MASCOTA, +(base * k).toFixed(3));
+  }
+  var mascotaFallo = '';
   function ponerMascota(id) {
-    if (mascotaId === id && mascotaObj) return;
+    if (mascotaId === id && (mascotaObj || mascotaFallo === id)) return;
     var T = T3(), a = window.__samAvatar;
-    mascotaId = id;
+    mascotaId = id; mascotaFallo = '';
     quitar([mascotaObj]);
     mascotaObj = null;
     if (!T || !a || !a.escena || !id) return;
-    var g = new T.Group();
-    var c1 = id === 'buho' ? 0x8d6e63 : id === 'gatito' ? 0xffb74d : 0x795548;
-    var c2 = id === 'buho' ? 0x4e342e : id === 'gatito' ? 0xffe0b2 : 0x3e2723;
-    function caja(w, h, d, col, x, y, z) {
-      var m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshLambertMaterial({ color: col }));
-      m.position.set(x, y, z); g.add(m); return m;
-    }
-    caja(0.34, 0.34, 0.34, c1, 0, 0.28, 0);
-    caja(0.26, 0.24, 0.10, c2, 0, 0.30, 0.17);
-    caja(0.08, 0.08, 0.03, 0xffffff, -0.07, 0.34, 0.23);
-    caja(0.08, 0.08, 0.03, 0xffffff, 0.07, 0.34, 0.23);
-    caja(0.05, 0.05, 0.03, 0x111111, -0.07, 0.34, 0.26);
-    caja(0.05, 0.05, 0.03, 0x111111, 0.07, 0.34, 0.26);
-    if (id === 'buho') { caja(0.12, 0.16, 0.10, c2, -0.12, 0.50, 0); caja(0.12, 0.16, 0.10, c2, 0.12, 0.50, 0); }
-    else { caja(0.12, 0.12, 0.06, c1, -0.11, 0.50, 0); caja(0.12, 0.12, 0.06, c1, 0.11, 0.50, 0); }
-    caja(0.10, 0.26, 0.10, c2, -0.10, 0.06, 0); caja(0.10, 0.26, 0.10, c2, 0.10, 0.06, 0);
-    // escala de la mascota: 1 = tal como se arma (0,66 bloques de alto, un tercio del jugador).
-    // Se puede subir aqui sin tocar el resto.
-    g.scale.setScalar(1);
-    g.traverse(function (o) { o.raycast = function () {}; });   // no intercepta toques ni rayos
-    g.userData.noPick = true;
-    a.escena.add(g);
-    mascotaObj = g;
-    if (id === 'buho') {
-      var luz = new T.PointLight(0xffe082, 1.6, 14, 2);
-      luz.position.set(0, 1.2, 0);
-      g.add(luz);
-      mascotaObj.__luz = luz;
-    }
+    var m = mascotaPor(id);
+    if (!m || !m.modelo || !T.GLTFLoader) { mascotaFallo = id; return; }
+    var token = id;
+    window.__cargandoPet = id;
+    /* El modelo se carga solo cuando se elige: el selector no abre los 21 a la vez. */
+    new T.GLTFLoader().load(m.modelo, function (gl) {
+      if (mascotaId !== token) return;          // cambió de mascota mientras cargaba
+      var obj = gl.scene || (gl.scenes && gl.scenes[0]);
+      if (!obj) { mascotaFallo = token; return; }
+      var caja = new T.Box3().setFromObject(obj);
+      var alto = Math.max(0.001, caja.max.y - caja.min.y);
+      var altoPuesto = alturaMascota(token, 0);          // alto de la tabla por especie
+      obj.scale.setScalar(altoPuesto / alto);
+      caja.setFromObject(obj);
+      obj.position.set(-(caja.min.x + caja.max.x) / 2, -caja.min.y, -(caja.min.z + caja.max.z) / 2);
+      obj.traverse(function (o) {
+        if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+        o.raycast = function () {};             // no intercepta toques ni rayos
+      });
+      var medido = new T.Box3().setFromObject(obj);
+      window.__mascotasAlto = window.__mascotasAlto || {};
+      window.__mascotasAlto[token] = +(medido.max.y - medido.min.y).toFixed(3);
+      var cont = new T.Group();
+      cont.add(obj);
+      cont.userData.noPick = true;
+      a.escena.add(cont);
+      mascotaObj = cont;
+      if (window.__cargandoPet === token) window.__cargandoPet = '';
+    }, undefined, function () { if (window.__cargandoPet === token) window.__cargandoPet = ''; if (mascotaId === token) { mascotaFallo = token; mascotaObj = null; } });
   }
 
   /* En primera persona la camara queda DENTRO de la cabeza del muñeco elegido:
@@ -484,7 +568,7 @@
     var cfg = leer();
     pintaMunecoHtml();
     if (cfg.personaje !== 'sam' && !muñeco) ponerMuñeco(cfg.personaje);
-    if (cfg.mascota && !mascotaObj) ponerMascota(cfg.mascota);
+    if (cfg.mascota !== mascotaId) ponerMascota(cfg.mascota);
     if (mascotaObj) mascotaObj.visible = cfg.visible !== false;
     var yaw = typeof me.yaw === 'number' ? me.yaw : 0;
     if (muñeco) {
@@ -499,28 +583,14 @@
       else muñeco.position.y = me.y + Math.abs(Math.sin(ahora / 260)) * 0.06;
     }
     if (mascotaObj) {
-      // detras y a la derecha del jugador, nunca delante de la camara.
-      // distancia fija 3 bloques: 2.75 atras + 1.2 al lado -> 3.0
-      var atras = 2.75, lado = 1.2;
-      var bx = me.x - Math.sin(yaw) * atras + Math.cos(yaw) * lado + Math.cos(ahora / 700) * 0.12;
-      var bz = me.z - Math.cos(yaw) * atras - Math.sin(yaw) * lado + Math.sin(ahora / 700) * 0.12;
-      mascotaObj.position.set(bx, me.y + 0.04 + Math.sin(ahora / 380) * 0.05, bz);
-      mascotaObj.rotation.y = yaw;
-    }
-    if (cfg.mascota === 'gatito' && me.hp !== undefined && me.hp < 20) {
-      if (!window.__curaT || ahora - window.__curaT > 5000) { window.__curaT = ahora; try { me.hp = Math.min(20, me.hp + 1); } catch (e) {} }
-    }
-    if (cfg.mascota === 'perro' && w.mobs) {
-      if (!window.__ladraT || ahora - window.__ladraT > 12000) {
-        for (var i = 0; i < w.mobs.length; i++) {
-          var m = w.mobs[i];
-          if (m && Math.hypot(m.x - me.x, m.z - me.z) < 12) {
-            window.__ladraT = ahora;
-            try { window.dispatchEvent(new CustomEvent('mc:aviso', { detail: 'Tu perro ladra: hay un monstruo cerca' })); } catch (e) {}
-            break;
-          }
-        }
-      }
+      // Al lado y detras del hombro, como en Free Fire: nunca delante de la camara
+      // ni sobre la mira. El juego mira a (-sin(yaw), -cos(yaw)) y la derecha es
+      // (cos(yaw), -sin(yaw)); por eso "atras" suma y no resta.
+      var atras = 1.15, lado = 1.55;
+      var bx = me.x + Math.sin(yaw) * atras + Math.cos(yaw) * lado + Math.cos(ahora / 700) * 0.06;
+      var bz = me.z + Math.cos(yaw) * atras - Math.sin(yaw) * lado + Math.sin(ahora / 700) * 0.06;
+      mascotaObj.position.set(bx, me.y + 0.02 + Math.sin(ahora / 380) * 0.04, bz);
+      mascotaObj.rotation.y = yaw + Math.PI;
     }
   }
 
