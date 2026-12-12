@@ -443,6 +443,42 @@ function crearHud(){
  tir.style.setProperty('bottom','calc(max(12px,env(safe-area-inset-bottom)) + 6px)','important');
  tir.style.setProperty('right','calc(env(safe-area-inset-right) + 106px)','important');
  document.body.appendChild(tir);
+ /* 12 dic · PARCHE 3 (solo vertical). En vertical el engranaje de ajustes del
+    motor (⚙, z-index 12, x 232-276 y 794-838) caia encima de TIRARSE
+    (x 236-284 y 778-826) y le tapaba media etiqueta. Aqui solo se mueve
+    TIRARSE, y solo cuando la pantalla es vertical: centrado y mas grande,
+    por encima de los pulgares. En horizontal se queda exactamente donde
+    estaba. No se toca el engranaje ni pad-final.js: este boton es de este
+    modulo. Va con una rama por orientacion en vez de @media porque los
+    valores de posicion de TIRARSE ya van con setProperty(...,'important')
+    en linea, y un estilo en linea con !important le gana a cualquier regla
+    de hoja de estilos, tambien a una con @media. */
+ function colocaTirar(){
+  var t=document.getElementById('fntTirar');if(!t)return;
+  var vertical=win.innerHeight>win.innerWidth;
+  if(vertical){
+   t.style.setProperty('left','50%','important');
+   t.style.setProperty('right','auto','important');
+   t.style.setProperty('transform','translateX(-50%)','important');
+   t.style.setProperty('bottom','calc(max(6px,env(safe-area-inset-bottom)) + 150px)','important');
+   t.style.setProperty('width','104px','important');
+   t.style.setProperty('height','58px','important');
+   t.style.setProperty('font-size','19px','important');
+   t.style.setProperty('z-index','10','important');
+  }else{
+   t.style.setProperty('left','auto','important');
+   t.style.setProperty('right','calc(env(safe-area-inset-right) + 106px)','important');
+   t.style.setProperty('transform','none','important');
+   t.style.setProperty('bottom','calc(max(12px,env(safe-area-inset-bottom)) + 6px)','important');
+   t.style.setProperty('width','','important');
+   t.style.setProperty('height','','important');
+   t.style.setProperty('font-size','','important');
+   t.style.setProperty('z-index','9','important');
+  }
+ }
+ colocaTirar();
+ win.addEventListener('resize',colocaTirar);
+ win.addEventListener('orientationchange',colocaTirar);
  /* la salida al menú vive en la raíz (icono global): aquí no se dibuja ✕ */
  /* hotbar de 6 abajo al centro, con el bote de basura al final */
  var bar=document.createElement('div');bar.id='fntBar';
@@ -1860,8 +1896,19 @@ function stormTick(dt){
  storm.r=a.r+(b2.r-a.r)*prog;
  if(RT.muro){RT.muro.scale.set(storm.r,1,storm.r);RT.muro.position.set(storm.x,32,storm.z)}
  if(RT.anillo){RT.anillo.scale.set(storm.r,storm.r,1);RT.anillo.position.set(storm.x,16.2,storm.z)}
+ var dps=[4,6,9,14][Math.min(storm.f,3)];
  var d=Math.hypot(W.me.x-storm.x,W.me.z-storm.z);
- if(d>storm.r){dano([4,6,9,14][Math.min(storm.f,3)]*dt)}
+ if(d>storm.r){dano(dps*dt)}
+ /* 12 dic · los bots aguantan la tormenta igual que el jugador. Antes el daño
+    fuera de zona solo se aplicaba al jugador, así que un bot podía quedarse
+    vivo fuera del círculo para siempre y la partida no cerraba nunca. */
+ for(var bi=0;bi<bots.length;bi++){
+  var bb=bots[bi];if(!bb.vivo)continue;
+  if(Math.hypot(bb.x-storm.x,bb.z-storm.z)>storm.r){
+   bb.hp-=dps*dt;
+   if(bb.hp<=0)matarBot(bb,false);
+  }
+ }
 }
 
 /* ------------------------------ bucle del juego --------------------------- */
