@@ -1147,6 +1147,69 @@ function tirarse(){
  try{W.me.fly=true;W.me.vy=0}catch(e){}
  return true;
 }
+/* ---------------- guardia de aterrizaje (11 dic 20:20) ----------------
+   Si caes dentro de un arbol o de una estructura, la camara se queda dentro y
+   la pantalla se tapa. Aqui se comprueba el cuerpo al tocar suelo y, si esta
+   tapado, se busca el hueco libre mas cercano. Reglas que pidio Sam:
+   - el aviso es una linea corta abajo, no el recuadro grande;
+   - a menos de 1 bloque de empujon no se avisa;
+   - si dos huecos empatan, gana el mas cerca del centro de la zona segura;
+   - si no hay hueco en 8 bloques, no te mueve: te deja donde caiste y lo dice.
+   Primero se busca hueco seco; si no hay ninguno, se acepta uno mojado antes
+   que dejarte dentro de una piedra. */
+function libreAqui(x,y,z){
+ try{ if(W.solidBox)return !W.solidBox(x,y,z,0.34) }catch(e){}
+ try{ if(W.get){var bx=Math.floor(x),by=Math.floor(y),bz=Math.floor(z);
+  return !W.get(bx,by,bz)&&!W.get(bx,by+1,bz)} }catch(e){}
+ return true;
+}
+function buscarHueco(x,z,seco){
+ var cx=(storm&&storm.x!=null)?storm.x:160,cz=(storm&&storm.z!=null)?storm.z:160;
+ for(var r=0;r<=8;r++){
+  var mejor=null,md=1e9,i;
+  var cuantos=r===0?1:16;
+  for(i=0;i<cuantos;i++){
+   var a=i*Math.PI*2/16;
+   var px=r===0?x:x+Math.cos(a)*r, pz=r===0?z:z+Math.sin(a)*r;
+   if(px<1||px>SX-2||pz<1||pz>SZ-2)continue;
+   var gy=sueloY(px,pz);
+   if(gy>SY-3)continue;                  /* fuera del alto del mundo: no vale */
+   if(seco&&gy<SEA+1)continue;           /* primera pasada: solo suelo seco */
+   if(!libreAqui(px,gy+0.06,pz))continue;
+   var d=Math.hypot(px-cx,pz-cz);        /* empate: mas cerca de la zona segura */
+   if(d<md){md=d;mejor={x:px,y:gy,z:pz}}
+  }
+  if(mejor)return mejor;
+ }
+ return null;
+}
+function huecoLibreCerca(x,z){
+ return buscarHueco(x,z,true)||buscarHueco(x,z,false);
+}
+function avisoGuardia(txt,ms){
+ var el=document.getElementById('fntGuardia');
+ if(!el){
+  el=document.createElement('div');el.id='fntGuardia';
+  el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);'+
+   'bottom:calc(max(6px,env(safe-area-inset-bottom)) + 76px);max-width:62vw;padding:2px 8px;'+
+   'border-radius:6px;background:#0009;color:#fff;font:700 10px system-ui;line-height:1.15;'+
+   'text-align:center;pointer-events:none;z-index:7;opacity:0;transition:opacity .25s';
+  document.body.appendChild(el);
+ }
+ el.textContent=txt;el.style.opacity='1';
+ clearTimeout(avisoGuardia._t);
+ avisoGuardia._t=setTimeout(function(){el.style.opacity='0'},ms||2600);
+}
+function guardiaAterrizaje(){
+ var me=W&&W.me;if(!me)return false;
+ if(libreAqui(me.x,me.y+0.06,me.z))return false;
+ var h=huecoLibreCerca(me.x,me.z);
+ if(!h){avisoGuardia('Aterrizaste dentro de algo y no hay hueco cerca',3200);return false}
+ var d=Math.hypot(h.x-me.x,h.z-me.z);
+ me.x=h.x;me.z=h.z;me.y=h.y;me.vx=0;me.vy=0;me.vz=0;me.peak=h.y;
+ if(d>=1)avisoGuardia('Te saqué de dentro de algo',2600);
+ return true;
+}
 function aterrizar(){
  quitarCabina();
  if(!armaActual()&&!INV[0]&&!INV[1]&&!INV[2]&&!INV[3]&&!INV[4]){
@@ -1155,6 +1218,7 @@ function aterrizar(){
   aviso('Empiezas con pistola común · munición ligera 36',2400);
  }
  if(BUS.paraca)BUS.paraca.visible=false;
+ try{guardiaAterrizaje()}catch(e){}
  quitarRuta();
  fase='suelo';W.me.fly=false;W.me.vy=0;W.me.peak=W.me.y;
  try{W.setCamView(1)}catch(e){}
