@@ -3,19 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Gira el teléfono - Mundo Cubos</title>
-<style>#giraTel{position:fixed;inset:0;background:#0b0f1a;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4vh;box-sizing:border-box;padding:0 8vw;text-align:center;color:#e8eefc;font:800 min(6vh,9vw)/1.15 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}#giraTel .tel{width:13vh;height:22vh;border:1vh solid #f5c211;border-radius:2.6vh;position:relative;transform:rotate(-90deg);flex:0 0 auto}#giraTel .tel:after{content:"";position:absolute;left:50%;bottom:1.6vh;width:2.4vh;height:.8vh;border-radius:1vh;background:#f5c211;transform:translateX(-50%)}#giraTel small{font-size:2.6vh;font-weight:700;line-height:1.35;opacity:.85;max-width:74vw}html,body{margin:0;height:100%;background:#0b0f1a;overflow:hidden}</style>
+<title>Gira y da clic en pantalla - Mundo Cubos</title>
+<style>#giraTel{position:fixed;inset:0;background:#0b0f1a;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4vh;box-sizing:border-box;padding:0 8vw;text-align:center;color:#e8eefc;font:800 min(6vh,9vw)/1.15 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}#giraTel .tel{width:13vh;height:22vh;border:1vh solid #f5c211;border-radius:2.6vh;position:relative;transform:rotate(-90deg);flex:0 0 auto}#giraTel .tel:after{content:"";position:absolute;left:50%;bottom:1.6vh;width:2.4vh;height:.8vh;border-radius:1vh;background:#f5c211;transform:translateX(-50%)}html,body{margin:0;height:100%;background:#0b0f1a;overflow:hidden}</style>
 </head>
 <body>
-<div id="giraTel"><div class="tel"></div><div>Gira el teléfono</div><small>El juego se juega en horizontal</small></div>
+<div id="giraTel"><div class="tel"></div><div>Gira y da clic en pantalla</div></div>
 <script>/* 12 dic - orden de Instinct: en vertical no arranca el juego. Esta pagina es la
-   unica que se ve en vertical; en cuanto el telefono esta horizontal vuelve sola al juego. */
+   unica que se ve en vertical. El clic (gesto valido) entra en pantalla completa y pide
+   el bloqueo en horizontal; si el telefono ya esta horizontal, vuelve sola al juego. */
 (function(){
- var ya=false;
+ var ya=false, tocado=false;
  function volver(){ if(ya)return; if(window.innerHeight>window.innerWidth)return; ya=true;
   var v=null; try{v=new URLSearchParams(location.search).get("volver")}catch(e){}
   location.replace(v?v:"index.html");
  }
+ function pantallaCompleta(){
+  try{
+   var el=document.documentElement;
+   var p = el.requestFullscreen ? el.requestFullscreen({navigationUI:"hide"})
+         : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
+   if(p&&p.catch)p.catch(function(){});
+  }catch(e){}
+  try{ if(screen.orientation&&screen.orientation.lock){var q=screen.orientation.lock("landscape"); if(q&&q.catch)q.catch(function(){});} }catch(e){}
+ }
+ function alTocar(e){
+  if(e&&e.cancelable){try{e.preventDefault()}catch(x){}}
+  if(!tocado){tocado=true;pantallaCompleta();}
+  if(window.innerHeight<=window.innerWidth) setTimeout(volver,120);
+ }
+ document.addEventListener("click",alTocar,true);
+ document.addEventListener("touchend",alTocar,true);
+ document.addEventListener("pointerup",alTocar,true);
  addEventListener("resize",volver); addEventListener("orientationchange",function(){setTimeout(volver,150)});
  setTimeout(volver,300);
 })();
