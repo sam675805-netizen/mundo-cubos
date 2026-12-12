@@ -36,7 +36,16 @@ var topR=mk('div',null,L,'<div class="ic tap" data-t="Amigos: el que esté conec
 topR.id='lbTopR';box(topR,P.icons);topR.style.display='none';
 var bars=mk('div',null,L);bars.id='lbBars';box(bars,P.bars);
 [['cart','TIENDA'],['clover','LUCK ROYALE'],['ticket','PASE BOOYAH'],['list','MISIONES'],['gift','EVENTOS']].forEach(function(o){
- var b=mk('div','bar tap',bars,'<s>'+ic(o[0])+'</s><span>'+o[1]+'</span>');b.setAttribute('data-p',o[1]);});
+ var b=mk('div','bar tap',bars,'<s>'+ic(o[0])+'</s><span>'+o[1]+'</span>');b.setAttribute('data-p',o[1]);
+ /* Sam (11 dic): Luck Royale ya no dice "pronto". La tarjeta abre el mundo de
+    combate (mundo-fortnite.js), que es un battle royale completo: dron, caida,
+    tormenta que se cierra con dano progresivo, bots y ultimo en pie.
+    Se entra con ?w=fortnite, que ya arranca la partida solo. */
+ if(o[1]==='LUCK ROYALE')b.addEventListener('click',function(e){
+  e.preventDefault();e.stopPropagation();
+  try{localStorage.setItem('mc_world','fortnite')}catch(x){}
+  location.href=location.pathname+'?w=fortnite';
+ },true);});
 var bottom=mk('div',null,L);bottom.id='lbBottom';box(bottom,P.bottom);
 [['pack','INVENTARIO'],['gun','ARMAS'],['shirt','PRESET'],['bolt','ESPECIAL']].forEach(function(o){
  mk('div','it tap',bottom,'<s>'+ic(o[0])+'</s>'+o[1]).setAttribute('data-p',o[1]);});
@@ -68,7 +77,7 @@ var panel=mk('div',null,L,'<div class="x tap">&#10005;</div><h4>Elige tu mundo</
 var host=mk('div',null,panel);
 var pname=mk('div',null,L,'<div class="x tap">&#10005;</div><h4>¿Cómo te llamas?</h4>');pname.id='lbPanel2';
 var toastEl=mk('div',null,L);toastEl.id='lbToast';
-var ESTADO={'TIENDA':'no','LUCK ROYALE':'no','PASE BOOYAH':'no','MISIONES':'no','EVENTOS':'no',
+var ESTADO={'TIENDA':'no','LUCK ROYALE':'si','PASE BOOYAH':'no','MISIONES':'no','EVENTOS':'no',
  'INVENTARIO':'si','ARMAS':'si','PRESET':'si','ESPECIAL':'no'};
 var PAN={'TIENDA':'La tienda todavía no existe: no hay monedas que gastar ni cosas que comprar. Cuando haya bloques o trajes de verdad, se abrirá aquí.',
  'LUCK ROYALE':'La ruleta de la suerte todavía no existe: no hay premios que dar.',
