@@ -241,6 +241,9 @@
     aplicar3D: function (f) { aplicar3D(f); },
     necesitaMascota: necesitaMascota,
     alturaMascota: alturaMascota,
+    etapa: etapaDe,
+    subirEtapa: subirEtapa,
+    misionesHechas: misionesHechas,
     mascotaAzar: mascotaAzar,
     /* el muñeco de biblioteca que se ve ahora en el mundo (o null). Es el bueno:
        si hay cargas cruzadas puede haber mas de uno en la escena. */
@@ -434,9 +437,68 @@
     var k = EVO[etapa | 0] || 1;
     return Math.min(1.80, +(base * k).toFixed(3));   // tope practico: nunca mas alto que el personaje
   }
+  /* ---------- evolucion de la mascota ----------
+     La etapa vive aparte (mc_mascotas_evo) para no tocar mc_avatar: quien ya tenia
+     su mascota guardada entra igual, en etapa 0. Sube al completar misiones con
+     esa mascota puesta: 3 misiones para la etapa 1, 8 para la 2. */
+  var CLAVE_EVO = 'mc_mascotas_evo', UMBRAL = [0, 3, 8];
+  function evoLeer() {
+    try { var g = JSON.parse(localStorage.getItem(CLAVE_EVO) || 'null'); if (g && typeof g === 'object') return g; } catch (e) {}
+    return {};
+  }
+  function evoGuardar(o) { try { localStorage.setItem(CLAVE_EVO, JSON.stringify(o)); } catch (e) {} }
+  function etapaDe(id) {
+    var e = evoLeer()[id];
+    var n = e && e.etapa ? e.etapa | 0 : 0;
+    return n < 0 ? 0 : (n > 2 ? 2 : n);
+  }
+  function misionesHechas() {
+    try {
+      var m = JSON.parse(localStorage.getItem('mc_misiones') || 'null');
+      if (!m || !m.hechas) return 0;
+      var n = 0;
+      for (var k in m.hechas) if (m.hechas[k] === true) n++;
+      return n;
+    } catch (e) { return 0; }
+  }
+  var creciendo = 0;
+  function avisoEvo(t) {
+    var d = document.getElementById('mcAvisoEvo');
+    if (!d) {
+      d = document.createElement('div');
+      d.id = 'mcAvisoEvo';
+      d.style.cssText = 'position:fixed;left:50%;bottom:13%;transform:translateX(-50%);z-index:60;' +
+        'font:800 15px system-ui,sans-serif;color:#fff;background:rgba(10,14,22,.7);padding:5px 11px;' +
+        'border-radius:8px;pointer-events:none;opacity:0;transition:opacity .25s';
+      document.body.appendChild(d);
+    }
+    d.textContent = t; d.style.opacity = '1';
+    clearTimeout(d.__t); d.__t = setTimeout(function () { d.style.opacity = '0'; }, 3000);
+  }
+  function subirEtapa(id) {
+    var et = etapaDe(id);
+    if (et >= 2 || !id) return et;
+    var e = evoLeer(); e[id] = { etapa: et + 1, misiones: misionesHechas() }; evoGuardar(e);
+    var m = mascotaPor(id);
+    ponerMascota(id, true);                 // se vuelve a poner con la altura nueva
+    creciendo = performance.now();          // crece en 1 s, sin bloquear el movimiento
+    avisoEvo('¡' + (m ? m.nombre : id) + ' evolucionó! ' + alturaMascota(id, et + 1).toFixed(2).replace('.', ',') + ' de alto');
+    return et + 1;
+  }
+  var ultimoChequeoEvo = 0;
+  function revisarEvolucion(ahora) {
+    if (ahora - ultimoChequeoEvo < 2000) return;
+    ultimoChequeoEvo = ahora;
+    var c = leer();
+    if (!c.mascota) return;
+    var et = etapaDe(c.mascota);
+    if (et >= 2) return;
+    if (misionesHechas() >= UMBRAL[et + 1]) subirEtapa(c.mascota);
+  }
+
   var mascotaFallo = '';
-  function ponerMascota(id) {
-    if (mascotaId === id && (mascotaObj || mascotaFallo === id)) return;
+  function ponerMascota(id, forzar) {
+    if (!forzar && mascotaId === id && (mascotaObj || mascotaFallo === id)) return;
     var T = T3(), a = window.__samAvatar;
     mascotaId = id; mascotaFallo = '';
     quitar([mascotaObj]);
@@ -455,7 +517,7 @@
       var alto = m.mide === 'largo'
         ? Math.max(0.001, Math.max(caja.max.z - caja.min.z, caja.max.x - caja.min.x))
         : Math.max(0.001, caja.max.y - caja.min.y);
-      var altoPuesto = alturaMascota(token, 0);          // alto de la tabla por especie
+      var altoPuesto = alturaMascota(token, etapaDe(token));   // alto de la tabla x etapa
       obj.scale.setScalar(altoPuesto / alto);
       caja.setFromObject(obj);
       obj.position.set(-(caja.min.x + caja.max.x) / 2, -caja.min.y, -(caja.min.z + caja.max.z) / 2);
@@ -503,6 +565,85 @@
     (huesoCabeza || muñeco).getWorldPosition(vCabeza);
     cam.getWorldPosition(vCam);
     return vCabeza.distanceTo(vCam) < 0.55;
+  }
+
+  /* La camara nunca puede quedar dentro del cuerpo. No basta con la primera
+     persona: en tercera, si el juego acerca la camara (o sube el jugador), las
+     piezas del modelo tapan la pantalla. El radio no es fijo: se calcula con el
+     alto real del modelo visible, y nunca baja de 2,5 bloques. */
+  var altoCuerpo = 1.85, altoCuerpoT = 0, escondiBase = false;
+  function cuerpoTapando() {
+    var w = window.__w, a = window.__samAvatar, T = T3();
+    var me = w && w.me;
+    if (!T || !me) return false;
+    var cam = (w && w.camera) || (a && (a.camara || a.cam)) || null;
+    if (!cam || !cam.getWorldPosition) return false;
+    var ahora = performance.now();
+    if (ahora - altoCuerpoT > 1000) {
+      altoCuerpoT = ahora;
+      var cuerpo = (muñeco && muñeco.visible) ? muñeco : (a && a.obj);
+      if (cuerpo) {
+        try {
+          var c = new T.Box3().setFromObject(cuerpo);
+          var h = c.max.y - c.min.y;
+          if (h > 0.2 && h < 6) altoCuerpo = h;
+        } catch (e) {}
+      }
+    }
+    var radio = Math.max(2.5, altoCuerpo * 1.35);
+    vCam = vCam || new T.Vector3();
+    cam.getWorldPosition(vCam);
+    var dx = vCam.x - me.x, dy = vCam.y - (me.y + altoCuerpo * 0.55), dz = vCam.z - me.z;
+    return Math.sqrt(dx * dx + dy * dy + dz * dz) < radio;
+  }
+
+  /* Esconder el cuerpo del juego. Poner .visible=false no sirve: el juego lo
+     vuelve a poner visible en cada cuadro (comprobado en la pagina servida). Se
+     esconde por capas, que el juego no toca, y se devuelve exactamente la capa
+     que tenia cada malla. Se le reconoce por su marca: Group con userData.headG
+     y userData.legL (el buildMeModel del index). */
+  var cuerpoJuego = null, cuerpoJuegoT = 0, tapadoAhora = false, cuerpoTapadoRef = null;
+  function buscarCuerpoJuego() {
+    var a = window.__samAvatar, sc = a && a.escena, hallado = null;
+    try {
+      if (sc) sc.traverse(function (o) {
+        if (hallado || !o.isGroup || !o.userData) return;
+        if (o.userData.headG && o.userData.legL) hallado = o;
+      });
+    } catch (e) {}
+    if (hallado) return hallado;
+    // otras versiones: el cuerpo cuelga de __samAvatar.avatar o de .obj
+    if (a && a.avatar && a.avatar.isObject3D) return a.avatar;
+    return (a && a.obj) || null;
+  }
+  function esconderCuerpo(ocultar) {
+    var ahora = performance.now();
+    if (ocultar && (!cuerpoJuego || ahora - cuerpoJuegoT > 2000)) {
+      cuerpoJuegoT = ahora;
+      var nuevo = buscarCuerpoJuego();
+      if (nuevo) cuerpoJuego = nuevo;
+    }
+    if (!cuerpoJuego) return;
+    if (ocultar === tapadoAhora && cuerpoTapadoRef === cuerpoJuego) return;
+    var previo = cuerpoTapadoRef;
+    if (previo && previo !== cuerpoJuego) devolverCuerpo(previo);
+    tapadoAhora = ocultar;
+    cuerpoTapadoRef = ocultar ? cuerpoJuego : null;
+    try {
+      if (ocultar) cuerpoJuego.traverse(function (o) {
+        if (!o.isMesh) return;
+        if (o.__mcCapa === undefined) o.__mcCapa = o.layers.mask;
+        o.layers.set(31);
+      });
+      else devolverCuerpo(cuerpoJuego);
+    } catch (e) {}
+  }
+  function devolverCuerpo(g) {
+    try {
+      g.traverse(function (o) {
+        if (o.isMesh && o.__mcCapa !== undefined) { o.layers.mask = o.__mcCapa; o.__mcCapa = undefined; }
+      });
+    } catch (e) {}
   }
 
   /* ---------- el muñeco que camina (el del juego, no el glb) ----------
@@ -573,16 +714,28 @@
     if (cfg.mascota !== mascotaId) ponerMascota(cfg.mascota);
     if (mascotaObj) mascotaObj.visible = cfg.visible !== false;
     var yaw = typeof me.yaw === 'number' ? me.yaw : 0;
+    /* La comprobacion corre SIEMPRE, no solo cuando hay muñeco de la biblioteca:
+       con el avatar normal (personaje 'sam') el que tapa la camara es el cuerpo
+       del juego, y ese caso es justo el del defecto. */
+    var cerca = cuerpoTapando();
+    var tapando = camaraDentro() || cerca;
+    esconderCuerpo(cerca);
     if (muñeco) {
-      muñeco.visible = !camaraDentro();        // con la camara dentro no se ve su propio cuerpo
+      muñeco.visible = !tapando;               // con la camara dentro no se ve su propio cuerpo
       muñeco.position.x = me.x; muñeco.position.z = me.z;
       muñeco.rotation.y = yaw + Math.PI;
       /* Montado: el elegido se sube al lomo de la montura (monturas.js le dice
          la altura del lomo). Sin montura: camina en el suelo como siempre. */
       var mon = null;
       try { mon = window.__monturas && window.__monturas.montado ? window.__monturas : null; } catch (e) {}
-      if (mon) muñeco.position.y = me.y + (mon.lomo || 1.3) - 0.95;
-      else muñeco.position.y = me.y + Math.abs(Math.sin(ahora / 260)) * 0.06;
+      if (mon) {
+        /* La altura del jinete la manda monturas.js: publica cuerpoY, que es lo que
+           ya escribio en el cuerpo del juego (p.y + lomo - 0,62). Aqui solo se lee.
+           Antes personaje.js la recalculaba con -0,95: 0,33 bloques mas abajo y el
+           elegido se hundia en el lomo. */
+        muñeco.position.y = (typeof mon.cuerpoY === 'number' && mon.cuerpoY) ? mon.cuerpoY
+          : me.y + (mon.lomo || 1.3) - 0.62;
+      } else muñeco.position.y = me.y + Math.abs(Math.sin(ahora / 260)) * 0.06;
     }
     if (mascotaObj) {
       // Al lado y detras del hombro, como en Free Fire: nunca delante de la camara
@@ -593,7 +746,13 @@
       var bz = me.z + Math.cos(yaw) * atras - Math.sin(yaw) * lado + Math.sin(ahora / 700) * 0.06;
       mascotaObj.position.set(bx, me.y + 0.02 + Math.sin(ahora / 380) * 0.04, bz);
       mascotaObj.rotation.y = yaw + Math.PI;
+      if (creciendo) {
+        var kc = Math.min(1, (ahora - creciendo) / 1000);
+        mascotaObj.scale.setScalar(0.55 + 0.45 * kc);
+        if (kc >= 1) { creciendo = 0; mascotaObj.scale.setScalar(1); }
+      } else if (mascotaObj.scale.x !== 1) mascotaObj.scale.setScalar(1);
     }
+    revisarEvolucion(ahora);
   }
 
   var espera = setInterval(function () {
