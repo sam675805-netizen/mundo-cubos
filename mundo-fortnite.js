@@ -274,7 +274,7 @@ var bots=[],cofres=[],trazos=[];
 var bus={t:0,x:0,y:0,z:0};
 /* autobús de batalla: cruza la isla en línea recta, con globo y ruta en el mapa */
 var AGACHADO=false;
-var BUS={x0:-26,z0:160,x1:346,z1:160,y:56,dur:26,t:0,g:null,paraca:null,ruta:[],cayendo:false};
+var BUS={x0:24,z0:160,x1:296,z1:160,y:56,dur:26,t:0,g:null,paraca:null,ruta:[],cayendo:false}; /* la ruta se queda DENTRO de la isla (0..319): antes iba de -26 a 346 y el jugador podia saltar y caer fuera del mapa */
 var storm={f:0,t:0,x:160,z:160,r:150,aviso:-1};
 var FSTORM=[{r:150,t:0},{r:92,t:40},{r:56,t:85},{r:24,t:130}];
 var ultimoT=0,avisoT=0;
