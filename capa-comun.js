@@ -259,13 +259,37 @@
       try {
         var el = document.documentElement;
         var p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
-        /* Sam (11 dic): no se bloquea la orientacion. El bloqueo dejaba el movil pegado en
-           horizontal y no se soltaba nunca; si se ve mejor en horizontal lo dice el cartel,
-           no lo impone el juego. */
-        if (p && p.catch) p.catch(function () {});
-        setTimeout(revisarOrientacion, 300);
+        /* 11 dic 21:30 · vuelve el bloqueo de orientacion de la v3, tal cual estaba. El
+           commit d026322 (11 dic 20:00) lo quito al reescribir este archivo para el cartel
+           y desde entonces el juego se queda en vertical. Sam: «Nunca debe entrar un juego
+           en vertical, siempre en horizontal» (11 dic 21:21). El bloqueo se pide DENTRO del
+           toque (gesto valido) y despues de que la pantalla completa este concedida. */
+        var bloquear = function () {
+          try {
+            if (screen.orientation && screen.orientation.lock) {
+              var r = screen.orientation.lock('landscape');
+              if (r && r.catch) r.catch(function () {});
+            }
+          } catch (e) {}
+          setTimeout(revisarOrientacion, 300);
+        };
+        if (p && p.then) p.then(bloquear).catch(bloquear); else bloquear();
       } catch (e) {}
     }, true);
+    /* 11 dic 21:35 · lo unico que se anade al bloqueo de la v3: soltarlo al salir de
+       pantalla completa. Sin esto el lock no se liberaba nunca (la v3 no llamaba a
+       screen.orientation.unlock() en ningun sitio) y el telefono se quedaba pegado en
+       horizontal. Salir del mundo no hace falta: cambiar de mundo recarga la pagina y el
+       bloqueo se va con el documento. */
+    var soltarBloqueo = function () {
+      try {
+        if (document.fullscreenElement || document.webkitFullscreenElement) return;
+        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+      } catch (e) {}
+      setTimeout(revisarOrientacion, 300);
+    };
+    document.addEventListener('fullscreenchange', soltarBloqueo);
+    document.addEventListener('webkitfullscreenchange', soltarBloqueo);
     addEventListener('resize', revisarOrientacion);
     addEventListener('orientationchange', function () { setTimeout(revisarOrientacion, 150); setTimeout(revisarOrientacion, 600); });
     try {
