@@ -86,7 +86,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mk);else mk();
  setTimeout(mk,600);setTimeout(mk,2000);
  setInterval(function(){try{var b=document.getElementById('mcSalir2');if(!b){mk;mk();return}if(!document.body.contains(b))document.body.appendChild(b);b.__padOculto=true;b.style.setProperty('display','flex','important');b.style.setProperty('z-index','2147483001','important');}catch(e){}},500);
-})();</script><link rel="stylesheet" href="lobby.css?v=29"><script src="aviso-franja.js?v=1"></script><script>(function(){
+})();</script><link rel="stylesheet" href="lobby.css?v=30"><script src="aviso-franja.js?v=1"></script><script>(function(){
 /* 11 dic 20:35 · Sam: los avisos no deben tapar el pad. El pad (pad-final.js)
    pone su aviso en un div sin id, a bottom:14%: cae justo sobre PICAR y
    DISPARAR. Aqui ese texto se manda a la franja de arriba (aviso-franja.js) y
@@ -139,31 +139,9 @@ buscar();setInterval(buscar,300);
 
 <script>
 (function(){
- var W0={principal:'Mundo principal',plano:'Mundo plano (construir)',islas:'Mundo de islas (aventura)',desierto:'Desierto',nieve:'Mundo nevado',flotantes:'Islas flotantes',pueblo:'Pueblo de Cubos'};
- var O0=['principal','plano','islas','desierto','nieve','flotantes','pueblo','highland','canyon'];
- var C0={principal:'#3d7a35',plano:'#4a7a3f',islas:'#2f6fa8',desierto:'#b99a5b',nieve:'#9fc6d8',flotantes:'#5aa9c8',pueblo:'#8a5a2b'};
- var ws=document.getElementById('wsel'); if(!ws) return;
- ws.innerHTML='';
- var g=document.createElement('div');
- g.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%';
- O0.forEach(function(k){
-  var b=document.createElement('button'); b.id='w_'+k;
-  b.style.cssText='position:relative;padding:0;border:4px solid #373737;border-radius:10px;overflow:hidden;background:'+C0[k]+';height:96px;text-align:left;touch-action:manipulation';
-  var cap=document.createElement('div');
-  cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:linear-gradient(180deg,#0000,#000b);color:#fff;font:800 15px system-ui';
-  cap.textContent=W0[k];
-  b.appendChild(cap);
-  b.addEventListener('click',function(){
-   if(window.__ready){try{var u=new URL(location.href);u.searchParams.set('w',k);u.searchParams.set('v',Date.now());location.href=u.toString()}catch(e){}}
-   else{var m=document.getElementById('__prog');if(m)m.textContent='Todavia cargando el juego, espera un momento';}
-  });
-  g.appendChild(b);
- });
- ws.appendChild(g);
- var prog=document.createElement('div'); prog.id='__prog';
- prog.style.cssText='margin-top:10px;color:#fff;font:700 13px system-ui;text-align:center';
- prog.textContent='Cargando el juego... 0%';
- ws.appendChild(prog);
+ /* 12 dic - orden de Sam: aqui se pintaba el selector clasico con una lista fija (W0, O0,
+    C0 y su rejilla). Se borra: el unico que pinta el selector es lobby.js, desde
+    lista-mundos.js. Aqui solo queda el aviso interno de cuando el juego esta listo. */
  var go=document.getElementById('nmGo');
  if(go){go.disabled=true;go.style.opacity='0.6';go.textContent='Cargando el juego...'}
  var t0=Date.now();
@@ -173,8 +151,7 @@ buscar();setInterval(buscar,300);
   if(typeof mqtt!=='undefined')p+=25;
   if(window.__w)p+=30;
   if(p>100)p=100;
-  prog.textContent=(p>=100?'':('Cargando el juego... '+p+'%'))+((p<100&&Date.now()-t0>20000)?' (va lento, sigue bajando)':'');
-  if(p>=100){clearInterval(iv);window.__ready=1;prog.textContent='';if(go){go.disabled=false;go.style.opacity='1';go.textContent='Jugar'}}
+  if(p>=100){clearInterval(iv);window.__ready=1;if(go){go.disabled=false;go.style.opacity='1';go.textContent='Jugar'}}
  },300);
 })();
 </script>
@@ -191,9 +168,9 @@ buscar();setInterval(buscar,300);
 
 
 
-<script src="personaje-lobby.js?v=2"></script><script src="misiones.js?v=6"></script><script src="lobby.js?v=39"></script><script src="pad-final.js?v=64" defer></script><script src="mochila.js?v=2" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=40" defer></script><script src="emotes-panel.js?v=8" defer></script><script src="personaje-mundo.js?v=4" defer></script><script src="vitrina-3d.js?v=1" defer></script><script src="monturas.js?v=6" defer></script><script src="mapa.js?v=9" defer></script><script src="modo-creativo.js?v=1" defer></script><script src="fps-contador.js?v=1" defer></script>
+<script src="personaje-lobby.js?v=2"></script><script src="misiones.js?v=6"></script><script src="lobby.js?v=40"></script><script src="pad-final.js?v=64" defer></script><script src="mochila.js?v=2" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=40" defer></script><script src="emotes-panel.js?v=8" defer></script><script src="personaje-mundo.js?v=4" defer></script><script src="vitrina-3d.js?v=1" defer></script><script src="monturas.js?v=6" defer></script><script src="mapa.js?v=9" defer></script><script src="modo-creativo.js?v=1" defer></script><script src="fps-contador.js?v=1" defer></script>
 <div id="selloVersion" style="position:fixed;right:2px;bottom:1px;z-index:2147483000;font:600 9px/1 system-ui,sans-serif;color:#cfe4ff;background:#000000a8;padding:2px 4px;border-radius:4px;pointer-events:none;user-select:none">v0</div>
-<script>const VER=553;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
+<script>const VER=554;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
 <script src="sello-juego.js?v=1"></script>
 <script>/* 12 dic - orden de Sam: al abrir solo el lobby, en horizontal (en vertical el lobby
    va girado 90 grados por CSS) y el primer toque pide pantalla completa y bloqueo en
