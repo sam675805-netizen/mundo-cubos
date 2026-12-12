@@ -44,7 +44,7 @@
     { id: 'two-tails', nombre: 'Dos Colas', modelo: 'biblioteca/models/av-two-tails.glb', ropa: false },
     { id: 'ember', nombre: 'Ember', modelo: 'biblioteca/models/avatar-ember.glb', ropa: false },
     { id: 'kai', nombre: 'Kai', modelo: 'biblioteca/models/avatar-kai.glb', ropa: false },
-    { id: 'nova', nombre: 'Nova', modelo: 'biblioteca/models/avatar-nova.glb', ropa: false },
+    { id: 'nova', nombre: 'Nova', modelo: 'escena-v2/models/avatar-nova.glb', ropa: false },
     { id: 'sky', nombre: 'Sky', modelo: 'biblioteca/models/avatar-sky.glb', ropa: false }
   ];
   PERSONAJES = [PERSONAJES[0]].concat(PERSONAJES.slice(1).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); }));
@@ -82,7 +82,7 @@
 ,
     { id: 'ember', nombre: 'Ember', modelo: 'biblioteca/models/avatar-ember.glb', escala: 1.80 },
     { id: 'kai', nombre: 'Kai', modelo: 'biblioteca/models/avatar-kai.glb', escala: 1.80 },
-    { id: 'nova', nombre: 'Nova', modelo: 'biblioteca/models/avatar-nova.glb', escala: 1.80 },
+    { id: 'nova', nombre: 'Nova', modelo: 'escena-v2/models/avatar-nova.glb', escala: 1.80 },
     { id: 'sky', nombre: 'Sky', modelo: 'biblioteca/models/avatar-sky.glb', escala: 1.80 }
   ];
   MASCOTAS = [MASCOTAS[0]].concat(MASCOTAS.slice(1).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); }));
