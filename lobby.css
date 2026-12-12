@@ -1,3 +1,5 @@
+/* pantalla completa por diseno, sin requestFullscreen: la ventana entera, sin barras */
+html,body{width:100vw;height:100vh;height:100dvh;margin:0;padding:0;overflow:hidden}
 /* el chip de dificultad se recoloca por JS con getBoundingClientRect contra innerWidth e
    innerHeight, y con la pantalla girada o en otros tamanos salia deformado (45x95 y el
    texto partido, encima de la barra de abajo). Se fija a las mismas proporciones del chip
@@ -10,9 +12,13 @@ html,body{background:#0b0f1a}
 #nm{display:none!important}
 :root{--mcH:100vh}
 @media (orientation:portrait){
-  :root{--mcH:100vw}
+  /* en un telefono real 100vh es el viewport GRANDE (con la barra de direcciones metida),
+     asi que el lobby rotado salia mas grande que la zona visible y se cortaba por los
+     cuatro lados. svh/svw son el viewport pequeno, el que de verdad se ve. */
+  :root{--mcH:100vw;--mcH:100svw}
   html,body{overflow:hidden!important;background:#0b0f1a}
-  #lobby{width:100vh;height:100vw;inset:auto;top:0;left:0;transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}
+  #lobby{width:100vh;height:100vw;inset:auto;top:0;left:0;transform-origin:0 0;transform:rotate(90deg) translateY(-100%);
+    width:100svh;height:100svw}
 }
 /* Entrada de Mundo Cubos estilo Free Fire. Todo en fracciones de pantalla,
    medidas de la captura de Sam (1600x720). */
