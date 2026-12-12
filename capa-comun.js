@@ -69,6 +69,59 @@
     return null;
   }
 
+  /* Colores de suelo de verdad. 0x35507a estaba aqui y es el color del pantalon del
+     muñeco del jugador (buildMeModel: pantsC '#35507a'): por eso se le escondian las
+     piernas. Fuera de la lista. */
+  var COLORES_SUELO = [0x308cce, 0x3d6fb0];
+  function esColorSuelo(hex) { return COLORES_SUELO.indexOf(hex) >= 0; }
+
+  /* Nada que cuelgue del muñeco del jugador se esconde nunca. */
+  function esDelMuneco(o) {
+    try {
+      var p = o;
+      for (var k = 0; k < 8 && p; k++) {
+        var u = p.userData;
+        if (u && u.headG && u.legL) return true;
+        p = p.parent;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  /* Lo que se esconde (losa flotante o placa duplicada) se apunta, y se vuelve a mirar
+     cada poco: si la condicion deja de cumplirse, se muestra otra vez. Nada escondido
+     para siempre. */
+  var OCULTAS = [];
+  function ocultarSuelo(o, tipo) {
+    if (!o.visible) return;
+    o.visible = false;
+    OCULTAS.push({ o: o, tipo: tipo });
+  }
+  function revisarOcultas() {
+    if (!OCULTAS.length) return;
+    if (!window.__samAvatar || !window.__samAvatar.escena || !window.THREE) return;
+    for (var i = OCULTAS.length - 1; i >= 0; i--) {
+      var it = OCULTAS[i], o = it.o;
+      if (!o || !o.parent) { OCULTAS.splice(i, 1); continue; }
+      if (esDelMuneco(o)) { o.visible = true; OCULTAS.splice(i, 1); continue; }
+      var debe = true;
+      try {
+        var m = o.material;
+        var hex = (m && !Array.isArray(m) && m.color) ? m.color.getHex() : -1;
+        if (it.tipo === 'placa') debe = esColorSuelo(hex);
+        else {
+          o.updateWorldMatrix(true, false);
+          var b = new window.THREE.Box3().setFromObject(o);
+          var cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
+          var terr = terrenoEn(cx, cz);
+          debe = (terr !== null && b.min.y > terr + 1.6);
+        }
+      } catch (e) { debe = true; }
+      o.visible = debe;
+      if (!debe) OCULTAS.splice(i, 1);
+    }
+  }
+
   function arreglarSuelo() {
     var A = window.__samAvatar;
     if (!A || !A.escena || !window.THREE) return false;
@@ -79,6 +132,7 @@
     var tocadas = 0;
     esc.traverse(function (o) {
       if (!o.isMesh || !o.geometry || !o.geometry.attributes) return;
+      if (esDelMuneco(o)) return;
       var pos = o.geometry.attributes.position;
       if (!pos) return;
       var n = pos.count;
@@ -86,8 +140,8 @@
       var m = o.material;
       if (!m || Array.isArray(m)) return;
       var hex = m.color ? m.color.getHex() : -1;
-      if (hex !== 0x308cce && hex !== 0x35507a && hex !== 0x3d6fb0) return;
-      if (n === 4) { o.visible = false; tocadas++; return; }
+      if (!esColorSuelo(hex)) return;
+      if (n === 4) { ocultarSuelo(o, 'placa'); tocadas++; return; }
       if (o.__mcSuelo) return;
 
       /* Solo se texturiza y se deja ver el manto que hace de suelo: lo que esta por
@@ -97,7 +151,7 @@
         var cajaMundo = new window.THREE.Box3().setFromObject(o);
         var cx = (cajaMundo.min.x + cajaMundo.max.x) / 2, cz = (cajaMundo.min.z + cajaMundo.max.z) / 2;
         var terr = terrenoEn(cx, cz);
-        if (terr !== null && cajaMundo.min.y > terr + 1.6) { o.visible = false; tocadas++; return; }
+        if (terr !== null && cajaMundo.min.y > terr + 1.6) { ocultarSuelo(o, 'losa'); tocadas++; return; }
         if (terr !== null && cajaMundo.max.y < terr - 2.5) { return; }
       } catch (e) {}
 
@@ -439,6 +493,7 @@
     selectorCtrl();
     aplicarCapa();
     hacerMovibles();
+    setInterval(revisarOcultas, 800);
     setTimeout(posturaRed, 2500);
     setInterval(niebla, 400);
     revisarOrientacion();
