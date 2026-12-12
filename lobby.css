@@ -247,7 +247,9 @@
    white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}
  /* 1: la linea de sistema queda entera, justo debajo de la fila de chips */
  #lbChat{top:auto !important;bottom:19.25% !important;height:3.8vh !important;
-   width:92% !important;left:4% !important;font-size:1.6vh !important}
+   width:92% !important;left:4% !important;font-size:1.6vh !important;
+   display:flex !important}   /* la linea de sistema siempre presente: sin ella
+   queda un hueco entre la fila de chips y la barra de abajo */
  /* 4: la barra de abajo cabe entera, con el "pronto" de ESPECIAL dentro */
  #lbBottom{top:auto !important;bottom:13.25% !important;height:5.3vh !important;width:92% !important;left:4% !important}
  #lbBottom .it{font-size:1.42vh !important;padding:0 .15vh !important;letter-spacing:-.01em !important;gap:0 !important}
