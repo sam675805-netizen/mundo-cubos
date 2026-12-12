@@ -1039,6 +1039,35 @@ function crearEscena(){
   g.position.set(c.x+.5,c.y+.02,c.z+.5);G.add(g);
   cofres.push({x:c.x+.5,y:c.y+.02,z:c.z+.5,zona:c.zona,g:g,abierto:false});
  }
+ /* el boton MOCHILA del pad visible abre un cofre si __w.structChests tiene uno
+    cerca y __w.openChest existe (pad-final.js 609-631). Se le da esa interfaz
+    sin tocar pad-final: primero los cofres de esta partida y, si no hay, lo que
+    ya hiciera el mundo (los cofres del motor siguen funcionando). */
+ try{
+  if(win.__w){
+   var dSC=Object.getOwnPropertyDescriptor(win.__w,'structChests'),oOpen=win.__w.openChest;
+   var listaVieja=function(){
+    try{
+     if(!dSC)return [];
+     if(dSC.get)return dSC.get.call(win.__w)||[];
+     return dSC.value||[];
+    }catch(e){return []}
+   };
+   win.__w.openChest=function(x,y,z){
+    if(abrirCofreEn(x,z))return true;
+    if(typeof oOpen==='function'){try{return oOpen.call(win.__w,x,y,z)}catch(e){}}
+    return false;
+   };
+   try{
+    Object.defineProperty(win.__w,'structChests',{configurable:true,enumerable:true,get:function(){
+     var r=listaVieja().slice(0),k;
+     for(k=0;k<cofres.length;k++){var c2=cofres[k];if(c2.abierto)continue;
+      r.push([Math.floor(c2.x),Math.floor(c2.y),Math.floor(c2.z)])}
+     return r;
+    }});
+   }catch(e){}
+  }
+ }catch(e){}
 
  var nombres=[['CIUDAD',ZONA.ciudad.c],['GRANJA',ZONA.granja.c],['COLINA',ZONA.colina.c],['LAGO',ZONA.lago.c]];
  for(var k=0;k<nombres.length;k++){
@@ -1179,6 +1208,7 @@ function meter(it){
 }
 function soltarItem(it){
  if(!it||!W)return;
+ RT.noAuto=Date.now()+1800;   /* no vuelvas a coger lo que acabas de soltar */
  crearLoot({tipo:'item',it:it},W.me.x,W.me.z);
 }
 function soltar(){
@@ -1270,6 +1300,32 @@ function coger(){
  }
  quitarLoot(l);pintarBarra();
  return true;
+}
+/* 11 dic 19:55 · recoger al pasar: en el telefono no hay boton COGER visible
+   (combate-hud.js esconde #fntCoger con display:none !important y el pad no
+   tiene ese boton), asi que las armas y la municion del suelo no se podian
+   coger. Se recoge solo lo que pisas, y solo si hay hueco libre: asi nunca
+   cambia el arma que llevas en la mano ni suelta nada al suelo. */
+function autoLoot(){
+ if(!W||!W.me||fase!=='suelo')return false;
+ if(RT.noAuto&&Date.now()<RT.noAuto)return false;
+ var i,l,me=W.me,hecho=false;
+ for(i=loot.length-1;i>=0;i--){
+  l=loot[i];
+  if(!l)continue;
+  if(Math.hypot(l.x-me.x,l.z-me.z)>1.25)continue;
+  if(Math.abs((l.y||0)-me.y)>2.2)continue;
+  if(l.tipo==='municion'){
+   AM[l.am]+=l.n;aviso('+'+l.n+' de munición '+l.am,1200);pitido(760,.08);
+  }else if(l.tipo==='item'){
+   if(INV.indexOf(null)<0)continue;          /* sin hueco: se queda en el suelo */
+   var idx=meter(l.it);aviso('Cogiste '+nombreItem(l.it),1200);pitido(700,.09);
+   if(armaActual()||SEL<0)SEL=idx;
+  }else continue;                            /* bolsas: a mano */
+  quitarLoot(l);hecho=true;
+ }
+ if(hecho)pintarBarra();
+ return hecho;
 }
 function crearLootSuelo(){
  var i,z,k,rar,zonas=[ZONA.ciudad,ZONA.granja,ZONA.colina,ZONA.lago];
@@ -1387,6 +1443,22 @@ function abrirCofre(){
   if(d<md){md=d;mejor=c}
  }
  if(!mejor||md>3.2){aviso('Acércate a un cofre dorado',1200);return false}
+ return abrirEse(mejor);
+}
+/* abre el cofre que esté a menos de 2,2 bloques de (x,z): es la interfaz
+   __w.openChest que pide el boton MOCHILA del pad visible (pad-final.js 609-631) */
+function abrirCofreEn(x,z){
+ if(fase!=='suelo')return false;
+ var i,mejor=null,md=1e9;
+ for(i=0;i<cofres.length;i++){
+  var c=cofres[i];if(c.abierto)continue;
+  var d=Math.hypot(c.x-x,c.z-z);
+  if(d<md){md=d;mejor=c}
+ }
+ if(!mejor||md>2.2)return false;
+ return abrirEse(mejor);
+}
+function abrirEse(mejor){
  mejor.abierto=true;mejor.g.visible=false;
  var tipos=['pistola','subfusil','escopeta','rifle','francotirador'];
  var k=tipos[Math.floor(RB()*tipos.length)];
@@ -1772,9 +1844,17 @@ function paso(dt){
    if(chute)BUS.paraca.position.set(me.x,me.y+3.4,me.z);
   }
   me.y-=(chute?5:17)*dt;
+  /* elegir donde caer: el joystick del pad (win.__joy) inclina el descenso */
+  var jj=win.__joy||null;
+  if(jj&&(jj.x||jj.y)){
+   var cc=Math.cos(me.yaw),ss=Math.sin(me.yaw),vcaer=(chute?8:11);
+   me.x=Math.max(1,Math.min(SX-2,me.x+(jj.x*cc+jj.y*ss)*vcaer*dt));
+   me.z=Math.max(1,Math.min(SZ-2,me.z+(-jj.x*ss+jj.y*cc)*vcaer*dt));
+  }
   if(me.y<=gy){me.y=gy;aterrizar()}
  }else if(fase==='suelo'){
   stormTick(dt);botsTick(dt);
+  try{autoLoot()}catch(e){}
  }
  for(i=trazos.length-1;i>=0;i--){
   trazos[i].t-=dt;
@@ -1795,6 +1875,9 @@ function enlazarBotones(){
  on('fntCoger',function(){if(VEHACT)salirVehiculo();else{var v=vehCerca();if(v)entrarVehiculo(v);else if(cofreCerca())abrirCofre();else coger()}});
  on('fntRecargar',recargar);
  on('fntTirar',tirarse);
+ /* el SALTAR del pad tambien tira del dron cuando estas en el aire (en captura, para no depender del pad) */
+ (function(){var pj=document.querySelector('#padF [data-k="saltar"]');if(pj&&!pj.__fntTirar){pj.__fntTirar=1;
+  ['click','touchstart'].forEach(function(t){pj.addEventListener(t,function(){if(fase==='bus')tirarse()},true)})}})();
  /* teclado: 1-5 huecos, 6 pico, E coger, G soltar, R recargar, B construir, F usar */
  if(!win.__fntTeclas){
   win.__fntTeclas=1;
@@ -1807,6 +1890,7 @@ function enlazarBotones(){
    if(k==='g'||k==='G'){soltar();e.preventDefault();return}
    if(k==='r'||k==='R'){recargar();e.preventDefault();return}
    if(k==='b'||k==='B'){construir();e.preventDefault();return}
+   if((k===' '||k==='Spacebar'||e.code==='Space')&&fase==='bus'){tirarse();e.preventDefault();return}
    if(k==='f'||k==='F'){usar();e.preventDefault();return}
    if(k==='q'||k==='Q'){if(MODO){var j=PIEZAS.indexOf(PIEZA);ponerPiezaSel(PIEZAS[(j+1)%4])}e.preventDefault();return}
   });
