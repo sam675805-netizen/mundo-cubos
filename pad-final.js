@@ -71,9 +71,9 @@
   var RETRATO = [
     { k: 'emotes',    n: 'EMOTES',         x: 35, y: 980,  s: 112, ic: 'emote' },
     { k: 'inventario',n: 'MOCHILA',        x: 35, y: 1125, s: 112, ic: 'mochila' },
-    { k: 'chat',      n: 'CHAT',           x: 160, y: 1125, s: 112, ic: 'chat' },
+    { k: 'chat',      n: 'CHAT',           x: 190, y: 1125, s: 112, ic: 'chat' },
     { k: 'voz',       n: 'BOCINA',         x: 35, y: 1270, s: 112, ic: 'micro' },
-    { k: 'correr',    n: 'CORRER',         x: 160, y: 1270, s: 112, ic: 'correr' },
+    { k: 'correr',    n: 'CORRER',         x: 190, y: 1270, s: 112, ic: 'correr' },
     /* Sam (11 dic 05:01): la rueda de MOVERSE caia con su centro en x=4, o
        sea media rueda fuera de pantalla, y hacia la izquierda casi no se podia
        mover. Ahora va entera dentro, pegada al borde izquierdo (borde a 3 px)
@@ -82,21 +82,31 @@
     /* Sam (11 dic 05:38): la fila de herramientas tambien en vertical, arriba
        al centro. #padF empieza en y=64, asi que la fila va con y negativa y
        #padF pasa a overflow:visible. */
-    { k: 'w1',        n: 'PICO',           x: 595, y: 0, s: 62, ic: 'pico' },
-    { k: 'w2',        n: 'HACHA',          x: 512, y: 0, s: 62, ic: 'hacha' },
-    { k: 'w3',        n: 'PALA',           x: 429, y: 0, s: 62, ic: 'pala' },
-    { k: 'w4',        n: 'PUNO',           x: 346, y: 0, s: 62, ic: 'puno' },
+    { k: 'w1',        n: 'PICO',           x: 641, y: 0, s: 62, ic: 'pico' },
+    { k: 'w2',        n: 'HACHA',          x: 558, y: 0, s: 62, ic: 'hacha' },
+    { k: 'w3',        n: 'PALA',           x: 475, y: 0, s: 62, ic: 'pala' },
+    { k: 'w4',        n: 'PUNO',           x: 392, y: 0, s: 62, ic: 'puno' },
+    /* 12 dic 2026 · VERTICAL 390x844 (el telefono de Sam). Medido en la pagina:
+       el pad tenia 13 solapes. DISPARAR tapaba CUERPO y PICAR 23 px, MARCAR y
+       EVOLUCION caian 21 px debajo de la camara de fotos (#camBtn, 326-378 /
+       523-575), las filas de la columna derecha se pisaban 2 px, MOCHILA/CHAT y
+       MIC/CORRER 8 px, y el PUNO 14 px debajo de la lista de jugadores.
+       La columna derecha pasa a una rejilla de 2x4 de 44 px (circulo 102) con
+       58 px de paso entre centros, de y 278 a y 506, a la izquierda de #camBtn
+       (326) y por debajo del boton de camara (272). DISPARAR se queda solo,
+       abajo a la derecha, en el pulgar. Las columnas de la izquierda se abren a
+       x 190 para no pisarse entre ellas. */
     /* hueco libre a la derecha de ARMA y encima de MARCAR */
     { k: 'camara',    n: 'CAMARA',         x: 745, y: 414,  s: 112, ic: 'cam1' },
-    { k: 'apuntar',   n: 'MIRILLA',        x: 585, y: 1060, s: 112, ic: 'mira' },
-    { k: 'marcar',    n: 'MARCAR',         x: 745, y: 1060, s: 112, ic: 'marcar' },
-    { k: 'recargar',  n: 'RECARGAR',       x: 585, y: 1190, s: 112, ic: 'recargar' },
-    { k: 'evolucion', n: 'EVOLUCION',      x: 745, y: 1190, s: 112, ic: 'evolucion' },
-    { k: 'curar',     n: 'CURAR',          x: 745, y: 1320, s: 112, ic: 'curar' },
-    { k: 'picar',     n: 'PICAR',          x: 585, y: 1450, s: 112, ic: 'picar' },
-    { k: 'cuerpo',    n: 'CUERPO',x: 715, y: 1450, s: 112, ic: 'cuerpo' },
-    { k: 'saltar',    n: 'SALTAR',         x: 585, y: 800,  s: 112, ic: 'saltar' },
-    { k: 'disparar',  n: 'DISPARAR',       x: 675, y: 1580, s: 210, ic: 'fuego' },
+    { k: 'apuntar',   n: 'MIRILLA',        x: 563, y: 556, s: 102, ic: 'mira' },
+    { k: 'marcar',    n: 'MARCAR',         x: 563, y: 690, s: 102, ic: 'marcar' },
+    { k: 'recargar',  n: 'RECARGAR',       x: 678, y: 690, s: 102, ic: 'recargar' },
+    { k: 'evolucion', n: 'EVOLUCION',      x: 678, y: 824, s: 102, ic: 'evolucion' },
+    { k: 'curar',     n: 'CURAR',          x: 563, y: 824, s: 102, ic: 'curar' },
+    { k: 'picar',     n: 'PICAR',          x: 563, y: 958, s: 102, ic: 'picar' },
+    { k: 'cuerpo',    n: 'CUERPO',x: 678, y: 958, s: 102, ic: 'cuerpo' },
+    { k: 'saltar',    n: 'SALTAR',         x: 678, y: 556, s: 102, ic: 'saltar' },
+    { k: 'disparar',  n: 'DISPARAR',       x: 773, y: 1525, s: 210, ic: 'fuego' },
 
   ];
   var GRUPO_IZQ = ['inventario', 'chat', 'voz', 'correr', 'mover'];
