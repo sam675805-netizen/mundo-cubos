@@ -31,7 +31,7 @@
   var FONDO = '#0b0f1a';
   var CSS = '#nm{display:none!important}' +
             'body:not(.lb-listo) #lobby{opacity:0!important;visibility:hidden!important}' +
-            '#cortinaInicio{position:fixed;inset:0;z-index:2147483001;background:' + FONDO + '}' +
+            '#cortinaInicio{position:fixed;inset:0;z-index:2147483001;background:' + FONDO + '}';
   var soltado = false;
   var t0 = Date.now();
 
