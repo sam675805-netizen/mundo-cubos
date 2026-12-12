@@ -38,7 +38,7 @@
       aviso.id = 'mcArranqueAviso';
       aviso.setAttribute('role', 'status');
       aviso.setAttribute('aria-live', 'polite');
-      aviso.style.cssText = 'position:absolute;left:50%;top:120px;transform:translateX(-50%);' +
+      aviso.style.cssText = 'position:absolute;left:50%;top:170px;transform:translateX(-50%);' +
         'z-index:96;max-width:min(92vw,460px);padding:9px 12px;border-radius:12px;' +
         'background:#16223a;border:1px solid #93afd0;color:#fff;font:700 12px system-ui;' +
         'text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.45)';
