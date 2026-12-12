@@ -670,9 +670,47 @@ function pintaMundosNuevos(){
     var g=rejillaNuevos();
     if(g.parentNode!==w) w.appendChild(g);
     try{ if(g.__arrUpd) g.__arrUpd(); }catch(e){}
+    montaPestanas();
+    try{var bar=document.getElementById('lbPest');
+      if(bar&&bar.__act===0){var mis2=document.getElementById('lbMisiones');if(mis2&&mis2.style.display!=='none')mis2.style.display='none'}
+    }catch(e){}
     refrescaPortadas();
     return true;
   }catch(e){ return false; }
+}
+/* 12 dic - Sam: la ventana lleva dos botones, MUNDOS y MISIONES, y las misiones ya no
+   se muestran debajo de los mundos. Se mueven a su pestana; no se copian. */
+function montaPestanas(){
+  try{
+    var p=document.getElementById('lbPanel');if(!p||p.__pest)return;
+    var h4=p.querySelector('h4');if(!h4)return;
+    var ws=document.getElementById('wsel');if(!ws)return;
+    var wrapW=ws.parentNode;if(!wrapW||wrapW===p)return;
+    var mis=document.getElementById('lbMisiones');if(!mis)return;
+    var eti=mis.previousElementSibling;
+    if(!(eti&&eti.tagName==='DIV'&&/MISIONES/i.test(eti.textContent||''))) eti=null;
+    var bar=document.createElement('div');
+    bar.id='lbPest';
+    bar.style.cssText='display:flex;gap:8px;margin:6px 0 8px';
+    var bM=document.createElement('button'),bMi=document.createElement('button');
+    function pinta(act){
+      [[bM,'MUNDOS',act===0],[bMi,'MISIONES',act===1]].forEach(function(o){
+        o[0].textContent=o[1];
+        o[0].style.cssText='flex:1;padding:8px 10px;border-radius:8px;border:2px solid '+(o[2]?'#f5c211':'#3a4a66')+
+          ';background:'+(o[2]?'#f5c211':'#16223a')+';color:'+(o[2]?'#101820':'#dfe7f5')+';font:800 13px system-ui;touch-action:manipulation';
+      });
+      wrapW.style.display=(act===0)?'':'none';
+      if(eti)eti.style.display=(act===1)?'':'none';
+      mis.style.display=(act===1)?'':'none';
+      bar.__act=act;
+    }
+    bM.onclick=function(e){try{e.preventDefault();e.stopPropagation()}catch(_e){}pinta(0)};
+    bMi.onclick=function(e){try{e.preventDefault();e.stopPropagation()}catch(_e){}pinta(1)};
+    bar.appendChild(bM);bar.appendChild(bMi);
+    h4.insertAdjacentElement('afterend',bar);
+    pinta(0);
+    p.__pest=1;
+  }catch(e){}
 }
 pintaMundosNuevos();
 /* reintento permanente y barato: si el index reconstruye la lista, la rejilla vuelve */
