@@ -615,6 +615,9 @@ function abreMundosPanel(){
 /* 12 dic - orden de Sam: el selector se construye ANTES de que se abra, mientras el lobby
    ya esta en pantalla, para que al tocar CAMBIAR salga completo en el primer cuadro. */
 try{(function(){var g0=rejillaNuevos();var w0=document.getElementById('wsel');if(w0&&g0.parentNode!==w0)w0.appendChild(g0);refrescaPortadas();})()}catch(e){}
+/* 12 dic - orden de Sam: con el lobby ya en pantalla se precarga el mundo seleccionado por
+   detras, en tandas, sin arrancar nada. INICIAR funciona igual aunque la precarga falle. */
+try{setTimeout(function(){var sc=document.createElement('script');sc.src='precarga.js?v=1';sc.async=true;document.head.appendChild(sc)},900)}catch(e){}
 mode.addEventListener('click',abreMundosPanel);
 slot.addEventListener('click',function(){abreEquipo()});
 prof.addEventListener('click',function(e){closeP();if(e.target.closest('.id')){pname.style.display='block';return}abrePersonaje('personaje')});
