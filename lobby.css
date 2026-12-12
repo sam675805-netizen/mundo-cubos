@@ -1,3 +1,6 @@
+/* orden de Sam (12 dic): al abrir la pagina se ve el lobby, nunca el selector de mundos.
+   Va en la hoja, que se aplica en el primer cuadro, para que no dependa de que llegue el JS. */
+#nm{display:none!important}
 :root{--mcH:100vh}
 @media (orientation:portrait){
   :root{--mcH:100vw}
