@@ -17,7 +17,7 @@
      - contador de no leídos sobre el botón CHAT del pad
      - pitido, con botón 🔊/🔇 guardado en el navegador
      - la barra de escribir, arriba, para que el teclado no la tape
-     - el chat del lobby (#lbChat, el del icono de gente) desaparece: confunde
+     - el chat del lobby (#lbChat) ya NO se esconde: orden de Instinct 11 dic 23:26, Sam lo quiere ver
 
    Se pega al final del body, después del script del juego:
      <script src="chat-instinct.js?v=2"></script>
@@ -297,7 +297,6 @@
 
   // la notificación lleva al chat del mundo, nunca al lobby
   function irAlChat() {
-    var lb = el('lbChat'); if (lb) lb.style.setProperty('display', 'none', 'important');
     var b = el('bChat'); if (b) b.click();
     var i = el('chatIn'); if (i) { try { i.focus(); } catch (e) {} }
     noLeidos = 0; pintaContador();
@@ -418,11 +417,6 @@
     vencimiento = setTimeout(pinta, (mio || !esBot(nombre)) ? P.personaMs + 50 : P.botMs + 50);
   }
 
-  function escondeLobbyChat() {
-    var lb = el('lbChat');
-    if (lb && lb.style.getPropertyValue('display') !== 'none') lb.style.setProperty('display', 'none', 'important');
-  }
-
   function engancha() {
     var b = barra();
     if (!b) { setTimeout(engancha, 300); return; }
@@ -432,7 +426,6 @@
     panel();
     coloca();
     pinta();
-    escondeLobbyChat();
 
     new MutationObserver(function (ms) {
       var toca = false;
@@ -443,7 +436,7 @@
           miraLinea(n);
         }
       }
-      if (toca) { ocultaLogJuego(); escondeLobbyChat(); coloca(); }
+      if (toca) { ocultaLogJuego(); coloca(); }
     }).observe(document.body, { childList: true, subtree: true });
 
     new MutationObserver(function () {
