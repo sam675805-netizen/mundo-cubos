@@ -67,7 +67,6 @@
        del mundo arana). Vacio y oculto hasta que un archivo del mundo lo llene
        con window.__mcHuecoMundo.poner({...}). Centro medido libre a 800x360:
        748,160 -> caja 731-765 / 143-177, entre SALTAR y el borde derecho. */
-    { k: 'huecoMundo', n: '', x: 748, y: 160, s: 34, hueco: true }
   ];
   var RETRATO = [
     { k: 'emotes',    n: 'EMOTES',         x: 35, y: 980,  s: 112, ic: 'emote' },
@@ -88,7 +87,7 @@
     { k: 'w3',        n: 'PALA',           x: 429, y: 0, s: 62, ic: 'pala' },
     { k: 'w4',        n: 'PUNO',           x: 346, y: 0, s: 62, ic: 'puno' },
     /* hueco libre a la derecha de ARMA y encima de MARCAR */
-    { k: 'camara',    n: 'CAMARA',         x: 745, y: 930,  s: 112, ic: 'cam1' },
+    { k: 'camara',    n: 'CAMARA',         x: 745, y: 414,  s: 112, ic: 'cam1' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 585, y: 1060, s: 112, ic: 'mira' },
     { k: 'marcar',    n: 'MARCAR',         x: 745, y: 1060, s: 112, ic: 'marcar' },
     { k: 'recargar',  n: 'RECARGAR',       x: 585, y: 1190, s: 112, ic: 'recargar' },
@@ -98,9 +97,7 @@
     { k: 'cuerpo',    n: 'CUERPO',x: 715, y: 1450, s: 112, ic: 'cuerpo' },
     { k: 'saltar',    n: 'SALTAR',         x: 585, y: 800,  s: 112, ic: 'saltar' },
     { k: 'disparar',  n: 'DISPARAR',       x: 675, y: 1580, s: 210, ic: 'fuego' },
-    /* mismo hueco en vertical, en el margen derecho junto al pulgar:
-       centro 337,262 a 360x608 -> caja 315-358 / 240-284 */
-    { k: 'huecoMundo', n: '', x: 832, y: 776, s: 112, hueco: true }
+
   ];
   var GRUPO_IZQ = ['inventario', 'chat', 'voz', 'correr', 'mover'];
   var GRUPO_DER = ['camara', 'apuntar', 'saltar', 'marcar', 'recargar',
@@ -322,22 +319,38 @@
      boton dicen en cual esta, y se repintan solos por si la vista cambia con
      la tecla V. */
   var camLocal = 0;
+  var camEtiqueta = null;   /* etiqueta que se lee del aviso del juego */
   function vistaCam() { return camLocal; }
   /* cycleCam() y setCamView() viven dentro del cierre del index: no estan en
      window, asi que no se pueden llamar desde el pad. Pero la tecla V del
      juego si: su manejador escucha keydown en window y llama a cycleCam(). El
      pad manda esa misma tecla, y se sincroniza leyendo el aviso que el juego
      escribe ("Camara: 1a persona" / "3a persona detras" / "3a persona delante"). */
-  function leerTipCamara() {
+  /* 11 dic 18:56 · el agente de camara cambio las vistas: ahora son 1RA, 2DA y
+     3RA, y el aviso del juego dice "Camara: 1RA", "Camara: 2DA (...)" y
+     "Camara: 3RA (atras)". Se leen las PALABRAS del aviso en vez de suponer un
+     indice, y se aceptan tambien los avisos viejos ("3a delante"/"3a atras")
+     para no romper si alguien vuelve atras.
+       devuelve {v, t}: v = 0 (1RA) | 1 (3RA) | 2 (2DA), t = etiqueta del boton */
+  function textoCamara() {
     var t = document.getElementById('tip');
     var s = t ? (t.textContent || '') : '';
-    if (s.indexOf('persona') < 0) return -1;
-    if (s.indexOf('delante') >= 0) return 2;
-    if (s.indexOf('detr') >= 0) return 1;   /* "detrás", con acento */
-    return 0;
+    if (!s || s.indexOf('mara') < 0) return null;
+    var u = s.toUpperCase(), l = s.toLowerCase();
+    if (u.indexOf('1RA') >= 0) return { v: 0, t: '1a' };
+    if (u.indexOf('2DA') >= 0) return { v: 2, t: (l.indexOf('frente') >= 0 ? '2a al frente' : '2a atras') };
+    if (u.indexOf('3RA') >= 0) return { v: 1, t: '3a atras' };
+    if (l.indexOf('delante') >= 0) return { v: 2, t: '2a al frente' };
+    if (l.indexOf('detr') >= 0) return { v: 1, t: '3a atras' };
+    return null;
+  }
+  function leerTipCamara() {
+    var c = textoCamara();
+    return c ? c.v : -1;
   }
   function cambiaCamara() {
     camLocal = (camLocal + 1) % 3;
+    camEtiqueta = null;
     try {
       document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV', key: 'v', bubbles: true, cancelable: true }));
     } catch (e) {}
@@ -348,11 +361,14 @@
   function pintarCamara() {
     var w = document.querySelector('#padF [data-k="camara"]');
     if (!w) return;
-    var v = vistaCam();
-    camLocal = v;
+    var info = textoCamara();
+    if (info) { camLocal = info.v; camEtiqueta = info.t; }
+    var v = camLocal;
+    if (!camEtiqueta) camEtiqueta = (v === 0 ? '1a' : (v === 2 ? '2a atras' : '3a atras'));
     var d = w.querySelector('.d'), t = w.querySelector('.t');
-    if (d) d.innerHTML = '<svg viewBox="0 0 24 24">' + (v === 0 ? ICO.cam1 : (v === 1 ? ICO.cam3a : ICO.cam3d)) + '</svg>';
-    if (t) t.textContent = v === 0 ? '1a' : (v === 1 ? '3a atras' : '3a delante');
+    var ico = (v === 0) ? ICO.cam1 : (camEtiqueta.indexOf('frente') >= 0 ? ICO.cam3d : ICO.cam3a);
+    if (d && ICO.cam1) d.innerHTML = '<svg viewBox="0 0 24 24">' + ico + '</svg>';
+    if (t) t.textContent = camEtiqueta;
   }
 
   var cambiarArmaN = 0;
@@ -400,17 +416,13 @@
         try { document.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: 'Space', key: ' ', bubbles: true })); } catch (e) {}
         return;
       }
-      if (k === 'agacharse') {
-        if (!on) return;
-        var P = window.__postura;
-        if (!P) { if (a.abajo) a.abajo(true); return; }
-        var p0 = P.get();
-        if (p0 === 1) { P.set(0); } else { P.set(1); }
-        var bA = document.querySelector('#padF [data-k="agacharse"]');
-        if (bA) { if (P.get() === 1) bA.classList.add('fijo'); else bA.classList.remove('fijo'); }
-        return aviso(P.get() === 1 ? 'Agachado' : 'De pie');
+      if (k === 'disparar') {
+        /* 11 dic 18:40 · mientras la piedra se esta cargando no se puede lanzar */
+        if (on && cargandoRecarga) { aviso('Cargando piedra...'); return; }
+        if (on && a.disparar) { a.disparar(); refrescarMuni(); }
+        else if (on) aviso('Disparar no esta en este build');
+        return;
       }
-      if (k === 'disparar') { if (on && a.disparar) a.disparar(); else if (on) aviso('Disparar no esta en este build'); return; }
       if (k === 'picar') {
         /* 11 dic 10:56: PICAR parecia muerto con un bot cerca. El camino real
            del golpe sostenido es brk.holding, la misma bandera que pone el dedo
@@ -593,10 +605,28 @@
         } catch (e) {}
         return aviso(marcaHecha ? 'Marca puesta en el mapa' : 'Marcar: sin mapa');
       }
+      /* 11 dic 18:52 · MOCHILA absorbe a CAJA (Sam: se queda el que sabe mas):
+         si hay un cofre a menos de 3 bloques lo abre, y si no abre el
+         inventario. openChest y structChests los expone __w (index.html 2466 y
+         353). */
       if (k === 'inventario') {
+        var Wi = window.__w, cofre = null;
         try {
-          var W = window.__w;
-          if (W && W.buildInv) W.buildInv();
+          var sc = Wi && Wi.structChests, mI = Wi && Wi.me;
+          if (sc && mI && typeof mI.x === 'number') {
+            for (var ic = 0; ic < sc.length; ic++) {
+              var cI = sc[ic];
+              if (!cI) continue;
+              var dxI = cI[0] - mI.x, dyI = cI[1] - mI.y, dzI = cI[2] - mI.z;
+              if (dxI * dxI + dyI * dyI + dzI * dzI <= 9) { cofre = cI; break; }
+            }
+          }
+        } catch (e) {}
+        if (cofre && typeof Wi.openChest === 'function') {
+          try { Wi.openChest(cofre[0], cofre[1], cofre[2]); return aviso('Cofre'); } catch (e) {}
+        }
+        try {
+          if (Wi && Wi.buildInv) Wi.buildInv();
           var inv = document.getElementById('inv');
           if (inv) inv.style.display = 'flex';
         } catch (e) {}
@@ -622,13 +652,23 @@
         }
         return aviso('Curar');
       }
-      if (k === 'recargar') { if (window.__recargar) { window.__recargar(); return aviso('Recargando'); } return aviso('Recargar: sin accion en este build'); }
-      /* Sam (11 dic 08:45): EVOLUCION no existe en este build (no hay
-         window.__evolucion en el index). No se deja como boton muerto: dice
-         claro que todavia no esta. */
+      /* 11 dic 18:40 · RECARGAR: mantener 1 s carga una piedra de la mochila a
+         la mano. La municion es del juego (window.__mcMunicion); el pad solo la
+         lee y pide. Sin esa interfaz el boton nace apagado y lo dice. */
+      if (k === 'recargar') {
+        if (!muni()) return aviso('Recargar: el juego no da municion todavia');
+        if (on) empiezaRecarga(); else cortaRecarga(false);
+        return;
+      }
+      /* 11 dic 18:40 · EVOLUCION: la barra se llena con los aciertos que avisa
+         el juego (window.__mcImpacto) y al llenarse abre las dos tarjetas. La
+         mejora la aplica el juego (window.__mcEvolucion.elegir). */
       if (k === 'evolucion') {
-        if (window.__evolucion) { try { window.__evolucion(); } catch (e) {} return aviso('Evolucion'); }
-        return aviso('Evolucion: todavia no esta');
+        if (!on) return;
+        if (!hayImpacto()) return aviso('Evolucion: el juego no avisa de los aciertos');
+        engancharImpacto();
+        if (evol < evolMax) return aviso('Evolucion ' + evol + '/' + evolMax + ': acierta para llenarla');
+        return abrirTarjetas();
       }
       /* 11 dic 17:04 · AGACHADO se fusiona en CUERPO (Sam): un solo boton que
          va pie -> agachado -> cuerpo a tierra, cambiando dibujo y color. Se
@@ -637,8 +677,17 @@
         if (!on) return;
         var P3 = window.__postura;
         if (!P3) return aviso('Cuerpo a tierra');
-        var n3 = ((P3.get() || 0) + 1) % 3;
-        P3.set(n3);
+        /* 11 dic 18:52 · se usa el ciclo() del juego, que antes de levantarte
+           comprueba que cabes de pie (index.html 1034). Antes la cuenta se hacia
+           aqui a mano y te dejaba de pie dentro de un bloque. */
+        var antes3 = (P3.get() || 0), n3;
+        if (typeof P3.ciclo === 'function') {
+          n3 = P3.ciclo();
+          if (typeof n3 !== 'number') n3 = antes3;
+        } else {
+          n3 = (antes3 + 1) % 3;
+          P3.set(n3);
+        }
         var bC = document.querySelector('#padF [data-k="cuerpo"]');
         var ico3 = ['agachar', 'agachar', 'cuerpo'][n3];
         if (bC) {
@@ -646,40 +695,15 @@
           var dv3 = bC.querySelector('.d');
           if (dv3 && ICO[ico3]) dv3.innerHTML = '<svg viewBox="0 0 24 24">' + ICO[ico3] + '</svg>';
           var t3 = bC.querySelector('.t');
-          if (t3) t3.textContent = ['AGACHADO', 'AGACHADO', 'CUERPO'][n3];
+          /* 11 dic 18:55 · la etiqueta decia AGACHADO tambien de pie (indice 0).
+             Ahora cada estado dice lo suyo. */
+          if (t3) t3.textContent = ['DE PIE', 'AGACHADO', 'EN EL SUELO'][n3];
         }
-        return aviso(['De pie', 'Agachado', 'Cuerpo a tierra'][n3]);
+        return aviso(n3 === antes3 ? 'No cabes de pie aqui' : ['De pie', 'Agachado', 'Cuerpo a tierra'][n3]);
       }
       /* Sam (11 dic 11:25): los controles nuevos. CAJA abre la mochila,
          PISTOLA dispara, SALTAR y RECARGAR hacen lo mismo que los de siempre y
          CAMBIAR va rotando de arma. */
-      if (k === 'caja') {
-        if (!on) return;
-        try {
-          var Wc = window.__w;
-          if (Wc && Wc.buildInv) Wc.buildInv();
-          var invc = document.getElementById('inv');
-          if (invc) invc.style.display = 'flex';
-        } catch (e) {}
-        return aviso('Mochila');
-      }
-      if (k === 'pistola') {
-        if (!on) return;
-        if (a.disparar) { try { a.disparar(); } catch (e) {} return aviso('Disparar'); }
-        return aviso('Pistola: sin accion en este build');
-      }
-      if (k === 'cambiarArma') {
-        if (!on) return;
-        cambiarArmaN = (cambiarArmaN + 1) % 4;
-        var kk = ['w1', 'w2', 'w3', 'w4'][cambiarArmaN];
-        try { accion(kk, 1); } catch (e) {}
-        return aviso('Arma ' + (cambiarArmaN + 1));
-      }
-      if (k === 'huecoMundo') {
-        var hw = document.getElementById('padHuecoMundo');
-        if (hw && typeof hw.__accion === 'function') { try { hw.__accion(!!on); } catch (e) {} }
-        return;
-      }
       if (k === 'mover') return;
     } catch (e) { aviso('Error: ' + (e && e.message)); }
   }
@@ -919,6 +943,16 @@
     if (m === 'retrato') { BOT = RETRATO; VW = 900; VH = 1800; } else { BOT = PAISAJE; VW = 1600; VH = 720; }
     var z = document.getElementById('padF');
     if (!z) { z = document.createElement('div'); z.id = 'padF'; document.body.appendChild(z); }
+    /* 11 dic 18:30 · En RETRATO los botones van en % de #padF, y el alto de #padF
+       solo lo ponia colocar(): hasta esa pasada el alto era 0 y todo lo que va en
+       % de alto nacia pegado arriba (el boton de camara entre ellos). El alto se
+       pone aqui, al crear, con la misma cuenta que colocar(), asi la posicion
+       final esta en el atributo desde el primer frame y no depende de un repaso. */
+    if (m === 'retrato') {
+      var q0 = zona();
+      z.style.top = q0.y0 + 'px';
+      z.style.height = (VH * q0.s) + 'px';
+    }
     z.innerHTML = '';
     BOT.forEach(function (b) {
       var w = document.createElement('div');
@@ -926,6 +960,20 @@
       w.dataset.k = b.k;
       if (b.hueco) { w.id = 'padHuecoMundo'; w.setAttribute('data-hueco', 'mundo'); w.style.display = 'none'; }
       if (b.k === 'disparar' && !(window.__accion && window.__accion.disparar)) w.className += ' off';
+      /* 11 dic 18:40 · sin la interfaz del juego estos dos no pueden hacer nada:
+         se apagan y el toque lo dice. Nada de contadores de mentira. */
+      if (b.k === 'recargar' && !muni()) w.className += ' off';
+      /* 11 dic 18:47 · RECARGAR necesita saber cuando se suelta el dedo aunque el
+         cableado general no mande accion(k,false): sin esto la carga de 1 s se
+         completaba sola despues de un toque corto y cargar() corria dos veces. */
+      if (b.k === 'recargar') {
+        ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(function (ev) {
+          w.addEventListener(ev, function () { try { cortaRecarga(false); } catch (e) {} }, false);
+        });
+        window.addEventListener('blur', function () { try { cortaRecarga(false); } catch (e) {} });
+        document.addEventListener('visibilitychange', function () { if (document.hidden) { try { cortaRecarga(false); } catch (e) {} } });
+      }
+      if (b.k === 'evolucion' && !hayImpacto()) w.className += ' off';
       var esc = (m === 'paisaje');
       var bx = b.x;
       if (esc) {
@@ -1052,6 +1100,9 @@
     });
     colocar();
     try { colocarEmotes(); } catch (e) {}
+    /* 11 dic 18:44 · la municion y la barra se enganchan al montar tambien: el
+       pad no siempre se monta por arrancar() */
+    try { engancharImpacto(); refrescarMuni(); pintarEvolucion(); } catch (e) {}
     /* los botones recien montados se aislan ya: antes habia hasta 3 s en los que
        el toque llegaba al mundo */
     try { if (window.__mcAislar) window.__mcAislar(); } catch (e) {}
@@ -1495,6 +1546,147 @@
        caian en y=350..391 con 360 de alto): el lienzo se limita a 52vh y la
        fila de botones se queda pegada abajo del panel.
      ========================================================================== */
+  /* ==========================================================================
+     11 dic 18:40 · RECARGAR y EVOLUCION contra la interfaz del juego.
+     El pad NO inventa municion ni aciertos: si la interfaz no esta, el boton se
+     queda apagado (clase off) y el toque lo dice. Numeros: la recarga dura 1 s
+     de mantener (referencia de Free Fire: M4A1 2,6 s, AWM 2,8 s por cargador
+     completo; aqui es una piedra suelta, 1 s).
+       window.__mcMunicion = { leer:()=>({mano,mochila,manoMax}), cargar:()=>bool }
+       window.__mcImpacto  = { registrar:(fn)=>{...; return quitar} }  fn({tipo})
+       window.__mcEvolucion= { elegir:('rebote'|'aturde')=>bool }
+     ========================================================================== */
+  var RECARGA_MS = 1000, evolMax = 5;
+  var cargandoRecarga = false, tRecarga = null, tBarra = null, tarjetasEvo = null, turnoRecarga = 0;
+  /* 11 dic 18:48 · faltaban estas dos: sin declararlas, engancharImpacto() y
+     pintarEvolucion() petaban con ReferenceError dentro del try y el pad se
+     quedaba sin oyente (oyentes=0) sin decir nada. */
+  var evol = 0, oyenteImpacto = null;
+
+  function muni() {
+    var m = window.__mcMunicion;
+    if (!m || typeof m.cargar !== 'function' || typeof m.leer !== 'function') return null;
+    return m;
+  }
+  function hayImpacto() { var i = window.__mcImpacto; return !!(i && typeof i.registrar === 'function'); }
+  function hayEvolucion() { var e = window.__mcEvolucion; return !!(e && typeof e.elegir === 'function'); }
+
+  function etiqueta(k, txt) {
+    var b = document.querySelector('#padF [data-k="' + k + '"]');
+    var t = b && b.querySelector('.t');
+    if (t) t.textContent = txt;
+  }
+  function refrescarMuni() {
+    var m = muni();
+    if (!m) return;
+    var d = null;
+    try { d = m.leer(); } catch (e) { return; }
+    if (!d) return;
+    etiqueta('recargar', (d.mano | 0) + '/' + (d.mochila | 0));
+  }
+  function pintarEvolucion() {
+    /* 11 dic 18:50 · sin la interfaz de aciertos la etiqueta se queda en su
+       nombre: no se pinta una barra 0/5 que no puede llenarse nunca. */
+    if (!hayImpacto()) { etiqueta('evolucion', 'EVOLUCION'); return; }
+    etiqueta('evolucion', evol >= evolMax ? 'ELEGIR' : (evol + '/' + evolMax));
+    var b = document.querySelector('#padF [data-k="evolucion"]');
+    if (b) b.classList.toggle('fijo', evol >= evolMax);
+  }
+  function empiezaRecarga() {
+    if (cargandoRecarga) return;
+    var m = muni(); if (!m) return;
+    cargandoRecarga = true;
+    var miTurno = ++turnoRecarga;
+    aviso('Cargando piedra');
+    var t0 = performance.now();
+    var barra = document.createElement('div');
+    barra.__padOculto = 1;
+    barra.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:42%;width:170px;height:12px;' +
+      'border-radius:7px;background:rgba(0,0,0,.6);border:2px solid rgba(255,255,255,.6);overflow:hidden;z-index:2147483000;pointer-events:none';
+    var rll = document.createElement('div');
+    rll.style.cssText = 'height:100%;width:0%;background:#ffd400';
+    barra.appendChild(rll);
+    document.body.appendChild(barra);
+    tBarra = setInterval(function () {
+      /* 11 dic 18:44 · un solo cargar() por mantener: si el turno cambio (otro
+         toque, o se corto), este intervalo ya no manda nada */
+      if (miTurno !== turnoRecarga) { clearInterval(tBarra); tBarra = null; return; }
+      var p = Math.min(1, (performance.now() - t0) / RECARGA_MS);
+      rll.style.width = Math.round(p * 100) + '%';
+      if (p >= 1) {
+        clearInterval(tBarra); tBarra = null;
+        cargandoRecarga = false;
+        try { barra.parentNode && barra.parentNode.removeChild(barra); } catch (e) {}
+        var ok = false;
+        try { ok = !!m.cargar(); } catch (e) {}
+        refrescarMuni();
+        aviso(ok ? 'Piedra cargada' : 'No hay piedras en la mochila');
+      }
+    }, 40);
+    barra.__t = tBarra;
+    tRecarga = barra;
+  }
+  function cortaRecarga(yaCargo) {
+    turnoRecarga++;
+    if (tBarra) { clearInterval(tBarra); tBarra = null; }
+    if (tRecarga) { try { tRecarga.parentNode && tRecarga.parentNode.removeChild(tRecarga); } catch (e) {} tRecarga = null; }
+    if (cargandoRecarga && !yaCargo) { cargandoRecarga = false; aviso('Recarga cortada'); }
+    cargandoRecarga = false;
+  }
+  function abrirTarjetas() {
+    if (tarjetasEvo) return;
+    if (!hayEvolucion()) return aviso('Evolucion: el juego no sabe aplicar la mejora');
+    tarjetasEvo = document.createElement('div');
+    tarjetasEvo.style.cssText = 'position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.6);display:flex;' +
+      'align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:16px;font:800 13px system-ui,sans-serif';
+    var ops = [['rebote', 'PIEDRA QUE REBOTA', 'sigue de largo y vuelve a golpear'], ['aturde', 'PIEDRA QUE ATURDE', 'deja al bicho quieto 3 s']];
+    ops.forEach(function (o) {
+      var c = document.createElement('button');
+      c.setAttribute('data-evo', o[0]);
+      c.style.cssText = 'flex:1 1 130px;max-width:190px;min-height:96px;border:3px solid #fff;border-radius:12px;' +
+        'background:#1d2b3a;color:#fff;font:800 13px system-ui,sans-serif;padding:10px;cursor:pointer;touch-action:manipulation';
+      c.innerHTML = '<div style="font-size:14px;margin-bottom:6px">' + o[1] + '</div><div style="font-weight:600;font-size:11px;opacity:.85">' + o[2] + '</div>';
+      c.addEventListener('click', function () {
+        var ok = false;
+        try { ok = !!window.__mcEvolucion.elegir(o[0]); } catch (e) {}
+        cerrarTarjetas();
+        if (ok) { evol = 0; pintarEvolucion(); aviso('Evolucion: ' + o[1].toLowerCase()); }
+        else aviso('El juego no acepto la mejora');
+      }, false);
+      tarjetasEvo.appendChild(c);
+    });
+    var no = document.createElement('button');
+    no.setAttribute('data-evo', 'no');
+    no.textContent = 'Ahora no';
+    no.style.cssText = 'flex:1 1 100%;max-width:190px;min-height:44px;border:2px solid #fff;border-radius:12px;' +
+      'background:#373737;color:#fff;font:800 12px system-ui,sans-serif;cursor:pointer;touch-action:manipulation';
+    no.addEventListener('click', function () { cerrarTarjetas(); aviso('Evolucion guardada para luego'); }, false);
+    tarjetasEvo.appendChild(no);
+    document.body.appendChild(tarjetasEvo);
+  }
+  function cerrarTarjetas() {
+    if (!tarjetasEvo) return;
+    try { tarjetasEvo.parentNode && tarjetasEvo.parentNode.removeChild(tarjetasEvo); } catch (e) {}
+    tarjetasEvo = null;
+  }
+  /* para el probador: dice si el pad ve la interfaz y si esta enganchado */
+  window.__mcPadEstado = function () {
+    return { municion: !!muni(), impacto: hayImpacto(), evolucion: hayEvolucion(),
+             enganchado: !!oyenteImpacto, barra: evol, max: evolMax,
+             cargando: cargandoRecarga, turno: turnoRecarga };
+  };
+  function engancharImpacto() {
+    if (oyenteImpacto || !hayImpacto()) return;
+    try {
+      oyenteImpacto = window.__mcImpacto.registrar(function (dato) {
+        if (evol >= evolMax) return;
+        evol++;
+        pintarEvolucion();
+        aviso('Evolucion ' + evol + '/' + evolMax);
+      });
+    } catch (e) { oyenteImpacto = null; }
+  }
+
   function mapaTactil() {
     var mm = document.getElementById('mm');
     if (mm && !mm.__mcTap) {
@@ -1521,11 +1713,29 @@
         esperando = false; clearTimeout(esperaT);
         try { e.stopPropagation(); e.preventDefault(); } catch (x) {}
       }, true);
+      /* 11 dic 18:30 · "Marcar aqui" ponia DOS marcas por un toque. preventDefault
+         en pointerup no cancela el click nativo que el navegador lanza despues, y
+         el juego tiene su propio click en #mapMark (index.html 3423). El filtro va
+         en CAPTURA sobre #mapov (padre de los tres botones) y no sobre el boton:
+         en fase de destino los listeners corren en orden de registro y el del
+         juego se registro antes que el nuestro, asi que en el boton perderiamos. */
+      var SELLOS = {};
+      if (!ov.__mcSello) {
+        ov.__mcSello = 1;
+        ov.addEventListener('click', function (e) {
+          var id = e.target && e.target.id;
+          if (id !== 'mapMark' && id !== 'mapOff' && id !== 'mapClose') return;
+          if (performance.now() - (SELLOS[id] || 0) < 700) {
+            try { e.stopImmediatePropagation(); e.stopPropagation(); e.preventDefault(); } catch (x) {}
+          }
+        }, true);
+      }
       var toca = function (el, accion) {
         if (!el || el.__mcTap) return;
         el.__mcTap = 1;
         el.addEventListener('pointerup', function (e) {
           try { e.preventDefault(); e.stopPropagation(); } catch (x) {}
+          try { SELLOS[el.id] = performance.now(); } catch (x) {}
           try { accion(e); } catch (x) {}
         }, false);
       };
@@ -1577,6 +1787,12 @@
     apiHueco();
     try { redSeguridad(); } catch (e) {}
     try { mapaTactil(); setTimeout(mapaTactil, 1500); setInterval(mapaTactil, 3000); } catch (e) {}
+    /* 11 dic 18:40 · municion y aciertos: si el juego los da, se enganchan aqui
+       y se repiten por si la interfaz aparece despues del pad */
+    try { engancharImpacto(); refrescarMuni(); pintarEvolucion(); } catch (e) {}
+    setInterval(function () {
+      try { engancharImpacto(); refrescarMuni(); pintarEvolucion(); } catch (e) {}
+    }, 1500);
     apartaVoz();
     setInterval(function () { try { pintarCamara(); } catch (e) {} }, 1000);
     setInterval(function () { try { aplicarVoz(); } catch (e) {} }, 1200);
