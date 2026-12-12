@@ -488,8 +488,9 @@ function pantallaFin(gano,motivo){
  if(finEl&&finEl.parentNode)finEl.parentNode.removeChild(finEl);
  var d=document.createElement('div');d.id='gtFin';d.style.display='flex';
  d.style.background=gano?'radial-gradient(circle at 50% 40%,#173a2bee,#050a14f7)':'#2a0b12ee';
- d.innerHTML='<h1 style="color:'+(gano?'#4cd964':'#ff6b6b')+'">'+(gano?'MISIONES CUMPLIDAS':'TE PILLARON')+'</h1>'+
-  '<p>'+(gano?'Tres entregas y a casa':'')+(motivo||'')+'</p>'+
+ var titulo=gano?'MISIONES CUMPLIDAS':(/tiempo/i.test(motivo||'')?'SE ACABÓ EL TIEMPO':'TE PILLARON');
+ d.innerHTML='<h1 style="color:'+(gano?'#4cd964':'#ff6b6b')+'">'+titulo+'</h1>'+
+  '<p>'+(gano?'Tres entregas y a casa':(motivo||'Te atrapó la policía'))+'</p>'+
   '<p style="opacity:.8;font-size:13px">Misiones: '+mision+'/3 · Dinero: $'+dinero+'</p>';
  var b1=document.createElement('button');b1.id='gtOtra';b1.textContent='VOLVER A JUGAR';
  b1.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();reiniciar()});
@@ -559,7 +560,7 @@ function paso(dt){
  }
  if(fase==='mision'){
   tiempo-=dt;
-  if(tiempo<=0){tiempo=0;fase='derrota';pantallaFin(false,'Se acabó el tiempo');}
+  if(tiempo<=0){tiempo=0;fase='derrota';pantallaFin(false,'Se te acabó el tiempo de la entrega');}
   else comprobarMision();
  }
  if(hudT<=0){hudT=.15;pintarObjetivo()}
