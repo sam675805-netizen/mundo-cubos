@@ -66,8 +66,8 @@
 
   function guardar() {
     var w = window.__w, me = w && w.me;
-    if (!me || me.dead) return false;
-    if (enLobby()) return false;
+    if (!me || me.dead) return;
+    if (enLobby()) return;
     var cam = '1RA';
     try { cam = NOMBRE[w.camView] || '1RA'; } catch (e) {}
     var d = {
@@ -139,13 +139,6 @@
       } catch (e) {}
     }
   })();
-
-  /* El index puede llamar esto justo ANTES de recargar por version nueva, para
-     que la partida sobreviva a la actualizacion. Devuelve true si guardo, false
-     si no habia nada que guardar (lobby, muerto, sitio inseguro). */
-  window.__guardarAhora = function () {
-    try { return guardar() === true; } catch (e) { return false; }
-  };
 
   /* para medir desde fuera sin adivinar */
   window.__mcSitioVer = function () {
