@@ -241,8 +241,9 @@ var MUNDOS_NUEVOS = [
   ['robrun',   'ROB RUN',        '#2b7a6a', ''],
   ['bongo',    'Bongo Cat',      '#8a5a2b', ''],
   ['poe2',     'Path of Exile 2','#5a3a2b', 'Mazmorra con botin y jefe'],
-  ['warframe', 'Warframe',       '#3a3f5a', 'Aguanta 5 oleadas y sal de la nave con vida'],
-  ['gtavi',    'GTA VI',         '#7a5a2b', '']
+  ['warframe', 'Warframe',       '#3a3f5a', 'Aguanta 5 oleadas y sal de la nave con vida']
+  /* GTA VI fuera: su mundo todavia no esta servido y una tarjeta muerta es peor que
+     no tenerla. Cuando el mundo se sirva, se vuelve a poner aqui. */
 ];
 /* OJO: el index reconstruye #wsel con innerHTML='' (lo hace en dos sitios), asi que la
    rejilla se puede quedar fuera. Por eso NO se usa una bandera de "ya dibujado": se
@@ -266,6 +267,7 @@ function rejillaNuevos(){
     cap.style.cssText='position:absolute;left:0;right:0;bottom:0;padding:7px 9px;'+
       'background:linear-gradient(180deg,#0000,#000c);color:#fff;font:800 14px system-ui;line-height:1.15';
     var nom=document.createElement('div');
+    nom.className='lbNom';
     nom.textContent=m[1];
     cap.appendChild(nom);
     if(m[3]){
@@ -338,7 +340,7 @@ var loadEl=document.getElementById('load');
 var T=null;function toast(t){toastEl.textContent=t;toastEl.style.display='block';clearTimeout(T);T=setTimeout(function(){toastEl.style.display='none'},2600)}
 function nameOf(){var v='';try{v=(nmIn&&nmIn.value.trim())||localStorage.getItem('mc_name')||''}catch(e){}return v||'Jugador'}
 function worldKey(){var k='';try{k=(new URL(location.href)).searchParams.get('w')||''}catch(e){}if(!k){try{k=localStorage.getItem('mc_world')||''}catch(e){}}return k||'principal'}
-function worldName(){var k=worldKey();try{var b=document.getElementById('w_'+k);if(b){var cap=b.querySelector('div');var t=cap&&cap.firstChild?cap.firstChild.nodeValue:'';if(!t)t=b.textContent;t=(t||'').replace(/\s+/g,' ').trim();if(t)return t}}catch(e){}
+function worldName(){var k=worldKey();try{var b=document.getElementById('w_'+k);if(b){var cap=b.querySelector('div');var t=cap&&cap.firstChild?cap.firstChild.nodeValue:'';var nm=b.querySelector('.lbNom');if(nm)t=nm.textContent;if(!t)t=b.textContent;t=(t||'').replace(/\s+/g,' ').trim();if(t)return t}}catch(e){}
  var N={principal:'Mundo principal',plano:'Mundo plano (construir)',islas:'Mundo de islas (aventura)',desierto:'Desierto',nieve:'Mundo nevado',flotantes:'Islas flotantes',pueblo:'Pueblo de Cubos'};return N[k]||k}
 function closeP(){panel.style.display='none';pname.style.display='none';pv.style.display='none';per.style.display='none';eqp.style.display='none'}
 var pst='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:24;width:min(88vw,560px);max-height:80vh;overflow:auto;display:none;background:linear-gradient(180deg,#131c2e,#0a1120);border:.24vh solid #f5c211;border-radius:1vh;box-shadow:0 1vh 3vh #000c;padding:1.6vh';
