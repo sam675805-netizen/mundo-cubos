@@ -161,10 +161,29 @@
       'backdrop-filter:blur(6px);box-shadow:0 2px 10px rgba(0,0,0,.35)';
     btn.addEventListener('pointerdown', function (ev) {
       try { ev.preventDefault(); ev.stopPropagation(); } catch (e) {}
+      if (performance.now() - (M.ultimoTap || 0) < 350) return;   // ya lo atendio el toque de document
       alternar();
     });
     btn.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
     document.body.appendChild(btn);
+    /* 11 dic: el boton quedaba muerto con la mira sobre una pared pintable.
+       biblioteca/pintar.js engancha pointerdown en CAPTURA sobre document y hace
+       stopPropagation cuando el rayo pega en un bloque que se puede pintar, asi
+       que el toque nunca llegaba al boton (se veia "bajar" y no bajaba, ni subia).
+       Se atiende aqui, tambien en captura sobre document: los listeners del mismo
+       nodo siguen corriendo aunque otro haya cortado la propagacion. */
+    if (!M.tapDoc) {
+      M.tapDoc = true;
+      document.addEventListener('pointerdown', function (ev) {
+        var t = ev.target;
+        if (!t || !t.closest || !t.closest('#bMontar')) return;
+        if (!btn || btn.style.display === 'none') return;
+        try { ev.preventDefault(); ev.stopPropagation(); } catch (e) {}
+        try { if (ev.stopImmediatePropagation) ev.stopImmediatePropagation(); } catch (e) {}
+        M.ultimoTap = performance.now();
+        alternar();
+      }, true);
+    }
     btnEstado = '';
     colocar();
     return btn;
