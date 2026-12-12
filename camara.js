@@ -24,7 +24,7 @@
     'background:rgba(8,12,20,.62);color:#fff;font:800 22px system-ui;display:flex;align-items:center;justify-content:center;',
     'box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer;touch-action:manipulation;padding:0}',
     '#camBtn:active{transform:scale(.94)}',
-    '#camBtn .pt{position:absolute;right:-2px;top:-2px;min-width:18px;height:18px;border-radius:9px;background:#e33;',
+    '#camBtn .pt{position:absolute;right:2px;top:2px;min-width:16px;height:16px;border-radius:8px;box-sizing:border-box;background:#e33;',
     'color:#fff;font:800 11px system-ui;display:none;align-items:center;justify-content:center;padding:0 4px}',
     '#camMenu,#camGal{position:fixed;z-index:39;left:8px;top:8px;box-sizing:border-box;display:none;flex-direction:column;',
     'background:rgba(8,12,20,.62);border:2px solid rgba(255,255,255,.28);border-radius:14px;color:#fff;',
@@ -98,38 +98,65 @@
   function coloca() {
     var b = document.getElementById('camBtn');
     if (!b) return;
-    var W = innerWidth, H = innerHeight, S = 4;
-    var cols = Math.ceil(W / S), rows = Math.ceil(H / S);
-    var occ = new Uint8Array(cols * rows);
-    var marcados = 0;
+    var W = innerWidth, H = innerHeight, B = 52, M = 12;
+    function visible(e) {
+      if (!e) return false;
+      var q = e.getBoundingClientRect();
+      if (q.width < 6 || q.height < 6) return false;
+      var cs = getComputedStyle(e);
+      return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0;
+    }
+    function caja(e) { var q = e.getBoundingClientRect(); return { x: q.x, y: q.y, w: q.width, h: q.height }; }
+    /* la mira del centro no se toca nunca: 120x120 */
+    var mira = { x: W / 2 - 60, y: H / 2 - 60, w: 120, h: 120 };
+    var otros = [];
     document.querySelectorAll('button,[role=button],#stick,#hearts,#bar,#mm,#plist,#vozDock,#padF .pf,#padIzq,#padDer,#hotbar,.pbtn').forEach(function (e) {
       if (e.id === 'camBtn' || e.closest('#camMenu') || e.closest('#camGal')) return;
-      var q = e.getBoundingClientRect();
-      if (q.width < 6 || q.height < 6) return;
-      if (q.width * q.height > 0.22 * W * H) return;
-      var cs = getComputedStyle(e);
-      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') === 0) return;
-      var x0 = Math.max(0, Math.floor((q.x - 8) / S)), x1 = Math.min(cols, Math.ceil((q.x + q.width + 8) / S));
-      var y0 = Math.max(0, Math.floor((q.y - 8) / S)), y1 = Math.min(rows, Math.ceil((q.y + q.height + 8) / S));
-      for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) occ[y * cols + x] = 1;
-      marcados++;
+      if (!visible(e)) return;
+      var q = caja(e);
+      if (q.w * q.h > 0.22 * W * H) return;
+      otros.push(q);
     });
-    var B = 56, mejor = null;
-    function libre(x, y) {
-      var x1 = Math.min(cols, Math.ceil((x + B) / S)), y1 = Math.min(rows, Math.ceil((y + B) / S));
-      for (var yy = Math.floor(y / S); yy < y1; yy++) for (var xx = Math.floor(x / S); xx < x1; xx++) if (occ[yy * cols + xx]) return false;
-      return true;
+    function choque(x, y) {
+      var r = { x: x, y: y, w: B, h: B };
+      if (r.x < mira.x + mira.w && r.x + r.w > mira.x && r.y < mira.y + mira.h && r.y + r.h > mira.y) return 'mira';
+      for (var i = 0; i < otros.length; i++) {
+        var q = otros[i];
+        if (r.x < q.x + q.w + 6 && r.x + r.w + 6 > q.x && r.y < q.y + q.h + 6 && r.y + r.h + 6 > q.y) return 'boton';
+      }
+      return '';
     }
-    // preferencia: lado derecho, media altura; luego centro arriba; luego cualquier hueco
-    var pref = [[W - B - 8, Math.round(H * 0.32)], [Math.round(W / 2 - B / 2), 8], [8, Math.round(H * 0.3)]];
-    for (var i = 0; i < pref.length && !mejor; i++) if (libre(pref[i][0], pref[i][1])) mejor = { x: pref[i][0], y: pref[i][1] };
-    if (!mejor) {
-      outer: for (var y = 6; y < H - B; y += 8) for (var x = 6; x < W - B; x += 8) if (libre(x, y)) { mejor = { x: x, y: y }; break outer; }
+    /* sitio FIJO: columna derecha, justo encima de DISPARAR (o del boton mas bajo del pad derecho) */
+    var ancla = document.querySelector('[data-k="disparar"],#fntDisparo');
+    if (!visible(ancla)) {
+      var der = [].slice.call(document.querySelectorAll('#padDer .pf,.pf')).filter(visible);
+      der.sort(function (a, c) {
+        return (c.getBoundingClientRect().y + c.getBoundingClientRect().height) - (a.getBoundingClientRect().y + a.getBoundingClientRect().height);
+      });
+      ancla = der[0] || null;
     }
-    if (!mejor) mejor = { x: 8, y: Math.round(H * 0.35) };
-    b.style.left = mejor.x + 'px';
-    b.style.top = mejor.y + 'px';
-    b.__coloc = marcados;
+    var cands = [];
+    if (ancla) {
+      var q = caja(ancla);
+      var ax = Math.round(q.x + q.w / 2 - B / 2), ay = Math.round(q.y - M - B);
+      for (var k = 0; k < 14; k++) cands.push([ax, ay - k * 8]);
+    }
+    for (var k2 = 0; k2 < 26; k2++) cands.push([W - B - M, Math.round(H * 0.62) - k2 * 8]);
+    cands.push([W - B - M, Math.round(H * 0.28)]);
+    cands.push([M, Math.round(H * 0.28)]);
+    var elegido = null;
+    for (var i2 = 0; i2 < cands.length && !elegido; i2++) {
+      var cx = Math.max(M, Math.min(W - B - M, cands[i2][0]));
+      var cy = Math.max(M, Math.min(H - B - M, cands[i2][1]));
+      if (!choque(cx, cy)) elegido = { x: cx, y: cy };
+    }
+    if (!elegido) elegido = { x: Math.max(M, W - B - M), y: M };
+    b.style.left = elegido.x + 'px';
+    b.style.top = elegido.y + 'px';
+    b.style.right = 'auto';
+    b.style.bottom = 'auto';
+    b.__coloc = otros.length;
+    b.__choca = choque(elegido.x, elegido.y) || 'libre';
   }
 
   /* ---------- captura ---------- */
