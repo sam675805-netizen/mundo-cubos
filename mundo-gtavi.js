@@ -151,6 +151,22 @@ function css(){
    'box-shadow:0 3px 10px #0007}'+
   '#gtSubir b{font-size:14px;font-weight:900}'+
   '#gtSubir s{font-size:9px;font-weight:800;opacity:.9;margin-top:2px;text-decoration:none}'+
+  /* pad del coche, estilo Mario Kart: volante a un lado, A y B al otro */
+  '#gtPad{position:fixed;inset:0;pointer-events:none;z-index:8;display:none}'+
+  '#gtPad .gp{position:absolute;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;'+
+   'display:flex;align-items:center;justify-content:center;box-sizing:border-box;color:#fff;'+
+   'font-family:system-ui,sans-serif;box-shadow:0 3px 10px #0007}'+
+  '#gtVolante{border-radius:50%;border:4px solid #ffffffd0;background:radial-gradient(circle,#33465ef2 0 44%,#16202cf2 46% 100%)}'+
+  '#gtVolante i{position:absolute;left:50%;top:50%;width:40%;height:9px;margin:-4.5px 0 0 -20%;'+
+   'border-radius:5px;background:#ffd166;display:block;transform-origin:50% 50%;transition:transform .06s linear}'+
+  '#gtVolante b{position:absolute;left:0;right:0;bottom:7px;text-align:center;font:900 10px system-ui;opacity:.8}'+
+  '#gtA,#gtB{border-radius:50%;border:4px solid #fff;font:900 22px system-ui}'+
+  '#gtA{background:#1f9a3f}'+
+  '#gtB{background:#b32d2d}'+
+  '#gtA.on,#gtB.on{filter:brightness(1.35);transform:scale(.93)}'+
+  /* en horizontal el volante sube hasta la altura del marcador de dinero:
+     se aparta el marcador para que no quede tapado */
+  '@media (orientation:landscape){#gtInfo{top:calc(max(6px,env(safe-area-inset-top)) + 40px)}}'+
   '#gtFin{position:fixed;inset:0;z-index:12;display:none;flex-direction:column;align-items:center;justify-content:center;'+
    'gap:10px;font-family:system-ui,sans-serif;color:#fff;text-align:center;padding:18px;box-sizing:border-box}'+
   '#gtFin h1{margin:0;font:900 34px system-ui;letter-spacing:-1px}'+
@@ -173,13 +189,16 @@ function crearHud(){
  b.innerHTML='<b>SUBIR</b><s>COCHE</s>';
  b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();alternarCoche()});
  document.body.appendChild(b);
+ crearPad();
 }
 function mostrarBtns(on){
  var b=document.getElementById('gtSubir');if(b)b.style.display=on?'flex':'none';
  if(hudEl)hudEl.style.display=on?'block':'none';
+ var pad=document.getElementById('gtPad');
+ if(pad&&!on){pad.__ver=false;pad.style.display='none';acelPad=0;frenoPad=0;giroPad=0}
 }
 function limpiarHud(){
- var ids=['gtHud','gtSubir','gtFin'];
+ var ids=['gtHud','gtSubir','gtFin','gtPad'];
  for(var i=0;i<ids.length;i++){var e=document.getElementById(ids[i]);if(e&&e.parentNode)e.parentNode.removeChild(e)}
  hudEl=null;
  var c=document.getElementById('gtCss');if(c&&c.parentNode)c.parentNode.removeChild(c);
@@ -188,6 +207,74 @@ function aviso(txt,ms){
  var el=document.getElementById('gtMsg');if(!el)return;
  el.textContent=txt;el.style.opacity='1';
  clearTimeout(avisT);avisT=setTimeout(function(){el.style.opacity='0'},ms||1800);
+}
+/* ---------------------- pad del coche (volante + A/B) -------------------- */
+var acelPad=0,frenoPad=0,giroPad=0;
+function intentarSubir(){
+ if(enCarro)return true;
+ var m=W&&W.me;
+ if(!m||!carro)return false;
+ if(Math.hypot(m.x-carro.x,m.z-carro.z)>4.5){aviso('Acércate al coche',1200);return false}
+ subirCoche();return true;
+}
+/* el pad no tapa el joystick ni el centro: se mide el joystick y el boton de
+   subir/bajar en pantalla y el pad se coloca justo por encima de ellos */
+function colocarPad(){
+ var pad=document.getElementById('gtPad');if(!pad)return;
+ var vw=win.innerWidth||0,vh=win.innerHeight||0;
+ var jd=document.querySelector('#padF [data-k="mover"] .d')||document.querySelector('#padF [data-k="mover"]');
+ var sub=document.getElementById('gtSubir');
+ var jr=null,sr=null;
+ try{if(jd&&jd.getBoundingClientRect().height>4)jr=jd.getBoundingClientRect()}catch(e){}
+ try{if(sub&&getComputedStyle(sub).display!=='none'&&sub.getBoundingClientRect().height>4)sr=sub.getBoundingClientRect()}catch(e){}
+ var baseJ=jr?Math.round(vh-jr.top):0;
+ var baseS=sr?Math.round(vh-sr.top):0;
+ var abajo=Math.max(baseJ,baseS)+10;
+ var lado=Math.round(Math.min(Math.min(vw,vh)*0.30,120));
+ var ab=Math.round(lado*0.62);
+ var vol=document.getElementById('gtVolante');
+ if(vol){vol.style.width=lado+'px';vol.style.height=lado+'px';vol.style.left='8px';vol.style.bottom=abajo+'px'}
+ var A=document.getElementById('gtA'),B=document.getElementById('gtB');
+ if(B){B.style.width=ab+'px';B.style.height=ab+'px';B.style.right='8px';B.style.bottom=abajo+'px'}
+ if(A){A.style.width=ab+'px';A.style.height=ab+'px';A.style.right='8px';A.style.bottom=(abajo+ab+8)+'px'}
+ /* el boton de foto del motor se coloca solo en el primer hueco libre: se le
+    pide que se aparte en cuanto el pad cambia de sitio */
+ try{if(win.__camara&&win.__camara.coloca)win.__camara.coloca()}catch(e){}
+}
+function crearPad(){
+ if(document.getElementById('gtPad'))return;
+ var pad=document.createElement('div');pad.id='gtPad';
+ pad.innerHTML='<div id="gtVolante" class="gp" role="button"><i></i><b>VOLANTE</b></div>'+
+  '<button id="gtB" class="gp" type="button">B</button>'+
+  '<button id="gtA" class="gp" type="button">A</button>';
+ document.body.appendChild(pad);
+ var vol=pad.querySelector('#gtVolante'),aguja=pad.querySelector('#gtVolante i');
+ var volOn=false;
+ function pintarVolante(){if(aguja)aguja.style.transform='rotate('+(giroPad*38)+'deg)'}
+ function volMover(e){
+  var r=vol.getBoundingClientRect(),cx=r.left+r.width/2;
+  var x=(e&&e.clientX!=null)?e.clientX:cx;
+  giroPad=clamp((x-cx)/(r.width*0.42),-1,1);pintarVolante();
+ }
+ function volSuelta(){volOn=false;giroPad=0;pintarVolante()}
+ vol.addEventListener('pointerdown',function(e){e.preventDefault();e.stopPropagation();volOn=true;try{vol.setPointerCapture(e.pointerId)}catch(_){}volMover(e)});
+ vol.addEventListener('pointermove',function(e){if(!volOn)return;e.preventDefault();volMover(e)});
+ vol.addEventListener('pointerup',function(e){e.preventDefault();volSuelta()});
+ vol.addEventListener('pointercancel',volSuelta);
+ vol.addEventListener('lostpointercapture',volSuelta);
+ function pulsar(el,fija){
+  var on=false;
+  function abajo(e){e.preventDefault();e.stopPropagation();if(on)return;on=true;el.classList.add('on');fija(1)}
+  function arriba(){if(!on)return;on=false;el.classList.remove('on');fija(0)}
+  el.addEventListener('pointerdown',abajo);
+  el.addEventListener('pointerup',function(e){e.preventDefault();arriba()});
+  el.addEventListener('pointercancel',arriba);
+  el.addEventListener('pointerleave',arriba);
+ }
+ pulsar(pad.querySelector('#gtA'),function(v){acelPad=v;if(v)intentarSubir()});
+ pulsar(pad.querySelector('#gtB'),function(v){frenoPad=v;if(v)intentarSubir()});
+ try{win.addEventListener('resize',function(){if(document.getElementById('gtPad'))colocarPad()})}catch(e){}
+ colocarPad();
 }
 var AC=null;
 function beep(f,d,tipo,vol){
@@ -323,11 +410,12 @@ function subirCoche(){
  var b=document.getElementById('gtSubir');
  if(b){b.innerHTML='<b>BAJAR</b><s>COCHE</s>';b.style.borderColor='#ff8a3d'}
  ocultarAvatar(true);
- aviso('Conduce con el joystick',1600);
+ aviso('Volante para girar · A acelera · B frena',1900);
  beep(520,.1,'triangle',.06);
 }
 function bajarCoche(){
  enCarro=false;
+ acelPad=0;frenoPad=0;giroPad=0;
  if(carro&&carro.g)carro.g.visible=true;
  var b=document.getElementById('gtSubir');
  if(b){b.innerHTML='<b>SUBIR</b><s>COCHE</s>';b.style.borderColor='#ffd166'}
@@ -366,9 +454,11 @@ function sacarCoche(){
 }
 function conducir(dt){
  var m=W.me,j=win.__joy||{x:0,y:0};
- var acel=-j.y;                 /* adelante = joystick arriba */
- var giro=j.x;
- carro.v+=(acel>0?ACEL*acel:(acel<0?-FRENO*0.55*Math.abs(acel):0))*dt;
+ /* joystick y pad suman: el pad es volante + A/B y el joystick sigue valiendo */
+ var acel=Math.max(-j.y,acelPad);
+ var freno=Math.max(0,j.y)+frenoPad;
+ var giro=clamp(j.x+giroPad,-1,1);
+ carro.v+=(acel>0?ACEL*acel:-FRENO*0.55*Math.min(1.5,freno))*dt;
  carro.v*=Math.pow(.55,dt);     /* rozamiento */
  carro.v=clamp(carro.v,-7,MAXV);
  /* giro arcade: se puede girar casi parado (en una calle estrecha hay que poder) */
@@ -523,6 +613,12 @@ function pintarObjetivo(){
   var cerca=enCarro||(W&&W.me&&carro&&Math.hypot(W.me.x-carro.x,W.me.z-carro.z)<4.5);
   b.style.display=(cerca||enCarro)?'flex':'none';
  }
+ /* el pad del coche sale solo por cercania (4,5 bloques), sin tocar nada */
+ var pad=document.getElementById('gtPad');
+ if(pad){
+  var ver=fase==='mision'&&!!(enCarro||(W&&W.me&&carro&&Math.hypot(W.me.x-carro.x,W.me.z-carro.z)<4.5));
+  if(ver!==!!pad.__ver){pad.__ver=ver;pad.style.display=ver?'block':'none';if(ver)colocarPad()}
+ }
 }
 
 /* ================================= BUCLE ================================== */
@@ -603,6 +699,7 @@ function reiniciar(){
  carro={x:CX+3.6,z:152.5,yaw:Math.PI,v:0,g:crearCoche()};
  colocarMallaCoche();
  enCarro=false;ocultarAvatar(false);if(carro&&carro.g)carro.g.visible=true;
+ acelPad=0;frenoPad=0;giroPad=0;
  vida=100;dinero=0;mision=0;paquete=false;quiere=0;quiereT=0;choqueT=0;atropelloT=0;
  if(finEl&&finEl.parentNode)finEl.parentNode.removeChild(finEl);
  finEl=null;
@@ -671,6 +768,16 @@ win.GTAVI={
    jugador:m?{x:+m.x.toFixed(1),y:+m.y.toFixed(1),z:+m.z.toFixed(1),yaw:+m.yaw.toFixed(2)}:null};
  },
  subir:subirCoche,bajar:bajarCoche,alternar:alternarCoche,reiniciar:reiniciar,
+ pad:function(){
+  var p=document.getElementById('gtPad');
+  function r(id){var e=document.getElementById(id);if(!e)return null;var q=e.getBoundingClientRect();
+   return [Math.round(q.left),Math.round(q.top),Math.round(q.width),Math.round(q.height)]}
+  var jd=document.querySelector('#padF [data-k="mover"] .d');
+  var jq=jd?jd.getBoundingClientRect():null;
+  return {visible:!!(p&&getComputedStyle(p).display!=='none'),acel:acelPad,freno:frenoPad,giro:+giroPad.toFixed(2),
+   volante:r('gtVolante'),A:r('gtA'),B:r('gtB'),subir:r('gtSubir'),
+   joystick:jq?[Math.round(jq.left),Math.round(jq.top),Math.round(jq.width),Math.round(jq.height)]:null};
+ },
  salir:function(ir){return salir(ir)},
  fpsReset:function(){frames=0;fpsT=performance.now();return 1},
  irA:function(x,z){ponerJugador(x,z,null);if(carro)ponerCoche(x,z,0);return [x,z]},
