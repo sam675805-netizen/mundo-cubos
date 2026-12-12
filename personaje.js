@@ -646,6 +646,137 @@
     } catch (e) {}
   }
 
+  /* ---------- postura: de pie, agachado y cuerpo a tierra ----------
+     index.html expone window.__postura (0 de pie, 1 agacha, 2 acosta) y la postura
+     solo mueve la caja de colision, la altura de los ojos, la velocidad y el salto:
+     el cuerpo se ve igual en los tres estados. Aqui se dibuja la pose.
+     Ojo: el juego reescribe en cada cuadro la rotacion de las piernas y los brazos
+     (medido: puse legL en 0,8 y 350 ms despues estaba otra vez en 0), asi que
+     escribir desde un rAF no sirve: la pose se aplica justo antes de dibujar,
+     envolviendo renderer.render. De pie no se toca nada: la animacion de caminar
+     y saltar del juego sigue mandando. */
+  var poseCuerpo = null, poseAplicada = -1, poseEnvoltura = false;
+  function cuerpoBase() {
+    var a = window.__samAvatar, sc = a && a.escena, hallado = null;
+    try {
+      if (sc) sc.traverse(function (o) {
+        if (hallado || !o.isGroup || !o.userData) return;
+        if (o.userData.headG && o.userData.legL) hallado = o;
+      });
+    } catch (e) {}
+    return hallado;
+  }
+  function girar(parte, x, y, z) {
+    if (!parte || !parte.rotation) return;
+    parte.rotation.x = x; parte.rotation.y = y || 0; parte.rotation.z = z || 0;
+  }
+  /* El index arma cada pierna como UNA caja de 0,24 x 0,68 x 0,26 centrada en
+     y = -0,34, colgando de un Group en la cadera: no hay rodilla. Aqui se parte
+     en dos sin tocar index.html: la caja original se queda como muslo (se
+     encoge a la mitad, asi los colores y los trajes que ya se pintan siguen
+     cayendo en ella) y de su punta cuelga una rodilla con la pantorrilla, con
+     el mismo material. Con la rodilla en 0 la pierna queda igual que antes. */
+  var posePiernas = null;
+  function armaPiernas(g) {
+    if (posePiernas) return posePiernas;
+    var T = T3();
+    if (!T || !g) return null;
+    var u = g.userData || {}, lista = [];
+    ['legL', 'legR'].forEach(function (k) {
+      var lg = u[k];
+      if (!lg || !lg.children || !lg.children.length) return;
+      var muslo = lg.children[0];
+      if (!muslo || !muslo.geometry) return;
+      /* si ya se armo (el archivo se inyecto dos veces) se reusa la rodilla */
+      var ya = null;
+      for (var i = 0; i < lg.children.length; i++) {
+        var c = lg.children[i];
+        if (c && c.isGroup && c.userData && c.userData.mcKnee) ya = c;
+      }
+      if (ya) { lista.push({ muslo: muslo, rodilla: ya, pant: ya.children[0] }); return; }
+      muslo.scale.y = 0.5;
+      muslo.position.y = -0.17;
+      var rodilla = new T.Group();
+      rodilla.position.y = -0.34;
+      rodilla.userData.mcKnee = true;
+      var pant = new T.Mesh(new T.BoxGeometry(0.24, 0.34, 0.26), muslo.material);
+      pant.position.y = -0.17;
+      rodilla.add(pant);
+      lg.add(rodilla);
+      lista.push({ muslo: muslo, rodilla: rodilla, pant: pant });
+    });
+    posePiernas = lista.length ? lista : null;
+    return posePiernas;
+  }
+  function doblaRodillas(radianes) {
+    if (!posePiernas) return;
+    for (var i = 0; i < posePiernas.length; i++) {
+      var p = posePiernas[i];
+      if (!p || !p.rodilla) continue;
+      p.rodilla.rotation.x = radianes;
+      if (p.pant && p.muslo && p.pant.material !== p.muslo.material) p.pant.material = p.muslo.material;
+    }
+  }
+  function aplicaPose() {
+    var P = window.__postura;
+    if (!P || typeof P.get !== 'function') return;
+    var p = P.get() | 0;
+    /* de pie: si ya esta devuelto, no se toca nada mas */
+    if (p === 0 && poseAplicada === 0) return;
+    if (!poseCuerpo) poseCuerpo = cuerpoBase();
+    var g = poseCuerpo;
+    if (!g) return;
+    var u = g.userData || {};
+    armaPiernas(g);
+    if (p === 0) {
+      /* de pie: se devuelve el cuerpo como estaba y no se vuelve a tocar */
+      girar(u.legL, 0); girar(u.legR, 0); girar(u.armL, 0); girar(u.armR, 0); girar(u.headG, 0);
+      doblaRodillas(0);
+      g.rotation.x = 0;
+      poseAplicada = 0;
+      return;
+    }
+    /* agachado y cuerpo a tierra se reaplican en cada cuadro: el juego reescribe
+       las rotaciones de las piernas y los brazos aunque el jugador este quieto */
+    if (p === 1) {
+      /* agachado de verdad: la cadera gira 1,2 rad adelante y la rodilla -2,4
+         atras, asi el pie se queda en el piso con la cadera 43 cm mas baja y
+         el torso vertical. El grupo baja a mano 0,43 (no se deja al juego,
+         que baja 0,45 pero con la pierna entera estirada). */
+      girar(u.legL, 1.2); girar(u.legR, 1.2);
+      doblaRodillas(-2.4);
+      girar(u.armL, -0.55); girar(u.armR, -0.55);
+      girar(u.headG, 0.15);
+      g.rotation.x = 0;
+      var me1 = window.__w && window.__w.me;
+      if (me1 && typeof me1.y === 'number') g.position.y = me1.y - 0.355;
+      poseAplicada = 1;
+      return;
+    }
+    /* cuerpo a tierra: el cuerpo entero horizontal, de pecho, girando el grupo
+       sobre los pies (el origen del grupo esta en los pies) */
+    girar(u.legL, 0.05); girar(u.legR, 0.05);
+    doblaRodillas(0);
+    girar(u.armL, 0.15); girar(u.armR, 0.15);
+    girar(u.headG, -0.35);
+    g.rotation.x = -Math.PI / 2;
+    var me2 = window.__w && window.__w.me;
+    if (me2 && typeof me2.y === 'number') g.position.y = me2.y + 0.235;
+    poseAplicada = 2;
+  }
+  function engancharPose() {
+    if (poseEnvoltura) return;
+    var a = window.__samAvatar, w = window.__w;
+    var rend = (a && a.renderer) || (w && w.renderer) || null;
+    if (!rend || typeof rend.render !== 'function') return;
+    var original = rend.render;
+    rend.render = function (escena, camara) {
+      try { aplicaPose(); } catch (e) {}
+      return original.apply(rend, arguments);
+    };
+    poseEnvoltura = true;
+  }
+
   /* ---------- el muñeco que camina (el del juego, no el glb) ----------
      El index dibuja su propio muñeco de cajas para el jugador local (buildMeModel):
      camisa por me.hue y colores fijos piel #e8b98f, pelo #4a3220, pantalon #35507a.
@@ -756,7 +887,7 @@
   }
 
   var espera = setInterval(function () {
-    if (raiz()) { aplicar3D(true); clearInterval(espera); requestAnimationFrame(cuadro); }
+    if (raiz()) { aplicar3D(true); engancharPose(); clearInterval(espera); requestAnimationFrame(cuadro); }
   }, 400);
 
   var presentar = false;
