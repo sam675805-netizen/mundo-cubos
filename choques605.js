@@ -210,7 +210,20 @@
     }
   }
 
-  setInterval(tick, CADA);
+  /* 13 dic - Sam: en su mundo con mas gente seguia atravesando aldeanos, bots y
+     jugadores. La causa mas probable es que la posicion llega del servidor y se
+     reescribe despues de corregir. Ahora la correccion se hace en cada cuadro de
+     dibujo, DESPUES de que el motor haya movido al jugador, y no con un
+     temporizador que el navegador puede frenar. El temporizador se queda solo
+     como respaldo para cuando la pestana no dibuja. */
+  var cuadro = 0;
+  function bucle() {
+    cuadro++;
+    try { tick(); } catch (e) {}
+    requestAnimationFrame(bucle);
+  }
+  try { requestAnimationFrame(bucle); } catch (e) { setInterval(tick, CADA); }
+  setInterval(function () { if (!cuadro) tick(); }, 120);   // respaldo si no hay cuadros
 
   /* para medir desde fuera sin adivinar */
   window.__mcChoquesEstado = function () {
