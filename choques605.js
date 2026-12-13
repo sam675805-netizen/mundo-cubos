@@ -58,6 +58,14 @@
       if (pr && typeof pr.forEach === 'function') pr.forEach(function (v, k) { if (!v) return; if (!v.name) v.name = k; meter(v); });
       else if (pr) Object.keys(pr).forEach(function (k) { var v = pr[k]; if (v && !v.name) v.name = k; meter(v); });
     } catch (e) {}
+    /* 13 dic - Sam: las monturas (caballo, cerdo, oveja) NO son animales del
+       motor, asi que se atravesaban. Se meten aqui, salvo la que este montando. */
+    try {
+      var M = window.__monturas;
+      if (M && M.monturas) M.monturas.forEach(function (m) {
+        if (m && typeof m.x === 'number' && m !== M.montado) out.push({ o: m, mover: true });
+      });
+    } catch (e) {}
     return out;
   }
 
@@ -82,6 +90,23 @@
          cuerpo sigue cediendo la mitad, que eso es solo visual. */
       mover(me, nx * falta, nz * falta);
       if (it.mover) mover(e, -nx * falta * 0.5, -nz * falta * 0.5);
+    }
+    /* 13 dic - Sam: «ni ellos entre si». Los cuerpos moviles se separan tambien
+       unos de otros, media separacion cada uno. */
+    for (var a = 0; a < lista.length; a++) {
+      for (var b = a + 1; b < lista.length; b++) {
+        var A = lista[a].o, B = lista[b].o;
+        if (Math.abs((A.y || 0) - (B.y || 0)) > 1.7) continue;
+        var ddx = B.x - A.x, ddz = B.z - A.z;
+        var dd = Math.sqrt(ddx * ddx + ddz * ddz);
+        var min2 = RADIO_OTRO * 2;
+        if (dd >= min2) continue;
+        var ux, uz;
+        if (dd < 0.0001) { ux = 1; uz = 0; dd = 0.0001; } else { ux = ddx / dd; uz = ddz / dd; }
+        var falta2 = (min2 - dd) / 2;
+        if (lista[a].mover) mover(A, -ux * falta2, -uz * falta2);
+        if (lista[b].mover) mover(B, ux * falta2, uz * falta2);
+      }
     }
   }
 
