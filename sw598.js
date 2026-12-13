@@ -123,7 +123,7 @@ async function guardarRecursos(e){
  await c.put(META,new Response(String(Date.now())));
  const borrados=[];const other=(await caches.keys()).filter(x=>x.startsWith(WM)&&x!==n);
  const ranking=await Promise.all(other.map(async q=>[q,Number(await (await caches.match(META,{cacheName:q}))?.text())||0]));ranking.sort((a,b)=>b[1]-a[1]);
- for(const [q] of ranking.slice(5)){await caches.delete(q);borrados.push(q.slice(WM.length));}
+ for(const [q] of ranking.slice(25)){await caches.delete(q);borrados.push(q.slice(WM.length));}  /* 708 - se guardan TODOS los mundos, no solo los 5 ultimos */
  p?.postMessage({ok:true,borrados});
  for(let i=0;i<extras.length;i+=10)await Promise.all(extras.slice(i,i+10).map(poner));
 }
