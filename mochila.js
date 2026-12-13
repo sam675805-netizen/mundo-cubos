@@ -738,17 +738,17 @@ window.__mc36Manda=function(z,i){
     fant.style.left = x + 'px';
     fant.style.top = y + 'px';
   }
-  var cssBueno = '';
-  function guardaCss() {
-    var i = document.getElementById('inv');
-    if (i && abierto()) cssBueno = i.style.cssText;
-  }
+  /* el motor abre la ventana con #inv { display:flex } y la cierra poniendo
+     #inv { display:none } en el mismo toque de la barra. Aqui se vuelve a
+     abrir despues de ese cierre, un instante mas tarde, para poder soltar. */
   function abreMochila() {
     var i = document.getElementById('inv');
-    if (!i || !cssBueno) return false;
-    i.style.cssText = cssBueno;      /* vuelve a como estaba cuando se abrio */
+    if (!i) return false;
+    i.style.display = 'flex';
+    i.style.pointerEvents = '';
     return true;
   }
+  function reabre() { setTimeout(function () { if (!abierto()) abreMochila(); }, 90); }
   function devuelve() { held = null; quitaFant(); }
   function levanta(z, i, x, y) {
     var d = datos(z, i);
@@ -788,11 +788,10 @@ window.__mc36Manda=function(z,i){
       var ok = levanta(c.z, c.i, ev.clientX, ev.clientY);
       /* tocar la barra con la mochila abierta cierra la ventana: si acabas de
          agarrar algo de la barra, la ventana vuelve a abrirse para poder soltarlo */
-      if (ok && c.z === 'bar' && !abierto()) abreMochila();
+      if (ok && c.z === 'bar') reabre();
     }
   }, true);
   setInterval(function () {
-    guardaCss();
     if (abierto()) {
       document.querySelectorAll('#mc36inv [data-s27], #bar button').forEach(function (e) {
         e.style.touchAction = 'none';
