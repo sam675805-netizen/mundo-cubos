@@ -2031,7 +2031,10 @@
           destino.innerHTML = '';
           destino.appendChild(c);
         }
-        bs[i].style.setProperty('display', 'none', 'important');
+        /* v727 - Sam: la barra de abajo debe tener sus 9 huecos como Minecraft.
+           El icono se sigue copiando al pad (arriba a la derecha), pero el hueco
+           de la barra ya NO se esconde. */
+        if (bs[i].style.getPropertyPriority('display') === 'important') bs[i].style.removeProperty('display');
       }
     }
   }
