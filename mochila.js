@@ -966,6 +966,9 @@ window.__mc36Manda=function(z,i){
 
   /* el div sin id que el motor pone antes de la cuadricula: las 6 secciones */
   function contenedorPestanas() {
+    /* ya armada la ventana, la columna es esta */
+    var col = document.getElementById('mcSecCol');
+    if (col && col.querySelectorAll('button').length >= 2) return col;
     var g = rejilla();
     if (!g || !g.parentNode) return null;
     var kids = g.parentNode.children, i, c, bs;
