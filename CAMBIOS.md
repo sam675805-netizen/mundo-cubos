@@ -156,3 +156,6 @@ Probado en la URL publicada: el flujo del selector (tarjeta «Mundo principal» 
 - El sello de abajo a la derecha lo pinta ahora `sello-juego.js`: dice el juego, el mundo y la versión.
 - Desaparece el texto fijo «v60» y su script en línea; en su lugar queda el div `#selloVersion` vacío, que rellena `sello-juego.js` con `window.VERSION_JUEGO`.
 - No se toca el pad, la cámara, el mapa, la lista de jugadores ni el botón de salir.
+
+2026-12-12 22:11 | x-cinco.js (nuevo), index.html, manifiesto-mundos2.json | 645: archivo nuevo que convierte en X el boton «Cerrar» de cinco ventanas (creditos, aviso de descarga sin conexion, panel de drones, galeria de la camara, movimientos del avatar) sin tocar el codigo que pinta cada ventana; index a VER 645 y manifiesto a 645 | Instinct (agente publicador) | x-cinco.js 4591 B | SIN PROBAR
+2026-12-12 22:13 | x-cinco.js, index.html, manifiesto-mundos2.json | 646: CORRECCION, se quita del archivo todo lo del cartel #mcAviso; queda solo la conversion de las cinco X; index a VER 646 con x-cinco.js?v=2 y manifiesto a 646 | Instinct (agente publicador) | x-cinco.js 3435 B, 1bd558b4269b707c6b5b4048e749b9a1fe0ecdff7ebe1e68e960057d956c6468; index.html 22896 B, 57573dbf91e38b296d244e1092eac7bdba7b58d5864cc157187223dd9f5f3b94; manifiesto 646 | PROBADO (creditos: X 34x34 en 804,6 y cierra; las otras cuatro sin abrir en la prueba)
