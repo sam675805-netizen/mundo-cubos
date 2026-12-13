@@ -1,0 +1,87 @@
+/* choques605.js - 12 dic 2026
+   ------------------------------------------------------------------------
+   Sam, jugando: "Siempre traspaso los animales y los bots y a otros usuarios
+   al caminar, como fantasma; y a ellos tambien les pasa lo mismo."
+
+   Hoy el motor resuelve el choque contra BLOQUES, y nada mas. Entre cuerpos no
+   hay nada: el jugador atraviesa animales, bots y jugadores, y ellos lo
+   atraviesan a el.
+
+   Que hace este archivo, sin tocar el motor:
+   - Cada 50 ms mira la distancia entre el jugador y cada cuerpo movil cercano
+     (animales de __w.mobs, bots y jugadores de __w.bots) y, si se estan
+     metiendo uno dentro del otro, los separa lo justo: la mitad para cada uno.
+   - Antes de mover, comprueba con __w.get que no los este empujando dentro de
+     un bloque. Si el empujon cae en un bloque solido, no se aplica en ese eje.
+   - No toca el movimiento, el salto, el agacharse ni el choque con bloques:
+     solo corrige la posicion cuando ya hay solapamiento.
+   - Los bots y jugadores de la red no se mueven desde aqui (su posicion la
+     manda el servidor y se pisaria): solo se aparta el jugador.
+   ------------------------------------------------------------------------ */
+(function () {
+  'use strict';
+  if (window.__mcChoques) return;
+  window.__mcChoques = 1;
+
+  var RADIO_JUGADOR = 0.35;   // medio cuerpo del jugador
+  var RADIO_OTRO = 0.45;      // medio cuerpo de animal / bot / jugador
+  var CADA = 16;              // ms: cada cuadro, para que no gane el paso del jugador
+
+  function solido(x, y, z) {
+    try {
+      var b = window.__w.get(Math.floor(x), Math.floor(y), Math.floor(z));
+      var b2 = window.__w.get(Math.floor(x), Math.floor(y) + 1, Math.floor(z));
+      return (b !== 0 && b !== 10) || (b2 !== 0 && b2 !== 10);   // 10 = agua, se puede pasar
+    } catch (e) { return true; }          // sin datos: no mover
+  }
+
+  /* mueve un cuerpo dx,dz respetando bloques, eje por eje */
+  function mover(o, dx, dz) {
+    if (!dx && !dz) return;
+    if (!solido(o.x + dx, o.y, o.z + dz)) { o.x += dx; o.z += dz; return; }
+    if (!solido(o.x + dx, o.y, o.z)) { o.x += dx; }
+    if (!solido(o.x, o.y, o.z + dz)) { o.z += dz; }
+  }
+
+  function cuerpos() {
+    var out = [], w = window.__w;
+    try { (w.mobs || []).forEach(function (m) { if (m && !m.dead && typeof m.x === 'number' && !m.caido) out.push({ o: m, mover: true }); }); } catch (e) {}
+    try { (w.bots || []).forEach(function (b) { if (b && !b.caido && typeof b.x === 'number') out.push({ o: b, mover: false }); }); } catch (e) {}
+    return out;
+  }
+
+  function tick() {
+    var w = window.__w, me = w && w.me;
+    if (!me || me.dead) return;
+    var lista = cuerpos();
+    for (var i = 0; i < lista.length; i++) {
+      var it = lista[i], e = it.o;
+      if (Math.abs((me.y || 0) - (e.y || 0)) > 1.7) continue;   // uno encima del otro: no es choque
+      var dx = me.x - e.x, dz = me.z - e.z;
+      var d = Math.sqrt(dx * dx + dz * dz);
+      var min = RADIO_JUGADOR + RADIO_OTRO;
+      if (d >= min) continue;
+      var nx, nz;
+      if (d < 0.0001) { nx = 1; nz = 0; d = 0.0001; }           // justo encima: aparta en una direccion
+      else { nx = dx / d; nz = dz / d; }
+      var falta = min - d;                       // separacion exacta: quedan justo tocandose
+      mover(me, nx * falta * 0.5, nz * falta * 0.5);
+      if (it.mover) mover(e, -nx * falta * 0.5, -nz * falta * 0.5);
+    }
+  }
+
+  setInterval(tick, CADA);
+
+  /* para medir desde fuera sin adivinar */
+  window.__mcChoquesEstado = function () {
+    var w = window.__w, me = w && w.me;
+    if (!me) return null;
+    var lista = cuerpos(), min = null;
+    for (var i = 0; i < lista.length; i++) {
+      var e = lista[i].o;
+      var d = Math.hypot(me.x - e.x, me.z - e.z);
+      if (min === null || d < min) min = d;
+    }
+    return { activo: true, cerca: min, cuerpos: lista.length };
+  };
+})();
