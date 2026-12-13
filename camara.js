@@ -132,6 +132,18 @@
        que apareciera unas veces arriba y otras abajo, montado sobre DISPARAR.
        Ahora tiene un sitio fijo: arriba a la derecha, en su propia fila junto al
        canto, bajando solo lo justo si la fila de armas o la X estorban. */
+    /* 635 · Sam: «se anda moviendo, no tiene por qué moverse para nada, debe
+       estar estático». Se acabo la busqueda de hueco: sitio fijo arriba a la
+       derecha, siempre el mismo, abra o no el menu. Solo se recoloca si la
+       pantalla entera cambia de tamano, y aun asi mantiene la esquina. */
+    var fx = Math.max(M, W - B - M), fy = M + 24;
+    b.style.left = fx + 'px';
+    b.style.top = fy + 'px';
+    b.style.right = 'auto';
+    b.style.bottom = 'auto';
+    b.__coloc = -1;
+    b.__choca = 'fijo';
+    return;
     var cands = [];
     for (var k = 0; k < 18; k++) cands.push([W - B - M, M + k * 8]);
     /* si de verdad no cabe arriba (pantallas muy bajas), la misma columna mas abajo */
