@@ -772,6 +772,21 @@ window.__mc36Manda=function(z,i){
     if (r && r.quedo) { held = { z: r.quedo.z, i: r.quedo.i, id: r.quedo.id, n: r.quedo.n }; pintaFant(fx, fy); return; }
     devuelve();
   }
+  /* v749 - el toque en los huecos de esta ventana se queda aqui: no se deja
+     pasar al resto de la pagina, que era lo que abria el panel flotante de
+     bloques nuevos al levantar un monton. */
+  ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend'].forEach(function (tn) {
+    function corta(ev) {
+      var t = ev.target;
+      if (!t || !t.closest) return;
+      if (t.closest('#mc36barra') || t.closest('#mc36inv')) {
+        ev.stopPropagation();
+        if (tn === 'click') ev.preventDefault();
+      }
+    }
+    document.addEventListener(tn, corta, true);
+    document.addEventListener(tn, corta, false);
+  });
   document.addEventListener('pointermove', function (ev) {
     if (held && fant) pintaFant(ev.clientX, ev.clientY);
   }, true);
