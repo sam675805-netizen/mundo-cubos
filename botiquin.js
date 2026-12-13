@@ -33,11 +33,11 @@
   var svgManzana = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="9.5" r="5" fill="#c62828"/><rect x="7.4" y="2.4" width="1.2" height="3" fill="#6d4c41"/><path d="M8.6 4.2c1.6-.9 3.2-.5 3.8.2-1.4.7-2.9.6-3.8-.2z" fill="#4caf50"/></svg>');
   var svgDorada = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="9.5" r="5" fill="#f2c200"/><circle cx="6.4" cy="8" r="1.2" fill="#ffe680"/><rect x="7.4" y="2.4" width="1.2" height="3" fill="#8d6e00"/><path d="M8.6 4.2c1.6-.9 3.2-.5 3.8.2-1.4.7-2.9.6-3.8-.2z" fill="#ffd54f"/></svg>');
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="9.4" r="5.2" fill="#ffd23f" stroke="#7a5a00" stroke-width="0.9"/><circle cx="6.2" cy="7.8" r="1.3" fill="#fff6c2"/><rect x="7.4" y="2.2" width="1.2" height="3" fill="#7a5a00"/><path d="M8.6 4.1c1.7-1 3.4-.5 4 .3-1.5.7-3 .6-4-.3z" fill="#8bd94a"/></svg>');
   var svgEscama = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8 1.5l5 4.2-1.6 7.4L8 14.6 4.6 13.1 3 5.7z" fill="#2e7d32"/><path d="M8 4l3 2.6-1 4.6L8 12.2 6 11.2 5 6.6z" fill="#66bb6a"/></svg>');
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8 1.2l5.2 4.3-1.7 7.6L8 14.8 4.5 13.1 2.8 5.5z" fill="#7ee787" stroke="#0b3d14" stroke-width="0.9"/><path d="M8 3.8l3.1 2.7-1 4.8L8 12.4 6 11.3 5 6.5z" fill="#34d399"/></svg>');
   var svgPocion = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="6.6" y="1.6" width="2.8" height="2" fill="#9e9e9e"/><path d="M6.4 3.6h3.2v3.2l2.2 4.4a2.6 2.6 0 0 1-2.3 3.8H6.5a2.6 2.6 0 0 1-2.3-3.8l2.2-4.4z" fill="#e0e0e0"/><path d="M5.4 9.2l2-4h1.2l2 4a2 2 0 0 1-1.8 2.6H7.2a2 2 0 0 1-1.8-2.6z" fill="#d81b60"/></svg>');
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="6.5" y="1.4" width="3" height="2.2" fill="#bdbdbd" stroke="#4a4a4a" stroke-width="0.7"/><path d="M6.3 3.6h3.4v3.2l2.3 4.6a2.7 2.7 0 0 1-2.4 3.9H6.4a2.7 2.7 0 0 1-2.4-3.9l2.3-4.6z" fill="#f3f3f3" stroke="#4a4a4a" stroke-width="0.9"/><path d="M5.2 9.1l2.1-4.2h1.4l2.1 4.2a2.1 2.1 0 0 1-1.9 2.7H7.1a2.1 2.1 0 0 1-1.9-2.7z" fill="#ff4fa3"/></svg>');
 
   function w() { try { return window.__w; } catch (e) { return null; } }
   function me() { var W = w(); return W && W.me ? W.me : null; }
