@@ -1141,3 +1141,107 @@ if (!boot()) {
     };
   };
 })();
+
+/* ===== botin-cuero (mismo archivo: el flujo de archivo nuevo fallo) ===== */
+/* botin-cuero.js - 13 dic 2026
+   ------------------------------------------------------------------------
+   Sam aprobo el cuero, y con botin de verdad: matar una vaca suelta cuero al
+   suelo y se recoge al pasar cerca. Nada de pintar la silla de marron.
+
+   Este archivo NO toca el motor. El motor ya avisa cuando un animal muere:
+   lanza el evento "mc:mobmuere" con {kind, x, y, z}. Aqui solo se escucha.
+   - Si el animal es una vaca, se suelta 1 o 2 de cuero, como en Minecraft.
+   - Cada cuero se ve como un trocito marron en el suelo, en la escena del
+     juego, igual que las monturas.
+   - Cuando el jugador pasa a menos de 1.6 m, el cuero desaparece del suelo y
+     entra en la mochila con __w.addInv(CUERO, n).
+   - Si nadie lo recoge en 2 minutos, se borra, para no llenar el mundo.
+   ------------------------------------------------------------------------ */
+(function () {
+  'use strict';
+  if (window.__mcBotin) return;
+  window.__mcBotin = 1;
+
+  var CUERO = 100;          // id del objeto Cuero (lo registra bloques-extra.js)
+  var RECOGE = 1.6;         // metros a los que se recoge
+  var DURA = 120000;        // ms que aguanta en el suelo
+  var sueltos = [];
+
+  function W() { try { return window.__w; } catch (e) { return null; } }
+  function ME() { var w = W(); return w && w.me ? w.me : null; }
+  function T3() { try { return window.THREE; } catch (e) { return null; } }
+
+  /* la escena del juego, igual que la encuentra monturas.js */
+  function escena() {
+    try {
+      if (window.__biblioteca && window.__biblioteca.escena) return window.__biblioteca.escena;
+      var w = W(), c = w && w.camera;
+      if (c && c.parent) return c.parent;
+      if (window.__samAvatar && window.__samAvatar.escena) return window.__samAvatar.escena;
+    } catch (e) {}
+    return null;
+  }
+
+  function aviso(t) {
+    try {
+      if (typeof window.showTip === 'function') { window.showTip(t); return; }
+      if (typeof window.__franja === 'function') { window.__franja(t, { prio: 1 }); return; }
+      var w = W();
+      if (w && typeof w.aviso === 'function') w.aviso(t);
+    } catch (e) {}
+  }
+
+  /* el trocito de cuero en el suelo */
+  function pintar(x, y, z) {
+    var T = T3(), sc = escena();
+    if (!T || !sc) return null;
+    try {
+      var g = new T.Group();
+      var m = new T.Mesh(new T.BoxGeometry(0.34, 0.16, 0.24), new T.MeshBasicMaterial({ color: 0xb5762f }));
+      g.add(m);
+      g.position.set(x, (y || 0) + 0.28, z);
+      sc.add(g);
+      return g;
+    } catch (e) { return null; }
+  }
+
+  function borrar(o) {
+    try { if (o.g && o.g.parent) o.g.parent.remove(o.g); } catch (e) {}
+    o.g = null;
+  }
+
+  function soltar(kind, x, y, z) {
+    if (kind !== 'cow') return;
+    if (typeof x !== 'number' || typeof z !== 'number') return;
+    var n = 1 + (Math.random() < 0.5 ? 1 : 0);      // 1 o 2, como Minecraft
+    sueltos.push({ x: x, y: y || 0, z: z, n: n, g: pintar(x, y, z), t: Date.now() });
+  }
+
+  function tick() {
+    var p = ME();
+    if (!p) return;
+    var ahora = Date.now(), w = W();
+    for (var i = sueltos.length - 1; i >= 0; i--) {
+      var o = sueltos[i];
+      if (ahora - o.t > DURA) { borrar(o); sueltos.splice(i, 1); continue; }
+      if (!o.g) o.g = pintar(o.x, o.y, o.z);       // si la escena no estaba lista, se pinta ahora
+      var dx = p.x - o.x, dz = p.z - o.z;
+      if (dx * dx + dz * dz > RECOGE * RECOGE) continue;
+      if (Math.abs((p.y || 0) - o.y) > 2) continue;
+      var metido = false;
+      try { w.addInv(CUERO, o.n); metido = true; } catch (e) {}
+      if (!metido) continue;                        // si no se pudo meter, se queda en el suelo
+      aviso('+' + o.n + ' Cuero');
+      borrar(o);
+      sueltos.splice(i, 1);
+    }
+  }
+
+  try { window.addEventListener('mc:mobmuere', function (ev) { try { var d = ev && ev.detail; if (d) soltar(d.kind, d.x, d.y, d.z); } catch (e) {} }); } catch (e) {}
+  setInterval(tick, 200);
+
+  /* para medir desde fuera sin adivinar */
+  window.__mcBotinEstado = function () {
+    return { sueltos: sueltos.map(function (o) { return { x: +o.x.toFixed(2), y: +o.y.toFixed(2), z: +o.z.toFixed(2), n: o.n }; }) };
+  };
+})();
