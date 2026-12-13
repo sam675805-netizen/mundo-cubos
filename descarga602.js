@@ -44,12 +44,18 @@
   };
   return p;
  }
+ /* 13 dic - una sola fuente de la version: el VER publicado del index.html.
+    Los hashes del manifiesto se siguen usando para saber que archivos bajar. */
+ function verPublicada(man){
+  var p=(typeof window.__mcVerPublicada==='function')?window.__mcVerPublicada():Promise.resolve(0);
+  return Promise.resolve(p).then(function(v){return Number(v)||Number(man&&man.ver)||null;}).catch(function(){return Number(man&&man.ver)||null;});
+ }
  async function pintaEstado(){
   const e=document.getElementById('mcDlEstado'); if(!e)return;
   const h=leido();
   const tengo=h.ver||null;
   let hay=null;
-  try{const m=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),8000,null);hay=m&&m.ver?m.ver:null;}catch(err){}
+  try{const m=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),8000,null);hay=await verPublicada(m);}catch(err){}
   if(!tengo){e.textContent='Versión descargada: ninguna todavía.'+(hay?(' Hay v'+hay+' disponible.'):'');return;}
   if(hay&&String(tengo)===String(hay)){e.textContent='Versión descargada: v'+tengo+' · al día.';return;}
   if(hay){e.textContent='Versión descargada: v'+tengo+' · hay v'+hay+' disponible.';return;}
@@ -104,7 +110,7 @@
     }else{okGrupos++;}
    }
    const us=await usoBytes();
-   hechos.ver=man.ver||null;hechos.fecha=man.fecha||null;guardaHecho(hechos);pintaEstado();
+   hechos.ver=await verPublicada(man)||man.ver||null;hechos.fecha=man.fecha||null;guardaHecho(hechos);pintaEstado();
    pinta('Terminado.',1,'Guardados '+okGrupos+' de '+grupos.length+' bloques'+(fallos?(', '+fallos+' fallaron'):'')+'. Bajado ahora '+peso(bajados)+'. Ocupa en el teléfono '+peso(us)+'. Versión '+(man.ver||'—')+'.');
   }finally{corriendo=false;}
  }
@@ -115,7 +121,7 @@
    const man=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),10000,null);
    if(!man){pinta('No se pudo leer la lista. Comprueba la conexión.',0.02,' ');return;}
    const hechos=leido();
-   const tengo=hechos.ver||null, hay=man.ver||null;
+   const tengo=hechos.ver||null, hay=await verPublicada(man);
    const fecha=function(v){try{return new Date(man.fecha).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});}catch(e){return '';}};
    if(tengo&&hay&&String(tengo)===String(hay)){
     pinta('Al día.',1,'Ya tienes la versión '+tengo+' del '+fecha()+'. No hay nada nuevo que descargar. Ocupa '+peso(await usoBytes())+'.');
@@ -240,7 +246,8 @@
    const man=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),10000,null);
    const hechos=leido();
    const tengo=hechos.ver||null;
-   if(!man||!man.ver||!tengo||String(man.ver)===String(tengo)){miraVersion();return;}
+   const hay=await verPublicada(man);
+   if(!man||!hay||!tengo||String(hay)===String(tengo)){miraVersion();return;}
    const grupos=[];
    if(man.nucleo&&man.nucleo.length)grupos.push({k:'nucleo',lista:man.nucleo});
    Object.keys(man.mundos||{}).forEach(function(k){const m=man.mundos[k];if(m&&m.archivos&&m.archivos.length)grupos.push({k:k,lista:m.archivos});});
@@ -254,12 +261,12 @@
     if(r&&r.ok){const reg=hechos[g.k]||{};pend.forEach(function(f){reg[f.u]=f.sha;});hechos[g.k]=reg;guardaHecho(hechos);}
     else fallos++;
    }
-   if(!fallos){hechos.ver=man.ver;hechos.fecha=man.fecha;guardaHecho(hechos);const d=document.getElementById('mcAvisoActualizar');if(d)d.remove();return;}
+   if(!fallos){hechos.ver=hay;hechos.fecha=man.fecha;guardaHecho(hechos);const d=document.getElementById('mcAvisoActualizar');if(d)d.remove();return;}
    miraVersion();
   }catch(e){miraVersion();}
  }
  async function miraVersion(){
-  let hay=null; try{const m=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),8000,null);hay=m&&m.ver?m.ver:null;}catch(e){}
+  let hay=null; try{const m=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),8000,null);hay=await verPublicada(m);}catch(e){}
   const tengo=leido().ver||null;
   const d=document.getElementById('mcAvisoActualizar');
   const hayNueva=!!(tengo&&hay&&String(hay)!==String(tengo));
