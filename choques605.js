@@ -189,9 +189,23 @@
     }
   }
 
+  /* 695 - Sam: «se ven encimados». El hueco se quedaba en 0.8 solo cuando el
+     jugador estaba quieto: andando, entre una correccion y la siguiente el
+     motor ya lo ha metido dentro otra vez. A 60 cuadros por segundo eso son
+     8 cm y casi no se nota, pero con el telefono a 15 cuadros son 32 cm y el
+     hueco se veia de medio metro. Aqui se mide cuanto avanzo el jugador desde
+     el cuadro anterior y se suma al hueco minimo, de modo que el hueco que se
+     VE nunca baja de 0.8 aunque el aparato vaya lento. */
+  var ultima = { x: 0, z: 0, ok: false };
+
   function tick() {
     var w = window.__w, me = w && w.me;
     if (!me || me.dead) return;
+    var paso = 0;
+    if (ultima.ok) {
+      paso = Math.sqrt((me.x - ultima.x) * (me.x - ultima.x) + (me.z - ultima.z) * (me.z - ultima.z));
+      if (paso > 1.5) paso = 0;          // teletransporte o reaparicion: no es avance
+    }
     var lista = cuerpos();
     reaccionar(lista, me, (typeof performance !== 'undefined' ? performance.now() : Date.now()));
     for (var i = 0; i < lista.length; i++) {
@@ -199,12 +213,12 @@
       if (Math.abs((me.y || 0) - (e.y || 0)) > 1.7) continue;   // uno encima del otro: no es choque
       var dx = me.x - e.x, dz = me.z - e.z;
       var d = Math.sqrt(dx * dx + dz * dz);
-      var min = RADIO_JUGADOR + RADIO_OTRO;
-      if (d >= min) continue;
+      var min = RADIO_JUGADOR + RADIO_OTRO;   // 0.8 m: lo que pidio Sam
+      if (d >= min + paso) continue;
       var nx, nz;
       if (d < 0.0001) { nx = 1; nz = 0; d = 0.0001; }           // justo encima: aparta en una direccion
       else { nx = dx / d; nz = dz / d; }
-      var falta = min - d;                       // separacion exacta: quedan justo tocandose
+      var falta = min + paso - d;                // deja el hueco en 0.8 tambien andando
       /* 631 · el jugador local sale SIEMPRE del otro, todo lo que haga falta:
          si el navegador frena los temporizadores (pestana de fondo, telefono
          lento), medio empujon no alcanza y el otro se cuela dentro. El otro
@@ -229,6 +243,7 @@
         if (lista[b].mover) mover(B, ux * falta2, uz * falta2);
       }
     }
+    ultima.x = me.x; ultima.z = me.z; ultima.ok = true;
   }
 
   /* 13 dic - Sam: en su mundo con mas gente seguia atravesando aldeanos, bots y
