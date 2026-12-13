@@ -173,8 +173,27 @@
     return d;
   }
 
+  /* El motor repinta su paleta fija en #invgrid cuando le apetece y a veces
+     escribe DESPUES de nosotros, asi que se acaba viendo su lista mezclada con
+     la del jugador. Solucion: su rejilla se oculta y la mochila se pinta en un
+     contenedor propio, donde nadie mas escribe. */
+  function mio() {
+    var g = rejilla();
+    if (!g) return null;
+    var c = document.getElementById('mcMochilaRealCaja');
+    if (!c) {
+      c = document.createElement('div');
+      c.id = 'mcMochilaRealCaja';
+      c.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:6px;align-content:start;' +
+        'max-height:56vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px';
+      if (g.parentNode) g.parentNode.insertBefore(c, g);
+    }
+    g.style.display = 'none';
+    return c;
+  }
+
   function pintar() {
-    var g = rejilla(), w = W();
+    var g = mio(), w = W();
     if (!g || !w || !w.me) return;
     var inv = w.me.inv || {}, T = w.TYPES || {};
 
@@ -189,10 +208,6 @@
     ids.forEach(function (id) { total += inv[id]; });
 
     g.innerHTML = '';
-    g.style.display = 'grid';
-    g.style.gridTemplateColumns = 'repeat(5,1fr)';
-    g.style.gap = '6px';
-    g.style.alignContent = 'start';
 
     var cab = document.createElement('div');
     cab.textContent = ids.length ? (ids.length + ' objetos · ' + total + ' en total') : '';
@@ -231,12 +246,14 @@
      cada 300 ms: cuesta muy poco y asi lo que se ve es siempre lo que lleva el
      jugador, nunca la lista fija del motor. */
   setInterval(function () {
-    var g = rejilla();
+    var c = document.getElementById('mcMochilaRealCaja');
     if (!abierta()) {
-      if (g) { delete g.dataset.mcReal; }
+      if (c) { c.innerHTML = ''; c.style.display = 'none'; }
       return;
     }
     if (!W() || !W().me) return;
+    var cc = mio();
+    if (cc) cc.style.display = 'grid';
     pintar();
   }, 300);
 
