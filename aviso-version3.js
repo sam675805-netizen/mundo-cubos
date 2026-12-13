@@ -158,7 +158,7 @@
       if (document.getElementById('mcNovedades')) return;
       var capa = document.createElement('div');
       capa.id = 'mcNovedades';
-      capa.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px';
+      capa.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;visibility:visible !important;opacity:1 !important';  /* el lobby oculta con !important todo lo que no sea #lobby */
       var caja = document.createElement('div');
       caja.style.cssText = 'background:linear-gradient(180deg,#16223a,#0a1120);border:3px solid #f5c211;border-radius:10px;' +
         'max-width:min(92vw,460px);max-height:80vh;overflow:auto;padding:14px 16px;color:#dfe7f5;font:700 13px system-ui';
@@ -179,7 +179,10 @@
       b.addEventListener('click', function () { try { capa.parentNode.removeChild(capa); } catch (e) {} });
       caja.appendChild(b);
       capa.appendChild(caja);
-      document.body.appendChild(capa);
+      /* dentro del lobby si existe: asi no lo tapa la regla que oculta todo
+         lo que no sea #lobby mientras el lobby esta abierto */
+      var destino = document.getElementById('lobby') || document.body;
+      destino.appendChild(capa);
       window.__mcNovedadesUltima = { ver: ver, lineas: lineas };
     } catch (e) {}
   }
