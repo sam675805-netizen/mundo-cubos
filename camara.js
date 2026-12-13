@@ -126,24 +126,16 @@
       }
       return '';
     }
-    /* sitio FIJO: columna derecha, justo encima de DISPARAR (o del boton mas bajo del pad derecho) */
-    var ancla = document.querySelector('[data-k="disparar"],#fntDisparo');
-    if (!visible(ancla)) {
-      var der = [].slice.call(document.querySelectorAll('#padDer .pf,.pf')).filter(visible);
-      der.sort(function (a, c) {
-        return (c.getBoundingClientRect().y + c.getBoundingClientRect().height) - (a.getBoundingClientRect().y + a.getBoundingClientRect().height);
-      });
-      ancla = der[0] || null;
-    }
+    /* 616 · Sam: "El boton de camara cambia de lugar, corrigelo. Regresa a su
+       lugar al abrirlo, pero no debe cambiar de lugar". Antes se anclaba ENCIMA
+       DE DISPARAR y, cuando ahi no cabia, subia por la columna derecha: de ahi
+       que apareciera unas veces arriba y otras abajo, montado sobre DISPARAR.
+       Ahora tiene un sitio fijo: arriba a la derecha, en su propia fila junto al
+       canto, bajando solo lo justo si la fila de armas o la X estorban. */
     var cands = [];
-    if (ancla) {
-      var q = caja(ancla);
-      var ax = Math.round(q.x + q.w / 2 - B / 2), ay = Math.round(q.y - M - B);
-      for (var k = 0; k < 14; k++) cands.push([ax, ay - k * 8]);
-    }
+    for (var k = 0; k < 18; k++) cands.push([W - B - M, M + k * 8]);
+    /* si de verdad no cabe arriba (pantallas muy bajas), la misma columna mas abajo */
     for (var k2 = 0; k2 < 26; k2++) cands.push([W - B - M, Math.round(H * 0.62) - k2 * 8]);
-    cands.push([W - B - M, Math.round(H * 0.28)]);
-    cands.push([M, Math.round(H * 0.28)]);
     var elegido = null;
     for (var i2 = 0; i2 < cands.length && !elegido; i2++) {
       var cx = Math.max(M, Math.min(W - B - M, cands[i2][0]));
