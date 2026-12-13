@@ -311,3 +311,125 @@
     } catch (e) { return false; }
   };
 })();
+
+
+/* ===========================================================================
+   COMERCIO CON EL ALDEANO (Parte 1) - 13 dic 2026
+   Sam: «tocar al aldeano abre la pantalla de trueques», como Minecraft. Pero
+   tocar al aldeano ya es pegarle (boton PICAR), asi que NO se cambia eso: se
+   añade un boton COMERCIAR que aparece solo cuando hay un aldeano a menos de
+   2,5 m, como el de montar del caballo.
+   Parte 1: una sola oferta, con objetos que ya existen en el juego, y el gruñido
+   de comercio al completarla.
+   =========================================================================== */
+(function () {
+  'use strict';
+  if (window.__mcComercio) return;
+  window.__mcComercio = 1;
+
+  var CERCA = 2.5;
+  var OFERTA = { pide: 92, pideCuantos: 4, da: 90, daCuantos: 1 };   // 4 manzanas -> 1 botiquin
+
+  var btn = null, panel = null, abierto = false, ultimoAviso = 0;
+
+  function w() { try { return window.__w; } catch (e) { return null; } }
+  function nombre(id) { try { var t = w().TYPES[id]; return (t && t.n) || ('objeto ' + id); } catch (e) { return 'objeto ' + id; } }
+
+  function aldeanoCerca() {
+    var g = w();
+    if (!g || !g.me) return null;
+    var mejor = null, mejorD = CERCA;
+    (g.mobs || []).forEach(function (m) {
+      if (!m || m.dead || m.caido || m.kind !== 'villager') return;
+      var d = Math.hypot(m.x - g.me.x, m.z - g.me.z);
+      if (d <= mejorD) { mejorD = d; mejor = m; }
+    });
+    return mejor;
+  }
+
+  function otroMenuAbierto() {
+    try {
+      if (document.getElementById('lobby') && getComputedStyle(document.getElementById('lobby')).display !== 'none') return true;
+      var p = document.getElementById('mcxP'); if (p && p.style.display !== 'none') return true;
+      var inv = document.getElementById('inv'); if (inv && getComputedStyle(inv).display !== 'none') return true;
+      var ch = document.getElementById('chest'); if (ch && ch.style.display === 'flex') return true;
+      if (abierto) return false;
+    } catch (e) {}
+    return false;
+  }
+
+  function crearBoton() {
+    if (btn) return;
+    btn = document.createElement('button');
+    btn.id = 'mcComerciar';
+    btn.type = 'button';
+    btn.textContent = 'COMERCIAR';
+    btn.style.cssText = 'position:fixed;right:10px;bottom:150px;z-index:2147482900;padding:10px 12px;border:0;border-radius:10px;' +
+      'background:#3a7d3a;color:#fff;font:800 12px system-ui,sans-serif;box-shadow:0 3px 10px #0008;display:none;touch-action:manipulation';
+    btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); abrirPanel(); });
+    document.body.appendChild(btn);
+  }
+
+  function crearPanel() {
+    if (panel) return;
+    panel = document.createElement('div');
+    panel.id = 'mcTrato';
+    panel.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483000;width:min(86vw,320px);' +
+      'background:#1d2430;color:#fff;border:2px solid #6b8fbd;border-radius:12px;padding:14px;font:700 13px system-ui,sans-serif;display:none;text-align:center';
+    panel.innerHTML = '<div style="font:800 14px system-ui;margin-bottom:10px">Trueque con el aldeano</div>' +
+      '<div id="mcTratoOferta" style="margin:8px 0 12px"></div>' +
+      '<div id="mcTratoEstado" style="font:600 12px system-ui;color:#ffd76a;min-height:16px;margin-bottom:10px"></div>' +
+      '<button id="mcTratoHacer" type="button" style="padding:10px 14px;border:0;border-radius:9px;background:#2f6bd8;color:#fff;font:800 13px system-ui;margin:0 4px">Comerciar</button>' +
+      '<button id="mcTratoCerrar" type="button" style="padding:10px 14px;border:0;border-radius:9px;background:#555;color:#fff;font:800 13px system-ui;margin:0 4px">Cerrar</button>';
+    document.body.appendChild(panel);
+    panel.querySelector('#mcTratoOferta').textContent = OFERTA.pideCuantos + ' ' + nombre(OFERTA.pide) + '  →  ' + OFERTA.daCuantos + ' ' + nombre(OFERTA.da);
+    panel.querySelector('#mcTratoHacer').addEventListener('click', comerciar);
+    panel.querySelector('#mcTratoCerrar').addEventListener('click', cerrarPanel);
+  }
+
+  function abrirPanel() {
+    crearPanel();
+    abierto = true;
+    panel.style.display = 'block';
+    panel.querySelector('#mcTratoEstado').textContent = '';
+    if (btn) btn.style.display = 'none';
+  }
+  function cerrarPanel() {
+    abierto = false;
+    if (panel) panel.style.display = 'none';
+  }
+
+  function comerciar() {
+    var g = w(), est = panel && panel.querySelector('#mcTratoEstado');
+    if (!g || !g.me) return;
+    var tiene = g.me.inv[OFERTA.pide] || 0;
+    if (tiene < OFERTA.pideCuantos) {
+      if (est) est.textContent = 'Te faltan ' + (OFERTA.pideCuantos - tiene) + ' ' + nombre(OFERTA.pide) + '.';
+      return;
+    }
+    g.me.inv[OFERTA.pide] = tiene - OFERTA.pideCuantos;
+    try { g.addInv(OFERTA.da, OFERTA.daCuantos); } catch (e) {}
+    try { g.refreshBar(); g.buildInv(); } catch (e) {}
+    if (est) est.textContent = 'Hecho: ' + OFERTA.daCuantos + ' ' + nombre(OFERTA.da) + '.';
+    try { window.__mcSonidoAnimal && window.__mcSonidoAnimal('aldeano_comercio'); } catch (e) {}
+  }
+
+  function tick() {
+    if (!w() || !w().me) return;
+    crearBoton();
+    var hay = !!aldeanoCerca();
+    if (abierto) {
+      if (!hay) cerrarPanel();               // te alejas: se cierra solo
+      return;
+    }
+    var visible = hay && !otroMenuAbierto();
+    btn.style.display = visible ? 'block' : 'none';
+  }
+
+  setInterval(tick, 300);
+
+  window.__mcComercioEstado = function () {
+    var a = aldeanoCerca();
+    return { abierto: abierto, aldeanoCerca: !!a, botonVisible: !!(btn && btn.style.display === 'block') };
+  };
+})();
