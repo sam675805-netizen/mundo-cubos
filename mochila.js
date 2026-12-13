@@ -532,16 +532,26 @@ window.__mc36Estado=function(){return {barra:M.barra,inv:M.inv,hot:(W()&&W().me.
    Hueco vacio: se coloca y el origen queda vacio. Fuera de un hueco: regresa.
    Nada se borra y la cantidad no cambia. */
 window.__mc36Mueve=function(a,b){
-  if(!a||!b) return false;
-  if(a.z===b.z && a.i===b.i) return false;
+  if(!a||!b) return null;
+  if(a.z===b.z && a.i===b.i) return null;
   var A=(a.z==='bar')?M.barra:M.inv, B=(b.z==='bar')?M.barra:M.inv;
-  if(!A||!B) return false;
-  if(a.i<0||a.i>=A.length||b.i<0||b.i>=B.length) return false;
+  if(!A||!B) return null;
+  if(a.i<0||a.i>=A.length||b.i<0||b.i>=B.length) return null;
   var ea=A[a.i]||null, eb=B[b.i]||null;
+  if(!ea) return null;
+  if(eb && eb.id===ea.id && !esH(ea.id)){
+    /* mismo objeto en el destino: se suman hasta 64 y el sobrante se queda
+       en la mano, como en Minecraft */
+    var c=Math.min(MAX-eb.n, ea.n);
+    eb.n+=c; ea.n-=c;
+    if(ea.n<=0) A[a.i]=null;
+    normaliza(); guardar(); pintar();
+    return ea.n>0 ? {quedo:{z:a.z, i:a.i, id:ea.id, n:ea.n}} : {quedo:null};
+  }
   A[a.i]=eb; B[b.i]=ea;
   normaliza();           /* un solo hueco por objeto en la barra */
   guardar(); pintar();
-  return true;
+  return {quedo:null};
 };
 /* atajo (Shift y clic / toque largo): el monton entero pasa a la otra zona */
 window.__mc36Manda=function(z,i){
@@ -746,10 +756,11 @@ window.__mc36Manda=function(z,i){
     pintaFant(x, y);
     return true;
   }
-  function sueltaEn(z, i) {
+  function sueltaEn(z, i, fx, fy) {
     if (!held) return;
     if (held.z === z && held.i === i) { devuelve(); return; }
-    if (window.__mc36Mueve) window.__mc36Mueve({ z: held.z, i: held.i }, { z: z, i: i });
+    var r = window.__mc36Mueve ? window.__mc36Mueve({ z: held.z, i: held.i }, { z: z, i: i }) : null;
+    if (r && r.quedo) { held = { z: r.quedo.z, i: r.quedo.i, id: r.quedo.id, n: r.quedo.n }; pintaFant(fx, fy); return; }
     devuelve();
   }
   document.addEventListener('pointermove', function (ev) {
@@ -758,7 +769,7 @@ window.__mc36Manda=function(z,i){
   document.addEventListener('pointerup', function (ev) {
     var c = celda(ev.clientX, ev.clientY);
     if (held) {
-      if (c) sueltaEn(c.z, c.i);
+      if (c) sueltaEn(c.z, c.i, ev.clientX, ev.clientY);
       else devuelve();
       return;
     }
