@@ -192,7 +192,7 @@ buscar();setInterval(buscar,300);
 
 <script src="personaje-lobby.js?v=2"></script><script src="misiones.js?v=6"></script><script src="mundos-offline570.js?v=1"></script><script src="lobby596.js?v=2"></script><script src="pad-final597.js?v=7" defer></script><script src="mochila.js?v=12" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=44" defer></script><script src="emotes-panel.js?v=8" defer></script><script src="personaje-mundo.js?v=4" defer></script><script src="vitrina-3d.js?v=1" defer></script><script src="monturas.js?v=7" defer></script><script src="mapa.js?v=11" defer></script><script src="modo-creativo.js?v=11" defer></script><script src="fps-contador.js?v=1" defer></script>
 <div id="selloVersion" style="position:fixed;right:2px;bottom:1px;z-index:2147483000;font:600 9px/1 system-ui,sans-serif;color:#cfe4ff;background:#000000a8;padding:2px 4px;border-radius:4px;pointer-events:none;user-select:none">v0</div>
-<script>const VER=719;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
+<script>const VER=720;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
 <script>/* 13 dic - una sola fuente de la version publicada: este VER. Lo leen el aviso de
    version nueva y el actualizador de la app, para que el numero no se escriba a mano. */
 window.__mcVerPublicada=function(seg){
@@ -280,8 +280,30 @@ window.__mcVerFechaPublicada=function(){
       if(t==='Jugador'||t==='Sam'||(n&&t===n)) return e; }
     return null;
   }
+  /* el cuadrito con la inicial, al lado del nombre */
+  function cajaLetra(s){
+    if(!s||!s.parentElement) return null;
+    var cs=s.parentElement.children, i, e, t;
+    for(i=0;i<cs.length;i++){ e=cs[i]; if(e===s) continue; t=(e.textContent||'').trim(); if(t.length===1) return e; }
+    return null;
+  }
+  /* la linea del chat del lobby: "Sistema: bienvenido, <nombre>" */
+  function bienvenida(n){
+    var lob=document.getElementById('lobby'); if(!lob||!document.createTreeWalker) return;
+    var w=document.createTreeWalker(lob, 4 /* SHOW_TEXT */, null), nodos=[], t;
+    while((t=w.nextNode())) nodos.push(t);
+    for(var i=0;i<nodos.length;i++){
+      var v=nodos[i].nodeValue||'';
+      if(!/bienvenido/i.test(v)) continue;
+      var nuevo=v.replace(/(bienvenido,\s*)([^\n]*)/i, function(m,a){ return a+(n||''); });
+      if(nuevo!==v) nodos[i].nodeValue=nuevo;
+    }
+  }
   function pinta(){
     var n=guardado(), s=spanNombre(), c=creaCaja();
+    var le=cajaLetra(s);
+    if(le && (le.textContent||'')!==(n?n.charAt(0).toUpperCase():'')) le.textContent=n?n.charAt(0).toUpperCase():'';
+    bienvenida(n);
     /* sin nombre guardado no se inventa ninguno: el hueco queda vacio y sale la
        pregunta. Con nombre guardado, el lobby lo ensena y no se vuelve a pedir. */
     if(s && s.textContent!==(n||'')) s.textContent=n||'';
