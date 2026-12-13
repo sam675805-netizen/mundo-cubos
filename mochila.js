@@ -291,10 +291,13 @@
     var w = W(), m = w && w.me;
     if (!m || !m.hot || !m.inv) return;
     var inv = m.inv, hot = m.hot, T = w.TYPES || {};
-    /* lo que se gasto: si el objeto que puso la barra ya no se lleva, se saca */
+    /* 707 - Sam: la barra y la mochila son la misma lista de objetos vista de
+       dos formas. Un hueco que muestra algo que ya NO llevas (porque se gasto o
+       porque el mundo lo puso de ejemplo con cero) no debe ocupar sitio: se
+       vacia, y ese hueco queda libre para lo que recojas. */
     for (var j = 0; j < hot.length; j++) {
       var hj = hot[j];
-      if (hj && puestos[hj] && !(inv[hj] > 0)) { hot[j] = 0; delete puestos[hj]; }
+      if (hj && !(inv[hj] > 0)) { hot[j] = 0; delete puestos[hj]; }
     }
     var faltan = [];
     for (var k in inv) {
