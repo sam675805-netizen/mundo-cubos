@@ -151,3 +151,8 @@ PROBADO = comprobado sobre la pagina servida: HTTP 200, sha256 del archivo servi
 - 603: el aviso de arranque baja 50 px para no tapar el cartel de descarga; el manifiesto incluye descarga602.js y arranque602.js.
 
 Probado en la URL publicada: el flujo del selector (tarjeta «Mundo principal» → INICIAR de la tarjeta) entra al mundo con el procesador frenado a 4x; el aviso «Preparando el mundo…» aparece y desaparece al entrar; el INICIAR grande del lobby sigue igual.
+
+## 632 · 12 dic 2026
+- El sello de abajo a la derecha lo pinta ahora `sello-juego.js`: dice el juego, el mundo y la versión.
+- Desaparece el texto fijo «v60» y su script en línea; en su lugar queda el div `#selloVersion` vacío, que rellena `sello-juego.js` con `window.VERSION_JUEGO`.
+- No se toca el pad, la cámara, el mapa, la lista de jugadores ni el botón de salir.
