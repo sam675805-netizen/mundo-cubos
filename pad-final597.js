@@ -944,7 +944,7 @@
        derecha (731-792, y 52-74), justo debajo de #bFS (760-794, y 44-78). Por
        eso el movimiento si vale en el mundo principal. En fortnite no molesta:
        alli manda el estilo en linea con !important de combate-hud. */
-    var cssAmb = '#ambQ{right:46px!important;left:auto!important;top:52px!important;z-index:2147482999!important}';
+    var cssAmb = '#ambQ{right:74px!important;left:auto!important;top:52px!important;z-index:2147482999!important}';
     var cssSalir = '#mcSalir{display:flex!important;position:fixed!important;left:104px!important;top:8px!important;' +
       'right:auto!important;bottom:auto!important;width:44px!important;height:44px!important;min-height:44px!important;' +
       'z-index:12!important;border-radius:50%!important;background:rgba(0,0,0,.55)!important;' +
