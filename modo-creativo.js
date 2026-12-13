@@ -480,7 +480,21 @@
     if (a && typeof a.disparar === 'function' && !a.__mcMun) {
       var orig = a.disparar;
       a.disparar = function () {
-        if (!window.__mcMunicion.gastar()) return false;
+        if (!window.__mcMunicion.gastar()) {
+          /* 607: sin piedras en la mano no se lanza nada. Antes se volvia en
+             silencio y parecia que el boton estaba roto; ahora lo dice, igual
+             que el boton de recarga. */
+          try {
+            var lee = window.__mcMunicion.leer();
+            var t = document.getElementById('tip');
+            if (t) {
+              t.textContent = lee.mochila > 0 ? ('No hay piedra en la mano: toca RECARGAR (' + lee.mochila + ' en la mochila)') : 'No tienes piedras: pica piedra para conseguirlas';
+              t.style.opacity = 1;
+              setTimeout(function () { try { t.style.opacity = 0; } catch (e) {} }, 1800);
+            }
+          } catch (e) {}
+          return false;
+        }
         return orig.apply(this, arguments);
       };
       a.__mcMun = 1;
