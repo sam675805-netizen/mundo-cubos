@@ -770,7 +770,7 @@ window.__mc36Manda=function(z,i){
     if (!held) return;
     if (held.z === z && held.i === i) { devuelve(); return; }
     var r = window.__mc36Mueve ? window.__mc36Mueve({ z: held.z, i: held.i }, { z: z, i: i }) : null;
-    if (r && r.quedo) { held = { z: r.quedo.z, i: r.quedo.i, id: r.quedo.id, n: r.quedo.n }; pintaFant(fx, fy); return; }
+    if (r && r.quedo) { held = { z: r.quedo.z, i: r.quedo.i, id: r.quedo.id, n: r.quedo.n }; quitaFant(); pintaFant(fx, fy); return; }
     devuelve();
   }
   document.addEventListener('pointermove', function (ev) {
