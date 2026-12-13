@@ -229,6 +229,7 @@
     return d;
   }
 
+  var firmaVieja = '';
   function pintar() {
     var s = seccion(), w = W();
     if (!s || !w || !w.me) return;
@@ -251,6 +252,13 @@
       });
     }
     ids.sort(function (a, b) { return a - b; });
+    /* 713 - Sam: "se mueve a lo loco la mochila". Repintar cada 400 ms cambiaba
+       el alto del panel y la hacia saltar. Ahora solo se repinta si de verdad
+       cambio algo (objetos o cantidades); si no, se deja quieta. */
+    var firma = ids.map(function (id) { return id + 'x' + (inv[id] || 0); }).join(',');
+    if (firma === firmaVieja && s.__mcPintado) return;
+    firmaVieja = firma;
+    s.__mcPintado = 1;
     s.innerHTML = '';
     if (!ids.length) { s.style.display = 'none'; return; }
     s.style.display = 'block';
