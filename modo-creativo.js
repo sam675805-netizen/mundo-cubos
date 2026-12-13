@@ -491,7 +491,7 @@
             if (!caja) {
               caja = document.createElement('div');
               caja.id = 'mcAvisoPiedras';
-              caja.style.cssText = 'position:fixed;left:50%;top:45%;transform:translateX(-50%);z-index:60;background:rgba(0,0,0,.78);color:#fff;padding:10px 16px;border-radius:12px;font:700 14px system-ui,sans-serif;text-align:center;pointer-events:none;max-width:80vw;transition:opacity .4s';
+              caja.style.cssText = 'position:fixed;left:50%;top:45%;transform:translateX(-50%);z-index:60;background:rgba(0,0,0,.78);color:#fff;padding:10px 16px;border-radius:12px;font:700 14px system-ui,sans-serif;text-align:center;pointer-events:none;max-width:80vw;transition:opacity .4s;visibility:visible !important';
               document.body.appendChild(caja);
             }
             caja.textContent = txt;
