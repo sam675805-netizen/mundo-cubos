@@ -526,6 +526,23 @@ document.addEventListener('pointerdown',function(ev){
   requestAnimationFrame(muestra);
 })();
 window.__mc36Estado=function(){return {barra:M.barra,inv:M.inv,hot:(W()&&W().me.hot)||null,invMotor:(W()&&W().me.inv)||null};};
+/* v737 - ARRASTRAR COMO MINECRAFT (Sam lo aprobo el 13 dic).
+   Agarras un monton, se pega al dedo con su icono y su cantidad, y lo sueltas
+   en un hueco de la barra o de la mochila. Hueco ocupado: se intercambian.
+   Hueco vacio: se coloca y el origen queda vacio. Fuera de un hueco: regresa.
+   Nada se borra y la cantidad no cambia. */
+window.__mc36Mueve=function(a,b){
+  if(!a||!b) return false;
+  if(a.z===b.z && a.i===b.i) return false;
+  var A=(a.z==='bar')?M.barra:M.inv, B=(b.z==='bar')?M.barra:M.inv;
+  if(!A||!B) return false;
+  if(a.i<0||a.i>=A.length||b.i<0||b.i>=B.length) return false;
+  var ea=A[a.i]||null, eb=B[b.i]||null;
+  A[a.i]=eb; B[b.i]=ea;
+  normaliza();           /* un solo hueco por objeto en la barra */
+  guardar(); pintar();
+  return true;
+};
 })();
 /* ---- vista de los 27 huecos del inventario dentro de la mochila ---- */
 (function(){
@@ -652,4 +669,97 @@ window.__mc36Estado=function(){return {barra:M.barra,inv:M.inv,hot:(W()&&W().me.
     requestAnimationFrame(pinta);
   }
   requestAnimationFrame(pinta);
+})();
+
+/* ---- el arrastre de verdad (dedo y raton) ---- */
+(function () {
+  'use strict';
+  if (window.__mc36Drag) return;
+  window.__mc36Drag = 1;
+  var pend = null, fant = null, arrastrando = false, umbral = 7, listo = false, timer = null;
+
+  function celda(x, y) {
+    var e = document.elementFromPoint(x, y);
+    if (!e || !e.closest) return null;
+    var b = e.closest('#bar button');
+    if (b && b.dataset.i !== undefined) return { z: 'bar', i: +b.dataset.i, el: b };
+    var c = e.closest('[data-s27]');
+    if (c) return { z: 'inv', i: +c.dataset.s27, el: c };
+    return null;
+  }
+  function datos(z, i) {
+    var E = window.__mc36Estado ? window.__mc36Estado() : null;
+    if (!E) return null;
+    var L = (z === 'bar') ? E.barra : E.inv;
+    return L[i] || null;
+  }
+  function fantasma(z, i, x, y) {
+    var d = datos(z, i); if (!d) return;
+    var src = null;
+    if (z === 'bar') src = document.querySelector('#bar button[data-i="' + i + '"]');
+    else src = document.querySelector('#mc36inv [data-s27="' + i + '"]');
+    var cv = src ? src.querySelector('canvas') : null;
+    fant = document.createElement('div');
+    fant.style.cssText = 'position:fixed;z-index:2147483600;width:44px;height:44px;pointer-events:none;opacity:.9;transform:translate(-50%,-50%);border:2px solid #3b3b3b;background:#8b8b8b;display:flex;align-items:center;justify-content:center';
+    if (cv) { var c2 = document.createElement('canvas'); c2.width = 16; c2.height = 16; c2.style.cssText = 'width:32px;height:32px;image-rendering:pixelated'; try { c2.getContext('2d').drawImage(cv, 0, 0, 16, 16); } catch (e) {} fant.appendChild(c2); }
+    var n = document.createElement('div'); n.textContent = d.n; n.style.cssText = 'position:absolute;right:2px;bottom:0;font:800 12px sans-serif;color:#fff;text-shadow:1px 1px 0 #000'; fant.appendChild(n);
+    fant.style.left = x + 'px'; fant.style.top = y + 'px';
+    document.body.appendChild(fant);
+  }
+  function empieza(x, y) {
+    if (!pend || arrastrando) return;
+    if (!datos(pend.z, pend.i)) { pend = null; return; }
+    arrastrando = true;
+    fantasma(pend.z, pend.i, x, y);
+    document.body.style.cursor = 'grabbing';
+  }
+  function suelta(x, y) {
+    var desde = pend; pend = null;
+    if (fant && fant.parentNode) fant.parentNode.removeChild(fant);
+    fant = null; document.body.style.cursor = '';
+    if (!arrastrando) { arrastrando = false; return; }
+    arrastrando = false;
+    if (!desde) return;
+    var hasta = celda(x, y);
+    if (!hasta) return;                    /* fuera: regresa, no se pierde nada */
+    if (window.__mc36Mueve) window.__mc36Mueve(desde, hasta);
+  }
+  function onDown(ev) {
+    var t = ev.target;
+    if (!t || !t.closest) return;
+    var b = t.closest('#bar button'), c = t.closest('[data-s27]');
+    if (!b && !c) return;
+    if (ev.button !== undefined && ev.button !== 0) return;
+    pend = b ? { z: 'bar', i: +b.dataset.i } : { z: 'inv', i: +c.dataset.s27 };
+    arrastrando = false;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(function () { if (pend) empieza(pend.x || 0, pend.y || 0); }, 140);
+    pend.x = ev.clientX; pend.y = ev.clientY;
+  }
+  function onMove(ev) {
+    if (!pend) return;
+    pend.x = ev.clientX; pend.y = ev.clientY;
+    if (!arrastrando) {
+      var dx = ev.clientX - (pend.sx || ev.clientX), dy = ev.clientY - (pend.sy || ev.clientY);
+      if (pend.sx === undefined) { pend.sx = ev.clientX; pend.sy = ev.clientY; dx = 0; dy = 0; }
+      if (Math.abs(dx) > umbral || Math.abs(dy) > umbral) empieza(ev.clientX, ev.clientY);
+    }
+    if (arrastrando && fant) { fant.style.left = ev.clientX + 'px'; fant.style.top = ev.clientY + 'px'; ev.preventDefault(); }
+  }
+  function onUp(ev) { if (timer) { clearTimeout(timer); timer = null; } suelta(ev.clientX, ev.clientY); }
+  function engancha() {
+    if (listo) return; listo = true;
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('pointermove', onMove, true);
+    document.addEventListener('pointerup', onUp, true);
+    document.addEventListener('pointercancel', onUp, true);
+  }
+  engancha();
+  setInterval(function () {
+    var g = document.getElementById('invgrid');
+    if (g && getComputedStyle(g).display !== 'none') {
+      g.querySelectorAll('[data-s27]').forEach(function (c) { c.style.touchAction = 'none'; });
+      document.querySelectorAll('#bar button').forEach(function (b) { b.style.touchAction = 'none'; });
+    }
+  }, 700);
 })();
