@@ -141,7 +141,17 @@
 
   var CAND = {
     juego: [
+      /* 655 · Sam (12 dic): «el sello se movio de lugar... porque se andan moviendo,
+         no debe pasar». El sello se colocaba solo y, cuando algo le tapaba la esquina
+         de abajo a la derecha (el aviso rojo de error, por ejemplo), se iba a la
+         izquierda encima de MOVERSE. Ahora insiste en la derecha: si hay algo en la
+         esquina, sube lo justo hasta dejar de tocarlo. Solo si toda la columna derecha
+         esta ocupada se va a otro lado. */
       { r: 2, b: 1 },    /* paisaje: esquina de abajo a la derecha, donde ya estaba el v60 */
+      { r: 2, b: 34 },   /* la misma esquina, un poco mas arriba */
+      { r: 2, b: 66 },
+      { r: 2, b: 98 },
+      { r: 2, b: 130 },
       { r: 2, t: 88 },   /* retrato: arriba a la derecha, debajo de la X y de pantalla completa */
       { l: 4, t: 110 },  /* debajo del minimapa */
       { l: 4, b: 60 }
