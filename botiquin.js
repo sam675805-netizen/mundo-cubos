@@ -5,6 +5,11 @@
      · Hierbas y hongos que se recogen del mundo y curan poco al instante.
      · El botiquín se aplica en 4 segundos; si te pegan, se corta y no cura.
      · La piedra ya no cura.
+   v4 (13 dic 2026):
+     · La manzana al romper hojas ya no entra sola a la mochila: sale del bloque
+       de la hoja, cae al suelo y se recoge al pasar por encima (como Minecraft).
+     · La escama del dragón sale SOLO cuando el dragón muere (vida <= 0), no
+       cuando desaparece o se va volando. El motor avisa con mc:mobmuere.
 
    Este archivo NO toca el motor: usa lo que el juego ya expone en window.__w
    (me, get, addInv, refreshBar, drawHearts, hurt) y pone sus propias mallas en
@@ -285,6 +290,47 @@
     return g;
   }
 
+  function mallaManzana() {
+    var g = new THREE.Group();
+    var rojo = new THREE.MeshLambertMaterial({ color: 0xc0392b });
+    var cuerpo = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), rojo);
+    cuerpo.position.y = 0.17; g.add(cuerpo);
+    var palo = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.04), new THREE.MeshLambertMaterial({ color: 0x6b4a2a }));
+    palo.position.y = 0.4; g.add(palo);
+    var hoja = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.1), new THREE.MeshLambertMaterial({ color: 0x3f8f2a }));
+    hoja.position.set(0.07, 0.4, 0); hoja.rotation.z = 0.4; g.add(hoja);
+    return g;
+  }
+
+  function soltarManzana(x, y, z) {
+    var es = escena(); if (!es || !window.THREE) return;
+    var g = mallaManzana();
+    g.position.set(x + 0.5, y + 0.3, z + 0.5);
+    es.add(g);
+    puestos.push({ tipo: 'manzana', g: g, x: x + 0.5, y: y + 0.3, z: z + 0.5, vy: 0, cae: true });
+  }
+
+  /* la manzana cae hasta el suelo y ahí se queda hasta que pasas por encima */
+  function caer() {
+    var W = w(); if (!W) return;
+    for (var i = 0; i < puestos.length; i++) {
+      var p = puestos[i];
+      if (!p.cae) continue;
+      var bajo = W.get(Math.floor(p.x), Math.floor(p.y - 0.02), Math.floor(p.z));
+      if (bajo && bajo !== 11) {
+        p.cae = false;
+        p.y = Math.floor(p.y - 0.02) + 1;
+        p.g.position.y = p.y;
+        continue;
+      }
+      p.vy -= 0.9;
+      if (p.vy < -6) p.vy = -6;
+      p.y += p.vy * 0.1;
+      p.g.position.y = p.y;
+      if (p.y < 2) { try { p.g.parent && p.g.parent.remove(p.g); } catch (e) {} puestos.splice(i, 1); i--; }
+    }
+  }
+
   function superficie(x, z) {
     var W = w(); if (!W) return null;
     for (var y = 46; y > 2; y--) {
@@ -328,11 +374,12 @@
       var p = puestos[i];
       var d = Math.hypot(p.x - m.x, p.z - m.z);
       if (d > 42) { try { p.g.parent && p.g.parent.remove(p.g); } catch (e) {} puestos.splice(i, 1); continue; }
-      if (d < 1.3 && Math.abs(p.y - m.y) < 2.2) {
-        try { W.addInv(p.tipo === 'kit' ? ID_KIT : ID_YERBA, 1); } catch (e) {}
+      if (d < 1.3 && Math.abs(p.y - m.y) < 2.2 && !p.cae) {
+        var idP = p.tipo === 'kit' ? ID_KIT : (p.tipo === 'manzana' ? ID_MANZANA : ID_YERBA);
+        try { W.addInv(idP, 1); } catch (e) {}
         try { p.g.parent && p.g.parent.remove(p.g); } catch (e) {}
         puestos.splice(i, 1);
-        aviso(p.tipo === 'kit' ? 'Botiquin recogido' : 'Hierba recogida', '#bff5c0');
+        aviso(p.tipo === 'kit' ? 'Botiquin recogido' : (p.tipo === 'manzana' ? 'Manzana recogida' : 'Hierba recogida'), '#bff5c0');
       }
     }
   }
@@ -406,39 +453,34 @@
     fabricando = false;
   }
 
-  /* ---------- manzanas al romper hojas ---------- */
-  var hojasAntes = null;
-  function mirarHojas() {
-    var i = inventario(); if (!i) return;
-    var hay = i[HOJAS] || 0;
-    if (hojasAntes === null) { hojasAntes = hay; return; }
-    if (hay > hojasAntes) {
-      var nuevas = hay - hojasAntes, manzanas = 0;
-      for (var k = 0; k < nuevas; k++) if (Math.random() < PROB_MANZANA) manzanas++;
-      if (manzanas) { try { w().addInv(ID_MANZANA, manzanas); } catch (e) {} aviso(manzanas === 1 ? 'Cayo una manzana' : 'Cayeron ' + manzanas + ' manzanas', '#ffb3b3'); }
-    }
-    hojasAntes = hay;
+  /* ---------- manzanas al romper hojas: caen al mundo ---------- */
+  var HOJAS_BLOQUE = 6;
+  function engancharRomper() {
+    if (window.__mcRomperHojas) return true;
+    window.__mcRomperHojas = true;
+    addEventListener('mc:romper', function (ev) {
+      var d = ev && ev.detail;
+      if (!d || d.b !== HOJAS_BLOQUE) return;
+      if (Math.random() < PROB_MANZANA) {
+        soltarManzana(d.x, d.y, d.z);
+        aviso('Cayo una manzana', '#ffb3b3');
+      }
+    });
+    return true;
   }
 
-  /* ---------- escama al matar un dragón ---------- */
-  var dragonesVistos = [];
-  function mirarDragones() {
-    var W = w(); if (!W || !W.mobs) return;
-    var vivos = [];
-    for (var i = 0; i < W.mobs.length; i++) {
-      var m = W.mobs[i];
-      if (m.kind !== 'dragon') continue;
-      vivos.push(m);
-      if (dragonesVistos.indexOf(m) < 0) dragonesVistos.push(m);
-    }
-    for (var j = dragonesVistos.length - 1; j >= 0; j--) {
-      var d = dragonesVistos[j];
-      if (vivos.indexOf(d) < 0) {
-        dragonesVistos.splice(j, 1);
-        try { W.addInv(ID_ESCAMA, 1); } catch (e) {}
-        aviso('El dragon solto una escama', '#9be7a4');
-      }
-    }
+  /* ---------- escama solo cuando el dragón muere de verdad ---------- */
+  function engancharMuerte() {
+    if (window.__mcMuerteDragon) return true;
+    window.__mcMuerteDragon = true;
+    addEventListener('mc:mobmuere', function (ev) {
+      var d = ev && ev.detail;
+      if (!d || d.kind !== 'dragon') return;
+      if (!(d.hp <= 0)) return;      /* se fue volando o desapareció: no suelta nada */
+      try { w().addInv(ID_ESCAMA, 1); } catch (e) {}
+      aviso('El dragon solto una escama', '#9be7a4');
+    });
+    return true;
   }
 
   var listo = false;
@@ -448,6 +490,8 @@
     registrarTipos();
     engancharDano();
     engancharCofres();
+    engancharRomper();
+    engancharMuerte();
     repartir();
     listo = true;
     return true;
@@ -466,8 +510,7 @@
     repartir();
     recoger();
     girar();
-    mirarHojas();
-    mirarDragones();
+    caer();
     fabricar();
   }, 700);
 })();
