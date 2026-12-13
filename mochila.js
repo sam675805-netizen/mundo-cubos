@@ -759,6 +759,7 @@ window.__mc36Manda=function(z,i){
     pintaFant(x, y);
     return true;
   }
+  window.__mc36EnMano = function () { return !!held; };
   window.__mc36TocaBarra = function (i, x, y) {
     if (held) { sueltaEn('bar', i, x, y); return; }
     if (datos('bar', i)) levanta('bar', i, x, y);
@@ -806,6 +807,7 @@ window.__mc36Manda=function(z,i){
     }
   }, true);
   setInterval(function () {
+    if (!abierto() && held) devuelve();   /* al cerrar la ventana no queda nada en la mano */
     if (abierto()) {
       document.querySelectorAll('#mc36inv [data-s27], #bar button').forEach(function (e) {
         e.style.touchAction = 'none';
