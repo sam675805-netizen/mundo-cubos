@@ -15,7 +15,8 @@
   if (window.__mcBotiquin) return;
   window.__mcBotiquin = true;
 
-  var ID_KIT = 90, ID_YERBA = 91;
+  var ID_KIT = 90, ID_YERBA = 91, ID_MANZANA = 92, ID_DORADA = 93, ID_ESCAMA = 94, ID_POCION = 95;
+  var HOJAS = 6, ORO = 22, PROB_MANZANA = 0.08;
   var CURA_KIT = 8, CURA_YERBA = 2, SEGUNDOS_KIT = 4, PAUSA_YERBA = 1000;
   var KITS_CERCA = 3, YERBAS_CERCA = 8, RADIO_APARICION = 34;
 
@@ -23,6 +24,15 @@
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" fill="#f2f2f2"/><rect x="1" y="4" width="14" height="9" fill="#f7f7f7" stroke="#9a9a9a"/><rect x="6.5" y="5.6" width="3" height="6.4" fill="#d21f1f"/><rect x="4.6" y="7.5" width="6.8" height="2.6" fill="#d21f1f"/></svg>');
   var svgYerba = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" fill="#0000"/><path d="M8 15V7" stroke="#3f7a2a" stroke-width="1.6"/><path d="M8 8C8 4 5 2 2 2c0 4 3 6 6 6z" fill="#4f9c33"/><path d="M8 9c0-3 3-5 6-5 0 3-3 5-6 5z" fill="#63b842"/></svg>');
+
+  var svgManzana = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="9.5" r="5" fill="#c62828"/><rect x="7.4" y="2.4" width="1.2" height="3" fill="#6d4c41"/><path d="M8.6 4.2c1.6-.9 3.2-.5 3.8.2-1.4.7-2.9.6-3.8-.2z" fill="#4caf50"/></svg>');
+  var svgDorada = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="9.5" r="5" fill="#f2c200"/><circle cx="6.4" cy="8" r="1.2" fill="#ffe680"/><rect x="7.4" y="2.4" width="1.2" height="3" fill="#8d6e00"/><path d="M8.6 4.2c1.6-.9 3.2-.5 3.8.2-1.4.7-2.9.6-3.8-.2z" fill="#ffd54f"/></svg>');
+  var svgEscama = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8 1.5l5 4.2-1.6 7.4L8 14.6 4.6 13.1 3 5.7z" fill="#2e7d32"/><path d="M8 4l3 2.6-1 4.6L8 12.2 6 11.2 5 6.6z" fill="#66bb6a"/></svg>');
+  var svgPocion = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="6.6" y="1.6" width="2.8" height="2" fill="#9e9e9e"/><path d="M6.4 3.6h3.2v3.2l2.2 4.4a2.6 2.6 0 0 1-2.3 3.8H6.5a2.6 2.6 0 0 1-2.3-3.8l2.2-4.4z" fill="#e0e0e0"/><path d="M5.4 9.2l2-4h1.2l2 4a2 2 0 0 1-1.8 2.6H7.2a2 2 0 0 1-1.8-2.6z" fill="#d81b60"/></svg>');
 
   function w() { try { return window.__w; } catch (e) { return null; } }
   function me() { var W = w(); return W && W.me ? W.me : null; }
@@ -33,6 +43,10 @@
     var W = w(); if (!W || !W.TYPES) return false;
     if (!W.TYPES[ID_KIT]) W.TYPES[ID_KIT] = { n: 'Botiquin', icono: svgKit };
     if (!W.TYPES[ID_YERBA]) W.TYPES[ID_YERBA] = { n: 'Hierba medicinal', icono: svgYerba };
+    if (!W.TYPES[ID_MANZANA]) W.TYPES[ID_MANZANA] = { n: 'Manzana', icono: svgManzana };
+    if (!W.TYPES[ID_DORADA]) W.TYPES[ID_DORADA] = { n: 'Manzana dorada', icono: svgDorada };
+    if (!W.TYPES[ID_ESCAMA]) W.TYPES[ID_ESCAMA] = { n: 'Escama de dragon', icono: svgEscama };
+    if (!W.TYPES[ID_POCION]) W.TYPES[ID_POCION] = { n: 'Pocion de regeneracion', icono: svgPocion };
     return true;
   }
 
@@ -139,14 +153,87 @@
     return true;
   }
 
+  /* ---------- nivel 2: comer manzana (poco a poco) ---------- */
+  var comiendo = false;
+  function comerManzana() {
+    var m = me(); if (!m || comiendo || curando) return false;
+    if (!gastar(ID_MANZANA, 1)) return false;
+    comiendo = true;
+    var t0m = performance.now(), ultimo = 0;
+    aviso('Comiendo manzana...', '#ffe0a3');
+    var iv = setInterval(function () {
+      var seg = (performance.now() - t0m) / 1000;
+      pintarBarra(seg / 5 * 100, 'Comiendo ' + Math.max(0, 5 - seg).toFixed(1) + 's');
+      if (seg - ultimo >= 1 && ultimo < 5) {
+        ultimo++;
+        var mm = me();
+        if (mm && mm.hp < (mm.hpMax || 20)) curarVida(1);
+      }
+      if (seg >= 5) { clearInterval(iv); comiendo = false; ocultarBarra(); aviso('Manzana comida', '#bff5c0'); }
+    }, 100);
+    return true;
+  }
+
+  /* ---------- nivel 4: manzana dorada (1.6 s, no se corta) ---------- */
+  function comerDorada() {
+    var m = me(); if (!m || curando || comiendo) return false;
+    if (!gastar(ID_DORADA, 1)) return false;
+    curando = true; t0 = performance.now();
+    aviso('Comiendo manzana dorada...', '#ffe680');
+    temporizador = setInterval(function () {
+      if (!curando) return;
+      var pct = (performance.now() - t0) / 1600 * 100;
+      pintarBarra(pct, 'Dorada ' + Math.max(0, 1.6 - (performance.now() - t0) / 1000).toFixed(1) + 's');
+      if (pct >= 100) {
+        curando = false; clearInterval(temporizador); temporizador = null; ocultarBarra();
+        curarVida(12);
+        aviso('Manzana dorada +12', '#ffe680');
+      }
+    }, 100);
+    return true;
+  }
+
+  /* ---------- nivel 5: poción de regeneración (no se corta) ---------- */
+  function beberPocion() {
+    var m = me(); if (!m || curando || comiendo) return false;
+    if (!gastar(ID_POCION, 1)) return false;
+    curando = true; t0 = performance.now();
+    aviso('Bebiendo pocion...', '#f0b6ff');
+    temporizador = setInterval(function () {
+      if (!curando) return;
+      var pct = (performance.now() - t0) / 2000 * 100;
+      pintarBarra(pct, 'Pocion ' + Math.max(0, 2 - (performance.now() - t0) / 1000).toFixed(1) + 's');
+      if (pct >= 100) {
+        curando = false; clearInterval(temporizador); temporizador = null; ocultarBarra();
+        var n = 0;
+        var iv2 = setInterval(function () {
+          curarVida(1); n++;
+          if (n >= 10) { clearInterval(iv2); aviso('Regeneracion terminada +10', '#f0b6ff'); }
+        }, 1000);
+        aviso('Regeneracion: +1 por segundo', '#f0b6ff');
+      }
+    }, 100);
+    return true;
+  }
+
   /* el botón CURAR del pad entra por aquí */
   window.__mcCurar = {
     curando: function () { return curando; },
     usar: function () {
-      if (curando) { aviso('Ya te estas curando'); return true; }
+      if (curando || comiendo) { aviso('Ya te estas curando'); return true; }
+      var m = me(); if (!m) return false;
+      var lleno = (m.hp || 0) >= (m.hpMax || 20);
+      if (lleno) {
+        if (cuantos(ID_MANZANA) > 0 && gastar(ID_MANZANA, 1)) { aviso('Manzana comida (ya estabas al maximo)'); return true; }
+        aviso('Vida al maximo (' + m.hp + '/' + (m.hpMax || 20) + ')');
+        return true;
+      }
+      if (cuantos(ID_POCION) > 0) return beberPocion();
+      if (cuantos(ID_DORADA) > 0) return comerDorada();
       if (cuantos(ID_KIT) > 0) return empezarKit();
       if (cuantos(ID_YERBA) > 0) return comerYerba();
-      aviso('No tienes botiquin ni hierbas', '#ffd9a0');
+      if (cuantos(ID_MANZANA) > 0) return comerManzana();
+      aviso('No tienes con que curarte', '#ffd9a0');
       return true;
     }
   };
@@ -257,6 +344,60 @@
     }
   }
 
+  /* ---------- fabricar ---------- */
+  var fabricando = false;
+  function fabricar() {
+    if (fabricando) return;
+    var i = inventario(); if (!i) return;
+    fabricando = true;
+    if ((i[ORO] || 0) >= 1 && (i[ID_MANZANA] || 0) >= 1 && (i[ID_DORADA] || 0) < 1) {
+      gastar(ORO, 1); gastar(ID_MANZANA, 1);
+      try { w().addInv(ID_DORADA, 1); } catch (e) {}
+      aviso('Manzana dorada fabricada (oro + manzana)', '#ffe680');
+    }
+    if ((i[ID_ESCAMA] || 0) >= 1 && (i[ID_YERBA] || 0) >= 2 && (i[ID_POCION] || 0) < 1) {
+      gastar(ID_ESCAMA, 1); gastar(ID_YERBA, 2);
+      try { w().addInv(ID_POCION, 1); } catch (e) {}
+      aviso('Pocion fabricada (escama + 2 hierbas)', '#f0b6ff');
+    }
+    fabricando = false;
+  }
+
+  /* ---------- manzanas al romper hojas ---------- */
+  var hojasAntes = null;
+  function mirarHojas() {
+    var i = inventario(); if (!i) return;
+    var hay = i[HOJAS] || 0;
+    if (hojasAntes === null) { hojasAntes = hay; return; }
+    if (hay > hojasAntes) {
+      var nuevas = hay - hojasAntes, manzanas = 0;
+      for (var k = 0; k < nuevas; k++) if (Math.random() < PROB_MANZANA) manzanas++;
+      if (manzanas) { try { w().addInv(ID_MANZANA, manzanas); } catch (e) {} aviso(manzanas === 1 ? 'Cayo una manzana' : 'Cayeron ' + manzanas + ' manzanas', '#ffb3b3'); }
+    }
+    hojasAntes = hay;
+  }
+
+  /* ---------- escama al matar un dragón ---------- */
+  var dragonesVistos = [];
+  function mirarDragones() {
+    var W = w(); if (!W || !W.mobs) return;
+    var vivos = [];
+    for (var i = 0; i < W.mobs.length; i++) {
+      var m = W.mobs[i];
+      if (m.kind !== 'dragon') continue;
+      vivos.push(m);
+      if (dragonesVistos.indexOf(m) < 0) dragonesVistos.push(m);
+    }
+    for (var j = dragonesVistos.length - 1; j >= 0; j--) {
+      var d = dragonesVistos[j];
+      if (vivos.indexOf(d) < 0) {
+        dragonesVistos.splice(j, 1);
+        try { W.addInv(ID_ESCAMA, 1); } catch (e) {}
+        aviso('El dragon solto una escama', '#9be7a4');
+      }
+    }
+  }
+
   var listo = false;
   function arrancar() {
     var W = w();
@@ -280,5 +421,8 @@
     repartir();
     recoger();
     girar();
+    mirarHojas();
+    mirarDragones();
+    fabricar();
   }, 700);
 })();
