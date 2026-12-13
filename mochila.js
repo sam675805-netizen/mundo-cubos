@@ -770,11 +770,18 @@ window.__mc36Manda=function(z,i){
   /* con la mochila abierta, tocar la barra de abajo cerraba la ventana y no se
      podia soltar nada ahi. Se corta ese cierre: la barra sigue respondiendo
      porque el toque del hueco lo pone en la mano este mismo archivo. */
-  document.addEventListener('pointerdown', function (ev) {
+  /* el toque en la barra de abajo cierra la ventana de la mochila (lo hace el
+     motor al final del toque). Con la mochila abierta, ese toque se queda en
+     la mochila: no se deja pasar al motor, y el hueco lo pone en la mano este
+     mismo archivo. Cerrar con la X sigue igual. */
+  function corta(ev) {
     var t = ev.target;
     if (!t || !t.closest) return;
-    if (abierto() && t.closest('#bar button')) ev.stopPropagation();
-  }, true);
+    if (abierto() && t.closest('#bar button')) { ev.stopPropagation(); ev.preventDefault(); }
+  }
+  ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend'].forEach(function (tn) {
+    document.addEventListener(tn, corta, true);
+  });
   document.addEventListener('pointerup', function (ev) {
     var c = celda(ev.clientX, ev.clientY);
     if (held) {
