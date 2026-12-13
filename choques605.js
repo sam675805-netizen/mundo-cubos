@@ -211,6 +211,7 @@
       pasoSuave = Math.max(p0, pasoSuave * 0.85);
     }
     var paso = pasoSuave;
+    if (paso > 0.02) paso += 0.1;      // 697 - Sam: 0.1 m mas mientras se mueve, para que el minimo nunca baje de 0.8
     var lista = cuerpos();
     reaccionar(lista, me, (typeof performance !== 'undefined' ? performance.now() : Date.now()));
     for (var i = 0; i < lista.length; i++) {
