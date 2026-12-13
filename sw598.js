@@ -70,7 +70,20 @@ async function prepara(){
 }
 
 self.addEventListener('install',function(){try{self.skipWaiting();}catch(e){}});
-self.addEventListener('activate',function(e){try{e.waitUntil(self.clients.claim());}catch(x){} try{e.waitUntil(prepara());}catch(x){}});
+self.addEventListener('activate',function(e){
+  try{e.waitUntil(self.clients.claim());}catch(x){}
+  try{e.waitUntil(prepara());}catch(x){}
+  /* v756 - Sam: su telefono se quedaba con la copia guardada y nunca veia los
+     arreglos. Cuando entra este service worker nuevo, cada pestaña abierta se
+     vuelve a abrir con un "?v=" distinto para que baje la version publicada,
+     sin que el jugador toque nada. */
+  try{e.waitUntil((async function(){
+    var lista=await self.clients.matchAll({type:'window'});
+    for(var i=0;i<lista.length;i++){ var c=lista[i];
+      try{ var u=new URL(c.url); c.navigate(u.origin+u.pathname+'?v='+Date.now()); }catch(x){}
+    }
+  })());}catch(x){}
+});
 
 self.addEventListener('message',function(e){
  const d=e.data;
