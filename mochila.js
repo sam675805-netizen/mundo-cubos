@@ -269,14 +269,14 @@
     s.appendChild(tit);
 
     var g = document.createElement('div');
-    g.style.cssText = 'display:grid;grid-template-columns:repeat(9,34px);gap:3px;justify-content:center';
+    g.style.cssText = 'display:grid;grid-template-columns:repeat(9,30px);gap:3px;justify-content:center';
     ids.forEach(function (id) {
       var t = T[id] || {};
       var c = document.createElement('div');
       /* v760 - casilla chica e igual que las de las secciones (34 px), para que
          la seccion de objetos nuevos no tape lo que hay debajo */
       c.style.cssText = 'position:relative;background:#2b3a52;border:2px solid #4a6a8a;border-radius:4px;' +
-        'width:34px;height:34px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow:hidden';
+        'width:30px;height:30px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow:hidden';
       c.title = t.n || ('Objeto ' + id);
       var nm = document.createElement('div');
       nm.textContent = t.n || ('Objeto ' + id);
@@ -287,7 +287,7 @@
       cnt.style.cssText = 'position:absolute;right:1px;bottom:0;font:800 9px/10px system-ui;color:#ffd34d;' +
         'text-shadow:0 1px 2px #000';
       var ic = icono(t, id);
-      ic.style.width = '20px'; ic.style.height = '20px';
+      ic.style.width = '18px'; ic.style.height = '18px';
       c.appendChild(ic);
       c.appendChild(nm);
       c.appendChild(cnt);
@@ -890,30 +890,33 @@ window.__mc36Manda=function(z,i){
 })();
 
 /* ============================================================
-   MOCHILA COMO MINECRAFT - v760 (Sam, 13 dic 2026)
-   Sam: "la seccion de nuevos objetos tienen un tamano muy grande y no deja ver
-   nada", "la ventana de la mochila no deja ver la barra inferior, se oculta",
-   "cada seccion no muestra lo suyo", "creo que las cuadriculas deben ser mas
-   pequenas".
+   MOCHILA COMO MINECRAFT - v762 (Sam, 13 dic 2026)
+   Sam, con captura de su telefono: "Todos muestran la misma seccion junta",
+   "la barra de secciones no es lateral con iconos con nombres como en
+   Minecraft", "Objetos nuevos sigue con tarjetas enormes", "la ventana de la
+   mochila no deja ver la barra inferior".
 
-   Que se hace aqui, sin tocar la barra de abajo del juego ni sus numeros:
-   1) Cuadricula chica e igual en todas las secciones: 9 columnas de 34 px,
-      la misma casilla en Herramientas, Naturales, Maderas, Piedras,
-      Decoracion y Huevos.
-   2) La ventana no tapa la barra de abajo: su alto se calcula con la barra a
-      la vista y lo que no cabe se desplaza dentro de la cuadricula.
-   3) Cada seccion muestra SOLO sus objetos. Los bloques extra de
-      bloques-extra.js (arenisca, menas, escaleras, barandilla, hierro) no
-      estan en las 6 secciones del motor: aqui se les asigna la suya, y el
-      rotulo "Bloques nuevos" se oculta porque cada uno aparece ya dentro de
-      su seccion. Sus botones siguen todos y siguen eligiendo el bloque.
+   Como queda, sin tocar la barra de 9 del juego ni sus numeros:
+   1) Columna de secciones a la izquierda, dentro de la misma ventana: cada
+      una con el icono real de un bloque suyo y su nombre. La seccion activa
+      se distingue sin leer (fondo naranja del motor + marco amarillo).
+   2) Al tocar una seccion cambia la cuadricula completa: cada seccion muestra
+      SOLO sus objetos. Si no hay ninguno, la cuadricula se ve vacia.
+   3) Cuadricula de huecos chicos e iguales (30 px) en todas las secciones.
+      Los nombres no agrandan la casilla.
+   4) La ventana no tapa la barra de abajo del juego: su alto se corta justo
+      antes de la barra, y lo que no cabe se desplaza dentro de la ventana.
+   5) Los bloques extra de bloques-extra.js (arenisca, menas, escaleras,
+      barandilla, hierro) no estan en las 6 secciones del motor: aqui se les
+      asigna la suya, asi que no se cuelan en las demas. Sus botones siguen
+      todos y siguen eligiendo el bloque.
    ============================================================ */
 (function () {
   'use strict';
   if (window.__mc760) return;
   window.__mc760 = 1;
 
-  var CEL = 34;   /* lado de cada casilla, igual en todas las secciones */
+  var CEL = 30;   /* lado de cada casilla, igual en todas las secciones */
 
   /* seccion de cada bloque extra (ids 40-57 de bloques-extra.js) */
   var SECC_EXTRA = { 40: 'Piedras', 41: 'Piedras', 42: 'Piedras', 43: 'Piedras',
@@ -925,19 +928,35 @@ window.__mc36Manda=function(z,i){
   function caja() { return document.getElementById('inv'); }
   function rejilla() { return document.getElementById('invgrid'); }
 
+  var ICONOS = {};        /* nombre de seccion -> dataURL de su icono */
+  var probadas = {};      /* secciones ya intentadas, para no repetir */
+  var cosechando = false;
+
   function estilo() {
     if (document.getElementById('mc760Estilo')) return;
     var st = document.createElement('style');
     st.id = 'mc760Estilo';
     st.textContent =
-      '#inv .box{padding:8px !important;width:min(96vw,420px) !important;overflow:hidden !important}' +
+      '#inv .box{padding:8px !important;width:min(96vw,460px) !important;overflow:hidden !important}' +
       '#inv h3{margin:0 0 4px !important;font-size:12px !important;padding-right:36px}' +
-      '#inv .box>div:not([id]){display:flex !important;flex-wrap:wrap !important;gap:4px !important;margin-bottom:6px !important}' +
-      '#inv .box>div:not([id])>button{padding:4px 6px !important;font:800 10px/12px system-ui !important;border-width:2px !important;border-radius:5px !important}' +
-      '#inv .grid{grid-template-columns:repeat(9,' + CEL + 'px) !important;gap:3px !important;justify-content:center !important}' +
-      '#inv .grid button{aspect-ratio:1 !important;min-height:0 !important;width:' + CEL + 'px !important;height:' + CEL + 'px !important;padding:1px !important;border-width:2px !important;overflow:hidden !important}' +
-      '#inv .grid button>div{font:800 7px/8px sans-serif !important;bottom:0 !important;padding:0 1px !important}' +
-      '#mc36barra,#mc36inv{grid-template-columns:repeat(9,' + CEL + 'px) !important;gap:3px !important;justify-content:center !important;margin:0 0 6px !important}' +
+      '#mcSecCuerpo{display:flex !important;gap:6px !important;flex:1 1 auto !important;min-height:0 !important;align-items:stretch !important}' +
+      '#mcSecCol{display:flex !important;flex-direction:column !important;gap:4px !important;flex:0 0 96px !important;width:96px !important;' +
+        'overflow-y:auto !important;margin:0 !important;overscroll-behavior:contain !important}' +
+      '#mcSecCol>button{display:flex !important;flex-direction:row !important;align-items:center !important;gap:4px !important;' +
+        'width:100% !important;text-align:left !important;font:800 9px/10px system-ui !important;padding:3px 4px !important;' +
+        'border-width:2px !important;border-radius:5px !important;overflow:hidden !important}' +
+      '#mcSecDer{flex:1 1 auto !important;min-width:0 !important;display:flex !important;flex-direction:column !important;' +
+        'overflow-y:auto !important;overscroll-behavior:contain !important}' +
+      '#inv .grid{grid-template-columns:repeat(9,' + CEL + 'px) !important;gap:3px !important;' +
+        'justify-content:center !important;align-content:start !important;overflow:visible !important}' +
+      '#inv .grid button{aspect-ratio:1 !important;min-height:0 !important;width:' + CEL + 'px !important;height:' + CEL + 'px !important;' +
+        'padding:1px !important;border-width:2px !important;overflow:hidden !important}' +
+      '#inv .grid button>div{font:800 6px/7px sans-serif !important;bottom:0 !important;padding:0 1px !important}' +
+      '#invgrid>#mc36barra{order:1}' +
+      '#invgrid>#mcSecTit{order:2}' +
+      '#invgrid>button,#invgrid>#mcxInvHead{order:3}' +
+      '#invgrid>#mc36inv{order:4}' +
+      '#mc36barra,#mc36inv{grid-template-columns:repeat(9,' + CEL + 'px) !important;gap:3px !important;justify-content:center !important;margin:0 0 5px !important}' +
       '#mc36barra>div,#mc36inv>div{width:' + CEL + 'px !important;height:' + CEL + 'px !important}' +
       '#mc36barra>div:first-child,#mc36inv>div:first-child{width:auto !important;height:auto !important}' +
       '#mcMochilaNuevos{margin-top:4px !important}' +
@@ -945,21 +964,45 @@ window.__mc36Manda=function(z,i){
     document.head.appendChild(st);
   }
 
-  /* las 6 pestañas de seccion del motor (el div sin id que hay antes de la
-     cuadricula) */
-  function pestanas() {
+  /* el div sin id que el motor pone antes de la cuadricula: las 6 secciones */
+  function contenedorPestanas() {
     var g = rejilla();
-    if (!g || !g.parentNode) return [];
-    var out = [], kids = g.parentNode.children, i, c, bs;
+    if (!g || !g.parentNode) return null;
+    var kids = g.parentNode.children, i, c, bs;
     for (i = 0; i < kids.length; i++) {
       c = kids[i];
       if (c === g || c.tagName !== 'DIV' || c.id) continue;
       bs = c.querySelectorAll('button');
-      if (bs.length >= 2 && bs.length <= 8) {
-        for (var k = 0; k < bs.length; k++) out.push(bs[k]);
-      }
+      if (bs.length >= 2 && bs.length <= 8) return c;
     }
-    return out;
+    return null;
+  }
+  function pestanas() {
+    var c = contenedorPestanas();
+    return c ? Array.prototype.slice.call(c.querySelectorAll('button')) : [];
+  }
+
+  /* la ventana se arma una vez: columna de secciones a la izquierda y, a la
+     derecha, la cuadricula con la barra de 9, la seccion y el inventario */
+  function arma() {
+    var i = caja();
+    if (!i) return;
+    var box = i.querySelector('.box');
+    var g = rejilla();
+    var tabs = contenedorPestanas();
+    if (!box || !g || !tabs) return;
+    if (box.querySelector('#mcSecCuerpo')) return;
+    var cuerpo = document.createElement('div');
+    cuerpo.id = 'mcSecCuerpo';
+    var der = document.createElement('div');
+    der.id = 'mcSecDer';
+    box.insertBefore(cuerpo, tabs);
+    cuerpo.appendChild(tabs);
+    cuerpo.appendChild(der);
+    tabs.id = 'mcSecCol';
+    der.appendChild(g);
+    var s = document.getElementById('mcMochilaNuevos');
+    if (s) der.appendChild(s);
   }
 
   var ultimaActiva = '';
@@ -973,18 +1016,103 @@ window.__mc36Manda=function(z,i){
     return ultimaActiva;
   }
 
+  /* el icono de cada seccion se saca del propio motor: se abre su cuadricula
+     un instante, se copia el dibujo del primer bloque y se vuelve a la que
+     estaba. Todo en el mismo instante, antes de que se dibuje la ventana. */
+  function cosecha() {
+    if (cosechando) return;
+    var bs = pestanas();
+    if (!bs.length) return;
+    var orig = activa() || '';
+    var falta = false, k;
+    for (k = 0; k < bs.length; k++) {
+      var nm = (bs[k].textContent || '').trim();
+      if (!ICONOS[nm] && !probadas[nm]) { falta = true; break; }
+    }
+    if (!falta) return;
+    cosechando = true;
+    try {
+      bs.forEach(function (b) {
+        var n = (b.textContent || '').trim();
+        if (ICONOS[n] || probadas[n]) return;
+        probadas[n] = 1;
+        try { b.click(); } catch (e) {}
+        var g = rejilla();
+        var f = g && g.querySelector('button:not([data-mcx])');
+        var cv = f && f.querySelector('canvas');
+        if (cv) {
+          try {
+            var c = document.createElement('canvas');
+            c.width = c.height = 18;
+            c.getContext('2d').drawImage(cv, 0, 0, 18, 18);
+            ICONOS[n] = c.toDataURL();
+          } catch (e) {}
+        }
+      });
+      var back = null;
+      for (k = 0; k < bs.length; k++) { if ((bs[k].textContent || '').trim() === orig) { back = bs[k]; break; } }
+      if (!back) back = bs[0];
+      if (back) { try { back.click(); } catch (e) {} }
+    } finally { cosechando = false; }
+  }
+
+  /* la columna: icono y nombre, y la seccion activa marcada */
+  function pintaColumna(act) {
+    var bs = pestanas(), i, b, n, cv;
+    for (i = 0; i < bs.length; i++) {
+      b = bs[i];
+      n = (b.textContent || '').trim();
+      cv = b.querySelector('canvas.mcico');
+      if (!cv && ICONOS[n]) {
+        var im = new Image();
+        im.className = 'mcico';
+        im.width = 18; im.height = 18;
+        im.style.cssText = 'width:18px;height:18px;image-rendering:pixelated;flex:0 0 18px;border-radius:3px;border:1px solid #0006';
+        im.src = ICONOS[n];
+        b.insertBefore(im, b.firstChild);
+      }
+      if (n === act) {
+        b.style.boxShadow = '0 0 0 2px #f5c211 inset';
+        b.style.opacity = '1';
+      } else {
+        b.style.boxShadow = 'none';
+        b.style.opacity = '.9';
+      }
+    }
+  }
+
   /* cada seccion muestra solo sus objetos */
   function filtra(act) {
     var g = rejilla();
-    if (!g || !act) return;
-    var bs = g.querySelectorAll('button[data-mcx]'), i, b, sec;
+    if (!g || !act) return 0;
+    var bs = g.querySelectorAll('button[data-mcx]'), i, b, sec, vistos = 0;
     for (i = 0; i < bs.length; i++) {
       b = bs[i];
       sec = SECC_EXTRA[+b.dataset.mcx] || '';
-      b.style.display = (sec === act) ? '' : 'none';
+      if (sec === act) { b.style.display = ''; vistos++; }
+      else { b.style.display = 'none'; }
     }
     var h = document.getElementById('mcxInvHead');
     if (h) h.style.display = 'none';
+    /* los del motor que si son de la seccion */
+    var propios = g.querySelectorAll('button:not([data-mcx])');
+    for (i = 0; i < propios.length; i++) { if (propios[i].style.display !== 'none') vistos++; }
+    return vistos;
+  }
+
+  /* renglon que dice que seccion estas viendo y cuantos objetos tiene */
+  function titulo(act, n) {
+    var g = rejilla();
+    if (!g) return;
+    var t = document.getElementById('mcSecTit');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'mcSecTit';
+      t.style.cssText = 'grid-column:1/-1;font:800 10px/12px system-ui;color:#333;margin:2px 0 0';
+      g.appendChild(t);
+    }
+    var txt = act + ' · ' + n + (n === 1 ? ' objeto' : ' objetos');
+    if (t.textContent !== txt) t.textContent = txt;
   }
 
   /* la ventana no tapa la barra de abajo del juego */
@@ -1011,9 +1139,12 @@ window.__mc36Manda=function(z,i){
     var i = caja();
     if (!i || getComputedStyle(i).display === 'none') return;
     estilo();
+    arma();
     alto();
+    cosecha();
     var act = activa();
-    if (act) filtra(act);
+    pintaColumna(act);
+    if (act) titulo(act, filtra(act));
   }
 
   /* al cambiar de seccion el motor borra la cuadricula entera: se vuelve a
@@ -1021,10 +1152,12 @@ window.__mc36Manda=function(z,i){
   document.addEventListener('click', function (ev) {
     var t = ev.target;
     if (!t || !t.closest) return;
-    if (!t.closest('#inv .box>div:not([id])')) return;
+    if (!t.closest('#mcSecCol')) return;
     setTimeout(paso, 0); setTimeout(paso, 60); setTimeout(paso, 200);
   }, true);
 
   setInterval(paso, 300);
-  window.__mc760Estado = function () { return { activa: activa(), extra: SECC_EXTRA }; };
+  window.__mc760Estado = function () {
+    return { activa: activa(), iconos: Object.keys(ICONOS), extra: SECC_EXTRA };
+  };
 })();
