@@ -360,7 +360,8 @@
   function otroMenuAbierto() {
     try {
       if (visible(document.getElementById('lobby'))) return true;
-      var p = document.getElementById('mcxP'); if (p && p.style.display !== 'none') return true;
+      /* el panel de bloques existe siempre; cerrado mide 0, asi que se mira el tamano */
+      if (visible(document.getElementById('mcxP'))) return true;
       if (visible(document.getElementById('inv'))) return true;
       var ch = document.getElementById('chest'); if (ch && ch.style.display === 'flex') return true;
     } catch (e) {}
@@ -443,7 +444,7 @@
     var det = {};
     try {
       det.lobby = visible(document.getElementById('lobby'));
-      det.mcxP = (function () { var p = document.getElementById('mcxP'); return !!(p && p.style.display !== 'none'); })();
+      det.mcxP = visible(document.getElementById('mcxP'));
       det.inv = visible(document.getElementById('inv'));
       det.chest = (function () { var c = document.getElementById('chest'); return !!(c && c.style.display === 'flex'); })();
     } catch (e) {}
