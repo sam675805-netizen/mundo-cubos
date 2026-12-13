@@ -82,7 +82,7 @@
      Angulos en radianes. 0 = brazo o pierna colgando.
      aR/aL: brazo derecho/izquierdo. aR negativo sube el brazo derecho hacia
      afuera; aL positivo sube el izquierdo. lR/lL: piernas. */
-  var CERO = { lean: 0, sway: 0, bob: 0, head: 0, aL: 0, aR: 0, lL: 0, lR: 0, mano: 0, habla: 0 };
+  var CERO = { lean: 0, sway: 0, bob: 0, head: 0, aL: 0, aR: 0, lL: 0, lR: 0, mano: 0 };
 
   function poseDe(f) {
     var P = {}, k;
@@ -97,7 +97,6 @@
       P.head = 0.06 * e;
       P.sway = Math.sin(s * 3) * 0.05 * e;
       P.bob = -Math.abs(Math.sin(s * 6)) * 0.014 * e;
-      P.habla = e;
       P.aL = 0.12 * e;
       P.lL = 0.04 * e;
       P.lR = -0.04 * e;
@@ -220,39 +219,6 @@
     c.restore();          /* cabeza */
     c.restore();          /* torso */
 
-    /* globo del saludo: se lee aunque el muñeco salga chiquito en vertical */
-    if (P.habla > 0.02) globo(c, cx + P.sway * Hh, yHip - torsoH - headH * 1.30, Hh, P.habla);
-  }
-
-  function globo(c, x, y, Hh, a) {
-    var txt = '¡Hola!';
-    var fs = Math.max(9, Math.round(Hh * 0.095));
-    c.save();
-    c.globalAlpha = Math.min(1, a);
-    c.font = '900 ' + fs + 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    var wT = c.measureText(txt).width, pad = fs * 0.55, bh = fs * 1.5, bw = wT + pad * 2;
-    var r = bh * 0.42;
-    var bx = x - bw / 2, by = y - bh - fs * 0.55;
-    c.fillStyle = 'rgba(255,255,255,.94)';
-    c.beginPath();
-    if (c.roundRect) { c.roundRect(bx, by, bw, bh, r); }
-    else {
-      c.moveTo(bx + r, by); c.lineTo(bx + bw - r, by); c.quadraticCurveTo(bx + bw, by, bx + bw, by + r);
-      c.lineTo(bx + bw, by + bh - r); c.quadraticCurveTo(bx + bw, by + bh, bx + bw - r, by + bh);
-      c.lineTo(bx + r, by + bh); c.quadraticCurveTo(bx, by + bh, bx, by + bh - r);
-      c.lineTo(bx, by + r); c.quadraticCurveTo(bx, by, bx + r, by);
-    }
-    c.fill();
-    /* piquito del globo hacia la cabeza */
-    c.beginPath();
-    c.moveTo(x - fs * 0.42, by + bh - 1);
-    c.lineTo(x, by + bh + fs * 0.55);
-    c.lineTo(x + fs * 0.42, by + bh - 1);
-    c.closePath(); c.fill();
-    c.fillStyle = '#111827';
-    c.fillText(txt, x, by + bh / 2 + fs * 0.04);
-    c.restore();
   }
 
   /* ---------- personaje de la biblioteca (.glb) ----------
