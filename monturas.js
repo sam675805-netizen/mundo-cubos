@@ -41,6 +41,23 @@
     montura: montura
   };
 
+  /* 13 dic - doma del caballo, como Minecraft: sin domar, al montarte se encabrita
+     y te tira; cada intento tiene su suerte y con unos cuantos se doma. El cerdo y
+     la oveja no se doman (en Minecraft tampoco). Se guarda por mundo en el telefono. */
+  var DOMA_CLAVE = 'mc_caballos_domados';
+  var domados = {};
+  try { var dg = JSON.parse(localStorage.getItem(DOMA_CLAVE) || '{}'); if (dg && typeof dg === 'object') domados = dg; } catch (e) {}
+  function claveMontura(m) {
+    if (!m) return '';
+    if (m.__clave) return m.__clave;
+    m.__clave = (m.tipo || 'montura') + '@' + Math.round((m.x || 0) * 10) + ',' + Math.round((m.z || 0) * 10);
+    return m.__clave;
+  }
+  function estaDomada(m) { return m && m.tipo === 'caballo' ? !!domados[claveMontura(m)] : true; }
+  function marcarDomada(m) {
+    domados[claveMontura(m)] = 1;
+    try { localStorage.setItem(DOMA_CLAVE, JSON.stringify(domados)); } catch (e) {}
+  }
   var RADIO = 3.6;
   var TIPOS = {
     caballo: { alto: 0.72, lomo: 1.42, vel: 1.9 },
@@ -276,6 +293,7 @@
     if (performance.now() - M.ocultarDesde > 600 && b.style.display !== 'none') b.style.display = 'none';
   }
 
+  var ultimoAvisoDoma = 0;
   function pintar() {
     var p = ME();
     // montado: el boton de bajarse NO se apaga nunca (ni un cuadro)
@@ -356,6 +374,14 @@
     if (hechos) tip('Tus monturas: acercate y toca la silla para subir');
   }
 
+  /* aviso del estado del caballo cuando lo tienes cerca */
+  function avisoEstado() {
+    var m = cercano(RADIO);
+    if (!m || m.tipo !== 'caballo') return;
+    if (estaDomada(m)) tip('Caballo domado: toca la silla para montar');
+    else tip('Caballo sin domar: si te montas puede tirarte');
+  }
+
   function cercano(radio) {
     var p = ME();
     if (!p) return null;
@@ -424,6 +450,18 @@
     if (kartCerca()) { tip('Aqui manda el kart: subete al kart'); return false; }
     var m = cercano(RADIO);
     if (!m) { tip('Acercate a un caballo, un cerdo o una oveja'); return false; }
+    if (!estaDomada(m)) {
+      /* caballo sin domar: se encabrita y te tira; una de cada cinco veces se doma */
+      if (Math.random() < 0.2) {
+        marcarDomada(m);
+        try { window.__mcSonidoAnimal && window.__mcSonidoAnimal('caballo'); } catch (e) {}
+        tip('Caballo domado: ahora lo llevas tu');
+      } else {
+        try { window.__mcSonidoAnimal && window.__mcSonidoAnimal('caballo'); } catch (e) {}
+        tip('El caballo se encabrito y te tiro. Prueba otra vez');
+        return false;
+      }
+    }
     var cfg = TIPOS[m.tipo];
     m.montada = true;
     M.montado = m;
@@ -544,6 +582,11 @@
     if (M.montado) { pintar(); return; }
     if (ahora - ultimoBusca > 150) { ultimoBusca = ahora; M.cerca = cercano(RADIO); }
     pintar();
+    /* estado del caballo cerca: se avisa de vez en cuando, no en cada cuadro */
+    if (ahora - ultimoAvisoDoma > 6000) {
+      ultimoAvisoDoma = ahora;
+      try { avisoEstado(); } catch (e) {}
+    }
   }
 
   function cuadro() {
