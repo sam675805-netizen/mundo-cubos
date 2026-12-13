@@ -152,7 +152,23 @@
     706: ['Lo que recoges entra en la barra de abajo si hay hueco libre'],
     707: ['La barra ya no muestra objetos que no llevas'],
     708: ['Se descargan todos los mundos, no solo el que estabas jugando'],
-    709: ['Los mundos del motor también quedan listos sin conexión']
+    709: ['Los mundos del motor también quedan listos sin conexión'],
+    710: ['La mochila vuelve a tener las seis secciones del juego, con la textura real de cada bloque',
+          'Sección nueva "Objetos nuevos" para el cuero, la silla, el botiquín, la manzana y los picos'],
+    711: ['La barra rápida ya no borra las herramientas: el pico, el hacha y la pala se quedan en su hueco'],
+    712: ['Arreglado el error que salía al cerrar la mochila'],
+    713: ['La mochila se queda quieta: solo se repinta cuando cambia algo de lo que llevas'],
+    714: ['Los avisos de error en pantalla salen en español'],
+    715: ['El aviso de error también se ve en el lobby'],
+    716: ['El lobby pide el nombre la primera vez y lo guarda'],
+    717: ['El campo del nombre ya no tapa el nombre de arriba'],
+    718: ['El lobby deja de dar por bueno el nombre "Jugador"'],
+    719: ['El lobby vuelve a preguntar el nombre si no hay ninguno guardado'],
+    720: ['La inicial del cuadrito y la línea "bienvenido" usan el nombre guardado'],
+    721: ['El nombre del lobby ya no se pierde cuando el lobby se redibuja'],
+    722: ['Arreglado el error de la variable que faltaba en el lobby'],
+    723: ['El objeto que llevas en la mano muestra su textura real'],
+    724: ['El juego no trae ningún nombre puesto: sin nombre no se entra al mundo']
   };
 
   function lee() { try { return Number(localStorage.getItem(CLAVE) || 0) || 0; } catch (e) { return 0; } }
