@@ -747,18 +747,18 @@
       pest.id = 'mcChatPestanas';
       pest.style.cssText = 'display:flex;gap:4px;padding:4px;border-bottom:1px solid #2c3a52;flex:0 0 auto';
       [['grupal', 'Chat grupal'], ['privado', 'Chat privado']].forEach(function (par) {
-        var on = (P.apartado || 'grupal') === par[0];
+        var on = (window.__mcChatApartado || 'grupal') === par[0];
         var b = document.createElement('button');
         b.textContent = par[1];
         b.setAttribute('data-apartado', par[0]);
         b.style.cssText = 'flex:1 1 0;padding:4px 6px;border-radius:7px;border:1px solid ' + (on ? '#8fb4dd' : '#3a4a66') +
           ';background:' + (on ? '#2f5d8a' : '#1b2637') + ';color:#fff;font:800 10.5px system-ui;cursor:pointer';
-        b.onclick = function (e) { if (e) e.stopPropagation(); P.apartado = par[0]; lista(soloContactos); };
+        b.onclick = function (e) { if (e) e.stopPropagation(); window.__mcChatApartado = par[0]; lista(soloContactos); };
         pest.appendChild(b);
       });
       u.appendChild(pest);
     }
-    var grupal = (P.apartado || 'grupal') === 'grupal';
+    var grupal = (window.__mcChatApartado || 'grupal') === 'grupal';
     var cuerpo = document.createElement('div');
     cuerpo.id = 'mcListaCuerpo';
     cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-right:22px';
