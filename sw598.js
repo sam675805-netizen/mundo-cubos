@@ -72,14 +72,26 @@ self.addEventListener('push',event=>{
   await self.registration.showNotification(titulo,{body:cuerpo,tag:etiqueta,icon:new URL('app-cubo-192.svg',RAIZ).href,data:{tipo:d.tipo||'aviso',url:enlace}});
  })());
 });
+/* 13 dic - Sam: con la app abierta en segundo plano el toque no hacia nada
+   visible. Ahora, si hay ventana del juego, se NAVEGA a la direccion del aviso
+   y se enfoca la ventana nueva; si eso falla se enfoca la existente; y si aun
+   asi no hay forma, se abre una ventana nueva. La direccion se resuelve
+   absoluta contra la raiz del juego. */
 self.addEventListener('notificationclick',event=>{
  event.notification.close();
  let u=RAIZ;try{u=(event.notification.data&&event.notification.data.url)||RAIZ;}catch(e){}
  event.waitUntil((async()=>{
-  const a=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-  const c=a.find(x=>x.url.startsWith(RAIZ));
-  if(c){try{if(u&&u!==RAIZ)await c.navigate(u);}catch(e){} await c.focus();return;}
-  await self.clients.openWindow(u);
+  let url=RAIZ;try{url=new URL(u,RAIZ).href;}catch(e){url=RAIZ;}
+  const abrir=async()=>{try{await self.clients.openWindow(url);return true;}catch(e){}try{await self.clients.openWindow(RAIZ);return true;}catch(e){}return false;};
+  let a=[];try{a=await self.clients.matchAll({type:'window',includeUncontrolled:true});}catch(e){}
+  const c=a.find(x=>x.url&&x.url.startsWith(RAIZ));
+  if(c){
+   let hecho=false;
+   try{const w=await c.navigate(url);if(w){await w.focus();hecho=true;}}catch(e){}
+   if(!hecho){try{await c.focus();hecho=true;}catch(e){}}
+   if(hecho)return;
+  }
+  await abrir();
  })());
 });
 
