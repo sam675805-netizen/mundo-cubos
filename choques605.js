@@ -440,7 +440,14 @@
   window.__mcComercioTick = tick;
   window.__mcComercioDiag = function () {
     var a = aldeanoCerca();
-    return { hay: !!a, otro: otroMenuAbierto(), display: btn ? btn.style.display : null, abierto: abierto };
+    var det = {};
+    try {
+      det.lobby = visible(document.getElementById('lobby'));
+      det.mcxP = (function () { var p = document.getElementById('mcxP'); return !!(p && p.style.display !== 'none'); })();
+      det.inv = visible(document.getElementById('inv'));
+      det.chest = (function () { var c = document.getElementById('chest'); return !!(c && c.style.display === 'flex'); })();
+    } catch (e) {}
+    return { hay: !!a, otro: otroMenuAbierto(), det: det, display: btn ? btn.style.display : null, abierto: abierto };
   };
   window.__mcComercioEstado = function () {
     var a = aldeanoCerca();
