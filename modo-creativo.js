@@ -531,7 +531,7 @@
            Si la mano esta vacia y hay piedra en la mochila, se toma una sola
            y se dispara: un toque, como en Minecraft. */
         if (!window.__mcMunicion.gastar()) {
-          if (window.__mcMunicion.cargar()) { return orig.apply(this, arguments); }
+          if (window.__mcMunicion.cargar()) { window.__mcMunicion.gastar(); return orig.apply(this, arguments); }
           /* 610: sin piedras en la mano no se lanza nada. Antes se volvia en
              silencio y parecia que el boton estaba roto. El aviso va en un
              cartel propio: el #tip del juego lo apaga otro sistema y no se veia. */
