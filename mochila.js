@@ -759,11 +759,6 @@ window.__mc36Manda=function(z,i){
     pintaFant(x, y);
     return true;
   }
-  window.__mc36EnMano = function () { return !!held; };
-  window.__mc36TocaInv = function (i, x, y) {
-    if (held) { sueltaEn('inv', i, x, y); return; }
-    if (datos('inv', i)) levanta('inv', i, x, y);
-  };
   window.__mc36TocaBarra = function (i, x, y) {
     if (held) { sueltaEn('bar', i, x, y); return; }
     if (datos('bar', i)) levanta('bar', i, x, y);
@@ -776,21 +771,6 @@ window.__mc36Manda=function(z,i){
     if (r && r.quedo) { held = { z: r.quedo.z, i: r.quedo.i, id: r.quedo.id, n: r.quedo.n }; pintaFant(fx, fy); return; }
     devuelve();
   }
-  /* v749 - el toque en los huecos de esta ventana se queda aqui: no se deja
-     pasar al resto de la pagina, que era lo que abria el panel flotante de
-     bloques nuevos al levantar un monton. */
-  ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend'].forEach(function (tn) {
-    function corta(ev) {
-      var t = ev.target;
-      if (!t || !t.closest) return;
-      if (t.closest('#mc36barra') || t.closest('#mc36inv')) {
-        ev.stopPropagation();
-        if (tn === 'click') ev.preventDefault();
-      }
-    }
-    document.addEventListener(tn, corta, true);
-    document.addEventListener(tn, corta, false);
-  });
   document.addEventListener('pointermove', function (ev) {
     if (held && fant) pintaFant(ev.clientX, ev.clientY);
   }, true);
@@ -810,8 +790,6 @@ window.__mc36Manda=function(z,i){
     document.addEventListener(tn, corta, true);
   });
   document.addEventListener('pointerup', function (ev) {
-    var tg = ev.target;
-    if (tg && tg.closest && (tg.closest('#mc36inv') || tg.closest('#mc36barra'))) return;  /* esas casillas tienen su propio manejador */
     var c = celda(ev.clientX, ev.clientY);
     if (held) {
       if (c) sueltaEn(c.z, c.i, ev.clientX, ev.clientY);
@@ -828,7 +806,6 @@ window.__mc36Manda=function(z,i){
     }
   }, true);
   setInterval(function () {
-    if (!abierto() && held) devuelve();   /* al cerrar la ventana no queda nada en la mano */
     if (abierto()) {
       document.querySelectorAll('#mc36inv [data-s27], #bar button').forEach(function (e) {
         e.style.touchAction = 'none';
@@ -893,24 +870,5 @@ window.__mc36Manda=function(z,i){
       }
     }
   }
-  function cablea() {
-    document.querySelectorAll('#mc36barra [data-b9]').forEach(function (c) {
-      if (c.__mc36w) return; c.__mc36w = 1;
-      c.addEventListener('pointerup', function (ev) {
-        ev.stopPropagation(); ev.preventDefault();
-        if (window.__mc36TocaBarra) window.__mc36TocaBarra(+c.dataset.b9, ev.clientX, ev.clientY);
-      }, false);
-      c.addEventListener('click', function (ev) { ev.stopPropagation(); ev.preventDefault(); }, false);
-    });
-    document.querySelectorAll('#mc36inv [data-s27]').forEach(function (c) {
-      if (c.__mc36w) return; c.__mc36w = 1;
-      c.addEventListener('pointerup', function (ev) {
-        ev.stopPropagation(); ev.preventDefault();
-        if (window.__mc36TocaInv) window.__mc36TocaInv(+c.dataset.s27, ev.clientX, ev.clientY);
-      }, false);
-      c.addEventListener('click', function (ev) { ev.stopPropagation(); ev.preventDefault(); }, false);
-    });
-  }
-  setInterval(function () { pinta(); cablea(); }, 350);
   setInterval(pinta, 350);
 })();
