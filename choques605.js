@@ -299,21 +299,53 @@
   };
   window.__mcSonidosDatos = D;
 
-  var CACHE = {};
-  window.__mcSuena = function (clave) {
-    var d = D[clave];
-    if (!d) return false;
+  /* 13 dic - Sam: «los sonidos luego fallan... empezó como un trote y luego se
+     volvió ruido, y como hay muchos animales cerca se mezclan». Tres causas y
+     tres arreglos:
+     1. Se decodifica UNA vez por sonido y se reutiliza el buffer (antes cada
+        disparo creaba un reproductor nuevo y el navegador iba justo).
+     2. Hay un tope GLOBAL: como mucho un sonido cada 900 ms en todo el juego y
+        tres sonando a la vez. Antes el limite era por animal, asi que veinte
+        animales daban veinte sonidos.
+     3. Volumen bajo y sin sumar: cada sonido va a 0,45 y no se apilan. */
+  var AC = null, BUF = {}, PIDIENDO = {}, VIVOS = 0, ULTIMO = 0;
+  var MAXVIVOS = 3, ESPERA_MS = 900, VOL = 0.45;
+
+  function ac() {
     try {
-      var base = CACHE[clave];
-      if (!base) { base = new Audio(d); base.preload = 'auto'; CACHE[clave] = base; }
-      var el = base.cloneNode ? base.cloneNode(true) : base;   // permite solapar
-      try { el.currentTime = 0; } catch (e) {}
-      el.volume = 0.85;
-      var p = el.play();
-      if (p && p.catch) p.catch(function () {});
+      if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+      if (AC && AC.state === 'suspended') AC.resume();
+    } catch (e) { AC = null; }
+    return AC;
+  }
+  function pide(clave) {
+    if (BUF[clave] || PIDIENDO[clave]) return;
+    var c = ac(); if (!c) return;
+    PIDIENDO[clave] = 1;
+    fetch(D[clave]).then(function (r) { return r.arrayBuffer(); })
+      .then(function (b) { return new Promise(function (ok, mal) { c.decodeAudioData(b, ok, mal); }); })
+      .then(function (buf) { BUF[clave] = buf; delete PIDIENDO[clave]; })
+      .catch(function () { delete PIDIENDO[clave]; });
+  }
+  window.__mcSuena = function (clave) {
+    if (!D[clave]) return false;
+    var ahora = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    if (ahora - ULTIMO < ESPERA_MS) return true;      // se ignora, pero el animal ya "sono"
+    if (VIVOS >= MAXVIVOS) return true;
+    var c = ac(); if (!c) return false;
+    if (!BUF[clave]) { pide(clave); return true; }     // se prepara para la proxima
+    try {
+      var src = c.createBufferSource(); src.buffer = BUF[clave];
+      var g = c.createGain(); g.gain.value = VOL;
+      src.connect(g); g.connect(c.destination);
+      VIVOS++; ULTIMO = ahora;
+      src.onended = function () { VIVOS = Math.max(0, VIVOS - 1); };
+      src.start();
       return true;
     } catch (e) { return false; }
   };
+  /* deja los sonidos preparados desde el arranque, sin esperar a que pase nada */
+  setTimeout(function () { try { Object.keys(D).forEach(pide); } catch (e) {} }, 3000);
 })();
 
 
