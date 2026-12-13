@@ -18,7 +18,7 @@
    que tenia.
 
    Se carga con una linea al final del body, despues de personaje-lobby.js:
-     <script src="lobby-pose-avatar.js?v=1" defer></script>
+     <script src="lobby-pose-avatar.js?v=11" defer></script>
 */
 (function () {
   if (window.__lobbyPoseAvatar) return;
@@ -366,15 +366,20 @@
     o.updateMatrixWorld(true);
   }
 
-  function montarEscena() {
+  function montarRenderer() {
     var T = T3();
-    if (!T) { G.fallo = true; G.paso = 'sin THREE'; return; }
+    if (!T) { G.fallo = true; G.paso = 'sin THREE'; return false; }
     try {
       G.ren = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
-    } catch (e) { G.fallo = true; G.paso = 'sin WebGL'; return; }
+    } catch (e) { G.fallo = true; G.paso = 'sin WebGL'; return false; }
     G.ren.setPixelRatio(1);
     G.ren.setClearColor(0x000000, 0);
     G.ren.setSize(G.W, G.H);
+    return true;
+  }
+  function montarEscena() {
+    var T = T3();
+    if (!montarRenderer()) return;
     G.esc = new T.Scene();
     var fov = 30, d = MUNDO_ALTO / (2 * Math.tan(fov * Math.PI / 360));
     G.cam = new T.PerspectiveCamera(fov, G.W / G.H, 0.1, 60);
@@ -394,12 +399,43 @@
     G.paso = 'escena lista';
   }
 
+  /* la ruta del modelo sale del manifiesto de la biblioteca del juego.
+     No hay lista propia de modelos. */
+  var MANIFIESTO = null;
+  function modeloDelManifiesto(id) {
+    if (!MANIFIESTO) {
+      MANIFIESTO = fetch('biblioteca/biblioteca.json', { cache: 'force-cache' })
+        .then(function (r) { if (!r.ok) throw new Error('manifiesto ' + r.status); return r.json(); })
+        .then(function (j) { return (j.items || []).filter(function (it) { return /\.glb$/i.test(it.archivo || ''); }); })
+        .catch(function (e) { MANIFIESTO = null; throw e; });
+    }
+    return MANIFIESTO.then(function (items) {
+      var clave = String(id).replace(/^av-/, '');
+      for (var i = 0; i < items.length; i++) {
+        var arc = String(items[i].archivo || '').split('/').pop().replace(/\.glb$/i, '');
+        var eid = String(items[i].id || '').replace(/^av-/, '');
+        if (arc === clave || eid === clave || arc === 'av-' + clave || arc === 'avatar-' + clave) return 'biblioteca/' + items[i].archivo;
+      }
+      return null;
+    });
+  }
+
   function cargarAvatar(id) {
     var T = T3(), url = modeloDe(id);
     G.id = id; G.viejo = G.obj; G.obj = null; G.listo = false; G.fallo = false;
-    if (!T || !T.GLTFLoader || !url) { G.fallo = true; G.paso = 'sin modelo para ' + id; return Promise.resolve(false); }
+    if (!T || !T.GLTFLoader) { G.fallo = true; G.paso = 'sin THREE o sin loader'; return Promise.resolve(false); }
+    /* el modelo sale de la biblioteca del juego (misma cache, una sola descarga) */
+    var fuente = null, B = window.__biblioteca;
+    if (B && B.modelo) { try { fuente = B.modelo(id); } catch (e) { fuente = null; } }
+    if (!fuente) {
+      fuente = modeloDelManifiesto(id).then(function (ruta) {
+        var r = ruta || url;
+        if (!r) throw new Error('sin modelo para ' + id);
+        return new Promise(function (ok, no) { new T.GLTFLoader().load(r, ok, undefined, no); });
+      });
+    }
     return new Promise(function (res) {
-      new T.GLTFLoader().load(url, function (gl) {
+      fuente.then(function (gl) {
         try {
           if (G.id !== id) { res(false); return; }        /* ya eligio otro mientras cargaba */
           var o = gl.scene;
@@ -426,14 +462,76 @@
           apoyar(o);
           if (G.viejo && G.viejo.parent) G.viejo.parent.remove(G.viejo);   /* fuera el anterior */
           G.viejo = null;
+          if (!G.esc || !G.ren) { G.listo = false; G.paso = 'liberado mientras cargaba'; res(false); return; }
           G.esc.add(o);
           G.obj = o;
           G.listo = true;
           G.paso = 'listo: ' + id;
+          G.estuvoListo = true;
+          soltarLobby();
           res(true);
         } catch (e) { G.fallo = true; G.paso = 'error: ' + (e && e.message); res(false); }
-      }, undefined, function () { G.fallo = true; G.paso = 'no cargo ' + url; res(false); });
+      }).catch(function () { G.fallo = true; G.paso = 'no cargo ' + url; res(false); });
     });
+  }
+
+  /* ---------- entrar al mundo: soltar GPU, canvas y Three ----------
+     Mientras el mundo corre, la pose no debe seguir viva: su renderer y su
+     contexto WebGL competian con el motor. Se suelta todo; si se vuelve al
+     lobby, se reconstruye. */
+  function mundoArriba() {
+    if (!G.estuvoListo) return false;
+    var p = document.getElementById('padF');
+    if (p) {
+      var c = getComputedStyle(p);
+      if (c.display !== 'none' && c.visibility !== 'hidden' && p.offsetParent !== null) return true;
+    }
+    return !document.body.classList.contains('lb-on');
+  }
+  function lobbyVisible() {
+    var l = document.getElementById('lobby');
+    if (!l) return false;
+    var c = getComputedStyle(l);
+    return c.display !== 'none' && c.visibility !== 'hidden' && c.opacity !== '0';
+  }
+  function liberar() {
+    if (G.suelto) return;
+    G.suelto = true;
+    /* Dentro del mundo no queda nada del lobby: ni renderer, ni canvas, ni
+       contexto WebGL, ni escena, ni camara, ni temporizadores. El modelo NO es
+       nuestro: solo se suelta la referencia, se queda en la biblioteca. */
+    try {
+      var gl = G.ren && G.ren.getContext && G.ren.getContext();
+      var ext = gl && gl.getExtension && gl.getExtension('WEBGL_lose_context');
+      if (ext) { ext.loseContext(); G.contextoPerdido = true; }
+    } catch (e) {}
+    try { if (G.ren && G.ren.dispose) G.ren.dispose(); } catch (e) {}
+    try { if (G.ren) G.ren.domElement = null; } catch (e) {}
+    try {
+      if (G.esc) G.esc.traverse(function (o) {
+        if (!o.isMesh || o === G.obj) return;          /* el avatar no se toca: es del juego */
+        try { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); } catch (e) {}
+        var ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+        for (var i = 0; i < ms.length; i++) {
+          try { if (ms[i].map && ms[i].map.dispose) ms[i].map.dispose(); } catch (e) {}
+          try { if (ms[i].dispose) ms[i].dispose(); } catch (e) {}
+        }
+      });
+    } catch (e) {}
+    if (G.ivAvatar) { clearInterval(G.ivAvatar); G.ivAvatar = null; }
+    G.ren = null; G.esc = null; G.cam = null; G.obj = null; G.viejo = null;
+    G.listo = false; G.paso = 'liberado al entrar al mundo';
+  }
+  function revisarMundo() {
+    if (mundoArriba()) { if (!G.suelto) liberar(); return; }
+    if (!G.ren && !G.reconstruyendo && G.arrancado && !G.fallo && !mundoArriba() && lobbyVisible()) {
+      G.reconstruyendo = true;
+      setTimeout(function () {
+        G.reconstruyendo = false;
+        G.suelto = false;
+        montarEscena(); cargarAvatar(idElegido());
+      }, 80);
+    }
   }
 
   /* el lobby pregunta a __personajeLobby; se le contesta desde aqui */
@@ -441,6 +539,7 @@
 
   function pinta(ctx, w, h, bob, p) {
     if (!G.listo || G.fallo || !G.ren || !G.obj) return false;
+    soltarLobby();
     try { G.ren.render(G.esc, G.cam); } catch (e) { return false; }
     var port = h > w;
     var Hh = port ? h * 0.34 : h * 0.66;
@@ -457,6 +556,7 @@
   }
 
   function arrancar() {
+    G.arrancado = true;
     G.paso = 'arrancando';
     var listo = function () {
       if (!T3() || !T3().GLTFLoader) {
@@ -482,7 +582,8 @@
 
     /* si el jugador cambia de avatar (en otra pestana o al volver del selector),
        el lobby cambia con el: se vigila mc_avatar cada segundo */
-    setInterval(function () {
+    G.ivAvatar = setInterval(function () {
+      if (!G.ren || G.suelto) return;        /* liberado: no se toca nada */
       var id = idElegido();
       if (id !== G.id) cargarAvatar(id);
     }, 1000);
@@ -515,10 +616,57 @@
       return false;
     },
     estado: function () {
-      return { pose: true, id: G.id, listo: G.listo, fallo: G.fallo, paso: G.paso };
+      return { pose: true, id: G.id, listo: G.listo, fallo: G.fallo, paso: G.paso,
+        suelto: !!G.suelto, renderer: !!G.ren, escena: !!G.esc, modelo: !!G.obj,
+        contextoPerdido: !!G.contextoPerdido, timers: (G.ivAvatar ? 1 : 0) };
     }
   };
 
-  if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(arrancar, 350);
-  else window.addEventListener('load', function () { setTimeout(arrancar, 350); });
+  /* ---------- el lobby no se muestra hasta que la pose esta dibujada ----------
+     inicio-directo.js marca body.lb-listo y quita la cortina en el mismo cuadro.
+     Aqui se retiene esa marca hasta que la pose esta puesta: el fondo es el mismo
+     color, asi que el jugador no ve un lobby a medias. Si la pose falla o tarda
+     mas de 4,5 s, se suelta igual. */
+  var retenido = false, soltadoPose = false;
+  function retener() {
+    if (soltadoPose || retenido) return;
+    if (!document.body || !document.body.classList.contains('lb-listo')) return;
+    retenido = true;
+    try { document.body.classList.remove('lb-listo'); } catch (e) {}
+  }
+  function soltarLobby() {
+    if (soltadoPose) return;
+    soltadoPose = true;
+    try { document.body.classList.add('lb-listo'); } catch (e) {}
+  }
+  function vigilarListo() {
+    try {
+      new MutationObserver(function () {
+        if (!soltadoPose) retener();
+        try { revisarMundo(); } catch (e) {}
+      }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    } catch (e) {}
+    retener();
+    setTimeout(function () { if (!soltadoPose) soltarLobby(); }, 4500);
+  }
+
+  /* una sola instancia de Three: si el motor trae la suya, se adopta y se suelta la propia */
+  var miThree = null;
+  function adoptarThree() {
+    var T = window.THREE;
+    if (!T) return;
+    if (!miThree) { miThree = T; return; }
+    if (T === miThree) return;
+    var tenia = !!G.ren;
+    miThree = T;
+    if (!tenia) return;
+    /* si el mundo esta arriba o el lobby no se ve, no se vuelve a encender */
+    if (mundoArriba() || !lobbyVisible()) { liberar(); return; }
+    liberar(); G.fallo = false; G.suelto = false; montarEscena(); cargarAvatar(idElegido());
+  }
+  setInterval(adoptarThree, 300);
+
+  if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(arrancar, 0);
+  else window.addEventListener('load', function () { setTimeout(arrancar, 0); });
+  vigilarListo();
 })();
