@@ -440,9 +440,13 @@ function mete(id,n){
     for(i=0;i<NI;i++){ if(!M.inv[i]){ M.inv[i]={id:id,n:1}; return Math.max(0,n-1); } }
     return n;
   }
-  for(i=0;i<NB&&n>0;i++){ e=M.barra[i]; if(e&&e.id===id&&e.n<MAX){ c=Math.min(MAX-e.n,n); e.n+=c; n-=c; } }
+  var enBarra=false;
+  for(i=0;i<NB&&n>0;i++){ e=M.barra[i]; if(e&&e.id===id){ enBarra=true; if(e.n<MAX){ c=Math.min(MAX-e.n,n); e.n+=c; n-=c; } } }
+  if(!enBarra){ for(i=0;i<NB;i++){ if(M.barra[i]&&M.barra[i].id===id){ enBarra=true; break; } } }
   for(i=0;i<NI&&n>0;i++){ e=M.inv[i]; if(e&&e.id===id&&e.n<MAX){ c=Math.min(MAX-e.n,n); e.n+=c; n-=c; } }
-  for(i=0;i<NB&&n>0;i++){ if(!M.barra[i]){ c=Math.min(MAX,n); M.barra[i]={id:id,n:c}; n-=c; } }
+  /* si el objeto ya tiene su hueco en la barra, lo que sobre NO abre otro
+     hueco igual en la barra: se va a la mochila (regla de Sam). */
+  if(!enBarra){ for(i=0;i<NB&&n>0;i++){ if(!M.barra[i]){ c=Math.min(MAX,n); M.barra[i]={id:id,n:c}; n-=c; enBarra=true; } } }
   for(i=0;i<NI&&n>0;i++){ if(!M.inv[i]){ c=Math.min(MAX,n); M.inv[i]={id:id,n:c}; n-=c; } }
   return n;
 }
