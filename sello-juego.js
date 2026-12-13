@@ -195,6 +195,24 @@
     }
     if (elegida < 0) elegida = 0;
 
+    /* 633 · Sam: en Counter-Strike el sello se cruzaba 55x6 con el boton
+       PLANTAR (#cs2Planta). Solo en ese mundo y solo lo justo: se sube hasta
+       dejar de tocarlo. En los demas mundos no se mueve nada. */
+    try {
+      var pl = document.getElementById('cs2Planta');
+      if (pl && !lobby) {
+        var pr = pl.getBoundingClientRect();
+        var sr = el.getBoundingClientRect();
+        if (sr.left < pr.right && sr.right > pr.left && sr.top < pr.bottom && sr.bottom > pr.top) {
+          var subir = Math.ceil(sr.bottom - pr.top) + 2;
+          var bb = (lista[elegida] && lista[elegida].b != null) ? lista[elegida].b : 1;
+          el.style.setProperty('bottom', (bb + subir) + 'px', 'important');
+          var sr2 = el.getBoundingClientRect();
+          cajaEl = { x: sr2.x, y: sr2.y, w: sr2.width, h: sr2.height };
+        }
+      }
+    } catch (e) {}
+
     estado = {
       texto: l1.textContent + ' / ' + l2.textContent,
       mundo: mundo, version: verNum, lobby: lobby,
