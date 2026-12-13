@@ -640,7 +640,7 @@ window.__mc36Manda=function(z,i){
 })();
 
 /* ============================================================
-   LA CANTIDAD DE CADA HUECO, NO LA SUMA - v736 (Sam, 13 dic)
+   LA CANTIDAD DE CADA HUECO, NO LA SUMA - v740 (Sam, 13 dic)
    En la ventana de la mochila el renglon de bloques sumaba barra + mochila
    (Piedra 82 = 64 de la barra + 18 de la mochila). Ahora ese renglon muestra
    lo que hay en el hueco de la barra; el sobrante se ve en su casilla del
@@ -650,51 +650,41 @@ window.__mc36Manda=function(z,i){
   'use strict';
   if (window.__mc36Paleta) return;
   window.__mc36Paleta = 1;
-  var mapa = null;
-  function nombres() {
-    if (mapa) return mapa;
-    mapa = {};
-    var T = {};
-    try { T = window.__w.TYPES || {}; } catch (e) {}
-    for (var k in T) { if (T[k] && T[k].n) mapa[T[k].n] = +k; }
-    return mapa;
-  }
-  function enBarra() {
-    var E = window.__mc36Estado ? window.__mc36Estado() : null, s = {}, i, e;
-    if (!E) return s;
-    for (i = 0; i < E.barra.length; i++) { e = E.barra[i]; if (e) s[e.id] = (s[e.id] || 0) + e.n; }
-    return s;
-  }
-  function pinta() {
-    var g = document.getElementById('invgrid');
-    if (g && getComputedStyle(g).display !== 'none') {
-      var M = nombres(), S = enBarra(), bs = g.querySelectorAll('button'), i, b, t, id, n, kids, j, lbl, mio;
+  function paso() {
+    try {
+      var g = document.getElementById('invgrid');
+      if (!g || getComputedStyle(g).display === 'none') return;
+      var E = window.__mc36Estado ? window.__mc36Estado() : null;
+      if (!E) return;
+      var T = (window.__w && window.__w.TYPES) || {}, porNombre = {}, k;
+      for (k in T) { if (T[k] && T[k].n) porNombre[T[k].n] = +k; }
+      var S = {}, i, e;
+      for (i = 0; i < E.barra.length; i++) { e = E.barra[i]; if (e) S[e.id] = (S[e.id] || 0) + e.n; }
+      var bs = g.querySelectorAll('button'), j;
       for (i = 0; i < bs.length; i++) {
-        b = bs[i]; t = b.getAttribute('title') || '';
-        if (!t) continue;
-        id = M[t]; if (id === undefined) continue;
-        n = S[id] || 0;
-        kids = b.children;
+        var b = bs[i], t = b.getAttribute('title') || '', id = porNombre[t];
+        if (id === undefined) continue;
+        var n = S[id] || 0, mio = null, kids = b.children;
         for (j = 0; j < kids.length; j++) {
-          lbl = kids[j];
-          if (lbl.tagName === 'CANVAS') continue;
-          if (lbl.className === 'mc36p') { mio = lbl; continue; }
-          if (/^[0-9]*$/.test((lbl.textContent || '').trim()) && lbl.style.position === 'absolute') lbl.style.display = 'none';
+          var lb = kids[j];
+          if (lb.tagName === 'CANVAS') continue;
+          if (lb.className === 'mc36p') { mio = lb; continue; }
+          if (/^[0-9]+$/.test((lb.textContent || '').trim())) lb.style.display = 'none';
         }
         if (!mio) {
           mio = document.createElement('div');
           mio.className = 'mc36p';
-          mio.style.cssText = 'position:absolute;left:1px;right:1px;bottom:1px;text-align:center;font:800 10px/11px sans-serif;color:#fff;text-shadow:1px 1px 0 #000;pointer-events:none';
+          mio.style.cssText = 'position:absolute;left:1px;right:1px;top:1px;text-align:center;font:800 10px/11px sans-serif;color:#fff;text-shadow:1px 1px 0 #000;pointer-events:none';
           b.appendChild(mio);
         }
-        mio.textContent = n > 0 ? String(n) : '';
+        var txt = n > 0 ? String(n) : '';
+        if (mio.textContent !== txt) mio.textContent = txt;
       }
-    }
-    requestAnimationFrame(pinta);
+    } catch (err) { window.__mc36PaletaErr = String(err); }
   }
-  requestAnimationFrame(pinta);
+  setInterval(paso, 250);
+  paso();
 })();
-
 /* ---- TOCAR PARA AGARRAR Y TOCAR PARA SOLTAR (como Minecraft) ---- */
 (function () {
   'use strict';
