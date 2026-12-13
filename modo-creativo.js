@@ -404,13 +404,18 @@
      verdad, sin contadores de mentira. */
   var mun = { mano: 0, manoMax: 8 };
   var tipoPiedraCache = 0;
+  /* 617 · Sam: "la piedra no se carga a mi mochila". El motor NO guarda la
+     piedra como "Piedra": al romper un bloque 3 la pasa a ADOQUIN (el mismo
+     remapeo que usa el juego: er={1:2, 3:12, 10:0, 31:30}). Por eso el contador
+     de municion leia siempre 0 y decia "no tienes piedras" aunque picara.
+     Ahora la municion es lo que de verdad suelta la piedra: adoquin. */
   function tipoPiedra() {
     if (tipoPiedraCache) return tipoPiedraCache;
     var T = window.TYPES || [];
-    for (var i = 1; i < T.length; i++) if (T[i] && /^piedra$/i.test(T[i].n || '')) { tipoPiedraCache = i; return i; }
-    for (var j = 1; j < T.length; j++) if (T[j] && /piedra/i.test(T[j].n || '') && !T[j].tool) { tipoPiedraCache = j; return j; }
-    tipoPiedraCache = 3;
-    return 3;
+    for (var i = 1; i < T.length; i++) if (T[i] && /^adoqu[ií]n$/i.test(T[i].n || '') && !T[i].tool) { tipoPiedraCache = i; return i; }
+    for (var j = 1; j < T.length; j++) if (T[j] && /^piedra$/i.test(T[j].n || '') && !T[j].tool) { tipoPiedraCache = j; return j; }
+    tipoPiedraCache = 12;
+    return 12;
   }
   function engancharMunicion() {
     if (!window.__mcMunicion) {
