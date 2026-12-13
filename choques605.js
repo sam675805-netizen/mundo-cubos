@@ -69,10 +69,33 @@
     return out;
   }
 
+  /* 13 dic - Sam: «que reaccionen como en Minecraft». Ademas de no atravesarse,
+     los animales se apartan cuando te acercas y huyen un rato si los golpeas.
+     No hay aviso de golpe en el motor, asi que se vigila su vida: si baja, huye. */
+  function reaccionar(lista, me, ahora) {
+    for (var i = 0; i < lista.length; i++) {
+      var e = lista[i].o;
+      if (!e || typeof e.x !== 'number') continue;
+      if (typeof e.hp === 'number') {
+        if (typeof e.__hpAntes === 'number' && e.hp < e.__hpAntes) e.__huida = ahora + 3000;
+        e.__hpAntes = e.hp;
+      }
+      var dx = e.x - me.x, dz = e.z - me.z;
+      var d = Math.sqrt(dx * dx + dz * dz);
+      if (d < 0.0001) { dx = 1; dz = 0; d = 0.0001; }
+      var huyendo = (e.__huida || 0) > ahora;
+      if (!huyendo && d > 2.2) continue;
+      var paso = huyendo ? 0.10 : 0.022;
+      if (d < 1.2) paso *= 1.6;                 // pegado: se aparta mas rapido
+      mover(e, (dx / d) * paso, (dz / d) * paso);
+    }
+  }
+
   function tick() {
     var w = window.__w, me = w && w.me;
     if (!me || me.dead) return;
     var lista = cuerpos();
+    reaccionar(lista, me, (typeof performance !== 'undefined' ? performance.now() : Date.now()));
     for (var i = 0; i < lista.length; i++) {
       var it = lista[i], e = it.o;
       if (Math.abs((me.y || 0) - (e.y || 0)) > 1.7) continue;   // uno encima del otro: no es choque
