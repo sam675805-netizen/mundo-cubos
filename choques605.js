@@ -437,6 +437,11 @@
 
   setInterval(tick, 300);
 
+  window.__mcComercioTick = tick;
+  window.__mcComercioDiag = function () {
+    var a = aldeanoCerca();
+    return { hay: !!a, otro: otroMenuAbierto(), display: btn ? btn.style.display : null, abierto: abierto };
+  };
   window.__mcComercioEstado = function () {
     var a = aldeanoCerca();
     return { abierto: abierto, aldeanoCerca: !!a, botonVisible: !!(btn && btn.style.display === 'block') };
