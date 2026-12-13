@@ -10,8 +10,6 @@
    de SU ventana, con el mismo estilo que la X del panel de bloques
    (panel-limpio.js). El comportamiento de cerrar es el mismo de antes.
 
-   Ademas: el cartel flotante del chat (#mcAviso) no se pinta mientras hay
-   una ventana abierta (bloques, ajustes, camara, inventario).
    ------------------------------------------------------------------------ */
 (function () {
   'use strict';
@@ -89,39 +87,7 @@
     if (ap) aX(textoCerrar(ap), ap);
   }
 
-  /* ---- cartel flotante del chat: no se pinta con una ventana abierta ---- */
-  var VENTANAS = ['inv', 'mcAjustes', 'camGal', 'accPanel', 'crPanel', 'mcdrPanel'];
-
-  function visible(el) {
-    if (!el) return false;
-    var cs = getComputedStyle(el);
-    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false;
-    var r = el.getBoundingClientRect();
-    return r.width > 40 && r.height > 40;
-  }
-
-  function hayVentana() {
-    for (var i = 0; i < VENTANAS.length; i++) {
-      var e = document.getElementById(VENTANAS[i]);
-      if (e && visible(e)) {
-        if (e.id === 'camGal' && !e.classList.contains('abierto')) continue;
-        return true;
-      }
-    }
-    return false;
-  }
-
-  function cartel() {
-    var a = document.getElementById('mcAviso');
-    if (!a) return;
-    if (hayVentana()) {
-      if (a.style.display !== 'none') a.style.display = 'none';
-    } else if (a.style.display === 'none') {
-      a.style.display = '';
-    }
-  }
-
-  setInterval(function () { revisa(); cartel(); }, 350);
+  setInterval(revisa, 350);
   document.addEventListener('DOMContentLoaded', revisa);
   addEventListener('load', revisa);
 })();
