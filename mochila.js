@@ -265,25 +265,30 @@
 
     var tit = document.createElement('div');
     tit.textContent = 'Objetos nuevos';
-    tit.style.cssText = 'font:800 13px system-ui;color:#fff;margin:0 0 6px';
+    tit.style.cssText = 'font:800 10px system-ui;color:#fff;margin:0 0 4px';
     s.appendChild(tit);
 
     var g = document.createElement('div');
-    g.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:6px';
+    g.style.cssText = 'display:grid;grid-template-columns:repeat(9,34px);gap:3px;justify-content:center';
     ids.forEach(function (id) {
       var t = T[id] || {};
       var c = document.createElement('div');
-      c.style.cssText = 'position:relative;background:#2b3a52;border:3px solid #4a6a8a;border-radius:6px;' +
-        'padding:5px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:62px';
+      /* v760 - casilla chica e igual que las de las secciones (34 px), para que
+         la seccion de objetos nuevos no tape lo que hay debajo */
+      c.style.cssText = 'position:relative;background:#2b3a52;border:2px solid #4a6a8a;border-radius:4px;' +
+        'width:34px;height:34px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow:hidden';
+      c.title = t.n || ('Objeto ' + id);
       var nm = document.createElement('div');
       nm.textContent = t.n || ('Objeto ' + id);
-      nm.style.cssText = 'font:700 10px system-ui;color:#fff;text-align:center;line-height:1.15;' +
-        'word-break:break-word;padding-bottom:12px';
+      nm.style.cssText = 'font:700 6px/7px system-ui;color:#fff;text-align:center;max-width:32px;' +
+        'overflow:hidden;white-space:nowrap;text-overflow:ellipsis';
       var cnt = document.createElement('div');
       cnt.textContent = inv[id] || 0;
-      cnt.style.cssText = 'position:absolute;right:3px;bottom:1px;font:800 12px system-ui;color:#ffd34d;' +
+      cnt.style.cssText = 'position:absolute;right:1px;bottom:0;font:800 9px/10px system-ui;color:#ffd34d;' +
         'text-shadow:0 1px 2px #000';
-      c.appendChild(icono(t, id));
+      var ic = icono(t, id);
+      ic.style.width = '20px'; ic.style.height = '20px';
+      c.appendChild(ic);
       c.appendChild(nm);
       c.appendChild(cnt);
       g.appendChild(c);
@@ -882,4 +887,144 @@ window.__mc36Manda=function(z,i){
     }
   }
   setInterval(pinta, 350);
+})();
+
+/* ============================================================
+   MOCHILA COMO MINECRAFT - v760 (Sam, 13 dic 2026)
+   Sam: "la seccion de nuevos objetos tienen un tamano muy grande y no deja ver
+   nada", "la ventana de la mochila no deja ver la barra inferior, se oculta",
+   "cada seccion no muestra lo suyo", "creo que las cuadriculas deben ser mas
+   pequenas".
+
+   Que se hace aqui, sin tocar la barra de abajo del juego ni sus numeros:
+   1) Cuadricula chica e igual en todas las secciones: 9 columnas de 34 px,
+      la misma casilla en Herramientas, Naturales, Maderas, Piedras,
+      Decoracion y Huevos.
+   2) La ventana no tapa la barra de abajo: su alto se calcula con la barra a
+      la vista y lo que no cabe se desplaza dentro de la cuadricula.
+   3) Cada seccion muestra SOLO sus objetos. Los bloques extra de
+      bloques-extra.js (arenisca, menas, escaleras, barandilla, hierro) no
+      estan en las 6 secciones del motor: aqui se les asigna la suya, y el
+      rotulo "Bloques nuevos" se oculta porque cada uno aparece ya dentro de
+      su seccion. Sus botones siguen todos y siguen eligiendo el bloque.
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__mc760) return;
+  window.__mc760 = 1;
+
+  var CEL = 34;   /* lado de cada casilla, igual en todas las secciones */
+
+  /* seccion de cada bloque extra (ids 40-57 de bloques-extra.js) */
+  var SECC_EXTRA = { 40: 'Piedras', 41: 'Piedras', 42: 'Piedras', 43: 'Piedras',
+                     44: 'Piedras', 45: 'Piedras', 46: 'Piedras', 47: 'Piedras',
+                     48: 'Piedras', 49: 'Piedras', 50: 'Maderas', 51: 'Maderas',
+                     52: 'Maderas', 53: 'Maderas', 54: 'Maderas',
+                     56: 'Piedras', 57: 'Piedras' };
+
+  function caja() { return document.getElementById('inv'); }
+  function rejilla() { return document.getElementById('invgrid'); }
+
+  function estilo() {
+    if (document.getElementById('mc760Estilo')) return;
+    var st = document.createElement('style');
+    st.id = 'mc760Estilo';
+    st.textContent =
+      '#inv .box{padding:8px !important;width:min(96vw,420px) !important;overflow:hidden !important}' +
+      '#inv h3{margin:0 0 4px !important;font-size:12px !important;padding-right:36px}' +
+      '#inv .box>div:not([id]){display:flex !important;flex-wrap:wrap !important;gap:4px !important;margin-bottom:6px !important}' +
+      '#inv .box>div:not([id])>button{padding:4px 6px !important;font:800 10px/12px system-ui !important;border-width:2px !important;border-radius:5px !important}' +
+      '#inv .grid{grid-template-columns:repeat(9,' + CEL + 'px) !important;gap:3px !important;justify-content:center !important}' +
+      '#inv .grid button{aspect-ratio:1 !important;min-height:0 !important;width:' + CEL + 'px !important;height:' + CEL + 'px !important;padding:1px !important;border-width:2px !important;overflow:hidden !important}' +
+      '#inv .grid button>div{font:800 7px/8px sans-serif !important;bottom:0 !important;padding:0 1px !important}' +
+      '#mc36barra,#mc36inv{grid-template-columns:repeat(9,' + CEL + 'px) !important;gap:3px !important;justify-content:center !important;margin:0 0 6px !important}' +
+      '#mc36barra>div,#mc36inv>div{width:' + CEL + 'px !important;height:' + CEL + 'px !important}' +
+      '#mc36barra>div:first-child,#mc36inv>div:first-child{width:auto !important;height:auto !important}' +
+      '#mcMochilaNuevos{margin-top:4px !important}' +
+      '#mcMochilaNuevos>div:last-child{grid-template-columns:repeat(9,' + CEL + 'px) !important;gap:3px !important;justify-content:center !important}';
+    document.head.appendChild(st);
+  }
+
+  /* las 6 pestañas de seccion del motor (el div sin id que hay antes de la
+     cuadricula) */
+  function pestanas() {
+    var g = rejilla();
+    if (!g || !g.parentNode) return [];
+    var out = [], kids = g.parentNode.children, i, c, bs;
+    for (i = 0; i < kids.length; i++) {
+      c = kids[i];
+      if (c === g || c.tagName !== 'DIV' || c.id) continue;
+      bs = c.querySelectorAll('button');
+      if (bs.length >= 2 && bs.length <= 8) {
+        for (var k = 0; k < bs.length; k++) out.push(bs[k]);
+      }
+    }
+    return out;
+  }
+
+  var ultimaActiva = '';
+  function activa() {
+    var bs = pestanas(), i, b, bg;
+    for (i = 0; i < bs.length; i++) {
+      b = bs[i];
+      bg = getComputedStyle(b).backgroundColor || '';
+      if (bg === 'rgb(196, 122, 26)') { ultimaActiva = (b.textContent || '').trim(); return ultimaActiva; }
+    }
+    return ultimaActiva;
+  }
+
+  /* cada seccion muestra solo sus objetos */
+  function filtra(act) {
+    var g = rejilla();
+    if (!g || !act) return;
+    var bs = g.querySelectorAll('button[data-mcx]'), i, b, sec;
+    for (i = 0; i < bs.length; i++) {
+      b = bs[i];
+      sec = SECC_EXTRA[+b.dataset.mcx] || '';
+      b.style.display = (sec === act) ? '' : 'none';
+    }
+    var h = document.getElementById('mcxInvHead');
+    if (h) h.style.display = 'none';
+  }
+
+  /* la ventana no tapa la barra de abajo del juego */
+  function alto() {
+    var i = caja();
+    if (!i) return;
+    var box = i.querySelector('.box');
+    if (!box) return;
+    var bar = document.getElementById('bar');
+    var br = bar ? bar.getBoundingClientRect() : null;
+    if (!br || br.height <= 0) return;
+    var r = box.getBoundingClientRect();
+    if (r.height <= 0) return;
+    var centro = r.top + r.height / 2;
+    var maxH = Math.floor(2 * (br.top - 8 - centro));
+    if (maxH < 160) maxH = 160;
+    if (box.__mc760h !== maxH) {
+      box.__mc760h = maxH;
+      box.style.setProperty('max-height', maxH + 'px', 'important');
+    }
+  }
+
+  function paso() {
+    var i = caja();
+    if (!i || getComputedStyle(i).display === 'none') return;
+    estilo();
+    alto();
+    var act = activa();
+    if (act) filtra(act);
+  }
+
+  /* al cambiar de seccion el motor borra la cuadricula entera: se vuelve a
+     pasar enseguida para que no quede un hueco en blanco */
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t || !t.closest) return;
+    if (!t.closest('#inv .box>div:not([id])')) return;
+    setTimeout(paso, 0); setTimeout(paso, 60); setTimeout(paso, 200);
+  }, true);
+
+  setInterval(paso, 300);
+  window.__mc760Estado = function () { return { activa: activa(), extra: SECC_EXTRA }; };
 })();
