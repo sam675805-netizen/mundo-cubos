@@ -226,3 +226,48 @@
   addEventListener('load', function () { setTimeout(arranca, 1500); });
   window.__mcNovedadesEstado = function () { return { corriendo: corriendo(), vista: lee(), ultima: window.__mcNovedadesUltima || null }; };
 })();
+
+/* ============================================================
+   ACTUALIZACION SOLA - 13 dic 2026 (v756)
+   Sam: "nunca se me ve asi a mi". Su telefono estaba mostrando una copia
+   guardada de antes y por eso seguia reportando fallos ya arreglados.
+   Aqui la pagina mira la version publicada cada vez que se abre y cada vez
+   que vuelve a primer plano; si hay una mas nueva, se recarga sola en la
+   version nueva. Sin borrar cache, sin reinstalar y sin tocar nada.
+   Si el jugador esta dentro de un mundo, no se interrumpe: se hace en
+   cuanto salga o vuelva a la app.
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__mcAutoVersion) return;
+  window.__mcAutoVersion = 1;
+
+  function corriendo() {
+    var v = window.VERSION_JUEGO || (window.__VER ? ('v' + window.__VER) : '');
+    var m = /(\d+)/.exec(String(v));
+    return m ? Number(m[1]) : 0;
+  }
+  function jugando() {
+    try { return !!(window.__w && window.__w.me); } catch (e) { return false; }
+  }
+  function revisa() {
+    if (jugando()) return;
+    var act = corriendo();
+    if (!act) return;
+    fetch('index.html?cb=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (t) {
+        var m = /const VER=(\d+)/.exec(t || '');
+        if (!m) return;
+        var pub = Number(m[1]);
+        if (pub > act) {
+          try { sessionStorage.setItem('mc_auto_salto', String(pub)); } catch (e) {}
+          location.replace('./?v=' + pub);
+        }
+      })
+      .catch(function () {});
+  }
+  addEventListener('load', function () { setTimeout(revisa, 1200); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(revisa, 600); });
+  setInterval(revisa, 45000);
+})();
