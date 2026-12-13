@@ -1,35 +1,107 @@
-/* Abre el selector sin red después de guardar el lobby completo. No descarga otros mundos. */
-const VERSION=575, RAIZ=self.registration.scope, PREFIJO='mc-mundo-cubos-lobby-', ACTUAL=PREFIJO+VERSION, MIRROR=new URL('./__mc_lobby_cache__',RAIZ).href;
-const INICIO=[
- 'manifest567.json','app-cubo-192.svg','app-cubo-512.svg','lista-mundos.js?v=3','inicio-directo.js?v=7','portadas.js?v=5',
- 'hud.css?v=6','lobby.css?v=30','aviso-franja.js?v=1','thumbs.js?v=101','mundos.js?v=27','barras.js?v=6','pelicula.js?v=1','pueblo-cine.js?v=19',
- 'personaje-lobby.js?v=2','misiones.js?v=6','mundos-offline570.js?v=1','lobby572.js?v=1','pad-final.js?v=64',
- 'mochila.js?v=2','golpe-cerca.js?v=1','parche-picar.js?v=1','piedra-bots.js?v=1','chat-instinct.js?v=40','emotes-panel.js?v=8',
- 'personaje-mundo.js?v=4','vitrina-3d.js?v=1','monturas.js?v=6','mapa.js?v=9','modo-creativo.js?v=1','fps-contador.js?v=1','precarga572.js?v=1','sello-personal.js?v=1','push572.js?v=1','respaldo573.js?v=1'
-].map(x=>new URL(x,RAIZ).href);
-const SHELL=new Set(INICIO);
-let tarea=null;
-async function prepara(){
- const c=await caches.open(ACTUAL);if(await c.match(MIRROR))return;
- const doc=await fetch(RAIZ,{cache:'reload'});if(!doc.ok||!(await doc.clone().text()).includes('const VER='+VERSION+';'))return;
- await c.addAll(INICIO.map(u=>new Request(u,{cache:'reload'})));
- await c.put(MIRROR,doc);
- const ll=await caches.keys();await Promise.all(ll.filter(k=>k.startsWith(PREFIJO)&&k!==ACTUAL).map(k=>caches.delete(k)));
-}
-self.addEventListener('install',()=>self.skipWaiting());
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-self.addEventListener('message',e=>{if(e.data?.tipo!=='prepara-lobby'||e.data.ver!==VERSION)return;
- if(!tarea)tarea=prepara().catch(()=>{}).finally(()=>{tarea=null;});e.waitUntil(tarea);});
-self.addEventListener('fetch',e=>{
- const r=e.request,u=new URL(r.url), base=new URL(RAIZ);
- if(r.method!=='GET'||u.origin!==base.origin||!u.pathname.startsWith(base.pathname))return;
- if(r.mode==='navigate'&&(u.pathname===base.pathname||u.pathname===base.pathname+'index.html')){
- e.respondWith(fetch(r,{cache:'no-cache'}).catch(async()=>{
- const doc=await (await caches.open(ACTUAL)).match(MIRROR);if(doc)return doc;
- return new Response(' Mundo Cubos sin conexión Conéctate una vez y abre Mundo Cubos para preparar el lobby sin internet. ',{status:503,headers:{'Content-Type':'text/html;charset=utf-8'}});
- }));return;
+/* sw598.js - 13 dic 2026
+   ------------------------------------------------------------------------
+   Descarga completa para jugar sin conexión. Antes esto guardaba solo una
+   lista fija de archivos y estaba clavado a la version 575, asi que desde la
+   576 no guardaba NADA: por eso Sam se quedaba sin poder abrir el juego al
+   perder la red.
+
+   Ahora:
+   1) La version se lee de la pagina publicada, no esta escrita a mano.
+   2) La lista de archivos sale de la propia pagina (todo lo que carga: sus
+      scripts, sus estilos, sus imagenes) y de la lista de carga del motor.
+      No hay lista fija, asi que no se queda nada fuera.
+   3) Todo se guarda por RUTA, sin mirar el "?v=": da igual la version del
+      archivo, la copia guardada sirve.
+   4) Lo que la pagina pida con red y no este guardado, se guarda al vuelo.
+   5) Sin red, la pagina sale de la copia guardada; los archivos, tambien.
+   6) Con red, siempre se pide a la red primero, para que la version nueva
+      entre sola. Los avances del jugador viven en el telefono (localStorage)
+      y no dependen de esto: siguen ahi con red y sin ella.
+   ------------------------------------------------------------------------ */
+const RAIZ=self.registration.scope, PREFIJO='mc-mundo-cubos-app-', ACTUAL=PREFIJO+'app';
+const MIRROR=new URL('./__mc_app_cache__',RAIZ).href;
+let VERSION=0, tarea=null;
+
+function soloRuta(u){ try{ const x=new URL(u,RAIZ); return x.origin+x.pathname; }catch(e){ return u; } }
+
+async function listaDeLaPagina(txt){
+ const urls=new Set();
+ const m=txt.match(/const VER\s*=\s*(\d+)\s*;/); const ver=m?Number(m[1]):0;
+ const re=/(?:src|href)\s*=\s*"([^"]+)"/g; let x;
+ while((x=re.exec(txt))){
+  const u=x[1];
+  if(!u||u.indexOf('data:')===0||u.charAt(0)==='#'||/^https?:/i.test(u))continue;
+  if(/\.(js|css|png|jpe?g|svg|json|webp|glb|gltf|bin|woff2?)(\?|$)/i.test(u)){ try{ urls.add(new URL(u,RAIZ).href); }catch(e){} }
  }
- e.respondWith(fetch(r).catch(async()=>await caches.match(r,{cacheName:ACTUAL})||await buscaMundo(r)||Response.error()));
+ try{
+  const r=await fetch(new URL('juego572.js',RAIZ).href,{cache:'reload'});
+  if(r.ok){
+   const t=await r.text();
+   const re2=/["']([A-Za-z0-9_][A-Za-z0-9_\/.-]*\.js)(?:\?[^"']*)?["']/g; let y;
+   while((y=re2.exec(t))){ try{ urls.add(new URL(y[1],RAIZ).href); }catch(e){} }
+  }
+ }catch(e){}
+ return {urls:[...urls], ver:ver};
+}
+
+async function prepara(){
+ const c=await caches.open(ACTUAL);
+ let doc=null;
+ try{ doc=await fetch(RAIZ,{cache:'reload'}); }catch(e){ return; }
+ if(!doc||!doc.ok)return;
+ const clon=doc.clone();
+ const txt=await clon.text();
+ const {urls,ver}=await listaDeLaPagina(txt);
+ if(!ver)return;
+ VERSION=ver;
+ try{ await c.put(MIRROR,new Response(txt,{headers:{'Content-Type':'text/html;charset=utf-8'}})); }catch(e){}
+ let ok=0,mal=0;
+ for(let i=0;i<urls.length;i+=8){
+  await Promise.all(urls.slice(i,i+8).map(async function(u){
+   try{ const res=await fetch(u,{cache:'reload'}); if(!res.ok){mal++;return;} await c.put(soloRuta(u),res); ok++; }
+   catch(e){ mal++; }
+  }));
+ }
+ self.__descarga={ver:ver,total:urls.length,ok:ok,mal:mal,cuando:Date.now()};
+ try{ const ks=await caches.keys(); await Promise.all(ks.filter(function(k){return k.indexOf(PREFIJO)===0&&k!==ACTUAL;}).map(function(k){return caches.delete(k);})); }catch(e){}
+}
+
+self.addEventListener('install',function(){try{self.skipWaiting();}catch(e){}});
+self.addEventListener('activate',function(e){try{e.waitUntil(self.clients.claim());}catch(x){} try{e.waitUntil(prepara());}catch(x){}});
+
+self.addEventListener('message',function(e){
+ const d=e.data;
+ if(d&&d.tipo==='prepara-lobby'){ if(!tarea)tarea=prepara().catch(function(){}).finally(function(){tarea=null;}); e.waitUntil(tarea); return; }
+ if(d&&d.tipo==='estado-descarga'&&e.ports&&e.ports[0]){ e.ports[0].postMessage(self.__descarga||{ver:VERSION,total:0,ok:0,mal:0}); }
+});
+
+self.addEventListener('fetch',function(e){
+ const r=e.request, u=new URL(r.url), base=new URL(RAIZ);
+ if(r.method!=='GET'||u.origin!==base.origin||u.pathname.indexOf(base.pathname)!==0)return;
+ if(r.mode==='navigate'&&(u.pathname===base.pathname||u.pathname===base.pathname+'index.html')){
+  e.respondWith((async function(){
+   try{ return await fetch(r,{cache:'no-cache'}); }
+   catch(err){
+    try{ const c=await caches.open(ACTUAL); const doc=await c.match(MIRROR); if(doc)return doc; }catch(e2){}
+    return new Response('Mundo Cubos sin conexión. Abre el juego una vez con internet para descargarlo completo.',{status:503,headers:{'Content-Type':'text/html;charset=utf-8'}});
+   }
+  })());
+  return;
+ }
+ e.respondWith((async function(){
+  const c=await caches.open(ACTUAL), clave=soloRuta(r.url);
+  try{
+   const res=await fetch(r);
+   if(res&&res.ok&&res.type!=='opaque'){ try{ await c.put(clave,res.clone()); }catch(e){} }
+   return res;
+  }catch(err){
+   const hit=await c.match(clave);
+   if(hit)return hit;
+   const mundo=await buscaMundo(r);
+   if(mundo)return mundo;
+   return Response.error();
+  }
+ })());
 });
 
 const WM='mc-mundo-cubos-mundo-570'+'-', META=new URL('./__mc_world_meta__',RAIZ).href;
@@ -72,26 +144,14 @@ self.addEventListener('push',event=>{
   await self.registration.showNotification(titulo,{body:cuerpo,tag:etiqueta,icon:new URL('app-cubo-192.svg',RAIZ).href,data:{tipo:d.tipo||'aviso',url:enlace}});
  })());
 });
-/* 13 dic - Sam: con la app abierta en segundo plano el toque no hacia nada
-   visible. Ahora, si hay ventana del juego, se NAVEGA a la direccion del aviso
-   y se enfoca la ventana nueva; si eso falla se enfoca la existente; y si aun
-   asi no hay forma, se abre una ventana nueva. La direccion se resuelve
-   absoluta contra la raiz del juego. */
 self.addEventListener('notificationclick',event=>{
  event.notification.close();
  let u=RAIZ;try{u=(event.notification.data&&event.notification.data.url)||RAIZ;}catch(e){}
  event.waitUntil((async()=>{
-  let url=RAIZ;try{url=new URL(u,RAIZ).href;}catch(e){url=RAIZ;}
-  const abrir=async()=>{try{await self.clients.openWindow(url);return true;}catch(e){}try{await self.clients.openWindow(RAIZ);return true;}catch(e){}return false;};
-  let a=[];try{a=await self.clients.matchAll({type:'window',includeUncontrolled:true});}catch(e){}
-  const c=a.find(x=>x.url&&x.url.startsWith(RAIZ));
-  if(c){
-   let hecho=false;
-   try{const w=await c.navigate(url);if(w){await w.focus();hecho=true;}}catch(e){}
-   if(!hecho){try{await c.focus();hecho=true;}catch(e){}}
-   if(hecho)return;
-  }
-  await abrir();
+  const a=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  const c=a.find(x=>x.url.startsWith(RAIZ));
+  if(c){try{if(u&&u!==RAIZ)await c.navigate(u);}catch(e){} await c.focus();return;}
+  await self.clients.openWindow(u);
  })());
 });
 
