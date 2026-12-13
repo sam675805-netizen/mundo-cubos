@@ -347,13 +347,22 @@
     return mejor;
   }
 
+  /* 13 dic - el lobby sigue en el documento aunque este oculto detras del mundo:
+     se mira si de verdad ocupa espacio en pantalla, no su estilo. */
+  function visible(el) {
+    try {
+      if (!el) return false;
+      if (getComputedStyle(el).display === 'none') return false;
+      var r = el.getBoundingClientRect();
+      return r.height > 1 && r.width > 1;
+    } catch (e) { return false; }
+  }
   function otroMenuAbierto() {
     try {
-      if (document.getElementById('lobby') && getComputedStyle(document.getElementById('lobby')).display !== 'none') return true;
+      if (visible(document.getElementById('lobby'))) return true;
       var p = document.getElementById('mcxP'); if (p && p.style.display !== 'none') return true;
-      var inv = document.getElementById('inv'); if (inv && getComputedStyle(inv).display !== 'none') return true;
+      if (visible(document.getElementById('inv'))) return true;
       var ch = document.getElementById('chest'); if (ch && ch.style.display === 'flex') return true;
-      if (abierto) return false;
     } catch (e) {}
     return false;
   }
