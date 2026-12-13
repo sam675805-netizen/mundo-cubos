@@ -192,7 +192,7 @@ buscar();setInterval(buscar,300);
 
 <script src="personaje-lobby.js?v=2"></script><script src="misiones.js?v=6"></script><script src="mundos-offline570.js?v=1"></script><script src="lobby596.js?v=2"></script><script src="pad-final597.js?v=7" defer></script><script src="mochila.js?v=12" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=44" defer></script><script src="emotes-panel.js?v=8" defer></script><script src="personaje-mundo.js?v=4" defer></script><script src="vitrina-3d.js?v=1" defer></script><script src="monturas.js?v=7" defer></script><script src="mapa.js?v=11" defer></script><script src="modo-creativo.js?v=11" defer></script><script src="fps-contador.js?v=1" defer></script>
 <div id="selloVersion" style="position:fixed;right:2px;bottom:1px;z-index:2147483000;font:600 9px/1 system-ui,sans-serif;color:#cfe4ff;background:#000000a8;padding:2px 4px;border-radius:4px;pointer-events:none;user-select:none">v0</div>
-<script>const VER=720;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
+<script>const VER=721;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
 <script>/* 13 dic - una sola fuente de la version publicada: este VER. Lo leen el aviso de
    version nueva y el actualizador de la app, para que el numero no se escriba a mano. */
 window.__mcVerPublicada=function(seg){
@@ -299,11 +299,29 @@ window.__mcVerFechaPublicada=function(){
       if(nuevo!==v) nodos[i].nodeValue=nuevo;
     }
   }
+  /* el lobby se redibuja solo y devuelve el "Jugador" y la "J": por eso ademas
+     del repaso cada 600 ms se vigila el lobby y se corrige en el acto. */
+  var fijando=false, obs=null;
+  function aplica(){
+    if(fijando) return;
+    fijando=true;
+    try{
+      var n=guardado(), s=spanNombre(), le=cajaLetra(s);
+      if(le){ var d=n?n.charAt(0).toUpperCase():''; if((le.textContent||'')!==d) le.textContent=d; }
+      if(s && s.textContent!==(n||'')) s.textContent=n||'';
+      bienvenida(n);
+    }catch(e){}
+    fijando=false;
+  }
+  function vigila(){
+    var lob=document.getElementById('lobby');
+    if(!lob||obs||!window.MutationObserver) return;
+    try{ obs=new MutationObserver(function(){ aplica(); }); obs.observe(lob,{childList:true,subtree:true,characterData:true}); }catch(e){}
+  }
   function pinta(){
-    var n=guardado(), s=spanNombre(), c=creaCaja();
-    var le=cajaLetra(s);
-    if(le && (le.textContent||'')!==(n?n.charAt(0).toUpperCase():'')) le.textContent=n?n.charAt(0).toUpperCase():'';
-    bienvenida(n);
+    var n=guardado(), c=creaCaja();
+    vigila();
+    aplica();
     /* sin nombre guardado no se inventa ninguno: el hueco queda vacio y sale la
        pregunta. Con nombre guardado, el lobby lo ensena y no se vuelve a pedir. */
     if(s && s.textContent!==(n||'')) s.textContent=n||'';
