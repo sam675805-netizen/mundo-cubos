@@ -118,8 +118,14 @@
     }else{okGrupos++;}
    }
    const us=await usoBytes();
-   hechos.ver=await verPublicada(man)||man.ver||null;hechos.fecha=(await fechaPublicada(man))||null;guardaHecho(hechos);pintaEstado();
-   pinta('Terminado.',1,'Guardados '+okGrupos+' de '+grupos.length+' bloques'+(fallos?(', '+fallos+' fallaron'):'')+'. Bajado ahora '+peso(bajados)+'. Ocupa en el teléfono '+peso(us)+'. Versión '+(man.ver||'—')+'.');
+   const verAhora=await verPublicada(man)||man.ver||null;
+   hechos.ver=verAhora;hechos.fecha=(await fechaPublicada(man))||null;guardaHecho(hechos);pintaEstado();
+   /* 13 dic - el resumen decia «Version 660» (el numero del manifiesto) y «Bajado
+      ahora 0 KB» aunque hubiera guardado los 18 bloques. Ahora la version es la
+      publicada con la que se acaba de actualizar, y si no habia nada que bajar
+      se dice con palabras en vez de un cero. */
+   const cuanto = bajados>0 ? ('Bajado ahora '+peso(bajados)+'.') : 'No hubo que bajar nada: ya estaban descargados.';
+   pinta('Terminado.',1,'Guardados '+okGrupos+' de '+grupos.length+' bloques'+(fallos?(', '+fallos+' fallaron'):'')+'. '+cuanto+' Ocupa en el teléfono '+peso(us)+'. Versión '+(verAhora||'—')+'.');
   }finally{corriendo=false;}
  }
  async function pulsar(){
