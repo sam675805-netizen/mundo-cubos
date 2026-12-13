@@ -555,16 +555,19 @@
     }
     // La ✕ va a la IZQUIERDA del encabezado: a la derecha caia sobre la ✕ de
     // salir del mundo (365,20 contra 372,18) y cerrar el chat sacaba del mundo.
+    /* 637 · Sam: «la X va en la esquina superior derecha, como en WhatsApp».
+       Antes iba a la izquierda por el choque con la X de salir del mundo; ahora
+       va a la derecha y el titulo se queda a la izquierda, sin mover el panel. */
+    var t = document.createElement('div');
+    t.textContent = titulo;
+    t.style.cssText = 'flex:1 1 auto;font:800 10px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    h.appendChild(t);
     var x = document.createElement('button');
     x.textContent = '✕';
     x.setAttribute('aria-label', 'Cerrar chat');
     x.style.cssText = 'flex:0 0 auto;width:22px;height:22px;border-radius:6px;border:1px solid #3a4a66;background:#1b2637;color:#fff;font:800 12px system-ui;cursor:pointer;padding:0';
     x.onclick = cerrar;
     h.appendChild(x);
-    var t = document.createElement('div');
-    t.textContent = titulo;
-    t.style.cssText = 'flex:1 1 auto;font:800 10px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
-    h.appendChild(t);
     return h;
   }
 
