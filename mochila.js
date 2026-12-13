@@ -523,3 +523,29 @@ window.__mc36Estado=function(){return {barra:M.barra,inv:M.inv,hot:(W()&&W().me.
   setInterval(pinta,700);
   window.__mc36Pinta27=pinta;
 })();
+
+/* ============================================================
+   EL OBJETO DE LA MANO YA NO TAPA LA PANTALLA - v732 (Sam, 13 dic)
+   "El objeto de su mano en la cabeza... quitalo de la cabeza."
+   Esa forma gris enorme era la caja del motor pegada a la camara
+   (BoxGeometry 0.5 a medio metro): se veia como un bulto oscuro en medio de
+   la pantalla. Aqui solo se achica; su sitio no se cambia.
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__mcManoChico) return;
+  window.__mcManoChico = 1;
+  function W() { try { return window.__w; } catch (e) { return null; } }
+  function tick() {
+    var w = W(); if (!w || !w.camera) return;
+    var cam = w.camera, i, c;
+    for (i = 0; i < cam.children.length; i++) {
+      c = cam.children[i];
+      if (c.isMesh && c.geometry && c.geometry.type === 'BoxGeometry' && !c.__mcChico) {
+        c.scale.set(0.3, 0.3, 0.3);
+        c.__mcChico = 1;
+      }
+    }
+  }
+  setInterval(tick, 500);
+})();
