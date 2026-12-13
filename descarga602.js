@@ -126,6 +126,7 @@
       se dice con palabras en vez de un cero. */
    const cuanto = bajados>0 ? ('Bajado ahora '+peso(bajados)+'.') : 'No hubo que bajar nada: ya estaban descargados.';
    pinta('Terminado.',1,'Guardados '+okGrupos+' de '+grupos.length+' bloques'+(fallos?(', '+fallos+' fallaron'):'')+'. '+cuanto+' Ocupa en el teléfono '+peso(us)+'. Versión '+(verAhora||'—')+'.');
+   if(!fallos){try{if(window.__mcSelloVersion)window.__mcSelloVersion(verAhora);}catch(e){}}
   }finally{corriendo=false;}
  }
  async function pulsar(){
@@ -276,7 +277,7 @@
     if(r&&r.ok){const reg=hechos[g.k]||{};pend.forEach(function(f){reg[f.u]=f.sha;});hechos[g.k]=reg;guardaHecho(hechos);}
     else fallos++;
    }
-   if(!fallos){hechos.ver=hay;hechos.fecha=(await fechaPublicada(man))||null;guardaHecho(hechos);const d=document.getElementById('mcAvisoActualizar');if(d)d.remove();return;}
+   if(!fallos){hechos.ver=hay;hechos.fecha=(await fechaPublicada(man))||null;guardaHecho(hechos);try{if(window.__mcSelloVersion)window.__mcSelloVersion(hay);}catch(e){}const d=document.getElementById('mcAvisoActualizar');if(d)d.remove();return;}
    miraVersion();
   }catch(e){miraVersion();}
  }
