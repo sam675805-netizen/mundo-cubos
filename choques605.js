@@ -76,7 +76,11 @@
       if (d < 0.0001) { nx = 1; nz = 0; d = 0.0001; }           // justo encima: aparta en una direccion
       else { nx = dx / d; nz = dz / d; }
       var falta = min - d;                       // separacion exacta: quedan justo tocandose
-      mover(me, nx * falta * 0.5, nz * falta * 0.5);
+      /* 631 · el jugador local sale SIEMPRE del otro, todo lo que haga falta:
+         si el navegador frena los temporizadores (pestana de fondo, telefono
+         lento), medio empujon no alcanza y el otro se cuela dentro. El otro
+         cuerpo sigue cediendo la mitad, que eso es solo visual. */
+      mover(me, nx * falta, nz * falta);
       if (it.mover) mover(e, -nx * falta * 0.5, -nz * falta * 0.5);
     }
   }
