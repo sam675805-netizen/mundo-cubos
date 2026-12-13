@@ -46,12 +46,12 @@
   /* ---------- objetos nuevos en la mochila ---------- */
   function registrarTipos() {
     var W = w(); if (!W || !W.TYPES) return false;
-    if (!W.TYPES[ID_KIT]) W.TYPES[ID_KIT] = { n: 'Botiquin', icono: svgKit };
+    if (!W.TYPES[ID_KIT]) W.TYPES[ID_KIT] = { n: 'Botiquín', icono: svgKit };
     if (!W.TYPES[ID_YERBA]) W.TYPES[ID_YERBA] = { n: 'Hierba medicinal', icono: svgYerba };
     if (!W.TYPES[ID_MANZANA]) W.TYPES[ID_MANZANA] = { n: 'Manzana', icono: svgManzana };
     if (!W.TYPES[ID_DORADA]) W.TYPES[ID_DORADA] = { n: 'Manzana dorada', icono: svgDorada };
-    if (!W.TYPES[ID_ESCAMA]) W.TYPES[ID_ESCAMA] = { n: 'Escama de dragon', icono: svgEscama };
-    if (!W.TYPES[ID_POCION]) W.TYPES[ID_POCION] = { n: 'Pocion de regeneracion', icono: svgPocion };
+    if (!W.TYPES[ID_ESCAMA]) W.TYPES[ID_ESCAMA] = { n: 'Escama de dragón', icono: svgEscama };
+    if (!W.TYPES[ID_POCION]) W.TYPES[ID_POCION] = { n: 'Poción de regeneración', icono: svgPocion };
     return true;
   }
 
@@ -131,7 +131,7 @@
     if ((m.hp || 0) >= (m.hpMax || 20)) { aviso('Vida al maximo (' + m.hp + '/' + (m.hpMax || 20) + ')'); return true; }
     if (!gastar(ID_KIT, 1)) return false;
     curando = true; t0 = performance.now();
-    aviso('Aplicando botiquin...', '#bfe9c6');
+    aviso('Aplicando botiquín...', '#bfe9c6');
     temporizador = setInterval(function () {
       if (!curando) return;
       var pct = (performance.now() - t0) / (SEGUNDOS_KIT * 1000) * 100;
@@ -379,7 +379,7 @@
         try { W.addInv(idP, 1); } catch (e) {}
         try { p.g.parent && p.g.parent.remove(p.g); } catch (e) {}
         puestos.splice(i, 1);
-        aviso(p.tipo === 'kit' ? 'Botiquin recogido' : (p.tipo === 'manzana' ? 'Manzana recogida' : 'Hierba recogida'), '#bff5c0');
+        aviso(p.tipo === 'kit' ? 'Botiquín recogido' : (p.tipo === 'manzana' ? 'Manzana recogida' : 'Hierba recogida'), '#bff5c0');
       }
     }
   }
@@ -466,7 +466,7 @@
       if (!d || d.kind !== 'dragon') return;
       if (!(d.hp <= 0)) return;      /* se fue volando o desapareció: no suelta nada */
       try { w().addInv(ID_ESCAMA, 1); } catch (e) {}
-      aviso('El dragon solto una escama', '#9be7a4');
+      aviso('El dragón soltó una escama', '#9be7a4');
     });
     return true;
   }
