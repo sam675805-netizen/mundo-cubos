@@ -56,7 +56,7 @@ function pintar(ti, fn, seed) {
 }
 const jit = (c, r, a) => { const d = (r() - .5) * a; return [c[0] + d, c[1] + d, c[2] + d]; };
 
-const TX = { AREN: 0, ARENL: 1, ARENB: 2, MORO: 3, MDIA: 4, OROB: 5, DIAM: 6, BDIA: 7, EP_T: 8, EP_L: 9, EM_T: 10, EM_L: 11, BAR: 12 };
+const TX = { AREN: 0, ARENL: 1, ARENB: 2, MORO: 3, MDIA: 4, OROB: 5, DIAM: 6, BDIA: 7, EP_T: 8, EP_L: 9, EM_T: 10, EM_L: 11, BAR: 12, HIERRO: 13, LINGOTE: 14 };
 
 // arenisca: piedra arenosa con capas horizontales
 pintar(TX.AREN, (x, y, r) => {
@@ -132,6 +132,21 @@ pintar(TX.BAR, (x, y, r) => {
   return [0, 0, 0, 0];
 });
 
+// mena de hierro: piedra con motas claras (mas finas y mas abundantes que el oro)
+pintar(TX.HIERRO, (x, y, r) => {
+  const b = ((x >> 2) + (y >> 2)) % 2 ? 128 : 140;
+  const n = ((x * 5 + y * 9) % 11 === 0) || ((x * 13 + y * 7) % 37 === 0);
+  if (n && !(x % 4 === 0 && y % 4 === 0)) return jit([226, 220, 206], r, 14);
+  return jit([b, b, b + 4], r, 16);
+});
+// hierro trabajado: lingote gris claro sobre fondo transparente
+pintar(TX.LINGOTE, (x, y, r) => {
+  const d = Math.max(Math.abs(x - 7.5) - 1, Math.abs(y - 8));
+  if (d > 5) return [0, 0, 0, 0];
+  const luz = (x + y < 12) ? 26 : 0;
+  return jit([205 + luz, 205 + luz, 210 + luz], r, 12);
+});
+
 const atlasTex = new THREE.CanvasTexture(atlas);
 atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.NearestFilter;
 atlasTex.generateMipmaps = false;
@@ -156,6 +171,11 @@ const T_BAR = def({ n: 'Barandilla de madera', hard: .6, snd: 'wood', tex: { t: 
 // poste invisible: le da al barandal 2 bloques de alto de colisión para que el
 // auto-escalón del motor no permita treparlo (no se dibuja, no va al inventario)
 const ID_POSTE = BASE + D.length;
+/* 13 dic - hierro: id fijo para no mover los ids que ya estan en los mundos
+   guardados (el poste invisible ocupa el 55 y no cambia). */
+function defId(id, o) { o.id = id; D.push(o); return o; }
+const T_HIERRO = defId(ID_POSTE + 1, { n: 'Mena de hierro', hard: 2.0, snd: 'stone', tex: { t: TX.HIERRO, s: TX.HIERRO, b: TX.HIERRO }, forma: 'cubo' });
+const T_LINGOTE = defId(ID_POSTE + 2, { n: 'Hierro', hard: 1.0, snd: 'stone', tex: { t: TX.LINGOTE, s: TX.LINGOTE, b: TX.LINGOTE }, forma: 'cubo' });
 
 const ES_TODOS = D.map(d => d.id);
 const ES = new Set(ES_TODOS);
@@ -220,6 +240,7 @@ function montar(E) {
   bucleGuarda(E);
   W.MCX = api(E);
   W.MCX.listo = true;
+  setTimeout(() => { try { sembrarHierro(E); } catch (e) { err(e); } }, 4000);
   log('montado: ' + D.length + ' bloques');
 }
 
@@ -691,6 +712,7 @@ function armarRecetas(E) {
   add('Escaleras de piedra', [[12, 6]], [T_EP[0].id, 4], T_EP.map(x => x.id));
   add('Escaleras de madera', [[11, 6]], [T_EM[0].id, 4], T_EM.map(x => x.id));
   add('Barandillas de madera', [[11, 6]], [T_BAR.id, 4]);
+  add('Fundir mena de hierro', [[T_HIERRO.id, 1]], [T_LINGOTE.id, 1]);
   add('Manzana dorada', [[24, 1], [92, 1]], [93, 1]);   // 1 oro + 1 manzana -> manzana dorada
   add('Poción de regeneración', [[94, 1], [91, 2]], [95, 1]); // 1 escama + 2 hierbas -> poción
   add('Adoquín', [[3, 1]], [12, 1]);                     // 1 piedra -> 1 adoquín (manual)
@@ -811,6 +833,36 @@ function limpiar(E, cx, cz) {
   aviso(E, 'Quitados ' + n + ' bloques del módulo');
   return n;
 }
+/* 13 dic - el hierro se siembra aparte y con su propia marca: los mundos que
+   ya estaban sembrados (oro, diamante, arenisca) reciben el hierro la primera
+   vez que se abren despues de esta version, y no se repite nunca mas. */
+function sembrarHierro(E) {
+  try { if (localStorage.getItem('mc_hierro_sembrado')) return 0; } catch (e) {}
+  const rnd = mulberry(20261213);
+  let puestas = 0;
+  /* Solo en roca maciza: piedra o tierra Y con los seis vecinos solidos. Asi no
+     toca nada construido ni las paredes o el suelo de lo excavado, porque ahi
+     siempre hay aire al lado. */
+  const pon = (x, y, z, t) => {
+    const cur = E.get(x, y, z);
+    if (cur !== 3 && cur !== 2) return;
+    const vec = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    for (let k = 0; k < vec.length; k++) {
+      const v = E.get(x + vec[k][0], y + vec[k][1], z + vec[k][2]);
+      if (!v) return;
+    }
+    E.setBlock(x, y, z, t); puestas++;
+  };
+  for (let v = 0; v < 260; v++) {            // vetas de mena de hierro (mas comun que el oro)
+    const x = 4 + Math.floor(rnd() * 312), z = 4 + Math.floor(rnd() * 312), y = 4 + Math.floor(rnd() * 19);
+    const n = 2 + Math.floor(rnd() * 4);
+    for (let i = 0; i < n; i++) pon(x + Math.floor(rnd() * 3) - 1, y + Math.floor(rnd() * 2), z + Math.floor(rnd() * 3) - 1, T_HIERRO.id);
+  }
+  try { localStorage.setItem('mc_hierro_sembrado', '1'); } catch (e) {}
+  log('hierro sembrado: ' + puestas);
+  return puestas;
+}
+
 // minas: siembra menas y arenisca bajo tierra (una vez)
 function sembrar(E) {
   const rnd = mulberry(20261209);
@@ -895,6 +947,7 @@ function api(E) {
     escena: () => vitrina(E),
     limpiar: () => limpiar(E),
     sembrar: () => sembrar(E),
+    sembrarHierro: () => sembrarHierro(E),
     panel: (t) => W.MCX_PANEL.abrir(t),
     ponerEnMano: (t) => { E.me.hot[E.me.slot] = t; try { E.refreshBar(); } catch (_) {} },
     celdas: () => MAPA.size,
@@ -911,4 +964,130 @@ if (!boot()) {
     if (boot() || ++n > 600) clearInterval(t);
   }, 100);
 }
+})();
+
+/* picos.js - 13 dic 2026
+   ------------------------------------------------------------------------
+   HERRAMIENTAS CON NIVEL (Parte A), como Minecraft.
+
+   Que hace:
+   1) Registra los objetos nuevos: Palo y los picos de madera, hierro y diamante.
+      El pico de piedra es el que ya existia (id 16), renombrado en el motor.
+   2) Pone los niveles: madera 0, piedra 1, hierro 2, diamante 3.
+   3) Decide que bloque suelta material y cual no. El motor pregunta a
+      window.__mcCosecha(b) antes de meter el bloque en la mochila y a
+      window.__mcFactorNivel(b) para la velocidad de picado.
+   4) Anade las recetas a la mesa: palos, y los cuatro picos (2 palos + 3 del
+      material), mas la fundicion de mena de hierro.
+
+   Niveles de bloque (los que existen en este juego):
+     0  todo lo demas (tierra, piedra, madera, arenisca, oro trabajado...)
+     1  mena de hierro
+     2  mena de oro, mena de diamante
+   Un pico por debajo del nivel rompe LENTO (0.3x) y no suelta nada.
+   ------------------------------------------------------------------------ */
+(function () {
+  'use strict';
+  if (window.__mcPicos) return;
+  window.__mcPicos = 1;
+  var W = window;
+
+  /* ---- ids nuevos (por encima de los del botiquin, 90-95, y del hierro 56-57) */
+  var ID_PALO = 96, ID_MADERA = 97, ID_HIERRO = 98, ID_DIAMANTE = 99;
+
+  function svg(inner) {
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">' + inner + '</svg>');
+  }
+  /* pico: mango de madera en diagonal y cabeza del color del material */
+  function iconoPico(color, borde) {
+    return svg('<rect x="7" y="6.4" width="1.8" height="9" rx="0.6" fill="#9a6a2c" stroke="#5a3a15" stroke-width="0.5" transform="rotate(-40 7.9 10.9)"/>' +
+      '<path d="M2.4 8.6c1.7-3.8 4.6-5.9 8.4-6.5l2.9 2.6c-3.2.6-5.9 2.4-7.6 5.3z" fill="' + color + '" stroke="' + borde + '" stroke-width="0.6"/>');
+  }
+  var svgPalo = svg('<rect x="7.1" y="1.6" width="1.8" height="12.8" rx="0.6" fill="#9a6a2c" stroke="#5a3a15" stroke-width="0.6"/>');
+
+  var TIPOS = [
+    [ID_PALO, { n: 'Palo', icono: svgPalo }],
+    [ID_MADERA, { n: 'Pico de madera', tool: 'pick', dur: 59, nivel: 0, icono: iconoPico('#b98a4a', '#6b4a20') }],
+    [ID_HIERRO, { n: 'Pico de hierro', tool: 'pick', dur: 250, nivel: 2, icono: iconoPico('#d8d8dd', '#6f6f78') }],
+    [ID_DIAMANTE, { n: 'Pico de diamante', tool: 'pick', dur: 1561, nivel: 3, icono: iconoPico('#5fe0e6', '#1f7f86') }]
+  ];
+
+  /* ---- niveles de bloque ---- */
+  var NIVEL_BLOQUE = {};
+  NIVEL_BLOQUE[56] = 1;   // mena de hierro
+  NIVEL_BLOQUE[41] = 2;   // mena de oro
+  NIVEL_BLOQUE[42] = 2;   // mena de diamante
+
+  function nivelEnMano() {
+    try {
+      var w = W.__w, id = w.me.hot[w.me.slot], t = w.TYPES[id];
+      if (t && t.tool === 'pick') return t.nivel | 0;
+    } catch (e) {}
+    return 0;
+  }
+
+  W.__mcCosecha = function (b) {
+    var req = NIVEL_BLOQUE[b] || 0;
+    if (!req) return true;
+    return nivelEnMano() >= req;
+  };
+  W.__mcFactorNivel = function (b) {
+    var req = NIVEL_BLOQUE[b] || 0;
+    if (!req) return 1;
+    return nivelEnMano() >= req ? 1 : 0.3;
+  };
+
+  /* ---- recetas ---- */
+  function nombreDe(id) {
+    try { var t = W.__w.TYPES[id]; return (t && t.n) || '?'; } catch (e) { return '?'; }
+  }
+  function pieza(q) { return { t: q[0], c: q[1], n: nombreDe(q[0]) }; }
+
+  var RECETAS_NUEVAS = [
+    ['Palo', [[11, 2]], [ID_PALO, 4]],                                  // 2 tablones -> 4 palos
+    ['Pico de madera', [[ID_PALO, 2], [11, 3]], [ID_MADERA, 1]],        // 2 palos + 3 tablones
+    ['Pico de piedra', [[ID_PALO, 2], [12, 3]], [16, 1]],               // 2 palos + 3 adoquin
+    ['Pico de hierro', [[ID_PALO, 2], [57, 3]], [ID_HIERRO, 1]],        // 2 palos + 3 hierro
+    ['Pico de diamante', [[ID_PALO, 2], [44, 3]], [ID_DIAMANTE, 1]]     // 2 palos + 3 diamante
+  ];
+
+  function ponerRecetas() {
+    var arr = (W.MCX && W.MCX.recetasRaw) ? W.MCX.recetasRaw() : null;
+    if (!arr) return false;
+    RECETAS_NUEVAS.forEach(function (r) {
+      var ya = arr.some(function (x) { return x.nombre === r[0]; });
+      if (ya) return;
+      arr.push({ ing: r[1].map(pieza), out: pieza(r[2]), nombre: r[0] });
+    });
+    return true;
+  }
+
+  function registrar() {
+    var w = W.__w;
+    if (!w || !w.TYPES) return false;
+    TIPOS.forEach(function (p) { if (!w.TYPES[p[0]]) w.TYPES[p[0]] = p[1]; });
+    return true;
+  }
+
+  /* el modulo de bloques monta cuando el motor esta listo: esperamos a MCX */
+  var intentos = 0;
+  var t = setInterval(function () {
+    intentos++;
+    var ok = registrar();
+    if (ok && W.MCX && W.MCX.listo && ponerRecetas()) {
+      clearInterval(t);
+      try { console.log('[picos] listo: niveles y recetas puestas'); } catch (e) {}
+    }
+    if (intentos > 240) clearInterval(t);   // 2 minutos y se rinde
+  }, 500);
+
+  window.__mcPicosInfo = function () {
+    var w = W.__w;
+    return {
+      nivelEnMano: nivelEnMano(),
+      enMano: w ? (w.TYPES[w.me.hot[w.me.slot]] || {}).n || null : null,
+      niveles: { 'Mena de hierro': 1, 'Mena de oro': 2, 'Mena de diamante': 2 }
+    };
+  };
 })();
