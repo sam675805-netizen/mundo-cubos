@@ -525,6 +525,10 @@ function construirUI(E) {
     pintarTab(); p.style.display = 'flex';
   });
   const ponerEntrada = () => {
+    /* v742 - Sam: la mochila parpadeaba. Esta fila se metia cada 900 ms y
+       panel-limpio.js la quitaba cada 400 ms: la ventana saltaba sin parar.
+       Si el panel ya la quito a proposito, no se vuelve a meter. */
+    if (window.__mcPanelLimpio) return;
     const inv = document.getElementById('inv'); if (!inv) return;
     if (document.getElementById('mcxOpen')) return;
     const cl = document.getElementById('invclose'); if (!cl) return;
