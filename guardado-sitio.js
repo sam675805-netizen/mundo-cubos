@@ -141,18 +141,11 @@
            ya iba en marcha y obligaba a tocar dos veces. Con replaceState la URL
            queda igual de bien y no se recarga nada. */
         history.replaceState(null, '', u.toString());
-        /* Red de seguridad: si el motor no arranca solo en 2,5 s y el jugador
-           todavia no ha tocado INICIAR, se recarga como antes (asi la reentrada
-           automatica sigue funcionando igual que hoy). Si ya toco, no se recarga
-           nada: ese era el fallo que obligaba a tocar dos veces. */
-        setTimeout(function () {
-          try {
-            if (window.__triedLobby) return;
-            if (window.__enMundo) return;
-            if (typeof window.__startGame === 'function') return;   // motor listo: lo arranca el mc_auto
-            location.replace(u.toString());
-          } catch (e) {}
-        }, 2500);
+        /* 608: aqui NO se recarga nada. La red de seguridad de 2,5 s recargaba
+           la pagina si el motor aun no estaba listo, y esa recarga caia justo
+           cuando el jugador tocaba INICIAR (14-19 s de espera y sensacion de
+           tener que tocar dos veces). El mc_auto de arriba hace la reentrada
+           automatica sin recargar: el motor arranca solo cuando esta listo. */
       } catch (e) {}
     }
   })();
