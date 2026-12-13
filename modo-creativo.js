@@ -409,13 +409,14 @@
      remapeo que usa el juego: er={1:2, 3:12, 10:0, 31:30}). Por eso el contador
      de municion leia siempre 0 y decia "no tienes piedras" aunque picara.
      Ahora la municion es lo que de verdad suelta la piedra: adoquin. */
+  /* 619 · Sam: "debe recolectar piedra", no adoquin. La piedra picada se
+     guarda tal cual (id 3) y la municion vuelve a leer esa casilla. */
   function tipoPiedra() {
     if (tipoPiedraCache) return tipoPiedraCache;
     var T = window.TYPES || [];
-    for (var i = 1; i < T.length; i++) if (T[i] && /^adoqu[ií]n$/i.test(T[i].n || '') && !T[i].tool) { tipoPiedraCache = i; return i; }
-    for (var j = 1; j < T.length; j++) if (T[j] && /^piedra$/i.test(T[j].n || '') && !T[j].tool) { tipoPiedraCache = j; return j; }
-    tipoPiedraCache = 12;
-    return 12;
+    for (var i = 1; i < T.length; i++) if (T[i] && /^piedra$/i.test(T[i].n || '') && !T[i].tool) { tipoPiedraCache = i; return i; }
+    tipoPiedraCache = 3;
+    return 3;
   }
   function engancharMunicion() {
     if (!window.__mcMunicion) {
