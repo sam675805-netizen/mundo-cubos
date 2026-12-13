@@ -119,3 +119,85 @@
   };
   window.__mcAvisoVersionRevisa = function () { return revisa('manual'); };
 })();
+
+/* ============================================================
+   NOVEDADES - 13 dic 2026
+   Sam: cuando entra una version nueva quiere ver QUE trae, para ir a
+   probarlo. No es un permiso para actualizar (la actualizacion es
+   automatica): es una lista de lo que acaba de entrar.
+
+   - Una entrada por version, renglones cortos.
+   - Se compara la version que corre contra la ultima que el jugador ya vio
+     (localStorage mc_ver_vista) y se muestran solo las entradas que le faltan.
+   - Primera carga (no hay version vista) o sin novedades: no muestra nada.
+   - Se cierra y no vuelve a salir hasta la siguiente version.
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__mcNovedades) return;
+  window.__mcNovedades = 1;
+
+  var CLAVE = 'mc_ver_vista';
+  var NOVEDADES = {
+    697: ['Separación de 80 cm entre jugadores',
+          'La vaca suelta cuero al morir',
+          'Objeto Cuero y objeto Silla, con su receta'],
+    698: ['La mochila muestra todo lo que llevas'],
+    699: ['La mochila se repinta sola al abrirla'],
+    700: ['La mochila tiene su propio espacio, sin la paleta del motor'],
+    701: ['Título Mochila y cantidades sin encimarse'],
+    702: ['Aviso de novedades al entrar una versión nueva']
+  };
+
+  function lee() { try { return Number(localStorage.getItem(CLAVE) || 0) || 0; } catch (e) { return 0; } }
+  function guarda(v) { try { localStorage.setItem(CLAVE, String(v)); } catch (e) {} }
+  function corriendo() { try { return (typeof VER !== 'undefined') ? Number(VER) || 0 : 0; } catch (e) { return 0; } }
+
+  function pinta(ver, lineas) {
+    try {
+      if (document.getElementById('mcNovedades')) return;
+      var capa = document.createElement('div');
+      capa.id = 'mcNovedades';
+      capa.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px';
+      var caja = document.createElement('div');
+      caja.style.cssText = 'background:linear-gradient(180deg,#16223a,#0a1120);border:3px solid #f5c211;border-radius:10px;' +
+        'max-width:min(92vw,460px);max-height:80vh;overflow:auto;padding:14px 16px;color:#dfe7f5;font:700 13px system-ui';
+      var h = document.createElement('div');
+      h.textContent = 'Novedades de la v' + ver;
+      h.style.cssText = 'font:800 16px system-ui;color:#f5c211;margin:0 0 10px';
+      caja.appendChild(h);
+      lineas.forEach(function (l) {
+        var d = document.createElement('div');
+        d.textContent = '· ' + l;
+        d.style.cssText = 'margin:0 0 7px;line-height:1.3';
+        caja.appendChild(d);
+      });
+      var b = document.createElement('button');
+      b.textContent = 'Cerrar';
+      b.style.cssText = 'margin-top:10px;width:100%;padding:11px;border-radius:8px;border:2px solid #f5c211;' +
+        'background:#f5c211;color:#101820;font:800 15px system-ui;touch-action:manipulation';
+      b.addEventListener('click', function () { try { capa.parentNode.removeChild(capa); } catch (e) {} });
+      caja.appendChild(b);
+      capa.appendChild(caja);
+      document.body.appendChild(capa);
+      window.__mcNovedadesUltima = { ver: ver, lineas: lineas };
+    } catch (e) {}
+  }
+
+  function arranca() {
+    var v = corriendo();
+    if (!v) return;
+    var vista = lee();
+    if (!vista) { guarda(v); return; }
+    if (v <= vista) return;
+    var lineas = [];
+    Object.keys(NOVEDADES).map(Number).filter(function (k) { return k > vista && k <= v; })
+      .sort(function (a, b) { return a - b; })
+      .forEach(function (k) { NOVEDADES[k].forEach(function (l) { lineas.push(l); }); });
+    guarda(v);
+    if (lineas.length) pinta(v, lineas);
+  }
+
+  addEventListener('load', function () { setTimeout(arranca, 1500); });
+  window.__mcNovedadesEstado = function () { return { corriendo: corriendo(), vista: lee(), ultima: window.__mcNovedadesUltima || null }; };
+})();
