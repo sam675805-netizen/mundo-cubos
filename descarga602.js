@@ -92,7 +92,7 @@
   grupos.forEach(function(g){
     const b=g.lista.reduce(function(a,x){return a+(x.bytes||0);},0);
     html+='<div style="margin:6px 0 2px;color:#f5c211">'+g.k+' - '+g.lista.length+' archivos, '+peso(b)+'</div>';
-    g.lista.forEach(function(f){html+='<div id="mcDlF'+n+'" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(n+1)+'. '+f.u+' <span style="color:#7f97b8">('+peso(f.bytes)+')</span></div>';n++;});
+    g.lista.forEach(function(f){html+='<div id="mcDlF'+n+'" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(n+1)+'. '+f.u+' <span style="color:#7f97b8">('+((f.bytes||0)===0?'vacío, ':'')+peso(f.bytes)+')</span></div>';n++;});
   });
   el.innerHTML='<div id="mcDlCuenta" style="color:#fff;margin-bottom:4px">0 de '+n+' archivos - 0 KB descargados</div>'+html;
 }
@@ -104,8 +104,12 @@ async function progreso(man){
   let hechos=0,bytes=0;
   for(let i=0;i<todos.length;i++){
     const f=todos[i];
-    let ok=false;
-    try{ const r=await fetch(abs(f.u),{cache:'force-cache'}); ok=!!(r&&r.ok); if(ok){try{await r.arrayBuffer();}catch(e){}} }catch(e){}
+    let ok=false, vacio=((f.bytes||0)===0);
+    /* 13 dic - Sam: los archivos de 0 bytes no tienen nada que guardar, se
+       palomean igual y se cuentan. No se piden a la red ni a la cache. */
+    if(vacio){ok=true;}else{
+     try{ const r=await fetch(abs(f.u),{cache:'force-cache'}); ok=!!(r&&r.ok); if(ok){try{await r.arrayBuffer();}catch(e){}} }catch(e){}
+    }
     if(ok){hechos++;bytes+=(f.bytes||0);}
     const fila=document.getElementById('mcDlF'+i);
     if(fila){fila.style.color=ok?'#5ee08a':'#ff8a8a';fila.textContent=(ok?'OK ':'FALLA ')+fila.textContent;}
@@ -137,7 +141,7 @@ async function descargar(){
    let bajados=0, okGrupos=0, fallos=0;
    for(let i=0;i<grupos.length;i++){
     const g=grupos[i], ya=hechos[g.k];
-    const pendientes=g.lista.filter(function(f){return !ya||ya[f.u]!==f.sha;});
+    const pendientes=g.lista.filter(function(f){return (f.bytes||0)>0&&(!ya||ya[f.u]!==f.sha);});
     const bytesPend=pendientes.reduce(function(a,f){return a+(f.bytes||0);},0);
     pinta('Descargando '+(g.k==='nucleo'?'lo básico':g.k)+' ('+(i+1)+' de '+grupos.length+')...',0.06+0.9*(i/Math.max(1,grupos.length)),
       pendientes.length?('Bajando '+peso(bytesPend)+' de '+peso(totalBytes)+'. Lleva '+peso(bajados)+'.'):'Ya estaba al día.');
@@ -146,10 +150,16 @@ async function descargar(){
      if(r&&r.ok){
       const reg=hechos[g.k]||{};
       pendientes.forEach(function(f){reg[f.u]=f.sha;});
+      g.lista.forEach(function(f){if((f.bytes||0)===0)reg[f.u]='vacio';});
       hechos[g.k]=reg;guardaHecho(hechos);
       bajados+=bytesPend;okGrupos++;
      }else{fallos++;}
-    }else{okGrupos++;}
+    }else{
+      okGrupos++;
+      const reg2=hechos[g.k]||{};
+      g.lista.forEach(function(f){if((f.bytes||0)===0)reg2[f.u]='vacio';});
+      if(Object.keys(reg2).length){hechos[g.k]=reg2;guardaHecho(hechos);}
+    }
    }
    const us=await usoBytes();
    const verAhora=await verPublicada(man)||man.ver||null;
