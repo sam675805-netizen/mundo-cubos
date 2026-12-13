@@ -483,3 +483,121 @@
     return { malla: !!malla, id: malla ? (w && w.me ? w.me.hot[w.me.slot] : null) : null, textura: !!(tex && tex.image) };
   };
 })();
+(function(){
+'use strict';
+if(window.__mc36v4) return; window.__mc36v4=1;
+var NB=9, NI=27, MAX=64;
+var M={barra:[],inv:[]};
+function arr(n){var a=[],i;for(i=0;i<n;i++)a.push(null);return a;}
+function W(){try{return window.__w}catch(e){return null}}
+function TP(){var w=W();return (w&&w.TYPES)||{}}
+function esH(id){return !!(TP()[id]||{}).tool}
+var cargado=false;
+function cargar(){
+  var j=null; try{j=JSON.parse(localStorage.getItem('mc36')||'null');}catch(e){}
+  if(j&&j.barra&&j.inv&&j.barra.length===NB&&j.inv.length===NI){M={barra:j.barra,inv:j.inv};cargado=true;return;}
+  M.barra=arr(NB); M.inv=arr(NI); cargado=true;
+  var w=W(), m=w&&w.me, mn=window.__mundoActual;
+  var def=(window.MUNDOS&&window.MUNDOS.barra&&window.MUNDOS.barra[mn])||[];
+  var i, id;
+  for(i=0;i<NB&&i<def.length;i++){ id=def[i]|0; if(id&&esH(id)) M.barra[i]={id:id,n:1}; }
+  if(m&&m.inv){ for(var k in m.inv){ id=+k; if(m.inv[id]>0) mete(id,m.inv[id]); } }
+}
+function guardar(){try{localStorage.setItem('mc36',JSON.stringify(M));}catch(e){}}
+function totales(){var s={},i,e;for(i=0;i<NB;i++){e=M.barra[i];if(e)s[e.id]=(s[e.id]||0)+e.n;}for(i=0;i<NI;i++){e=M.inv[i];if(e)s[e.id]=(s[e.id]||0)+e.n;}return s;}
+function mete(id,n){
+  var listas=[M.barra,M.inv],k,i,e,c;
+  if(esH(id)){
+    for(i=0;i<NB;i++){ if(!M.barra[i]){ M.barra[i]={id:id,n:1}; return Math.max(0,n-1); } }
+    for(i=0;i<NI;i++){ if(!M.inv[i]){ M.inv[i]={id:id,n:1}; return Math.max(0,n-1); } }
+    return n;
+  }
+  for(k=0;k<2;k++)for(i=0;i<listas[k].length&&n>0;i++){e=listas[k][i];if(e&&e.id===id&&e.n<MAX){c=Math.min(MAX-e.n,n);e.n+=c;n-=c;}}
+  for(k=0;k<2&&n>0;k++)for(i=0;i<listas[k].length&&n>0;i++){if(!listas[k][i]){c=Math.min(MAX,n);listas[k][i]={id:id,n:c};n-=c;}}
+  return n;
+}
+function quita(id,n){
+  var listas=[M.barra,M.inv],k,i,e,c;
+  for(k=0;k<2&&n>0;k++)for(i=listas[k].length-1;i>=0&&n>0;i--){e=listas[k][i];if(e&&e.id===id){c=Math.min(e.n,n);e.n-=c;n-=c;if(e.n<=0)listas[k][i]=null;}}
+}
+function pintar(){
+  var bs=document.querySelectorAll('#bar button'),i,j,b,e,kids,s,cd,nd;
+  for(i=0;i<bs.length;i++){
+    b=bs[i]; e=M.barra[i]||null;
+    if(b.style.getPropertyPriority('display')==='important'||getComputedStyle(b).display==='none') b.style.setProperty('display','block','important');
+    cd=null; kids=b.children;
+    for(j=0;j<kids.length;j++){ s=kids[j].getAttribute('style')||''; if(s.indexOf('right:3px')>=0||s.indexOf('right: 3px')>=0) cd=kids[j]; }
+    if(cd&&cd.className!=='mc36n') cd.style.display='none';
+    nd=b.querySelector('.mc36n');
+    if(e){ if(!nd){ nd=document.createElement('div'); nd.className='mc36n'; nd.style.cssText='position:absolute;right:3px;bottom:1px;font:800 12px sans-serif;color:#fff;text-shadow:1px 1px 0 #000;pointer-events:none'; b.style.position='relative'; b.appendChild(nd);} nd.textContent=(esH(e.id)&&e.n<=1)?'':e.n; }
+    else if(nd) nd.textContent='';
+    b.style.opacity = e?1:.5;
+  }
+}
+var ultimo='';
+function tick(){
+  var w=W(), m=w&&w.me; if(!m||!m.inv||!m.hot) return;
+  if(!cargado) cargar();
+  var mios=totales(), k, id, dif, inv=m.inv, sobra;
+  for(k in inv){ id=+k; if(!(inv[id]>0))continue; dif=inv[id]-(mios[id]||0); if(dif>0){ sobra=mete(id,dif); if(sobra>0){ inv[id]-=sobra; if(inv[id]<=0) delete inv[id]; } } }
+  mios=totales();
+  for(k in mios){ id=+k; dif=(inv[id]||0)-mios[id]; if(dif<0) quita(id,-dif); }
+  var tt=totales();
+  for(k in inv){ id=+k; if((tt[id]||0)!==inv[id]){ if(tt[id]) inv[id]=tt[id]; else delete inv[id]; } }
+  for(var i=0;i<NB;i++){ if(m.hot[i]&&esH(m.hot[i])&&!M.barra[i]) M.barra[i]={id:m.hot[i],n:1}; }
+  for(var i2=0;i2<NB;i2++){ var e=M.barra[i2], id2=e?e.id:0; if(m.hot[i2]!==id2){ m.hot[i2]=id2; try{ m.dur[i2]=(TP()[id2]||{}).dur||0; }catch(e3){} } }
+  pintar();
+  var s=JSON.stringify(M); if(s!==ultimo){ ultimo=s; guardar(); }
+}
+setInterval(tick,400);
+document.addEventListener('pointerdown',function(ev){
+  var b=ev.target&&ev.target.closest?ev.target.closest('#bar button'):null; if(!b) return;
+  var i=+b.dataset.i; if(isNaN(i)) return;
+  try{ if(window.__juego&&__juego.slot) __juego.slot(i); }catch(e){}
+},true);
+window.__mc36Estado=function(){return {barra:M.barra,inv:M.inv,hot:(W()&&W().me.hot)||null,invMotor:(W()&&W().me.inv)||null};};
+})();
+/* ---- vista de los 27 huecos del inventario dentro de la mochila ---- */
+(function(){
+  function TP(){try{return window.__w.TYPES}catch(e){return {}}}
+  function iconoDe(id,size){
+    var T=TP(), n=(T[id]||{}).n, c=document.createElement('canvas');
+    c.width=16;c.height=16;c.style.width='100%';c.style.height='100%';c.style.imageRendering='pixelated';
+    try{
+      var bs=document.querySelectorAll('#inv button, #invgrid button');
+      for(var i=0;i<bs.length;i++){
+        var cv=bs[i].querySelector('canvas');
+        if(!cv) continue;
+        var txt=(bs[i].textContent||'').trim();
+        if(n&&txt.indexOf(n)>=0){ c.getContext('2d').drawImage(cv,0,0,16,16); return c; }
+      }
+    }catch(e){}
+    var g=c.getContext('2d'), a=(T[id]||{}).avg||[.6,.6,.6];
+    g.fillStyle='rgb('+Math.round(a[0]*255)+','+Math.round(a[1]*255)+','+Math.round(a[2]*255)+')';
+    g.fillRect(0,0,16,16); g.strokeStyle='rgba(0,0,0,.45)'; g.strokeRect(.5,.5,15,15);
+    return c;
+  }
+  function pinta(){
+    var grid=document.getElementById('invgrid'), inv=document.getElementById('inv');
+    if(!grid||!inv||getComputedStyle(inv).display==='none') return;
+    var E=window.__mc36Estado?window.__mc36Estado():null; if(!E) return;
+    var box=document.getElementById('mc36inv');
+    if(!box){
+      box=document.createElement('div'); box.id='mc36inv';
+      box.style.cssText='grid-column:1/-1;display:grid;grid-template-columns:repeat(9,1fr);gap:3px;margin:4px 0 10px';
+      var h=document.createElement('div'); h.textContent='Inventario (27)'; h.style.cssText='grid-column:1/-1;font:800 12px system-ui;color:#333'; box.appendChild(h);
+      for(var i=0;i<27;i++){ var s=document.createElement('div'); s.dataset.s27=i; s.style.cssText='position:relative;aspect-ratio:1/1;border:2px solid #6b6b6b;background:#8b8b8b;display:flex;align-items:center;justify-content:center'; box.appendChild(s); }
+      grid.insertBefore(box, grid.firstChild);
+    }
+    for(var k=0;k<27;k++){
+      var cel=box.querySelector('[data-s27="'+k+'"]'), e=E.inv[k];
+      if(!cel) continue;
+      var firma=e?(e.id+':'+e.n):'';
+      if(cel.dataset.f===firma) continue;
+      cel.dataset.f=firma; cel.innerHTML='';
+      if(e){ cel.appendChild(iconoDe(e.id)); var d=document.createElement('div'); d.textContent=e.n; d.style.cssText='position:absolute;right:2px;bottom:0;font:800 11px sans-serif;color:#fff;text-shadow:1px 1px 0 #000'; cel.appendChild(d); }
+    }
+  }
+  setInterval(pinta,700);
+  window.__mc36Pinta27=pinta;
+})();
