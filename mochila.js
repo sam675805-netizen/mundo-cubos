@@ -756,6 +756,14 @@ window.__mc36Manda=function(z,i){
   document.addEventListener('pointermove', function (ev) {
     if (held && fant) pintaFant(ev.clientX, ev.clientY);
   }, true);
+  /* con la mochila abierta, tocar la barra de abajo cerraba la ventana y no se
+     podia soltar nada ahi. Se corta ese cierre: la barra sigue respondiendo
+     porque el toque del hueco lo pone en la mano este mismo archivo. */
+  document.addEventListener('pointerdown', function (ev) {
+    var t = ev.target;
+    if (!t || !t.closest) return;
+    if (abierto() && t.closest('#bar button')) ev.stopPropagation();
+  }, true);
   document.addEventListener('pointerup', function (ev) {
     var c = celda(ev.clientX, ev.clientY);
     if (held) {
