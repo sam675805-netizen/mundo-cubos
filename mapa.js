@@ -459,7 +459,7 @@
        false queda el circulo de siempre. */
     var CUADRO = true;
     function recorte(cc) {
-      if (CUADRO) { var m2 = anillo * 0.5; cc.rect(m2, m2, size - 2 * m2, size - 2 * m2); }
+      if (CUADRO) { cc.rect(0, 0, size, size); }
       else { cc.arc(R, R, rin, 0, 6.2832); }
     }
 
@@ -479,7 +479,6 @@
     /* terreno: se dibuja girado con el jugador, recortado al circulo */
     c.save();
     c.beginPath(); recorte(c); c.clip();
-    c.fillStyle = '#0b1218'; c.fillRect(0, 0, size, size);
     try {
       c.translate(R, R);
       c.rotate(th);
