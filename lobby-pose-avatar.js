@@ -18,7 +18,7 @@
    que tenia.
 
    Se carga con una linea al final del body, despues de personaje-lobby.js:
-     <script src="lobby-pose-avatar.js?v=11" defer></script>
+     <script src="lobby-pose-avatar.js?v=12" defer></script>
 */
 (function () {
   if (window.__lobbyPoseAvatar) return;
@@ -481,12 +481,9 @@
      lobby, se reconstruye. */
   function mundoArriba() {
     if (!G.estuvoListo) return false;
-    var p = document.getElementById('padF');
-    if (p) {
-      var c = getComputedStyle(p);
-      if (c.display !== 'none' && c.visibility !== 'hidden' && p.offsetParent !== null) return true;
-    }
-    return !document.body.classList.contains('lb-on');
+    if (!G.vistoLobby) return false;      /* el lobby todavia no se ha visto entero */
+    if (lobbyVisible()) return false;     /* con el lobby a la vista no estamos en el mundo */
+    return true;                          /* lobby oculto y ya visto antes: el mundo */
   }
   function lobbyVisible() {
     var l = document.getElementById('lobby');
@@ -523,6 +520,7 @@
     G.listo = false; G.paso = 'liberado al entrar al mundo';
   }
   function revisarMundo() {
+    if (lobbyVisible()) G.vistoLobby = true;
     if (mundoArriba()) { if (!G.suelto) liberar(); return; }
     if (!G.ren && !G.reconstruyendo && G.arrancado && !G.fallo && !mundoArriba() && lobbyVisible()) {
       G.reconstruyendo = true;
