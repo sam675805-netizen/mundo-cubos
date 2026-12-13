@@ -680,6 +680,8 @@ function armarRecetas(E) {
   add('Escaleras de piedra', [[12, 6]], [T_EP[0].id, 4], T_EP.map(x => x.id));
   add('Escaleras de madera', [[11, 6]], [T_EM[0].id, 4], T_EM.map(x => x.id));
   add('Barandales de madera', [[11, 6]], [T_BAR.id, 4]);
+  add('Manzana dorada', [[24, 1], [92, 1]], [93, 1]);   // 1 oro + 1 manzana -> manzana dorada
+  add('Poción de regeneración', [[94, 1], [91, 2]], [95, 1]); // 1 escama + 2 hierbas -> poción
   add('Adoquín', [[3, 1]], [12, 1]);                     // 1 piedra -> 1 adoquín (manual)
   add('Tierra', [[1, 1]], [2, 1]);                      // 1 pasto -> 1 tierra (manual)
   RECETAS = r;
