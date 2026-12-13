@@ -192,7 +192,7 @@ buscar();setInterval(buscar,300);
 
 <script src="personaje-lobby.js?v=2"></script><script src="misiones.js?v=6"></script><script src="mundos-offline570.js?v=1"></script><script src="lobby596.js?v=2"></script><script src="pad-final597.js?v=7" defer></script><script src="mochila.js?v=13" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=44" defer></script><script src="emotes-panel.js?v=8" defer></script><script src="personaje-mundo.js?v=4" defer></script><script src="vitrina-3d.js?v=1" defer></script><script src="monturas.js?v=7" defer></script><script src="mapa.js?v=11" defer></script><script src="modo-creativo.js?v=11" defer></script><script src="fps-contador.js?v=1" defer></script>
 <div id="selloVersion" style="position:fixed;right:2px;bottom:1px;z-index:2147483000;font:600 9px/1 system-ui,sans-serif;color:#cfe4ff;background:#000000a8;padding:2px 4px;border-radius:4px;pointer-events:none;user-select:none">v0</div>
-<script>const VER=723;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
+<script>const VER=724;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
 <script>/* 13 dic - una sola fuente de la version publicada: este VER. Lo leen el aviso de
    version nueva y el actualizador de la app, para que el numero no se escriba a mano. */
 window.__mcVerPublicada=function(seg){
@@ -275,9 +275,9 @@ window.__mcVerFechaPublicada=function(){
   /* el nombre que enseña el lobby: un span suelto dentro de #lobby */
   function spanNombre(){
     var lob=document.getElementById('lobby'); if(!lob) return null;
-    var n=guardado()||'Sam', ss=lob.querySelectorAll('span'), i, e, t;
+    var n=guardado(), ss=lob.querySelectorAll('span'), i, e, t;
     for(i=0;i<ss.length;i++){ e=ss[i]; if(e.children.length) continue; t=(e.textContent||'').trim();
-      if(t==='Jugador'||t==='Sam'||(n&&t===n)) return e; }
+      if(t==='Jugador'||(n&&t===n)) return e; }
     return null;
   }
   /* el cuadrito con la inicial, al lado del nombre */
@@ -340,6 +340,14 @@ window.__mcVerFechaPublicada=function(){
       c.style.display='block';
       try{ i.focus(); i.select(); }catch(e){}
     }
+  },true);
+  /* sin nombre no se entra al mundo: el lobby pide el nombre y no avanza */
+  document.addEventListener('click',function(ev){
+    if(guardado()) return;
+    var t=ev.target; if(!t||!t.closest) return;
+    if(!t.closest('#lbStart')) return;
+    ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+    var c=creaCaja(); if(c){ c.style.display='block'; var i=c.querySelector('#mcNomIn'); if(i){ try{i.focus()}catch(e){} } }
   },true);
   setInterval(pinta,600);
   document.addEventListener('DOMContentLoaded',pinta);
