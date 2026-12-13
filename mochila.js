@@ -265,3 +265,59 @@
 
   window.__mcMochilaReal = { pintar: pintar };
 })();
+
+/* ============================================================
+   BARRA RÁPIDA - 13 dic 2026
+   Sam: recoge un botiquín, sale "Botiquín recogido", pero no aparece en la
+   barra de abajo.
+
+   Por qué: en el motor la barra de abajo (me.hot) NO es la mochila. Es una
+   lista fija de 9 huecos por mundo (MUNDOS.barra), y lo que recoges solo entra
+   en la mochila (me.inv). Nunca se pone en la barra.
+
+   Regla de Sam, igual que Minecraft: lo recogido entra en la barra si hay un
+   hueco libre, y si no, se queda en la mochila.
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__mcBarraAuto) return;
+  window.__mcBarraAuto = 1;
+
+  function W() { try { return window.__w; } catch (e) { return null; } }
+
+  var puestos = {};          // ids que puso esta barra, para retirarlos al agotarse
+
+  function tick() {
+    var w = W(), m = w && w.me;
+    if (!m || !m.hot || !m.inv) return;
+    var inv = m.inv, hot = m.hot, T = w.TYPES || {};
+    /* lo que se gasto: si el objeto que puso la barra ya no se lleva, se saca */
+    for (var j = 0; j < hot.length; j++) {
+      var hj = hot[j];
+      if (hj && puestos[hj] && !(inv[hj] > 0)) { hot[j] = 0; delete puestos[hj]; }
+    }
+    var faltan = [];
+    for (var k in inv) {
+      if (!Object.prototype.hasOwnProperty.call(inv, k)) continue;
+      var id = Number(k);
+      if (!(inv[id] > 0)) continue;
+      if (hot.indexOf(id) >= 0) continue;              // ya esta en la barra
+      if ((T[id] || {}).tool) continue;                // las herramientas no van a la barra
+      faltan.push(id);
+    }
+    if (!faltan.length) return;
+    var hueco = -1;
+    for (var i = 0; i < hot.length; i++) { if (!hot[i]) { hueco = i; break; } }
+    if (hueco < 0) return;                              // sin hueco: se queda en la mochila
+    faltan.sort(function (a, b) { return a - b; });
+    hot[hueco] = faltan[0];
+    puestos[faltan[0]] = 1;
+    try { if (typeof w.refreshBar === 'function') w.refreshBar(); } catch (e) {}
+  }
+
+  setInterval(tick, 700);
+  window.__mcBarraAutoEstado = function () {
+    var m = W() && W().me;
+    return m ? { hot: m.hot.slice(0, 9), inv: m.inv } : null;
+  };
+})();
