@@ -225,19 +225,18 @@
     g.dataset.mcReal = '1';
   }
 
-  var ultimo = '';
+  /* El motor repinta su paleta cuando se abre la mochila y alguna vez despues
+     (al tocar una categoria o al cambiar de hueco), y su repintado borra el
+     nuestro. Por eso, mientras la mochila esta abierta, se repinta la nuestra
+     cada 300 ms: cuesta muy poco y asi lo que se ve es siempre lo que lleva el
+     jugador, nunca la lista fija del motor. */
   setInterval(function () {
     var g = rejilla();
     if (!abierta()) {
-      ultimo = '';
       if (g) { delete g.dataset.mcReal; }
       return;
     }
-    var w = W();
-    if (!w || !w.me) return;
-    var clave = JSON.stringify(w.me.inv || {}) + '|' + (g ? (g.dataset.mcReal || '') : '');
-    if (clave === ultimo) return;
-    ultimo = clave;
+    if (!W() || !W().me) return;
     pintar();
   }, 300);
 
