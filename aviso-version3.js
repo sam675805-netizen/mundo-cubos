@@ -146,7 +146,8 @@
     699: ['La mochila se repinta sola al abrirla'],
     700: ['La mochila tiene su propio espacio, sin la paleta del motor'],
     701: ['Título Mochila y cantidades sin encimarse'],
-    702: ['Aviso de novedades al entrar una versión nueva']
+    702: ['Aviso de novedades al entrar una versión nueva'],
+    704: ['Descarga completa: el juego se guarda entero para jugar sin conexión']
   };
 
   function lee() { try { return Number(localStorage.getItem(CLAVE) || 0) || 0; } catch (e) { return 0; } }
