@@ -757,6 +757,11 @@ window.__mc36Manda=function(z,i){
     pintaFant(x, y);
     return true;
   }
+  window.__mc36TocaBarra = function (i, x, y) {
+    if (held) { sueltaEn('bar', i, x, y); return; }
+    if (datos('bar', i)) levanta('bar', i, x, y);
+    try { if (window.__juego && __juego.slot) __juego.slot(i); } catch (e) {}
+  };
   function sueltaEn(z, i, fx, fy) {
     if (!held) return;
     if (held.z === z && held.i === i) { devuelve(); return; }
@@ -805,4 +810,61 @@ window.__mc36Manda=function(z,i){
       });
     }
   }, 600);
+})();
+
+/* ---- capa transparente encima de la barra mientras la mochila esta abierta ----
+   v746 - Sam: con la mochila abierta, el toque en la barra cerraba la ventana.
+   En vez de pelear con el motor, mientras la mochila esta abierta se pone una
+   capa transparente justo encima de los 9 huecos: el toque nunca llega al
+   motor, asi que no puede cerrar nada. Al cerrar la mochila la capa se quita. */
+(function () {
+  'use strict';
+  if (window.__mc36Capa) return;
+  window.__mc36Capa = 1;
+  var capa = null, rects = [];
+  function abierto() {
+    var g = document.getElementById('invgrid');
+    return !!(g && getComputedStyle(g).display !== 'none');
+  }
+  function mide() {
+    var bs = document.querySelectorAll('#bar button');
+    if (!bs.length) return false;
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, i, r;
+    rects = [];
+    for (i = 0; i < bs.length; i++) {
+      r = bs[i].getBoundingClientRect();
+      rects.push({ l: r.left, r: r.right, t: r.top, b: r.bottom });
+      if (r.right <= 0 || r.width === 0) continue;
+      x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top);
+      x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom);
+    }
+    if (x1 <= x0) return false;
+    if (!capa) {
+      capa = document.createElement('div');
+      capa.id = 'mc36capa';
+      capa.style.cssText = 'position:fixed;background:transparent;z-index:2147483000;pointer-events:auto;touch-action:none';
+      capa.addEventListener('pointerdown', function (e) { e.stopPropagation(); }, true);
+      capa.addEventListener('pointerup', function (e) {
+        e.stopPropagation();
+        var x = e.clientX, y = e.clientY, i, k = -1;
+        for (i = 0; i < rects.length; i++) {
+          if (x >= rects[i].l - 2 && x <= rects[i].r + 2 && y >= rects[i].t - 2 && y <= rects[i].b + 2) { k = i; break; }
+        }
+        if (k < 0 && rects.length) {                     /* entre huecos: el mas cercano */
+          var best = 1e9;
+          for (i = 0; i < rects.length; i++) { var d = Math.abs((rects[i].l + rects[i].r) / 2 - x); if (d < best) { best = d; k = i; } }
+        }
+        if (k >= 0 && window.__mc36TocaBarra) window.__mc36TocaBarra(k, x, y);
+      }, true);
+      capa.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); }, true);
+      document.body.appendChild(capa);
+    }
+    capa.style.left = (x0 - 2) + 'px';
+    capa.style.top = (y0 - 2) + 'px';
+    capa.style.width = (x1 - x0 + 4) + 'px';
+    capa.style.height = (y1 - y0 + 4) + 'px';
+    return true;
+  }
+  function quita() { if (capa && capa.parentNode) capa.parentNode.removeChild(capa); capa = null; }
+  setInterval(function () { if (abierto()) mide(); else if (capa) quita(); }, 500);
 })();
