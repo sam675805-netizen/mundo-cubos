@@ -397,6 +397,11 @@
       var ok = await guardarMundo(reg, k, core);
       if (ok) { marcar(k); hechos++; } else { fallos++; }
     }
+    /* Los mundos que arma el propio motor (plano, desierto, nieve...) no tienen
+       archivos aparte: sus piezas ya estan en la descarga del juego. Solo les
+       falta la marca para que el lobby los deje abrir sin conexion. */
+    var DEL_MOTOR = ['principal', 'plano', 'islas', 'desierto', 'nieve', 'flotantes', 'pueblo'];
+    DEL_MOTOR.forEach(function (k) { try { if (!mundos[k]) marcar(k); } catch (e) {} });
     window.__mcDescargaTodoEstado = { mundos: Object.keys(mundos).length, guardados: hechos, fallos: fallos, marcas: Object.keys(marcas()).length, cuando: Date.now() };
   }
 
