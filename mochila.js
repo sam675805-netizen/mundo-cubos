@@ -738,6 +738,17 @@ window.__mc36Manda=function(z,i){
     fant.style.left = x + 'px';
     fant.style.top = y + 'px';
   }
+  function abreMochila() {
+    var el = null;
+    document.querySelectorAll('div,button,span').forEach(function (e) {
+      if (!el && (e.textContent || '').trim() === 'MOCHILA' && e.offsetWidth > 0) el = e;
+    });
+    if (!el) return false;
+    ['pointerdown', 'pointerup', 'click'].forEach(function (t) {
+      try { el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', isPrimary: true })); } catch (e) {}
+    });
+    return true;
+  }
   function devuelve() { held = null; quitaFant(); }
   function levanta(z, i, x, y) {
     var d = datos(z, i);
@@ -773,7 +784,12 @@ window.__mc36Manda=function(z,i){
     }
     if (!c || !abierto()) return;
     if (ev.shiftKey && window.__mc36Manda) { window.__mc36Manda(c.z, c.i); return; }
-    if (datos(c.z, c.i)) levanta(c.z, c.i, ev.clientX, ev.clientY);
+    if (datos(c.z, c.i)) {
+      var ok = levanta(c.z, c.i, ev.clientX, ev.clientY);
+      /* tocar la barra con la mochila abierta cierra la ventana: si acabas de
+         agarrar algo de la barra, la ventana vuelve a abrirse para poder soltarlo */
+      if (ok && c.z === 'bar' && !abierto()) abreMochila();
+    }
   }, true);
   setInterval(function () {
     if (held && !abierto()) devuelve();
