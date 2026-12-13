@@ -275,6 +275,73 @@
     return +meta.distanceTo(pm).toFixed(3);
   }
 
+  /* brazos cortos o cuerpo ancho: la mano no llega al costado de la cadera.
+     En vez de dejarlo con los brazos colgando y las piernas juntas, se abre el
+     codo lo justo y se apunta el antebrazo al costado de la cintura: la mano
+     queda donde alcanza de verdad (cadera, cintura o costado). No se estira ni
+     se deforma ningun hueso; solo se elige la apertura del codo que deja la
+     mano mas cerca, castigando el codo de gallina. Devuelve cuanto quedo lejos. */
+  function posturaCerca(o) {
+    var T = T3();
+    if (!T) return 9;
+    apuntar(o, 'LeftArm', 'LeftForeArm', [0.24, -1, 0.04]);
+    apuntar(o, 'LeftForeArm', 'LeftHand', [0.10, -1, 0.05]);
+    apuntar(o, 'LeftUpLeg', 'LeftLeg', POSE.p.L);
+    apuntar(o, 'RightUpLeg', 'RightLeg', POSE.p.R);
+    var cadera = hueso(o, 'Hips'), codo = hueso(o, 'RightForeArm'), mano = hueso(o, 'RightHand');
+    var ul = hueso(o, 'LeftUpLeg'), ur = hueso(o, 'RightUpLeg');
+    var la = hueso(o, 'LeftArm'), ra = hueso(o, 'RightArm');
+    if (!cadera || !codo || !mano) { posturaNormal(o); return 9; }
+    o.updateMatrixWorld(true);
+    var pc = new T.Vector3(), pl = new T.Vector3(), pr = new T.Vector3(),
+        pa = new T.Vector3(), pb = new T.Vector3();
+    cadera.getWorldPosition(pc);
+    var ancho = 0.30;
+    if (ul && ur) { ul.getWorldPosition(pl); ur.getWorldPosition(pr); ancho = Math.abs(pl.x - pr.x); }
+    /* el ancho del cuerpo se mide por las piernas, no por los hombros: hay
+       modelos con los huesos de los brazos a 1,7 m uno del otro */
+    var medio = Math.min(0.20, Math.max(0.09, ancho * 0.62 + 0.03));
+    /* donde descansa la mano: costado de la cintura, algo mas arriba que la cadera */
+    var meta = new T.Vector3(pc.x - medio, pc.y + 0.06, pc.z + 0.02);
+    var mejorT = 0.35, mejorP = 1e9, i, t;
+    for (i = 0; i <= 8; i++) {
+      t = 0.06 + i * 0.05;
+      apuntar(o, 'RightArm', 'RightForeArm', [-Math.sin(t), -Math.cos(t), 0.03]);
+      o.updateMatrixWorld(true);
+      var pe = new T.Vector3();
+      codo.getWorldPosition(pe);
+      var dir = meta.clone().sub(pe);
+      if (dir.lengthSq() < 1e-9) dir.set(-0.3, -1, 0.05);
+      dir.normalize();
+      apuntar(o, 'RightForeArm', 'RightHand', [dir.x, dir.y, dir.z]);
+      o.updateMatrixWorld(true);
+      var pm = new T.Vector3();
+      mano.getWorldPosition(pm);
+      var fuera = Math.abs(pe.x - pc.x) - (medio + 0.14);
+      var total = meta.distanceTo(pm) + (fuera > 0 ? fuera * 2 : 0);
+      if (total < mejorP) { mejorP = total; mejorT = t; }
+    }
+    /* se queda el codo que deja la mano mas cerca del costado */
+    apuntar(o, 'RightArm', 'RightForeArm', [-Math.sin(mejorT), -Math.cos(mejorT), 0.03]);
+    o.updateMatrixWorld(true);
+    var pe2 = new T.Vector3();
+    codo.getWorldPosition(pe2);
+    var d2 = meta.clone().sub(pe2);
+    if (d2.lengthSq() < 1e-9) d2.set(-0.3, -1, 0.05);
+    d2.normalize();
+    apuntar(o, 'RightForeArm', 'RightHand', [d2.x, d2.y, d2.z]);
+    o.updateMatrixWorld(true);
+    var pm2 = new T.Vector3();
+    mano.getWorldPosition(pm2);
+    /* si el brazo quedo abierto de lado o la mano se fue para arriba, mejor
+       los brazos abajo: una mano en la cadera falsa se nota mas que no tenerla */
+    if (Math.abs(pm2.x - pc.x) > medio + 0.16 || (pm2.y - pc.y) > 0.34) {
+      posturaNormal(o);
+      return 9;
+    }
+    return +meta.distanceTo(pm2).toFixed(3);
+  }
+
   /* postura normal: brazos abajo, como los deja personaje-lobby.js */
   function posturaNormal(o) {
     apuntar(o, 'LeftArm', 'LeftForeArm', [0.20, -1, 0.04]);
@@ -350,8 +417,12 @@
           G.giros = orientar(o);
           posar(o, id);
           G.alcance = alcanceMano(o);
-          if (G.alcance > 0.16) { posturaNormal(o); G.pose = 'normal'; }
-          else { G.pose = 'pose'; }
+          /* si la mano no llega a la cadera, se busca donde si llega (cintura
+             o costado) en vez de dejarlo con los brazos colgando */
+          if (G.alcance > 0.16) {
+            G.alcance = posturaCerca(o);
+            G.pose = (G.alcance >= 9) ? 'normal' : ((G.alcance <= 0.16) ? 'pose' : 'cerca');
+          } else { G.pose = 'pose'; }
           apoyar(o);
           if (G.viejo && G.viejo.parent) G.viejo.parent.remove(G.viejo);   /* fuera el anterior */
           G.viejo = null;
