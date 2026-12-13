@@ -29,8 +29,6 @@
          eventos), y se vacia la cuadricula para que no queden nodos viejos
          ni el scroll de la vez anterior. */
       i.style.display = 'none';
-      var g = document.getElementById('invgrid');
-      if (g) { try { g.innerHTML = ''; } catch (e) {} }
       var box = i.querySelector('.box');
       if (box) { try { box.scrollTop = 0; } catch (e) {} }
       if (g) { try { g.scrollTop = 0; } catch (e) {} }
@@ -129,139 +127,174 @@
 })();
 
 /* ============================================================
-   MOCHILA REAL - 13 dic 2026
-   Sam: "el cuero se recoge, pero entro en la mochila y no lo veo".
+   MOCHILA - 13 dic 2026 (v710)
+   Sam, tres cosas: "se ocultaron las opciones que ya tenía la mochila",
+   "los bloques no son los reales, ni los colores" y "desaparece luego de
+   iniciarse bien".
 
-   La rejilla de la mochila la pinta el motor con una lista FIJA de bloques
-   por categorias (Herramientas, Naturales, Maderas...). Es una paleta, no la
-   mochila del jugador: cualquier objeto que no este en esa lista no aparece
-   nunca, y el cuero (100) y la silla (101) no estaban.
+   Qué pasaba: la rejilla de 698-701 tapaba la mochila del motor. El motor ya
+   tiene 6 secciones (Herramientas, Naturales, Maderas, Piedras, Decoración,
+   Huevos) y pinta cada bloque con su textura real. Aquella rejilla las ocultaba
+   y enseñaba solo lo que llevas encima, con un color inventado por número.
 
-   Esto no toca el motor: cuando la mochila se abre, se pinta la rejilla otra
-   vez con lo que el jugador LLEVA de verdad (__w.me.inv), apilado, con su
-   icono, su nombre y la cantidad. La barra de categorias del motor se oculta
-   porque ya no hace falta.
+   Ahora NO se tapa nada: la mochila del motor se queda tal cual, con sus
+   secciones, sus texturas, sus cantidades y su botón "PONER EN LA BARRA".
+   Lo único que se AÑADE es una sección al final para los objetos que el motor
+   no tiene en sus listas (Cuero, Silla, Botiquín, Manzana, Picos...), con su
+   icono propio y su cantidad, para que el objeto nuevo no quede suelto.
    ============================================================ */
 (function () {
   'use strict';
   if (window.__mcMochilaReal) return;
   window.__mcMochilaReal = 1;
 
+  /* las 6 secciones del motor, con los bloques que ya pinta cada una */
+  var PALETA = [16, 17, 18, 1, 2, 3, 5, 6, 10, 14, 4, 11, 25, 3, 7, 12, 19, 20, 21, 23, 24,
+                8, 22, 9, 13, 26, 27, 28, 29, 15, 30, 32, 33, 34, 35, 36, 37, 38, 39];
+
   function W() { try { return window.__w; } catch (e) { return null; } }
-  function rejilla() { return document.getElementById('invgrid'); }
   function caja() { return document.getElementById('inv'); }
+  function rejilla() { return document.getElementById('invgrid'); }
   function abierta() {
     var i = caja();
-    return !!(i && i.style.display !== 'none' && i.offsetHeight > 0);
+    return !!(i && i.offsetHeight > 0 && getComputedStyle(i).display !== 'none');
   }
 
-  function color(id) {
-    var h = (id * 2654435761) >>> 8;
-    return '#' + ('000000' + (h & 0xffffff).toString(16)).slice(-6);
-  }
-
-  function iconoDe(t, id) {
-    var d = document.createElement('div');
-    d.style.cssText = 'width:34px;height:34px;border-radius:4px;background-size:contain;background-repeat:no-repeat;background-position:center';
-    if (t && t.icono) { d.style.backgroundImage = 'url("' + t.icono + '")'; return d; }
-    var c = null;
-    if (t && t.avg) {
-      try { c = (typeof t.avg === 'string') ? t.avg : (t.avg.getHexString ? '#' + t.avg.getHexString() : (typeof t.avg === 'number' ? '#' + t.avg.toString(16) : null)); } catch (e) { c = null; }
-    }
-    d.style.background = c || color(id);
-    d.style.border = '1px solid #0006';
-    return d;
-  }
-
-  /* El motor repinta su paleta fija en #invgrid cuando le apetece y a veces
-     escribe DESPUES de nosotros, asi que se acaba viendo su lista mezclada con
-     la del jugador. Solucion: su rejilla se oculta y la mochila se pinta en un
-     contenedor propio, donde nadie mas escribe. */
-  function mio() {
+  /* la sección nueva va después de la rejilla del motor, antes de Cerrar */
+  function seccion() {
     var g = rejilla();
-    if (!g) return null;
-    /* el titulo del motor habla de "Bloques (se asigna a la casilla elegida)",
-       que era para la paleta. Aqui es la mochila del jugador. */
-    try {
-      var h = document.querySelector('#inv h3');
-      if (h && h.textContent !== 'Mochila') h.textContent = 'Mochila';
-    } catch (e) {}
-    var c = document.getElementById('mcMochilaRealCaja');
-    if (!c) {
-      c = document.createElement('div');
-      c.id = 'mcMochilaRealCaja';
-      c.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:6px;align-content:start;' +
-        'max-height:56vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px';
-      if (g.parentNode) g.parentNode.insertBefore(c, g);
+    if (!g || !g.parentNode) return null;
+    var s = document.getElementById('mcMochilaNuevos');
+    if (!s) {
+      s = document.createElement('div');
+      s.id = 'mcMochilaNuevos';
+      s.style.cssText = 'margin-top:12px';
+      g.parentNode.insertBefore(s, g.nextSibling);
     }
-    g.style.display = 'none';
+    return s;
+  }
+
+  /* Atlas propio del módulo de bloques extra: 64x64, 4x4 casillas de 16 px.
+     De ahí sale la textura REAL de Arenisca, menas, oro, diamante, escaleras,
+     barandilla e hierro: la misma cara que se ve al ponerlos en el mundo.
+     (Estos bloques no tienen casilla en el atlas del motor: TYPES.tiles = -1.) */
+  var TILE_EXTRA = { 40: 0, 41: 3, 42: 4, 43: 5, 44: 6, 45: 7, 46: 8, 47: 8, 48: 8, 49: 8,
+                     50: 10, 51: 10, 52: 10, 53: 10, 54: 12, 56: 13, 57: 14 };
+  var atlasExtra = null;
+  function buscaAtlas() {
+    if (atlasExtra) return atlasExtra;
+    var w = W(), sc = null;
+    if (!w) return null;
+    try { sc = (w.camera && w.camera.parent) || null; } catch (e) {}
+    if (!sc) return null;
+    try {
+      sc.traverse(function (o) {
+        if (atlasExtra) return;
+        var m = o.material;
+        if (!m) return;
+        var ms = Array.isArray(m) ? m : [m];
+        for (var i = 0; i < ms.length && !atlasExtra; i++) {
+          var im = ms[i] && ms[i].map && ms[i].map.image;
+          if (im && im.width === 64 && im.height === 64) atlasExtra = im;
+        }
+      });
+    } catch (e) {}
+    return atlasExtra;
+  }
+  function iconoExtra(id) {
+    var a = buscaAtlas(), ti = TILE_EXTRA[id];
+    if (!a || ti === undefined) return null;
+    var c = document.createElement('canvas');
+    c.width = c.height = 34;
+    var g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(a, (ti % 4) * 16, Math.floor(ti / 4) * 16, 16, 16, 0, 0, 34, 34);
+    c.style.cssText = 'border-radius:4px;border:1px solid #0006;image-rendering:pixelated';
     return c;
   }
 
+  function icono(t, id) {
+    var ex = iconoExtra(id);
+    if (ex) return ex;
+    var d = document.createElement('div');
+    d.style.cssText = 'width:34px;height:34px;border-radius:4px;background-size:contain;' +
+      'background-repeat:no-repeat;background-position:center;image-rendering:pixelated;border:1px solid #0006';
+    if (t && typeof t.icono === 'string') { d.style.backgroundImage = 'url("' + t.icono + '")'; return d; }
+    /* sin icono propio: el color medio REAL del bloque (TYPES[id].avg es [r,g,b] de 0 a 1) */
+    var a = t && t.avg;
+    if (a && a.length >= 3) {
+      d.style.background = 'rgb(' + Math.round(a[0] * 255) + ',' + Math.round(a[1] * 255) + ',' + Math.round(a[2] * 255) + ')';
+    } else { d.style.background = '#6b7a8c'; }
+    return d;
+  }
+
   function pintar() {
-    var g = mio(), w = W();
-    if (!g || !w || !w.me) return;
+    var s = seccion(), w = W();
+    if (!s || !w || !w.me) return;
     var inv = w.me.inv || {}, T = w.TYPES || {};
-
-    /* la barra de categorias del motor sobra: se oculta */
-    var prev = g.previousElementSibling;
-    if (prev && prev.tagName === 'DIV' && !prev.id) prev.style.display = 'none';
-
-    var ids = Object.keys(inv).map(Number).filter(function (id) { return inv[id] > 0; });
-    ids.sort(function (a, b) { return a - b; });
-
-    var total = 0;
-    ids.forEach(function (id) { total += inv[id]; });
-
-    g.innerHTML = '';
-
-    var cab = document.createElement('div');
-    cab.textContent = ids.length ? (ids.length + ' objetos · ' + total + ' en total') : '';
-    cab.style.cssText = 'grid-column:1/-1;font:700 11px system-ui;color:#9fb4d0;margin:0 0 2px';
-    if (ids.length) g.appendChild(cab);
-
-    if (!ids.length) {
-      var vacia = document.createElement('div');
-      vacia.textContent = 'La mochila está vacía.';
-      vacia.style.cssText = 'grid-column:1/-1;font:700 12px system-ui;color:#fff;padding:6px 2px';
-      g.appendChild(vacia);
+    var creativo = w.me.mode === 'creative';
+    var ids = [];
+    Object.keys(inv).forEach(function (k) {
+      var id = Number(k);
+      if (inv[id] > 0 && PALETA.indexOf(id) < 0) ids.push(id);
+    });
+    /* en creativo el motor enseña todos los bloques: la sección nueva también
+       enseña todos los objetos que no caben en sus 6 secciones */
+    if (creativo) {
+      Object.keys(T).forEach(function (k) {
+        var id = Number(k), t = T[id];
+        if (!t || t.oculto) return;
+        if (PALETA.indexOf(id) >= 0) return;
+        if (typeof t.icono !== 'string') return;
+        if (ids.indexOf(id) < 0) ids.push(id);
+      });
     }
+    ids.sort(function (a, b) { return a - b; });
+    s.innerHTML = '';
+    if (!ids.length) { s.style.display = 'none'; return; }
+    s.style.display = 'block';
 
+    var tit = document.createElement('div');
+    tit.textContent = 'Objetos nuevos';
+    tit.style.cssText = 'font:800 13px system-ui;color:#fff;margin:0 0 6px';
+    s.appendChild(tit);
+
+    var g = document.createElement('div');
+    g.style.cssText = 'display:grid;grid-template-columns:repeat(5,1fr);gap:6px';
     ids.forEach(function (id) {
       var t = T[id] || {};
       var c = document.createElement('div');
-      c.style.cssText = 'position:relative;background:#2b3a52;border:3px solid #4a6a8a;border-radius:6px;padding:5px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:62px';
+      c.style.cssText = 'position:relative;background:#2b3a52;border:3px solid #4a6a8a;border-radius:6px;' +
+        'padding:5px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:62px';
       var nm = document.createElement('div');
       nm.textContent = t.n || ('Objeto ' + id);
-      nm.style.cssText = 'font:700 10px system-ui;color:#fff;text-align:center;line-height:1.15;word-break:break-word;padding-bottom:12px';
+      nm.style.cssText = 'font:700 10px system-ui;color:#fff;text-align:center;line-height:1.15;' +
+        'word-break:break-word;padding-bottom:12px';
       var cnt = document.createElement('div');
-      cnt.textContent = inv[id];
-      cnt.style.cssText = 'position:absolute;right:3px;bottom:1px;font:800 12px system-ui;color:#ffd34d;text-shadow:0 1px 2px #000';
-      c.appendChild(iconoDe(t, id));
+      cnt.textContent = inv[id] || 0;
+      cnt.style.cssText = 'position:absolute;right:3px;bottom:1px;font:800 12px system-ui;color:#ffd34d;' +
+        'text-shadow:0 1px 2px #000';
+      c.appendChild(icono(t, id));
       c.appendChild(nm);
       c.appendChild(cnt);
       g.appendChild(c);
     });
-
-    g.dataset.mcReal = '1';
+    s.appendChild(g);
   }
 
-  /* El motor repinta su paleta cuando se abre la mochila y alguna vez despues
-     (al tocar una categoria o al cambiar de hueco), y su repintado borra el
-     nuestro. Por eso, mientras la mochila esta abierta, se repinta la nuestra
-     cada 300 ms: cuesta muy poco y asi lo que se ve es siempre lo que lleva el
-     jugador, nunca la lista fija del motor. */
+  /* el pad abre la mochila con __w.buildInv(), que es el pintor del motor. Si
+     alguna vez no llegó a pintar (rejilla vacía), se pide aquí: la mochila del
+     motor tiene que verse siempre, no solo cuando llevas algo encima. */
   setInterval(function () {
-    var c = document.getElementById('mcMochilaRealCaja');
-    if (!abierta()) {
-      if (c) { c.innerHTML = ''; c.style.display = 'none'; }
-      return;
+    var s = document.getElementById('mcMochilaNuevos');
+    if (!abierta()) { if (s) s.style.display = 'none'; return; }
+    var g = rejilla();
+    if (g && g.children.length === 0) {
+      var w = W();
+      if (w && typeof w.buildInv === 'function') { try { w.buildInv(); } catch (e) {} }
     }
-    if (!W() || !W().me) return;
-    var cc = mio();
-    if (cc) cc.style.display = 'grid';
     pintar();
-  }, 300);
+  }, 400);
 
   window.__mcMochilaReal = { pintar: pintar };
 })();
