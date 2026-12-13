@@ -729,6 +729,7 @@ function armarRecetas(E) {
   add('Fundir mena de hierro', [[T_HIERRO.id, 1]], [T_LINGOTE.id, 1]);
   add('Manzana dorada', [[24, 1], [92, 1]], [93, 1]);   // 1 oro + 1 manzana -> manzana dorada
   add('Poción de regeneración', [[94, 1], [91, 2]], [95, 1]); // 1 escama + 2 hierbas -> poción
+  add('Silla', [[100, 3], [57, 1]], [101, 1]);          // 3 cuero + 1 lingote de hierro, como Minecraft
   add('Adoquín', [[3, 1]], [12, 1]);                     // 1 piedra -> 1 adoquín (manual)
   add('Tierra', [[1, 1]], [2, 1]);                      // 1 pasto -> 1 tierra (manual)
   RECETAS = r;
@@ -1049,11 +1050,17 @@ if (!boot()) {
   }
   var svgPalo = svg('<rect x="7.1" y="1.6" width="1.8" height="12.8" rx="0.6" fill="#9a6a2c" stroke="#5a3a15" stroke-width="0.6"/>');
 
+  /* 13 dic - Sam aprobo el cuero con botin de verdad y la silla de montar. */
+  var svgCuero = svg('<path d="M2.6 4.2h10.8l-1.3 3.1 1.3 3.1H2.6l1.3-3.1z" fill="#b5762f" stroke="#6d431a" stroke-width="0.7"/>');
+  var svgSilla = svg('<path d="M3 9.6c0-2.6 2.2-4.6 5-4.6s5 2 5 4.6z" fill="#b5762f" stroke="#6d431a" stroke-width="0.7"/><rect x="2.2" y="9.6" width="11.6" height="1.8" rx="0.6" fill="#6d431a"/>');
+
   var TIPOS = [
     [ID_PALO, { n: 'Palo', icono: svgPalo }],
     [ID_MADERA, { n: 'Pico de madera', tool: 'pick', dur: 59, nivel: 0, icono: iconoPico('#b98a4a', '#6b4a20') }],
     [ID_HIERRO, { n: 'Pico de hierro', tool: 'pick', dur: 250, nivel: 2, icono: iconoPico('#d8d8dd', '#6f6f78') }],
-    [ID_DIAMANTE, { n: 'Pico de diamante', tool: 'pick', dur: 1561, nivel: 3, icono: iconoPico('#5fe0e6', '#1f7f86') }]
+    [ID_DIAMANTE, { n: 'Pico de diamante', tool: 'pick', dur: 1561, nivel: 3, icono: iconoPico('#5fe0e6', '#1f7f86') }],
+    [100, { n: 'Cuero', icono: svgCuero }],
+    [101, { n: 'Silla', icono: svgSilla }]
   ];
 
   /* ---- niveles de bloque ---- */
