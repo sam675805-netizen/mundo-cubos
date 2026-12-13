@@ -605,7 +605,9 @@ window.__mc36Manda=function(z,i){
     for(var k=0;k<27;k++){
       var cel=box.querySelector('[data-s27="'+k+'"]'), e=E.inv[k];
       if(!cel) continue;
-      var firma=e?(e.id+':'+e.n):'';
+      var enMano27 = (window.__mc36ManoEn && window.__mc36ManoEn() === ('inv|' + k));
+      var firma = enMano27 ? 'mano' : (e?(e.id+':'+e.n):'');
+      if (enMano27) e = null;
       if(cel.dataset.f===firma) continue;
       cel.dataset.f=firma; cel.innerHTML='';
       if(e){ cel.appendChild(iconoDe(e.id)); var d=document.createElement('div'); d.textContent=e.n; d.style.cssText='position:absolute;right:2px;bottom:0;font:800 11px sans-serif;color:#fff;text-shadow:1px 1px 0 #000'; cel.appendChild(d); }
@@ -692,6 +694,9 @@ window.__mc36Manda=function(z,i){
   'use strict';
   if (window.__mc36Tap) return;
   window.__mc36Tap = 1;
+  /* v755 - la casilla de donde se levanta el monton se dibuja vacia mientras
+     el monton esta en la mano (antes se veia en los dos sitios). */
+  window.__mc36ManoEn = function () { return held ? (held.z + '|' + held.i) : ''; };
   var held = null, fant = null;
 
   function abierto() {
@@ -856,7 +861,9 @@ window.__mc36Manda=function(z,i){
       var cel = caja.querySelector('[data-b9="' + k + '"]');
       if (!cel) continue;
       var e = E.barra[k] || null;
-      var firma = e ? (e.id + ':' + e.n) : '';
+      var enManoB = (window.__mc36ManoEn && window.__mc36ManoEn() === ('bar|' + k));
+      var firma = enManoB ? 'mano' : (e ? (e.id + ':' + e.n) : '');
+      if (enManoB) e = null;
       if (cel.dataset.f === firma) continue;
       cel.dataset.f = firma;
       cel.innerHTML = '';
