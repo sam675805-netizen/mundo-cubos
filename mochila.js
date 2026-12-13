@@ -320,17 +320,51 @@
 
   var puestos = {};          // ids que puso esta barra, para retirarlos al agotarse
 
+  /* 711 - Sam: "te dije no dejes que cambien los iconos". La version anterior
+     de esta barra vaciaba los huecos de las HERRAMIENTAS (pico, hacha, pala),
+     porque las herramientas no estan en la mochila y parecian "gastadas". Aqui
+     se devuelven: si el mundo trae una herramienta en un hueco, esa herramienta
+     vuelve a su sitio; y un hueco vacio recupera lo que el mundo ponia en el.
+     Un hueco ocupado por algo que NO es herramienta se respeta tal cual. */
+  var reparadoEn = null;
+  function reparar(w, m, T) {
+    var M = window.MUNDOS, mn = window.__mundoActual;
+    if (!M || !M.barra || reparadoEn === mn) return;
+    var def = M.barra[mn];
+    if (!def || !def.length) return;
+    var cambio = false;
+    for (var j = 0; j < def.length && j < m.hot.length; j++) {
+      var id = def[j];
+      if (!id || m.hot[j] === id) continue;
+      var t = T[id] || {};
+      if (m.hot[j] && !t.tool) continue;        // hueco ocupado por otra cosa: se respeta
+      m.hot[j] = id;
+      try { m.dur[j] = t.dur || 0; } catch (e) {}
+      cambio = true;
+    }
+    reparadoEn = mn;
+    if (cambio) { try { if (typeof w.refreshBar === 'function') w.refreshBar(); } catch (e) {} }
+  }
+
   function tick() {
     var w = W(), m = w && w.me;
     if (!m || !m.hot || !m.inv) return;
     var inv = m.inv, hot = m.hot, T = w.TYPES || {};
+    reparar(w, m, T);
     /* 707 - Sam: la barra y la mochila son la misma lista de objetos vista de
        dos formas. Un hueco que muestra algo que ya NO llevas (porque se gasto o
        porque el mundo lo puso de ejemplo con cero) no debe ocupar sitio: se
        vacia, y ese hueco queda libre para lo que recojas. */
     for (var j = 0; j < hot.length; j++) {
       var hj = hot[j];
-      if (hj && !(inv[hj] > 0)) { hot[j] = 0; delete puestos[hj]; }
+      if (!hj) continue;
+      var th = T[hj] || {};
+      /* 711 - Sam: "no dejes que cambien los iconos". Las HERRAMIENTAS que
+         trae el mundo (pico, hacha, pala) viven en la barra y NUNCA entran en
+         la mochila: aqui no se pueden vaciar, se quedan donde estan. Solo se
+         vacia un hueco que muestra algo que si se lleva y ya se gasto. */
+      if (th.tool || th.sinBarra) continue;
+      if (!(inv[hj] > 0)) { hot[j] = 0; delete puestos[hj]; }
     }
     var faltan = [];
     for (var k in inv) {
