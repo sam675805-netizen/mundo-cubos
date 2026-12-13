@@ -180,6 +180,12 @@
   function mio() {
     var g = rejilla();
     if (!g) return null;
+    /* el titulo del motor habla de "Bloques (se asigna a la casilla elegida)",
+       que era para la paleta. Aqui es la mochila del jugador. */
+    try {
+      var h = document.querySelector('#inv h3');
+      if (h && h.textContent !== 'Mochila') h.textContent = 'Mochila';
+    } catch (e) {}
     var c = document.getElementById('mcMochilaRealCaja');
     if (!c) {
       c = document.createElement('div');
@@ -227,7 +233,7 @@
       c.style.cssText = 'position:relative;background:#2b3a52;border:3px solid #4a6a8a;border-radius:6px;padding:5px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:62px';
       var nm = document.createElement('div');
       nm.textContent = t.n || ('Objeto ' + id);
-      nm.style.cssText = 'font:700 10px system-ui;color:#fff;text-align:center;line-height:1.15;word-break:break-word';
+      nm.style.cssText = 'font:700 10px system-ui;color:#fff;text-align:center;line-height:1.15;word-break:break-word;padding-bottom:12px';
       var cnt = document.createElement('div');
       cnt.textContent = inv[id];
       cnt.style.cssText = 'position:absolute;right:3px;bottom:1px;font:800 12px system-ui;color:#ffd34d;text-shadow:0 1px 2px #000';
