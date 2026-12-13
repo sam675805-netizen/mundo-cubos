@@ -121,9 +121,9 @@ async function descargar(){
   try{
    pinta('Leyendo la lista publicada...',0.02,' ');
    const man=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),10000,null);
-   if(!man){pinta('No se pudo leer la lista. Comprueba la conexión.',0.02,' ');return;
+   if(!man){pinta('No se pudo leer la lista. Comprueba la conexión.',0.02,' ');return;}
     try{pintaLista(man);}catch(e){}
-    try{ await progreso(man); }catch(e){}}
+    try{ await progreso(man); }catch(e){}
    const antes=await usoBytes();
    pinta('Pidiendo almacenamiento permanente...',0.04,' ');
    let persistente=false;
@@ -170,6 +170,23 @@ async function descargar(){
    const man=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),10000,null);
    if(!man){pinta('No se pudo leer la lista. Comprueba la conexión.',0.02,' ');return;}
    const hechos=leido();
+   /* cuenta lo que hay guardado de verdad y compáralo con el manifiesto */
+   const cuentaMan=function(m){let n=0;(m.nucleo||[]).forEach(function(){n++;});Object.keys(m.mundos||{}).forEach(function(k){n+=((m.mundos[k]||{}).archivos||[]).length;});return n;};
+   let guardadosN=0;
+   Object.keys(hechos).forEach(function(k){if(hechos[k]&&typeof hechos[k]==='object')guardadosN+=Object.keys(hechos[k]).length;});
+   const totalMan=cuentaMan(man);
+   if(guardadosN<totalMan){
+    /* falta gente: aunque la version coincida, hay que bajar */
+    pinta('Faltan archivos por bajar.',0.02,'Tienes '+guardadosN+' de '+totalMan+' archivos guardados. Se descarga lo que falta.');
+    const p2=document.getElementById(PANEL);
+    if(p2&&!document.getElementById('mcDlCompletar')){
+     const b2=document.createElement('button');b2.id='mcDlCompletar';b2.type='button';b2.textContent='Completar la descarga';
+     b2.style.cssText='border:1px solid #91a7c7;border-radius:8px;margin:4px 4px 0 0;padding:8px 10px;background:#253957;color:#fff';
+     b2.onclick=function(){try{b2.remove();descargar();}catch(e){}};
+     p2.appendChild(b2);
+    }
+    return;
+   }
    const tengo=hechos.ver||null, hay=await verPublicada(man);
    const fPub=await fechaPublicada(man);
    const fecha=function(v){try{return new Date(fPub).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});}catch(e){return '';}};
