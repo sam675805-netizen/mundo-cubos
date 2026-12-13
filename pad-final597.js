@@ -288,12 +288,7 @@
          para que las palabras sigan cabiendo, y un glifo nuevo de mando.
          El glifo va en ::before porque capa-comun.js reescribe el contenido del
          boton cada vez que cambia de modo, y una imagen de CSS sobrevive. */
-      '#mcCtrl{background:rgba(0,0,0,.42)!important;border:0!important;color:#fff!important;',
-      'border-radius:19px!important;box-shadow:0 0 0 3px rgba(255,255,255,.62),inset 0 0 0 1px rgba(255,255,255,.25)!important;',
-      'overflow:visible!important}',
-      '#mcCtrl::before{content:"";width:13px;height:13px;margin-bottom:1px;flex:0 0 auto;',
-      'background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23fff%22%20fill-rule%3D%22evenodd%22%20d%3D%22M8.6%207.2h6.8c3.1%200%205.2%202.5%205.2%205.5%200%202.6-1.3%205.2-3.1%205.2-1.2%200-2-.9-2.8-2H9.3c-.8%201.1-1.6%202-2.8%202-1.8%200-3.1-2.6-3.1-5.2%200-3%202.1-5.5%205.2-5.5Zm.5%202.4v2.1H7v1.6h2.1v2.1h1.6v-2.1h2.1v-1.6H10.7V9.6H9.1Zm7.6.9a1.3%201.3%200%201%200%200%202.6%201.3%201.3%200%200%200%200-2.6Zm2.3%203.1a1.3%201.3%200%201%200%200%202.6%201.3%201.3%200%200%200%200-2.6Z%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}',
-      '#mcCtrl span{text-shadow:0 1px 2px rgba(0,0,0,.8)}'
+      /* 12 dic 22:35 · el boton de control propio ya no existe: se borro del juego. */
     ].join('');
     document.head.appendChild(st);
   }
@@ -800,7 +795,7 @@
     }
     /* bMicYo NO va en la lista: es el boton de dentro de #vozDock, y si se
        mira, el propio micro bloquea el hueco al que se quiere mover. */
-    var ids = ['mcSalir2', 'mcCtrl', 'ambQ', 'hud', 'plist', 'mm'];
+    var ids = ['mcSalir2', 'ambQ', 'hud', 'plist', 'mm'];
     for (var j = 0; j < ids.length; j++) {
       var e2 = document.getElementById(ids[j]);
       if (!e2 || getComputedStyle(e2).display === 'none') continue;
@@ -1173,7 +1168,7 @@
      la derecha) queda debajo de #bFS, el de pantalla completa, que pone
      index.html: tocar el arma 1 abria pantalla completa. #bFS no es mio, asi
      que el pad lo mide y corre la fila de armas a la izquierda lo justo para
-     no pisarlo, igual que ya esquiva mcSalir2, mcCtrl, ambQ, hud, plist y mm.
+     no pisarlo, igual que ya esquiva mcSalir2, ambQ, hud, plist y mm.
      Se usa transform para no pelear con el left en % de la tabla. */
   function esquivaPantalla() {
     try {
@@ -1310,7 +1305,7 @@
   /* Sam (11 dic 07:27): el micro del panel de voz (#vozDock, del index) llego
      encima de las armas, asi que se mueve el micro, no las armas. Se va a la
      esquina derecha, debajo del ✕ de salir: 8 px del borde y top 126. No va
-     pegado al ✕ porque en 274-352 / 84-122 vive CONTROL propio, y mas arriba
+     pegado al ✕ porque en 274-352 / 84-122 vivia el control propio, y mas arriba
      EMOTES elige a veces ese hueco (a 390x844 lo hacia: 1152 px2 encima del
      micro). En y=126 no lo pisa nada, ni el ✕, ni CONTROL, ni EMOTES, ni las
      armas. El boton naranja de activar voz (#bVoice, tambien del index) se pone
@@ -1324,7 +1319,7 @@
     var st = document.createElement('style');
     st.id = 'padVozLugar';
     /* Sam (11 dic 07:42): la columna derecha necesita aire. Media acaba en y=80,
-       CONTROL propio va de 84 a 122 y el micro estaba en 126: 4 px de aire que
+       el control propio iba de 84 a 122 y el micro estaba en 126: 4 px de aire que
        se ven como si se tocaran. El micro baja a 132 y quedan 10 px con CONTROL.
        Media y CONTROL no se tocan: son de ambiente.js y de capa-comun.js. */
     (document.head || document.documentElement).appendChild(st);
