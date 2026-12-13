@@ -31,6 +31,7 @@
       i.style.display = 'none';
       var box = i.querySelector('.box');
       if (box) { try { box.scrollTop = 0; } catch (e) {} }
+      var g = document.getElementById('invgrid');
       if (g) { try { g.scrollTop = 0; } catch (e) {} }
     }
     try { if (window.__w && window.__w.brk) window.__w.brk.holding = false; } catch (e) {}
