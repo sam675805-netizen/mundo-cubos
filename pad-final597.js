@@ -40,13 +40,18 @@
        el dibujo del arma en vez del icono por nombre, y su sitio pegado al
        borde: se dibujan de derecha a izquierda (4, 3, 2, 1) y el cuarto queda
        cortado por el borde, que es lo que Sam circulo en su captura. */
-    { k: 'w1',        n: '1',                 x: 760,  y: 3,  s: 30,  ic: 'arma' },
-    { k: 'w2',        n: '2',                 x: 722,  y: 3,  s: 30,  ic: 'arma' },
-    { k: 'w3',        n: '3',                 x: 684,  y: 3,  s: 30,  ic: 'arma' },
+    /* 12 dic 22:30 · ICONOS FIJOS DE LAS CASILLAS 1 A 4 (Sam: «que ya no los
+       cambien, que solo tenga esos iconos y que no se pueda cambiar»).
+       Cada casilla lleva la figura de su herramienta, la misma que la fila
+       grande: 1 pico, 2 hacha, 3 pala, 4 puno. NO SE TOCA: si hay que cambiar
+       un dibujo, se cambia en el mapa ICO, no aqui. Lo vigila iconosFijos(). */
+    { k: 'w1',        n: '1',                 x: 760,  y: 3,  s: 30,  ic: 'pico' },
+    { k: 'w2',        n: '2',                 x: 722,  y: 3,  s: 30,  ic: 'hacha' },
+    { k: 'w3',        n: '3',                 x: 684,  y: 3,  s: 30,  ic: 'pala' },
     /* el 4 (puno) NO lleva ic:'arma': se queda con el icono de hoy, el
        iconos/ff/17-puno.svg de FFICO['w4'], que es el que no depende de fuentes.
        El emoji del puno del v36 salia como cuadro vacio en el telefono de Sam. */
-    { k: 'w4',        n: '4',                 x: 646,  y: 3,  s: 30,  ic: 'arma' },
+    { k: 'w4',        n: '4',                 x: 646,  y: 3,  s: 30,  ic: 'puno' },
     { k: 'camara',    n: 'CAMARA',        x: 508,  y: 166, s: 34,  ic: 'cam1' },
     { k: 'apuntar',   n: 'MIRILLA',        x: 558,  y: 166, s: 34,  ic: 'mira' },
     { k: 'saltar',    n: 'SALTAR',         x: 625,  y: 166, s: 34,  ic: 'saltar' },
@@ -113,6 +118,23 @@
   var GRUPO_DER = ['camara', 'apuntar', 'saltar', 'marcar', 'recargar',
                    'evolucion', 'agacharse', 'curar', 'picar', 'cuerpo', 'disparar'];
   var BOT = PAISAJE, VW = 1600, VH = 720;
+
+  /* 12 dic 22:30 · comprobacion automatica de las cuatro casillas de arriba a
+     la derecha. Si alguien las cambia, avisa en la consola y lo deja anotado en
+     window.__mcIconosFijos. No pinta nada en pantalla. */
+  function iconosFijos() {
+    var quiero = { w1: 'pico', w2: 'hacha', w3: 'pala', w4: 'puno' };
+    var mal = [];
+    for (var k in quiero) {
+      var b = null;
+      for (var i = 0; i < BOT.length; i++) { if (BOT[i].k === k) { b = BOT[i]; break; } }
+      if (!b || b.ic !== quiero[k]) mal.push(k + ': ' + (b ? b.ic : 'falta') + ' (deberia ser ' + quiero[k] + ')');
+    }
+    window.__mcIconosFijos = mal.length === 0;
+    if (mal.length) console.warn('[mundo-cubos] las casillas 1-4 cambiaron: ' + mal.join(' | '));
+    return mal.length === 0;
+  }
+  if (document.readyState !== 'loading') iconosFijos(); else document.addEventListener('DOMContentLoaded', iconosFijos);
 
   /* Sam (11 dic 11:26): los iconos aprobados viven como ARCHIVOS en
      iconos/ff/ del repo y el pad los carga por URL. El SVG ya trae su circulo
