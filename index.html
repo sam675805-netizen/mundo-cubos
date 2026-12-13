@@ -192,7 +192,7 @@ buscar();setInterval(buscar,300);
 
 <script src="personaje-lobby.js?v=2"></script><script src="misiones.js?v=6"></script><script src="mundos-offline570.js?v=1"></script><script src="lobby596.js?v=2"></script><script src="pad-final597.js?v=7" defer></script><script src="mochila.js?v=12" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=44" defer></script><script src="emotes-panel.js?v=8" defer></script><script src="personaje-mundo.js?v=4" defer></script><script src="vitrina-3d.js?v=1" defer></script><script src="monturas.js?v=7" defer></script><script src="mapa.js?v=11" defer></script><script src="modo-creativo.js?v=11" defer></script><script src="fps-contador.js?v=1" defer></script>
 <div id="selloVersion" style="position:fixed;right:2px;bottom:1px;z-index:2147483000;font:600 9px/1 system-ui,sans-serif;color:#cfe4ff;background:#000000a8;padding:2px 4px;border-radius:4px;pointer-events:none;user-select:none">v0</div>
-<script>const VER=718;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
+<script>const VER=719;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
 <script>/* 13 dic - una sola fuente de la version publicada: este VER. Lo leen el aviso de
    version nueva y el actualizador de la app, para que el numero no se escriba a mano. */
 window.__mcVerPublicada=function(seg){
@@ -258,7 +258,7 @@ window.__mcVerFechaPublicada=function(){
     caja.style.cssText='position:fixed;right:14px;top:104px;z-index:70;display:none;'+
       'background:#1b2740;border:3px solid #4a6a8a;border-radius:10px;padding:10px;'+
       'font:700 13px system-ui;color:#fff;box-shadow:0 6px 18px #0008;visibility:visible!important';
-    caja.innerHTML='<div style="margin-bottom:6px">Escribe tu nombre</div>'+
+    caja.innerHTML='<div style="margin-bottom:6px">¿Cómo te llamas?</div>'+
       '<input id="mcNomIn" maxlength="16" autocomplete="off" '+
       'style="width:158px;padding:9px;border-radius:6px;border:2px solid #4a6a8a;background:#0e1626;color:#fff;font:700 14px system-ui">'+
       '<button id="mcNomOk" style="margin-top:8px;width:100%;padding:11px;border:0;border-radius:6px;'+
@@ -282,9 +282,26 @@ window.__mcVerFechaPublicada=function(){
   }
   function pinta(){
     var n=guardado(), s=spanNombre(), c=creaCaja();
-    if(s && s.textContent!==(n||'Sam')) s.textContent=n||'Sam';
-    if(c) c.style.display = n ? 'none' : 'block';
+    /* sin nombre guardado no se inventa ninguno: el hueco queda vacio y sale la
+       pregunta. Con nombre guardado, el lobby lo ensena y no se vuelve a pedir. */
+    if(s && s.textContent!==(n||'')) s.textContent=n||'';
+    if(c){ c.style.display = n ? 'none' : 'block';
+      if(!n){ var i=c.querySelector('#mcNomIn'); if(i&&!i.value&&document.activeElement!==i){ try{i.focus()}catch(e){} } } }
   }
+  /* se puede cambiar despues: tocar el nombre de arriba abre el campo con el
+     nombre actual puesto, sin que vuelva a preguntar solo. */
+  document.addEventListener('click',function(ev){
+    var s=spanNombre(); if(!s) return;
+    var t=ev.target;
+    if(!t||!t.closest) return;
+    if(t.closest('#mcNomCaja')) return;
+    if(t===s||(s.parentElement&&s.parentElement.contains(t))){
+      var c=creaCaja(); if(!c) return;
+      var i=c.querySelector('#mcNomIn'); if(i) i.value=guardado();
+      c.style.display='block';
+      try{ i.focus(); i.select(); }catch(e){}
+    }
+  },true);
   setInterval(pinta,600);
   document.addEventListener('DOMContentLoaded',pinta);
   addEventListener('load',pinta);
