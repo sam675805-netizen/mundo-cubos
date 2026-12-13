@@ -197,15 +197,20 @@
      el cuadro anterior y se suma al hueco minimo, de modo que el hueco que se
      VE nunca baja de 0.8 aunque el aparato vaya lento. */
   var ultima = { x: 0, z: 0, ok: false };
+  var pasoSuave = 0;
 
   function tick() {
     var w = window.__w, me = w && w.me;
     if (!me || me.dead) return;
-    var paso = 0;
     if (ultima.ok) {
-      paso = Math.sqrt((me.x - ultima.x) * (me.x - ultima.x) + (me.z - ultima.z) * (me.z - ultima.z));
-      if (paso > 1.5) paso = 0;          // teletransporte o reaparicion: no es avance
+      var p0 = Math.sqrt((me.x - ultima.x) * (me.x - ultima.x) + (me.z - ultima.z) * (me.z - ultima.z));
+      if (p0 > 1.5) p0 = 0;              // teletransporte o reaparicion: no es avance
+      /* el motor y el bucle de dibujo llaman a esto mas de una vez por cuadro,
+         asi que la mitad de las llamadas miden cero. Se guarda el mayor de los
+         ultimos pasos, que baja poco a poco, para que el margen no parpadee. */
+      pasoSuave = Math.max(p0, pasoSuave * 0.85);
     }
+    var paso = pasoSuave;
     var lista = cuerpos();
     reaccionar(lista, me, (typeof performance !== 'undefined' ? performance.now() : Date.now()));
     for (var i = 0; i < lista.length; i++) {
