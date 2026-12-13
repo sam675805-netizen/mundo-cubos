@@ -1009,7 +1009,11 @@
   }
 
   function abrirLista(soloContactos) {
-    if (window.__mcChatAbrirRegistro) window.__mcChatAbrirRegistro();
+    /* 642 · Sam: al abrir el chat no salian las dos pestanas, solo aparecian al
+       tocar «Mensajes». La causa: abrirLista encendia ademas el REGISTRO (la
+       lista de mensajes flotante), que tapaba la ventana de conversaciones.
+       Ahora se abre directamente la ventana, con sus pestanas arriba. */
+    if (window.__mcChatCerrarRegistro) { try { window.__mcChatCerrarRegistro(); } catch (e) {} }
     ocultaBarra();
     abiertoHilo = null;
     lista(!!soloContactos);
