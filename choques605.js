@@ -69,6 +69,76 @@
     return out;
   }
 
+
+  /* ---------------------------------------------------- sonidos de animales
+     13 dic - Sam: «y hacen sus sonidos», propios de cada animal. El juego no
+     tiene ni un archivo de audio: todos sus ruidos los fabrica con WebAudio
+     (ruido filtrado y tono triangular). Aqui se hace lo mismo, con parametros
+     distintos por animal. Si un animal no esta en la tabla, NO suena: mejor
+     mudo que con el sonido de otro. */
+  var CTX = null;
+  function ctxAudio() {
+    try {
+      if (!CTX) CTX = new (window.AudioContext || window.webkitAudioContext)();
+      if (CTX && CTX.state === 'suspended') CTX.resume();
+    } catch (e) { CTX = null; }
+    return CTX;
+  }
+  /* [frecuencia inicial, final, duracion, volumen, tipo, filtro] */
+  var SONIDOS = {
+    vaca:     [[120, 88, 0.80, 0.55, 'tri', 0]],
+    oveja:    [[500, 520, 0.13, 0.40, 'tri', 0], [600, 640, 0.13, 0.40, 'tri', 0]],
+    cerdo:    [[300, 420, 0.16, 0.45, 'ruido', 420]],
+    caballo:  [[700, 280, 0.45, 0.40, 'tri', 0], [900, 400, 0.20, 0.15, 'ruido', 900]],
+    gallina:  [[900, 880, 0.07, 0.35, 'tri', 0], [980, 960, 0.07, 0.35, 'tri', 0], [1050, 1030, 0.09, 0.35, 'tri', 0]],
+    aldeano:  [[200, 180, 0.22, 0.40, 'tri', 0]],
+    zombi:    [[95, 80, 0.55, 0.40, 'tri', 0], [160, 120, 0.35, 0.18, 'ruido', 300]],
+    arania:   [[2600, 2400, 0.30, 0.22, 'ruido', 2600]],
+    dragon:   [[85, 70, 1.10, 0.50, 'tri', 0], [220, 140, 0.90, 0.25, 'ruido', 400]]
+  };
+  var ALIAS = { spider: 'arania', araña: 'arania', villager: 'aldeano', zombie: 'zombi' };
+
+  function unaNota(c, f0, f1, dur, vol, tipo, filtro) {
+    var t0 = c.currentTime;
+    if (tipo === 'ruido') {
+      var largo = Math.floor(c.sampleRate * dur);
+      var buf = c.createBuffer(1, largo, c.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < largo; i++) d[i] = Math.random() * 2 - 1;
+      var src = c.createBufferSource(); src.buffer = buf;
+      var flt = c.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = filtro || 800; flt.Q.value = 1;
+      var g = c.createGain();
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      src.connect(flt); flt.connect(g); g.connect(c.destination);
+      src.start(t0); src.stop(t0 + dur + 0.02);
+      return;
+    }
+    var o = c.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(f0, t0);
+    o.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t0 + dur);
+    var g2 = c.createGain();
+    g2.gain.setValueAtTime(0.0001, t0);
+    g2.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
+    g2.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g2); g2.connect(c.destination);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+
+  function sonar(clave) {
+    var notas = SONIDOS[ALIAS[clave] || clave];
+    if (!notas) return false;                       // animal sin sonido propio: mudo
+    var c = ctxAudio(); if (!c) return false;
+    var t = 0;
+    for (var i = 0; i < notas.length; i++) {
+      var n = notas[i];
+      setTimeout(function (nn) { return function () { try { unaNota(c, nn[0], nn[1], nn[2], nn[3], nn[4], nn[5]); } catch (e) {} }; }(n), t * 1000);
+      t += n[2] + 0.05;
+    }
+    return true;
+  }
+  window.__mcSonidoAnimal = sonar;
+
   /* 13 dic - Sam: «que reaccionen como en Minecraft». Ademas de no atravesarse,
      los animales se apartan cuando te acercas y huyen un rato si los golpeas.
      No hay aviso de golpe en el motor, asi que se vigila su vida: si baja, huye. */
@@ -76,14 +146,21 @@
     for (var i = 0; i < lista.length; i++) {
       var e = lista[i].o;
       if (!e || typeof e.x !== 'number') continue;
+      var golpeado = false;
       if (typeof e.hp === 'number') {
-        if (typeof e.__hpAntes === 'number' && e.hp < e.__hpAntes) e.__huida = ahora + 3000;
+        if (typeof e.__hpAntes === 'number' && e.hp < e.__hpAntes) { e.__huida = ahora + 3000; golpeado = true; }
         e.__hpAntes = e.hp;
       }
+      var clave = e.kind || e.tipo;
+      if (golpeado) { try { window.__mcSonidoAnimal && window.__mcSonidoAnimal(clave); } catch (x) {} e.__son = ahora + 4000; }
       var dx = e.x - me.x, dz = e.z - me.z;
       var d = Math.sqrt(dx * dx + dz * dz);
       if (d < 0.0001) { dx = 1; dz = 0; d = 0.0001; }
       var huyendo = (e.__huida || 0) > ahora;
+      if (!golpeado && d < 2.5 && (e.__son || 0) < ahora) {
+        e.__son = ahora + 7000;                       // de vez en cuando, al acercarte
+        try { window.__mcSonidoAnimal && window.__mcSonidoAnimal(clave); } catch (x) {}
+      }
       if (!huyendo && d > 2.2) continue;
       var paso = huyendo ? 0.10 : 0.022;
       if (d < 1.2) paso *= 1.6;                 // pegado: se aparta mas rapido
