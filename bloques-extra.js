@@ -440,6 +440,12 @@ function construirUI(E) {
   const p = document.createElement('div'); p.id = 'mcxP';
   p.innerHTML = '<div class="bx"><h3>Bloques nuevos</h3><div class="tb"><button data-t="b" class="on">Bloques</button><button data-t="r">Recetas</button></div><div id="mcxBody"></div><button class="cl" id="mcxClose" aria-label="Cerrar bloques">✕</button></div>';
   document.body.appendChild(p);
+  /* 638 · la X va arriba a la derecha DENTRO de la ventana, como las demas.
+     Se pone en linea para que ninguna regla de la hoja la estire. */
+  try {
+    const cx = p.querySelector('#mcxClose');
+    if (cx) cx.style.cssText = 'position:absolute;top:8px;right:8px;width:34px;height:34px;margin:0;padding:0;display:flex;align-items:center;justify-content:center;font:800 16px system-ui,sans-serif;border:0;border-radius:8px;background:#373737;color:#fff;touch-action:manipulation';
+  } catch (e) {}
   const body = p.querySelector('#mcxBody');
   let tab = 'b';
 
