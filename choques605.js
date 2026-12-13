@@ -50,6 +50,14 @@
        local, asi que el otro seguia caminando por dentro. Ahora tambien se aparta
        el cuerpo del otro: los dos ceden la mitad y ninguno atraviesa a nadie. */
     try { (w.bots || []).forEach(function (b) { if (b && !b.caido && typeof b.x === 'number') out.push({ o: b, mover: true }); }); } catch (e) {}
+    /* 630 · la causa de que los jugadores reales se atravesaran: los otros
+       jugadores NO estan en __w.bots (esos son los bots del mundo), estan en
+       __w.peers. Aqui se meten a la lista de cuerpos. */
+    try {
+      var pr = w.peers, meter = function (v) { if (v && typeof v.x === 'number' && (v.name || v.n)) out.push({ o: v, mover: true }); };
+      if (pr && typeof pr.forEach === 'function') pr.forEach(function (v, k) { if (!v) return; if (!v.name) v.name = k; meter(v); });
+      else if (pr) Object.keys(pr).forEach(function (k) { var v = pr[k]; if (v && !v.name) v.name = k; meter(v); });
+    } catch (e) {}
     return out;
   }
 
