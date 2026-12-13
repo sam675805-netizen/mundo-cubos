@@ -241,6 +241,13 @@ function montar(E) {
   W.MCX = api(E);
   W.MCX.listo = true;
   setTimeout(() => { try { sembrarHierro(E); } catch (e) { err(e); } }, 4000);
+  /* si no hubo donde sembrar (poco terreno cargado), se reintenta cada 20 s */
+  setInterval(() => {
+    try {
+      if (localStorage.getItem('mc_hierro_sembrado')) return;
+      if (E.me && E.me.y > 1) sembrarHierro(E);
+    } catch (e) {}
+  }, 20000);
   log('montado: ' + D.length + ' bloques');
 }
 
@@ -845,7 +852,14 @@ function limpiar(E, cx, cz) {
    vez que se abren despues de esta version, y no se repite nunca mas. */
 function sembrarHierro(E) {
   try { if (localStorage.getItem('mc_hierro_sembrado')) return 0; } catch (e) {}
-  const rnd = mulberry(20261213);
+  if (!E || !E.me || !(E.me.y > 1)) return 0;
+  /* 13 dic - el jugador escaneo su mundo y no habia ni una mena. Causa: el
+     terreno se carga por trozos alrededor del jugador; lejos de el, get()
+     devuelve aire y no hay donde sembrar. Ahora se siembra SOLO alrededor del
+     jugador (44 bloques) y la marca no se pone hasta que de verdad se hayan
+     puesto vetas, asi que se reintenta al volver a entrar o al rato. */
+  const rnd = mulberry(20261213 + (Math.floor(Date.now() / 60000) % 100000));
+  const R = 44, px = Math.floor(E.me.x), pz = Math.floor(E.me.z);
   let puestas = 0;
   /* Solo en roca maciza: piedra o tierra Y con los seis vecinos solidos. Asi no
      toca nada construido ni las paredes o el suelo de lo excavado, porque ahi
@@ -860,12 +874,12 @@ function sembrarHierro(E) {
     }
     E.setBlock(x, y, z, t); puestas++;
   };
-  for (let v = 0; v < 260; v++) {            // vetas de mena de hierro (mas comun que el oro)
-    const x = 4 + Math.floor(rnd() * 312), z = 4 + Math.floor(rnd() * 312), y = 4 + Math.floor(rnd() * 19);
+  for (let v = 0; v < 120; v++) {            // vetas de mena de hierro alrededor del jugador
+    const x = px - R + Math.floor(rnd() * R * 2), z = pz - R + Math.floor(rnd() * R * 2), y = 4 + Math.floor(rnd() * 19);
     const n = 2 + Math.floor(rnd() * 4);
     for (let i = 0; i < n; i++) pon(x + Math.floor(rnd() * 3) - 1, y + Math.floor(rnd() * 2), z + Math.floor(rnd() * 3) - 1, T_HIERRO.id);
   }
-  try { localStorage.setItem('mc_hierro_sembrado', '1'); } catch (e) {}
+  if (puestas >= 20) { try { localStorage.setItem('mc_hierro_sembrado', '1'); } catch (e) {} }
   log('hierro sembrado: ' + puestas);
   return puestas;
 }
