@@ -198,35 +198,26 @@
   function pinta(ver, lineas) {
     try {
       if (document.getElementById('mcNovedades')) return;
-      /* v761 - Sam: el panel no debe tapar la barra de 9 ni los controles.
-         Ya no es una capa a pantalla completa con fondo oscuro: es una
-         tarjeta arriba en el centro, y su alto se corta justo antes de la
-         barra de abajo, asi que la barra se sigue viendo y tocando. */
-      var bar = document.getElementById('bar');
-      var br = bar ? bar.getBoundingClientRect() : null;
-      var tope = (br && br.height > 0) ? br.top : (window.innerHeight - 78);
-      var alto = Math.max(120, Math.floor(tope - 12));
       var capa = document.createElement('div');
       capa.id = 'mcNovedades';
-      capa.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:99999;' +
-        'width:min(88vw,400px);pointer-events:none;visibility:visible !important;opacity:1 !important';  /* el lobby oculta con !important todo lo que no sea #lobby */
+      capa.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;visibility:visible !important;opacity:1 !important';  /* el lobby oculta con !important todo lo que no sea #lobby */
       var caja = document.createElement('div');
-      caja.style.cssText = 'pointer-events:auto;background:linear-gradient(180deg,#16223a,#0a1120);border:3px solid #f5c211;border-radius:10px;' +
-        'max-height:' + alto + 'px;overflow:auto;padding:10px 12px;color:#dfe7f5;font:700 12px system-ui';
+      caja.style.cssText = 'background:linear-gradient(180deg,#16223a,#0a1120);border:3px solid #f5c211;border-radius:10px;' +
+        'max-width:min(92vw,460px);max-height:80vh;overflow:auto;padding:14px 16px;color:#dfe7f5;font:700 13px system-ui';
       var h = document.createElement('div');
       h.textContent = 'Novedades de la v' + ver;
-      h.style.cssText = 'font:800 14px system-ui;color:#f5c211;margin:0 0 8px';
+      h.style.cssText = 'font:800 16px system-ui;color:#f5c211;margin:0 0 10px';
       caja.appendChild(h);
       lineas.forEach(function (l) {
         var d = document.createElement('div');
         d.textContent = '· ' + l;
-        d.style.cssText = 'margin:0 0 5px;line-height:1.25';
+        d.style.cssText = 'margin:0 0 7px;line-height:1.3';
         caja.appendChild(d);
       });
       var b = document.createElement('button');
       b.textContent = 'Cerrar';
-      b.style.cssText = 'margin-top:8px;width:100%;padding:9px;border-radius:8px;border:2px solid #f5c211;' +
-        'background:#f5c211;color:#101820;font:800 14px system-ui;touch-action:manipulation';
+      b.style.cssText = 'margin-top:10px;width:100%;padding:11px;border-radius:8px;border:2px solid #f5c211;' +
+        'background:#f5c211;color:#101820;font:800 15px system-ui;touch-action:manipulation';
       b.addEventListener('click', function () { try { capa.parentNode.removeChild(capa); } catch (e) {} });
       caja.appendChild(b);
       capa.appendChild(caja);
