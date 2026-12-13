@@ -539,7 +539,7 @@ function construirUI(E) {
     cl.parentNode.insertBefore(bt, cl);
   };
   setInterval(ponerEntrada, 900); ponerEntrada();
-  W.MCX_PANEL = { abrir: (t) => { if (t) { tab = t; p.querySelectorAll('.tb button').forEach(o => o.classList.toggle('on', o.dataset.t === t)); } pintarTab(); p.style.display = 'flex'; }, cerrar: () => { p.style.display = 'none'; } };
+  W.MCX_PANEL = { abrir: (t) => { if (window.__mc36EnMano && window.__mc36EnMano()) return; if (t) { tab = t; p.querySelectorAll('.tb button').forEach(o => o.classList.toggle('on', o.dataset.t === t)); } pintarTab(); p.style.display = 'flex'; }, cerrar: () => { p.style.display = 'none'; } };
 }
 
 /* ------------------------------------------- pantalla de recetas (estilo MC) */
