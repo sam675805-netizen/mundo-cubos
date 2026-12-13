@@ -60,9 +60,15 @@
   }
 
   function revisa() {
-    /* 1. creditos */
+    /* 1. creditos: la X va dentro del cuadro blanco, no en la pantalla */
     var cr = document.getElementById('crPanel');
-    if (cr) aX(textoCerrar(cr), cr);
+    if (cr) {
+      var caja = cr.firstElementChild || cr;
+      var cs = getComputedStyle(caja);
+      if (cs.position === 'static') caja.style.position = 'relative';
+      if (!caja.__mcPad) { caja.__mcPad = 1; caja.style.paddingRight = '46px'; }
+      aX(textoCerrar(caja) || textoCerrar(cr), caja);
+    }
 
     /* 2. aviso de descarga sin conexion (el panel que lleva #mcDlEstado) */
     var est = document.getElementById('mcDlEstado');
