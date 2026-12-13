@@ -27,11 +27,14 @@ function soloRuta(u){ try{ const x=new URL(u,RAIZ); return x.origin+x.pathname; 
 async function listaDeLaPagina(txt){
  const urls=new Set();
  const m=txt.match(/const VER\s*=\s*(\d+)\s*;/); const ver=m?Number(m[1]):0;
- const re=/(?:src|href)\s*=\s*"([^"]+)"/g; let x;
+ /* 704 - el motor no se carga con una etiqueta <script src>: se inyecta desde
+    un script con s.src='juego572.js?v=23'. Por eso aqui se buscan TODOS los
+    nombres de archivo entre comillas, vengan de una etiqueta o de un script. */
+ const re=/["']([A-Za-z0-9_][A-Za-z0-9_\/.-]*\.(?:js|css|png|jpe?g|svg|json|webp|glb|gltf|bin|woff2?))(?:\?[^"']*)?["']/gi; let x;
  while((x=re.exec(txt))){
   const u=x[1];
-  if(!u||u.indexOf('data:')===0||u.charAt(0)==='#'||/^https?:/i.test(u))continue;
-  if(/\.(js|css|png|jpe?g|svg|json|webp|glb|gltf|bin|woff2?)(\?|$)/i.test(u)){ try{ urls.add(new URL(u,RAIZ).href); }catch(e){} }
+  if(!u||u.indexOf('data:')===0)continue;
+  try{ urls.add(new URL(u,RAIZ).href); }catch(e){}
  }
  try{
   const r=await fetch(new URL('juego572.js',RAIZ).href,{cache:'reload'});
