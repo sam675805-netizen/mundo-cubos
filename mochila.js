@@ -738,15 +738,15 @@ window.__mc36Manda=function(z,i){
     fant.style.left = x + 'px';
     fant.style.top = y + 'px';
   }
+  var cssBueno = '';
+  function guardaCss() {
+    var i = document.getElementById('inv');
+    if (i && abierto()) cssBueno = i.style.cssText;
+  }
   function abreMochila() {
-    var el = null;
-    document.querySelectorAll('div,button,span').forEach(function (e) {
-      if (!el && (e.textContent || '').trim() === 'MOCHILA' && e.offsetWidth > 0) el = e;
-    });
-    if (!el) return false;
-    ['pointerdown', 'pointerup', 'click'].forEach(function (t) {
-      try { el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', isPrimary: true })); } catch (e) {}
-    });
+    var i = document.getElementById('inv');
+    if (!i || !cssBueno) return false;
+    i.style.cssText = cssBueno;      /* vuelve a como estaba cuando se abrio */
     return true;
   }
   function devuelve() { held = null; quitaFant(); }
@@ -792,7 +792,7 @@ window.__mc36Manda=function(z,i){
     }
   }, true);
   setInterval(function () {
-    if (held && !abierto()) devuelve();
+    guardaCss();
     if (abierto()) {
       document.querySelectorAll('#mc36inv [data-s27], #bar button').forEach(function (e) {
         e.style.touchAction = 'none';
