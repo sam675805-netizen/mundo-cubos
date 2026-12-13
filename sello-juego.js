@@ -26,6 +26,15 @@
     realista: 'Mundo realista'
   };
 
+  /* 13 dic - Sam: al terminar de actualizar, el sello seguia en la version
+     vieja y no habia a quien creerle. El actualizador llama a esto y el sello
+     se repinta solo, sin recargar. */
+  window.__mcSelloVersion = function (v) {
+    var n = String(v == null ? '' : v).replace(/^v/i, '').trim();
+    if (n) verNum = n;
+    return verNum;
+  };
+
   var el = document.getElementById('selloVersion');
   if (!el) {
     el = document.createElement('div');
