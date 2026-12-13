@@ -518,7 +518,10 @@
     if (!w || !p || !m) return;
     if (p.dead) { bajar(); return; }
     m.x = p.x; m.z = p.z; m.y = p.y;
-    m.yaw = p.yaw;
+    /* v729 - Sam: "al montar un animal, el animal ve a la camara y no enfrente".
+       El modelo del animal mira al reves que la camara: se le suma media vuelta
+       para que vaya de frente, de espaldas a ti, como en Minecraft. */
+    m.yaw = p.yaw + Math.PI;
     m.g.position.set(m.x, m.y, m.z);
     m.g.rotation.y = m.yaw;
     var v = Math.hypot(p.vx || 0, p.vz || 0);
