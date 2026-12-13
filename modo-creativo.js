@@ -418,6 +418,38 @@
     tipoPiedraCache = 3;
     return 3;
   }
+  /* 622: cartel propio de piedras, reutilizado por RECARGAR y por DISPARAR */
+  function avisarPiedras(txt) {
+    try {
+      var caja = document.getElementById('mcAvisoPiedras');
+      if (!caja) {
+        caja = document.createElement('div');
+        caja.id = 'mcAvisoPiedras';
+        caja.style.cssText = 'position:fixed;left:50%;top:45%;transform:translateX(-50%);z-index:60;background:rgba(0,0,0,.78);color:#fff;padding:10px 16px;border-radius:12px;font:700 14px system-ui,sans-serif;text-align:center;pointer-events:none;max-width:80vw;transition:opacity .4s;visibility:visible !important';
+        document.body.appendChild(caja);
+      }
+      caja.textContent = txt;
+      caja.style.display = 'block';
+      caja.style.opacity = 1;
+      clearTimeout(caja.__t);
+      caja.__t = setTimeout(function () {
+        try { caja.style.opacity = 0; setTimeout(function () { try { caja.style.display = 'none'; } catch (e) {} }, 450); } catch (e) {}
+      }, 2200);
+    } catch (e) {}
+  }
+
+  /* 622: etiqueta RECARGAR debajo del boton del contador de municion */
+  function asegurarEtiquetaRecargar() {
+    try {
+      var b = document.querySelector('[data-k="recargar"]');
+      if (!b) return;
+      var l = document.getElementById('mcEtqRecargar');
+      if (!l) { l = document.createElement('div'); l.id = 'mcEtqRecargar'; l.textContent = 'RECARGAR'; document.body.appendChild(l); }
+      var r = b.getBoundingClientRect();
+      l.style.cssText = 'position:fixed;left:' + Math.round(r.left + r.width / 2) + 'px;top:' + Math.round(r.bottom + 1) + 'px;transform:translateX(-50%);z-index:41;color:#fff;font:700 9px system-ui,sans-serif;text-shadow:0 1px 2px #000;pointer-events:none;letter-spacing:.3px;white-space:nowrap';
+    } catch (e) {}
+  }
+
   function engancharMunicion() {
     if (!window.__mcMunicion) {
       window.__mcMunicion = {
@@ -435,6 +467,19 @@
           try { w.refreshBar(); } catch (e) {}
           return true;
         },
+        /* 622 · Sam: la piedra debe pasar de la mochila a la mano sin pelearse.
+           cargarTodo llena la mano hasta manoMax de un solo toque. */
+        cargarTodo: function () {
+          var w = juego(), t = tipoPiedra(), n = 0;
+          if (!w || !w.me || !w.me.inv) return 0;
+          while (mun.mano < mun.manoMax) {
+            var q = w.me.inv[t] || 0;
+            if (q <= 0) break;
+            w.me.inv[t] = q - 1; mun.mano++; n++;
+          }
+          if (n) { try { w.refreshBar(); } catch (e) {} }
+          return n;
+        },
         gastar: function () {
           if (mun.mano <= 0) return false;
           mun.mano--;
@@ -447,15 +492,11 @@
        pase lo que pase y no queremos que mienta */
     if (typeof window.__recargar !== 'function' || !window.__recargar.__mcMun) {
       window.__recargar = function () {
-        var ok = window.__mcMunicion.cargar();
-        var t = document.getElementById('tip');
-        if (t) {
-          var lee = window.__mcMunicion.leer();
-          t.textContent = ok ? ('Cargado: ' + lee.mano + '/' + lee.manoMax + ' en la mano') : 'No hay piedra en la mochila';
-          t.style.opacity = 1;
-          setTimeout(function () { try { t.style.opacity = 0; } catch (e) {} }, 1600);
-        }
-        return ok;
+        /* 622: un toque llena la mano hasta manoMax, no de una en una */
+        var n = window.__mcMunicion.cargarTodo();
+        var lee = window.__mcMunicion.leer();
+        avisarPiedras(n > 0 ? ('Cargado: ' + lee.mano + '/' + lee.manoMax + ' en la mano') : (lee.mochila > 0 ? 'La mano ya esta llena' : 'No hay piedra en la mochila'));
+        return n > 0;
       };
       window.__recargar.__mcMun = 1;
     }
@@ -486,27 +527,17 @@
     if (a && typeof a.disparar === 'function' && !a.__mcMun) {
       var orig = a.disparar;
       a.disparar = function () {
+        /* 622 · Sam: "disparas y consume de lo que traes, sin recargar".
+           Si la mano esta vacia y hay piedra en la mochila, se toma una sola
+           y se dispara: un toque, como en Minecraft. */
         if (!window.__mcMunicion.gastar()) {
+          if (window.__mcMunicion.cargar()) { return orig.apply(this, arguments); }
           /* 610: sin piedras en la mano no se lanza nada. Antes se volvia en
              silencio y parecia que el boton estaba roto. El aviso va en un
              cartel propio: el #tip del juego lo apaga otro sistema y no se veia. */
           try {
             var lee = window.__mcMunicion.leer();
-            var txt = lee.mochila > 0 ? ('No hay piedra en la mano: toca RECARGAR (' + lee.mochila + ' en la mochila)') : 'No tienes piedras: pica piedra para conseguirlas';
-            var caja = document.getElementById('mcAvisoPiedras');
-            if (!caja) {
-              caja = document.createElement('div');
-              caja.id = 'mcAvisoPiedras';
-              caja.style.cssText = 'position:fixed;left:50%;top:45%;transform:translateX(-50%);z-index:60;background:rgba(0,0,0,.78);color:#fff;padding:10px 16px;border-radius:12px;font:700 14px system-ui,sans-serif;text-align:center;pointer-events:none;max-width:80vw;transition:opacity .4s;visibility:visible !important';
-              document.body.appendChild(caja);
-            }
-            caja.textContent = txt;
-            caja.style.display = 'block';
-            caja.style.opacity = 1;
-            clearTimeout(caja.__t);
-            caja.__t = setTimeout(function () {
-              try { caja.style.opacity = 0; setTimeout(function () { try { caja.style.display = 'none'; } catch (e) {} }, 450); } catch (e) {}
-            }, 2200);
+            avisarPiedras('No tienes piedras: pica piedra para conseguirlas');
           } catch (e) {}
           return false;
         }
@@ -518,6 +549,7 @@
 
   function tick() {
     engancharMunicion();
+    asegurarEtiquetaRecargar();
     engancharVuelo();
     engancharSaltar();
     crearChipDificultad();
