@@ -285,6 +285,10 @@
   const tengo=leido().ver||null;
   const d=document.getElementById('mcAvisoActualizar');
   const hayNueva=!!(tengo&&hay&&String(hay)!==String(tengo));
+  /* 13 dic - si aparece una version nueva mientras el panel esta abierto, el
+     panel seguia diciendo «Al dia» debajo del aviso de actualizacion. Un solo
+     estado, un solo mensaje: se repinta el estado del panel. */
+  if(hayNueva&&document.getElementById('mcDlEstado')){try{pintaEstado();}catch(e){}}
   if(hayNueva){
    if(d){const t=document.getElementById('mcAvisoTxt');if(t)t.textContent='Hay una actualización (v'+hay+'). Tu copia es la '+tengo+'.';return;}
    barraActualizacion();
