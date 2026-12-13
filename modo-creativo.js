@@ -481,28 +481,26 @@
       var orig = a.disparar;
       a.disparar = function () {
         if (!window.__mcMunicion.gastar()) {
-          /* 607: sin piedras en la mano no se lanza nada. Antes se volvia en
-             silencio y parecia que el boton estaba roto; ahora lo dice, igual
-             que el boton de recarga. */
+          /* 610: sin piedras en la mano no se lanza nada. Antes se volvia en
+             silencio y parecia que el boton estaba roto. El aviso va en un
+             cartel propio: el #tip del juego lo apaga otro sistema y no se veia. */
           try {
             var lee = window.__mcMunicion.leer();
-            var t = document.getElementById('tip');
-            if (t) {
-              var texto = lee.mochila > 0 ? ('No hay piedra en la mano: toca RECARGAR (' + lee.mochila + ' en la mochila)') : 'No tienes piedras: pica piedra para conseguirlas';
-              t.textContent = texto;
-              /* el aviso nace oculto (display:none): hay que ensenarlo de verdad,
-                 no solo subir la opacidad, o el jugador no ve nada */
-              t.style.display = 'block';
-              t.style.opacity = 1;
-              clearTimeout(t.__mcPiedrasT);
-              t.__mcPiedrasT = setTimeout(function () {
-                try {
-                  if (t.textContent !== texto) return;   /* otro aviso lo reemplazo */
-                  t.style.opacity = 0;
-                  t.style.display = 'none';
-                } catch (e) {}
-              }, 2200);
+            var txt = lee.mochila > 0 ? ('No hay piedra en la mano: toca RECARGAR (' + lee.mochila + ' en la mochila)') : 'No tienes piedras: pica piedra para conseguirlas';
+            var caja = document.getElementById('mcAvisoPiedras');
+            if (!caja) {
+              caja = document.createElement('div');
+              caja.id = 'mcAvisoPiedras';
+              caja.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:60;background:rgba(0,0,0,.78);color:#fff;padding:10px 16px;border-radius:12px;font:700 14px system-ui,sans-serif;text-align:center;pointer-events:none;max-width:80vw;transition:opacity .4s';
+              document.body.appendChild(caja);
             }
+            caja.textContent = txt;
+            caja.style.display = 'block';
+            caja.style.opacity = 1;
+            clearTimeout(caja.__t);
+            caja.__t = setTimeout(function () {
+              try { caja.style.opacity = 0; setTimeout(function () { try { caja.style.display = 'none'; } catch (e) {} }, 450); } catch (e) {}
+            }, 2200);
           } catch (e) {}
           return false;
         }
