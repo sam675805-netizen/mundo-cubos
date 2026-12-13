@@ -96,9 +96,25 @@ self.addEventListener('fetch',function(e){
  if(r.method!=='GET'||u.origin!==base.origin||u.pathname.indexOf(base.pathname)!==0)return;
  if(r.mode==='navigate'&&(u.pathname===base.pathname||u.pathname===base.pathname+'index.html')){
   e.respondWith((async function(){
-   try{ return await fetch(r,{cache:'no-cache'}); }
+   try{
+    const res=await fetch(r,{cache:'no-cache'});
+    /* v759 - cada navegacion con red refresca la copia guardada del documento,
+       para que la copia de reserva no se quede con una version vieja. */
+    try{ if(res&&res.ok){ const c=await caches.open(ACTUAL); await c.put(MIRROR,res.clone()); } }catch(e0){}
+    return res;
+   }
    catch(err){
-    try{ const c=await caches.open(ACTUAL); const doc=await c.match(MIRROR); if(doc)return doc; }catch(e2){}
+    try{
+     const c=await caches.open(ACTUAL); const doc=await c.match(MIRROR);
+     if(doc){
+      /* v759 - si hay que servir la copia guardada, se le mete un vigilante que
+         mira la version publicada y recarga solo cuando vuelve la red. Asi un
+         telefono con copia vieja sale del bucle sin que el jugador haga nada. */
+      const t=await doc.text();
+      const iny='<script>(function(){function v(){var a=Number(String(window.VERSION_JUEGO||"").replace(/\D/g,""))||0;fetch("index.html?cb="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){var m=/const VER=(\d+)/.exec(t||"");if(m&&Number(m[1])>a){location.replace("./?v="+Number(m[1]));}}).catch(function(){});}setTimeout(v,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)setTimeout(v,600);});})();<\/script>';
+      return new Response(t.replace('</head>', iny+'</head>'),{status:200,headers:{'Content-Type':'text/html;charset=utf-8'}});
+     }
+    }catch(e2){}
     return new Response('Mundo Cubos sin conexión. Abre el juego una vez con internet para descargarlo completo.',{status:503,headers:{'Content-Type':'text/html;charset=utf-8'}});
    }
   })());
