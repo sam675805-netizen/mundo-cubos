@@ -83,8 +83,12 @@
     return fetch('manifiesto-mundos2.json?v=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (man) {
-        var base = Number(man && man.ver) || 0;
-        return (base ? Promise.resolve(base) : verDelIndex()).then(function (ver) {
+        /* 13 dic - la version ya no se escribe a mano: se lee del VER publicado
+           del index.html. Si esa lectura falla, se cae al manifiesto. */
+        var lector = (typeof window.__mcVerPublicada === 'function') ? window.__mcVerPublicada() : Promise.resolve(0);
+        return Promise.resolve(lector).then(function (v) {
+          var ver = Number(v) || Number(man && man.ver) || 0;
+          var notaVale = !!(man && man.ver && String(man.ver) === String(ver));
           if (!ver) return 'sin-version';
           ultima = ver;
           var corriendo = verCorriendo();
@@ -93,7 +97,7 @@
           if (ver <= corriendo) return 'al-dia';          // esta pagina ya es la ultima
           if (ver <= avisada) return 'ya-avisada';        // no repetir la misma version
           if (permiso() !== 'granted') return 'sin-permiso';
-          return muestra(man, ver).then(function (ok) {
+          return muestra(notaVale ? man : null, ver).then(function (ok) {
             if (ok) guarda(CLAVE, String(ver));
             return ok ? 'avisada' : 'fallo-aviso';
           });
