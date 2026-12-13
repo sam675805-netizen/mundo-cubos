@@ -92,7 +92,7 @@
   function ocultarBarra() { if (barra) barra.style.display = 'none'; }
 
   /* ---------- la curación con tiempo ---------- */
-  var curando = false, t0 = 0, temporizador = null, ultimaYerba = 0;
+  var curando = false, noCortable = false, t0 = 0, temporizador = null, ultimaYerba = 0;
 
   function inventario() { var m = me(); return m && m.inv ? m.inv : null; }
   function cuantos(id) { var i = inventario(); return i ? (i[id] || 0) : 0; }
@@ -115,7 +115,7 @@
 
   function cortar(motivo) {
     if (!curando) return;
-    curando = false;
+    curando = false; noCortable = false;
     clearInterval(temporizador); temporizador = null;
     ocultarBarra();
     aviso(motivo || 'Curacion cortada', '#ff9b9b');
@@ -178,14 +178,14 @@
   function comerDorada() {
     var m = me(); if (!m || curando || comiendo) return false;
     if (!gastar(ID_DORADA, 1)) return false;
-    curando = true; t0 = performance.now();
+    curando = true; noCortable = true; t0 = performance.now();
     aviso('Comiendo manzana dorada...', '#ffe680');
     temporizador = setInterval(function () {
       if (!curando) return;
       var pct = (performance.now() - t0) / 1600 * 100;
       pintarBarra(pct, 'Dorada ' + Math.max(0, 1.6 - (performance.now() - t0) / 1000).toFixed(1) + 's');
       if (pct >= 100) {
-        curando = false; clearInterval(temporizador); temporizador = null; ocultarBarra();
+        curando = false; noCortable = false; clearInterval(temporizador); temporizador = null; ocultarBarra();
         curarVida(12);
         aviso('Manzana dorada +12', '#ffe680');
       }
@@ -197,14 +197,14 @@
   function beberPocion() {
     var m = me(); if (!m || curando || comiendo) return false;
     if (!gastar(ID_POCION, 1)) return false;
-    curando = true; t0 = performance.now();
+    curando = true; noCortable = true; t0 = performance.now();
     aviso('Bebiendo pocion...', '#f0b6ff');
     temporizador = setInterval(function () {
       if (!curando) return;
       var pct = (performance.now() - t0) / 2000 * 100;
       pintarBarra(pct, 'Pocion ' + Math.max(0, 2 - (performance.now() - t0) / 1000).toFixed(1) + 's');
       if (pct >= 100) {
-        curando = false; clearInterval(temporizador); temporizador = null; ocultarBarra();
+        curando = false; noCortable = false; clearInterval(temporizador); temporizador = null; ocultarBarra();
         var n = 0;
         var iv2 = setInterval(function () {
           curarVida(1); n++;
@@ -243,7 +243,7 @@
     var W = w(); if (!W || typeof W.hurt !== 'function' || W.hurt.__mcBotiquin) return false;
     var original = W.hurt;
     var envuelto = function () {
-      if (curando) cortar('Te pegaron: curacion cortada');
+      if (curando && !noCortable) cortar('Te pegaron: curacion cortada');
       return original.apply(this, arguments);
     };
     envuelto.__mcBotiquin = true;
@@ -344,6 +344,49 @@
     }
   }
 
+  /* ---------- manzanas dentro de los cofres (como Minecraft) ---------- */
+  var COMESTIBLES = [ID_MANZANA, ID_DORADA, ID_POCION, ID_ESCAMA, ID_KIT, ID_YERBA];
+  function claveCofre(x, y, z) { return x + ',' + y + ',' + z; }
+  function sembrarCofre(x, y, z) {
+    var W = w(); if (!W || !W.chests || typeof W.chests.get !== 'function') return;
+    var k = claveCofre(x, y, z);
+    var arr = W.chests.get(k);
+    if (!arr) { arr = new Array(9).fill(0); W.chests.set(k, arr); }
+    for (var i = 0; i < 9; i++) if (arr[i] === ID_MANZANA) return;
+    var libres = [];
+    for (var j = 0; j < 9; j++) if (!arr[j]) libres.push(j);
+    if (!libres.length) return;
+    var n = 1 + (Math.random() < 0.35 ? 1 : 0);
+    for (var q = 0; q < n && q < libres.length; q++) arr[libres[q]] = ID_MANZANA;
+  }
+  function clicCofre() {
+    var W = w(), m = me();
+    if (!W || !m || !m.hot) return;
+    var s = m.slot, id = m.hot[s];
+    if (COMESTIBLES.indexOf(id) < 0) return;
+    m.hot[s] = 0;
+    m.inv[id] = (m.inv[id] || 0) + 1;
+    try { W.refreshBar(); } catch (e) {}
+    try { if (W.drawHearts) W.drawHearts(); } catch (e) {}
+    aviso('Guardado en la mochila: ' + ((W.TYPES[id] || {}).n || id), '#cfe9ff');
+  }
+  function engancharCofres() {
+    var W = w(); if (!W || typeof W.openChest !== 'function' || W.openChest.__mcBotiquin) return false;
+    var original = W.openChest;
+    var envuelto = function (x, y, z) {
+      try { sembrarCofre(x, y, z); } catch (e) {}
+      var r = original.apply(this, arguments);
+      try {
+        var g = document.getElementById('chgrid');
+        if (g && !g.__mcBotiquin) { g.__mcBotiquin = true; g.addEventListener('click', clicCofre); }
+      } catch (e) {}
+      return r;
+    };
+    envuelto.__mcBotiquin = true;
+    W.openChest = envuelto;
+    return true;
+  }
+
   /* ---------- fabricar ---------- */
   var fabricando = false;
   function fabricar() {
@@ -404,6 +447,7 @@
     if (!W || !W.me || !escena()) return false;
     registrarTipos();
     engancharDano();
+    engancharCofres();
     repartir();
     listo = true;
     return true;
@@ -418,6 +462,7 @@
   setInterval(function () {
     if (!listo) { arrancar(); return; }
     engancharDano();
+    engancharCofres();
     repartir();
     recoger();
     girar();
