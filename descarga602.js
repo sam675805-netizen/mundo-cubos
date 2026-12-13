@@ -46,6 +46,14 @@
  }
  /* 13 dic - una sola fuente de la version: el VER publicado del index.html.
     Los hashes del manifiesto se siguen usando para saber que archivos bajar. */
+ /* 13 dic - la fecha tampoco se escribe a mano: es la de publicacion del
+    index.html (cabecera Last-Modified). Si no se puede leer, se usa la del
+    manifiesto como respaldo. */
+ async function fechaPublicada(man){
+  var f='';
+  try{ if(typeof window.__mcVerFechaPublicada==='function') f=await window.__mcVerFechaPublicada(); }catch(e){}
+  return f || (man && man.fecha) || '';
+ }
  function verPublicada(man){
   var p=(typeof window.__mcVerPublicada==='function')?window.__mcVerPublicada():Promise.resolve(0);
   return Promise.resolve(p).then(function(v){return Number(v)||Number(man&&man.ver)||null;}).catch(function(){return Number(man&&man.ver)||null;});
@@ -110,7 +118,7 @@
     }else{okGrupos++;}
    }
    const us=await usoBytes();
-   hechos.ver=await verPublicada(man)||man.ver||null;hechos.fecha=man.fecha||null;guardaHecho(hechos);pintaEstado();
+   hechos.ver=await verPublicada(man)||man.ver||null;hechos.fecha=(await fechaPublicada(man))||null;guardaHecho(hechos);pintaEstado();
    pinta('Terminado.',1,'Guardados '+okGrupos+' de '+grupos.length+' bloques'+(fallos?(', '+fallos+' fallaron'):'')+'. Bajado ahora '+peso(bajados)+'. Ocupa en el teléfono '+peso(us)+'. Versión '+(man.ver||'—')+'.');
   }finally{corriendo=false;}
  }
@@ -122,7 +130,8 @@
    if(!man){pinta('No se pudo leer la lista. Comprueba la conexión.',0.02,' ');return;}
    const hechos=leido();
    const tengo=hechos.ver||null, hay=await verPublicada(man);
-   const fecha=function(v){try{return new Date(man.fecha).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});}catch(e){return '';}};
+   const fPub=await fechaPublicada(man);
+   const fecha=function(v){try{return new Date(fPub).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});}catch(e){return '';}};
    if(tengo&&hay&&String(tengo)===String(hay)){
     pinta('Al día.',1,'Ya tienes la versión '+tengo+' del '+fecha()+'. No hay nada nuevo que descargar. Ocupa '+peso(await usoBytes())+'.');
     return;
@@ -261,7 +270,7 @@
     if(r&&r.ok){const reg=hechos[g.k]||{};pend.forEach(function(f){reg[f.u]=f.sha;});hechos[g.k]=reg;guardaHecho(hechos);}
     else fallos++;
    }
-   if(!fallos){hechos.ver=hay;hechos.fecha=man.fecha;guardaHecho(hechos);const d=document.getElementById('mcAvisoActualizar');if(d)d.remove();return;}
+   if(!fallos){hechos.ver=hay;hechos.fecha=(await fechaPublicada(man))||null;guardaHecho(hechos);const d=document.getElementById('mcAvisoActualizar');if(d)d.remove();return;}
    miraVersion();
   }catch(e){miraVersion();}
  }
