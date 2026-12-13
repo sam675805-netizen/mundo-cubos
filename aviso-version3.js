@@ -148,7 +148,8 @@
     701: ['Título Mochila y cantidades sin encimarse'],
     702: ['Aviso de novedades al entrar una versión nueva'],
     704: ['Descarga completa: el juego se guarda entero para jugar sin conexión'],
-    705: ['Descarga completa: ya entra también el motor del juego']
+    705: ['Descarga completa: ya entra también el motor del juego'],
+    706: ['Lo que recoges entra en la barra de abajo si hay hueco libre']
   };
 
   function lee() { try { return Number(localStorage.getItem(CLAVE) || 0) || 0; } catch (e) { return 0; } }
