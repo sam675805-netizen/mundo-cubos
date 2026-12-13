@@ -427,16 +427,39 @@ function cargar(){
 }
 function guardar(){try{localStorage.setItem('mc36',JSON.stringify(M));}catch(e){}}
 function totales(){var s={},i,e;for(i=0;i<NB;i++){e=M.barra[i];if(e)s[e.id]=(s[e.id]||0)+e.n;}for(i=0;i<NI;i++){e=M.inv[i];if(e)s[e.id]=(s[e.id]||0)+e.n;}return s;}
+/* v733 - REGLA DE SAM PARA LA BARRA: UN SOLO HUECO POR TIPO DE OBJETO.
+   Ese hueco aguanta hasta 64. Si lleva mas de 64 del mismo objeto, el
+   excedente se guarda en la mochila y NO se abre otro hueco en la barra con
+   el mismo objeto. La mochila si puede tener varios montones del mismo
+   objeto, cada uno de hasta 64. */
 function mete(id,n){
-  var listas=[M.barra,M.inv],k,i,e,c;
+  var i,e,c;
   if(esH(id)){
+    for(i=0;i<NB;i++){ if(M.barra[i]&&M.barra[i].id===id) return n; }  // ya tiene su hueco
     for(i=0;i<NB;i++){ if(!M.barra[i]){ M.barra[i]={id:id,n:1}; return Math.max(0,n-1); } }
     for(i=0;i<NI;i++){ if(!M.inv[i]){ M.inv[i]={id:id,n:1}; return Math.max(0,n-1); } }
     return n;
   }
-  for(k=0;k<2;k++)for(i=0;i<listas[k].length&&n>0;i++){e=listas[k][i];if(e&&e.id===id&&e.n<MAX){c=Math.min(MAX-e.n,n);e.n+=c;n-=c;}}
-  for(k=0;k<2&&n>0;k++)for(i=0;i<listas[k].length&&n>0;i++){if(!listas[k][i]){c=Math.min(MAX,n);listas[k][i]={id:id,n:c};n-=c;}}
+  for(i=0;i<NB&&n>0;i++){ e=M.barra[i]; if(e&&e.id===id&&e.n<MAX){ c=Math.min(MAX-e.n,n); e.n+=c; n-=c; } }
+  for(i=0;i<NI&&n>0;i++){ e=M.inv[i]; if(e&&e.id===id&&e.n<MAX){ c=Math.min(MAX-e.n,n); e.n+=c; n-=c; } }
+  for(i=0;i<NB&&n>0;i++){ if(!M.barra[i]){ c=Math.min(MAX,n); M.barra[i]={id:id,n:c}; n-=c; } }
+  for(i=0;i<NI&&n>0;i++){ if(!M.inv[i]){ c=Math.min(MAX,n); M.inv[i]={id:id,n:c}; n-=c; } }
   return n;
+}
+/* Rehace la barra con un hueco por objeto y parte los montones de mas de 64
+   (asi el 80 de Piedra queda en 64 + 16 en la mochila). */
+function normaliza(){
+  var lista=[],i,e;
+  for(i=0;i<NB;i++){ e=M.barra[i]; if(e&&e.n>0) lista.push({id:e.id,n:e.n}); }
+  for(i=0;i<NI;i++){ e=M.inv[i]; if(e&&e.n>0) lista.push({id:e.id,n:e.n}); }
+  M.barra=arr(NB); M.inv=arr(NI);
+  for(i=0;i<lista.length;i++) mete(lista[i].id,lista[i].n);
+}
+function sucio(){
+  var visto={},i,e;
+  for(i=0;i<NB;i++){ e=M.barra[i]; if(!e) continue; if(visto[e.id]) return true; visto[e.id]=1; if(e.n>MAX) return true; }
+  for(i=0;i<NI;i++){ e=M.inv[i]; if(e&&e.n>MAX) return true; }
+  return false;
 }
 function quita(id,n){
   var listas=[M.barra,M.inv],k,i,e,c;
@@ -468,6 +491,7 @@ function tick(){
   for(k in inv){ id=+k; if((tt[id]||0)!==inv[id]){ if(tt[id]) inv[id]=tt[id]; else delete inv[id]; } }
   for(var i=0;i<NB;i++){ if(m.hot[i]&&esH(m.hot[i])&&!M.barra[i]) M.barra[i]={id:m.hot[i],n:1}; }
   for(var i2=0;i2<NB;i2++){ var e=M.barra[i2], id2=e?e.id:0; if(m.hot[i2]!==id2){ m.hot[i2]=id2; try{ m.dur[i2]=(TP()[id2]||{}).dur||0; }catch(e3){} } }
+  if(sucio()) normaliza();
   pintar();
   var s=JSON.stringify(M); if(s!==ultimo){ ultimo=s; guardar(); }
 }
