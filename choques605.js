@@ -237,6 +237,10 @@
      dibujo, DESPUES de que el motor haya movido al jugador, y no con un
      temporizador que el navegador puede frenar. El temporizador se queda solo
      como respaldo para cuando la pestana no dibuja. */
+  /* 13 dic - ademas del bucle de dibujo, el motor llama a esto en su propia
+     actualizacion de cada cuadro (parche en juego572.js), que es donde se mueve
+     al jugador: asi la correccion va DESPUES del movimiento. */
+  window.__mcChoqueTick = function () { try { tick(); } catch (e) {} };
   var cuadro = 0;
   function bucle() {
     cuadro++;
@@ -328,7 +332,10 @@
   window.__mcComercio = 1;
 
   var CERCA = 2.5;
-  var OFERTA = { pide: 92, pideCuantos: 4, da: 90, daCuantos: 1 };   // 4 manzanas -> 1 botiquin
+  /* 13 dic - Sam: «4 manzanas por un botiquin es un robo». 2 manzanas -> 1 botiquin:
+     el botiquin cura 8 y la manzana 1 por segundo, asi que sigue siendo buen trato
+     para el jugador sin ser botiquines infinitos. */
+  var OFERTA = { pide: 92, pideCuantos: 2, da: 90, daCuantos: 1 };   // 2 manzanas -> 1 botiquin
 
   var btn = null, panel = null, abierto = false, ultimoAviso = 0;
 
