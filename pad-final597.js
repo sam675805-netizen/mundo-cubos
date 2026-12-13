@@ -669,7 +669,11 @@
          lee y pide. Sin esa interfaz el boton nace apagado y lo dice. */
       if (k === 'recargar') {
         if (!muni()) return aviso('Recargar: el juego no da municion todavia');
-        if (on) empiezaRecarga(); else cortaRecarga(false);
+        /* 624 · Sam: "le ando dando recargar 5 veces para que recargue 5 veces,
+           perdida de tiempo". Un toque llena la mano de golpe con lo que haya
+           en la mochila: ya no hay que mantener un segundo ni tocar por piedra. */
+        if (on) { if (typeof window.__recargar === 'function') window.__recargar(); else empiezaRecarga(); }
+        else cortaRecarga(false);
         return;
       }
       /* 11 dic 18:40 · EVOLUCION: la barra se llena con los aciertos que avisa
