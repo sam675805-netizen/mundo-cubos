@@ -703,6 +703,8 @@ window.__mc36Manda=function(z,i){
     if (b && b.dataset.i !== undefined) return { z: 'bar', i: +b.dataset.i, el: b };
     var c = e.closest('[data-s27]');
     if (c) return { z: 'inv', i: +c.dataset.s27, el: c };
+    var v = e.closest('[data-b9]');
+    if (v) return { z: 'bar', i: +v.dataset.b9, el: v };
     return null;
   }
   function datos(z, i) {
@@ -812,59 +814,61 @@ window.__mc36Manda=function(z,i){
   }, 600);
 })();
 
-/* ---- capa transparente encima de la barra mientras la mochila esta abierta ----
-   v746 - Sam: con la mochila abierta, el toque en la barra cerraba la ventana.
-   En vez de pelear con el motor, mientras la mochila esta abierta se pone una
-   capa transparente justo encima de los 9 huecos: el toque nunca llega al
-   motor, asi que no puede cerrar nada. Al cerrar la mochila la capa se quita. */
+
+/* ---- la barra de 9 dentro de la ventana de la mochila (v747) ----
+   Sam: en Minecraft de celular la barra se ve dentro del inventario y ahi se
+   mueve todo. Estos 9 huecos son de este archivo: se agarra y se suelta aqui,
+   y la barra de abajo del juego no se toca. */
 (function () {
   'use strict';
-  if (window.__mc36Capa) return;
-  window.__mc36Capa = 1;
-  var capa = null, rects = [];
-  function abierto() {
+  if (window.__mc36Barra9) return;
+  window.__mc36Barra9 = 1;
+  function pinta() {
     var g = document.getElementById('invgrid');
-    return !!(g && getComputedStyle(g).display !== 'none');
-  }
-  function mide() {
-    var bs = document.querySelectorAll('#bar button');
-    if (!bs.length) return false;
-    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, i, r;
-    rects = [];
-    for (i = 0; i < bs.length; i++) {
-      r = bs[i].getBoundingClientRect();
-      rects.push({ l: r.left, r: r.right, t: r.top, b: r.bottom });
-      if (r.right <= 0 || r.width === 0) continue;
-      x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top);
-      x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom);
+    if (!g || getComputedStyle(g).display === 'none') {
+      var viejo = document.getElementById('mc36barra'); if (viejo) viejo.remove();
+      return;
     }
-    if (x1 <= x0) return false;
-    if (!capa) {
-      capa = document.createElement('div');
-      capa.id = 'mc36capa';
-      capa.style.cssText = 'position:fixed;background:transparent;z-index:2147483000;pointer-events:auto;touch-action:none';
-      capa.addEventListener('pointerdown', function (e) { e.stopPropagation(); }, true);
-      capa.addEventListener('pointerup', function (e) {
-        e.stopPropagation();
-        var x = e.clientX, y = e.clientY, i, k = -1;
-        for (i = 0; i < rects.length; i++) {
-          if (x >= rects[i].l - 2 && x <= rects[i].r + 2 && y >= rects[i].t - 2 && y <= rects[i].b + 2) { k = i; break; }
-        }
-        if (k < 0 && rects.length) {                     /* entre huecos: el mas cercano */
-          var best = 1e9;
-          for (i = 0; i < rects.length; i++) { var d = Math.abs((rects[i].l + rects[i].r) / 2 - x); if (d < best) { best = d; k = i; } }
-        }
-        if (k >= 0 && window.__mc36TocaBarra) window.__mc36TocaBarra(k, x, y);
-      }, true);
-      capa.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); }, true);
-      document.body.appendChild(capa);
+    var E = window.__mc36Estado ? window.__mc36Estado() : null;
+    if (!E) return;
+    var caja = document.getElementById('mc36barra');
+    if (!caja) {
+      caja = document.createElement('div');
+      caja.id = 'mc36barra';
+      caja.style.cssText = 'grid-column:1/-1;display:grid;grid-template-columns:repeat(9,1fr);gap:3px;margin:0 0 10px';
+      var h = document.createElement('div');
+      h.textContent = 'Barra (9)';
+      h.style.cssText = 'grid-column:1/-1;font:800 12px system-ui;color:#333';
+      caja.appendChild(h);
+      for (var i = 0; i < 9; i++) {
+        var c = document.createElement('div');
+        c.dataset.b9 = i;
+        c.style.cssText = 'position:relative;aspect-ratio:1/1;border:2px solid #4a4a4a;background:#9a9a9a;display:flex;align-items:center;justify-content:center;touch-action:none';
+        caja.appendChild(c);
+      }
+      g.insertBefore(caja, g.firstChild);
     }
-    capa.style.left = (x0 - 2) + 'px';
-    capa.style.top = (y0 - 2) + 'px';
-    capa.style.width = (x1 - x0 + 4) + 'px';
-    capa.style.height = (y1 - y0 + 4) + 'px';
-    return true;
+    for (var k = 0; k < 9; k++) {
+      var cel = caja.querySelector('[data-b9="' + k + '"]');
+      if (!cel) continue;
+      var e = E.barra[k] || null;
+      var firma = e ? (e.id + ':' + e.n) : '';
+      if (cel.dataset.f === firma) continue;
+      cel.dataset.f = firma;
+      cel.innerHTML = '';
+      if (e) {
+        var src = document.querySelector('#bar button[data-i="' + k + '"] canvas');
+        var cv = document.createElement('canvas');
+        cv.width = 16; cv.height = 16;
+        cv.style.cssText = 'width:100%;height:100%;image-rendering:pixelated';
+        if (src) { try { cv.getContext('2d').drawImage(src, 0, 0, 16, 16); } catch (er) {} }
+        cel.appendChild(cv);
+        var d = document.createElement('div');
+        d.textContent = e.n;
+        d.style.cssText = 'position:absolute;right:2px;bottom:0;font:800 11px sans-serif;color:#fff;text-shadow:1px 1px 0 #000';
+        cel.appendChild(d);
+      }
+    }
   }
-  function quita() { if (capa && capa.parentNode) capa.parentNode.removeChild(capa); capa = null; }
-  setInterval(function () { if (abierto()) mide(); else if (capa) quita(); }, 500);
+  setInterval(pinta, 350);
 })();
