@@ -127,3 +127,119 @@
 
   window.__mcMochila = { abierta: abierta, cerrar: cierra };
 })();
+
+/* ============================================================
+   MOCHILA REAL - 13 dic 2026
+   Sam: "el cuero se recoge, pero entro en la mochila y no lo veo".
+
+   La rejilla de la mochila la pinta el motor con una lista FIJA de bloques
+   por categorias (Herramientas, Naturales, Maderas...). Es una paleta, no la
+   mochila del jugador: cualquier objeto que no este en esa lista no aparece
+   nunca, y el cuero (100) y la silla (101) no estaban.
+
+   Esto no toca el motor: cuando la mochila se abre, se pinta la rejilla otra
+   vez con lo que el jugador LLEVA de verdad (__w.me.inv), apilado, con su
+   icono, su nombre y la cantidad. La barra de categorias del motor se oculta
+   porque ya no hace falta.
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__mcMochilaReal) return;
+  window.__mcMochilaReal = 1;
+
+  function W() { try { return window.__w; } catch (e) { return null; } }
+  function rejilla() { return document.getElementById('invgrid'); }
+  function caja() { return document.getElementById('inv'); }
+  function abierta() {
+    var i = caja();
+    return !!(i && i.style.display !== 'none' && i.offsetHeight > 0);
+  }
+
+  function color(id) {
+    var h = (id * 2654435761) >>> 8;
+    return '#' + ('000000' + (h & 0xffffff).toString(16)).slice(-6);
+  }
+
+  function iconoDe(t, id) {
+    var d = document.createElement('div');
+    d.style.cssText = 'width:34px;height:34px;border-radius:4px;background-size:contain;background-repeat:no-repeat;background-position:center';
+    if (t && t.icono) { d.style.backgroundImage = 'url("' + t.icono + '")'; return d; }
+    var c = null;
+    if (t && t.avg) {
+      try { c = (typeof t.avg === 'string') ? t.avg : (t.avg.getHexString ? '#' + t.avg.getHexString() : (typeof t.avg === 'number' ? '#' + t.avg.toString(16) : null)); } catch (e) { c = null; }
+    }
+    d.style.background = c || color(id);
+    d.style.border = '1px solid #0006';
+    return d;
+  }
+
+  function pintar() {
+    var g = rejilla(), w = W();
+    if (!g || !w || !w.me) return;
+    var inv = w.me.inv || {}, T = w.TYPES || {};
+
+    /* la barra de categorias del motor sobra: se oculta */
+    var prev = g.previousElementSibling;
+    if (prev && prev.tagName === 'DIV' && !prev.id) prev.style.display = 'none';
+
+    var ids = Object.keys(inv).map(Number).filter(function (id) { return inv[id] > 0; });
+    ids.sort(function (a, b) { return a - b; });
+
+    var total = 0;
+    ids.forEach(function (id) { total += inv[id]; });
+
+    g.innerHTML = '';
+    g.style.display = 'grid';
+    g.style.gridTemplateColumns = 'repeat(5,1fr)';
+    g.style.gap = '6px';
+    g.style.alignContent = 'start';
+
+    var cab = document.createElement('div');
+    cab.textContent = ids.length ? (ids.length + ' objetos · ' + total + ' en total') : '';
+    cab.style.cssText = 'grid-column:1/-1;font:700 11px system-ui;color:#9fb4d0;margin:0 0 2px';
+    if (ids.length) g.appendChild(cab);
+
+    if (!ids.length) {
+      var vacia = document.createElement('div');
+      vacia.textContent = 'La mochila está vacía.';
+      vacia.style.cssText = 'grid-column:1/-1;font:700 12px system-ui;color:#fff;padding:6px 2px';
+      g.appendChild(vacia);
+    }
+
+    ids.forEach(function (id) {
+      var t = T[id] || {};
+      var c = document.createElement('div');
+      c.style.cssText = 'position:relative;background:#2b3a52;border:3px solid #4a6a8a;border-radius:6px;padding:5px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:62px';
+      var nm = document.createElement('div');
+      nm.textContent = t.n || ('Objeto ' + id);
+      nm.style.cssText = 'font:700 10px system-ui;color:#fff;text-align:center;line-height:1.15;word-break:break-word';
+      var cnt = document.createElement('div');
+      cnt.textContent = inv[id];
+      cnt.style.cssText = 'position:absolute;right:3px;bottom:1px;font:800 12px system-ui;color:#ffd34d;text-shadow:0 1px 2px #000';
+      c.appendChild(iconoDe(t, id));
+      c.appendChild(nm);
+      c.appendChild(cnt);
+      g.appendChild(c);
+    });
+
+    g.dataset.mcReal = '1';
+  }
+
+  var ultimo = '';
+  setInterval(function () {
+    var g = rejilla();
+    if (!abierta()) {
+      ultimo = '';
+      if (g) { delete g.dataset.mcReal; }
+      return;
+    }
+    var w = W();
+    if (!w || !w.me) return;
+    var clave = JSON.stringify(w.me.inv || {}) + '|' + (g ? (g.dataset.mcReal || '') : '');
+    if (clave === ultimo) return;
+    ultimo = clave;
+    pintar();
+  }, 300);
+
+  window.__mcMochilaReal = { pintar: pintar };
+})();
