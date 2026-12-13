@@ -971,7 +971,9 @@ window.__mc36Manda=function(z,i){
     var kids = g.parentNode.children, i, c, bs;
     for (i = 0; i < kids.length; i++) {
       c = kids[i];
-      if (c === g || c.tagName !== 'DIV' || c.id) continue;
+      /* la columna se reconoce por su id: al armarla se le pone #mcSecCol */
+      if (c === g || c.tagName !== 'DIV') continue;
+      if (c.id && c.id !== 'mcSecCol') continue;
       bs = c.querySelectorAll('button');
       if (bs.length >= 2 && bs.length <= 8) return c;
     }
