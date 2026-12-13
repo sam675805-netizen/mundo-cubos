@@ -49,7 +49,10 @@
       e.style.setProperty('display', 'none', 'important');
     }
   }
-  var IDS_MUERTOS = ['bMenuBib','bChat','bVoice','bMenu','bBuild','bAcc','bDron','bTex','bPos','bVistaSam','recBtn','mcSalir','mcCtrl','ambQ','bMic','bInv'];
+  /* 655 · Sam (12 dic 22:52): «en su telefono no aparece el icono de ambiente». Este
+   barrido lo escondia con la pantalla limpia puesta, que es como viene de fabrica.
+   El boton de ambiente ya no se esconde: es el unico para cambiar el ambiente. */
+  var IDS_MUERTOS = ['bMenuBib','bChat','bVoice','bMenu','bBuild','bAcc','bDron','bTex','bPos','bVistaSam','recBtn','mcSalir','mcCtrl','bMic','bInv'];
   function reglaFija() {
     if (document.getElementById('padCss')) return;
     var st = document.createElement('style');
