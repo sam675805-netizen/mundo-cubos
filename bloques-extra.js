@@ -541,6 +541,9 @@ function barraCaliente(E) {
   return bar;
 }
 function pintarRecetas(E, body, repintar) {
+  /* 13 dic - los nombres se congelaban al armar las recetas, antes de que
+     botiquin.js registrara sus objetos, y salian como «?». Se refrescan aqui. */
+  RECETAS.forEach(r => { r.ing.forEach(q => { q.n = T(E, q.t); }); r.out.n = T(E, r.out.t); });
   const lista = RECETAS.map((r, i) => ({ r: r, i: i })).filter(o => CAT === 'todas' || catDe(o.r) === CAT);
   if (!lista.some(o => o.i === SEL)) SEL = lista.length ? lista[0].i : 0;
   const r = RECETAS[SEL];
@@ -636,6 +639,14 @@ function iconoDe(E, t, px) {
   const c = document.createElement('canvas'); c.width = c.height = px || 26; const g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
   const tt = E.TYPES[t];
+  /* 13 dic - los objetos nuevos traen su icono dibujado (SVG en datos) y no
+     tienen casilla en el atlas: se pintan con su propio icono. */
+  if (tt && tt.icono) {
+    const im = new Image();
+    im.onload = () => { try { g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); } catch (_) {} };
+    im.src = tt.icono;
+    return c;
+  }
   const ti = tt && tt.icon >= 0 ? tt.icon : 3;
   // copiamos del atlas del motor si se puede
   try {
