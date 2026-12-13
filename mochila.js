@@ -538,6 +538,7 @@ window.__mc36Mueve=function(a,b){
   if(!A||!B) return null;
   if(a.i<0||a.i>=A.length||b.i<0||b.i>=B.length) return null;
   var ea=A[a.i]||null, eb=B[b.i]||null;
+  window.__ultimoMueve={a:a, b:b, ea:ea?{id:ea.id,n:ea.n}:null, eb:eb?{id:eb.id,n:eb.n}:null};
   if(!ea) return null;
   if(eb && eb.id===ea.id && !esH(ea.id)){
     /* mismo objeto en el destino: se suman hasta 64 y el sobrante se queda
@@ -765,6 +766,7 @@ window.__mc36Manda=function(z,i){
     try { if (window.__juego && __juego.slot) __juego.slot(i); } catch (e) {}
   };
   function sueltaEn(z, i, fx, fy) {
+    window.__ultimoSuelta={z:z, i:i, held:held?{z:held.z,i:held.i,n:held.n}:null};
     if (!held) return;
     if (held.z === z && held.i === i) { devuelve(); return; }
     var r = window.__mc36Mueve ? window.__mc36Mueve({ z: held.z, i: held.i }, { z: z, i: i }) : null;
