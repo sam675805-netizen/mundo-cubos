@@ -240,6 +240,15 @@
     var puestos = [];
     [volar, bajar, aj].forEach(function (b) {
       if (!b) return;
+      /* 635 · el engranaje tiene sitio fijo: nunca encima de la rejilla de
+         bloques ni del boton de drones. Los demas siguen buscando hueco. */
+      if (b.id === 'mcAjustes') {
+        var fx = Math.max(0, window.innerWidth - 54), fy = 128;
+        b.style.left = fx + 'px'; b.style.top = fy + 'px';
+        b.style.right = 'auto'; b.style.bottom = 'auto';
+        b.__mcPos = [fx, fy];
+        return;
+      }
       if (b.__mcPos && !choca(b.__mcPos[0], b.__mcPos[1], 44, rs, 0) && tocable(b.__mcPos[0] + 22, b.__mcPos[1] + 22)) { puestos.push(b.__mcPos); return; }
       b.__mcPos = null;
       var p = colocar(b, rs, puestos);
