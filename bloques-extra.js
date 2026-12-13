@@ -860,9 +860,9 @@ function limpiar(E, cx, cz) {
    - la marca NO se pone si no se ha puesto nada, para que se reintente. */
 const MINERALES = [
   { k: 'hierro',   id: 56, marca: 'mc_hierro_sembrado',   vetas: 120, y0: 4, y1: 22, min: 20 },
-  { k: 'oro',      id: 41, marca: 'mc_oro_sembrado',      vetas: 90,  y0: 3, y1: 18, min: 12 },
-  { k: 'diamante', id: 42, marca: 'mc_diamante_sembrado', vetas: 45,  y0: 2, y1: 9,  min: 6 },
-  { k: 'arenisca', id: 40, marca: 'mc_arenisca_sembrada', vetas: 60,  y0: 3, y1: 14, min: 10 }
+  { k: 'oro',      id: 41, marca: 'mc_oro_sembrado_v2',      vetas: 90,  y0: 3, y1: 18, min: 12 },
+  { k: 'diamante', id: 42, marca: 'mc_diamante_sembrado_v2', vetas: 45,  y0: 2, y1: 9,  min: 6 },
+  { k: 'arenisca', id: 40, marca: 'mc_arenisca_sembrada_v2', vetas: 60,  y0: 3, y1: 14, min: 10 }
 ];
 
 function sembrarMineral(E, cfg) {
