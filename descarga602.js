@@ -29,7 +29,8 @@
   const lib=document.createElement('button');lib.textContent='Liberar espacio';lib.type='button';
   const cerrar=document.createElement('button');cerrar.textContent='Cerrar';cerrar.type='button';
   [lib,cerrar].forEach(function(b){b.style.cssText='border:1px solid #91a7c7;border-radius:8px;margin:4px 4px 0 0;padding:8px 10px;background:#253957;color:#fff'});
-  p.append(h,est,paso,barra,det,lib,cerrar);host.appendChild(p);setTimeout(pintaEstado,50);
+  const lista=document.createElement('div');lista.id='mcDlLista';lista.style.cssText='margin:8px 0;padding:7px 9px;max-height:150px;overflow:auto;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#bcd0ea;font:600 11px/1.5 system-ui';
+  p.append(h,est,paso,barra,det,lista,lib,cerrar);host.appendChild(p);setTimeout(pintaEstado,50);
   cerrar.onclick=function(){if(!corriendo)p.remove();};
   lib.onclick=async function(){
    if(corriendo){det.textContent='Espera a que termine la descarga.';return;}
@@ -83,13 +84,46 @@
   reg.active.postMessage({tipo:'cache-lista',ver:575,urls:urls},[ch.port2]);
   return res;
  }
- async function descargar(){
+ function pintaLista(man){
+  const el=document.getElementById('mcDlLista'); if(!el)return;
+  const grupos=[{k:'Lobby y lo comun',lista:man.nucleo||[]}];
+  Object.keys(man.mundos||{}).forEach(function(k){const m=man.mundos[k];if(m&&m.archivos&&m.archivos.length)grupos.push({k:'Mundo '+k,lista:m.archivos});});
+  let n=0,html='';
+  grupos.forEach(function(g){
+    const b=g.lista.reduce(function(a,x){return a+(x.bytes||0);},0);
+    html+='<div style="margin:6px 0 2px;color:#f5c211">'+g.k+' - '+g.lista.length+' archivos, '+peso(b)+'</div>';
+    g.lista.forEach(function(f){html+='<div id="mcDlF'+n+'" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(n+1)+'. '+f.u+' <span style="color:#7f97b8">('+peso(f.bytes)+')</span></div>';n++;});
+  });
+  el.innerHTML='<div id="mcDlCuenta" style="color:#fff;margin-bottom:4px">0 de '+n+' archivos - 0 KB descargados</div>'+html;
+}
+
+async function progreso(man){
+  const todos=[]; (man.nucleo||[]).forEach(function(f){todos.push(f);});
+  Object.keys(man.mundos||{}).forEach(function(k){((man.mundos[k]||{}).archivos||[]).forEach(function(f){todos.push(f);});});
+  const cuenta=document.getElementById('mcDlCuenta');
+  let hechos=0,bytes=0;
+  for(let i=0;i<todos.length;i++){
+    const f=todos[i];
+    let ok=false;
+    try{ const r=await fetch(abs(f.u),{cache:'force-cache'}); ok=!!(r&&r.ok); if(ok){try{await r.arrayBuffer();}catch(e){}} }catch(e){}
+    if(ok){hechos++;bytes+=(f.bytes||0);}
+    const fila=document.getElementById('mcDlF'+i);
+    if(fila){fila.style.color=ok?'#5ee08a':'#ff8a8a';fila.textContent=(ok?'OK ':'FALLA ')+fila.textContent;}
+    if(cuenta)cuenta.textContent=hechos+' de '+todos.length+' archivos - '+peso(bytes)+' descargados';
+    if(i%4===0)await new Promise(function(r){setTimeout(r,0);});
+  }
+  return {hechos:hechos,total:todos.length,bytes:bytes};
+}
+
+async function descargar(){
   if(corriendo)return;
   corriendo=true;
   try{
    pinta('Leyendo la lista publicada...',0.02,' ');
    const man=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),10000,null);
-   if(!man){pinta('No se pudo leer la lista. Comprueba la conexión.',0.02,' ');return;}
+   if(!man){pinta('No se pudo leer la lista. Comprueba la conexión.',0.02,' ');return;
+    try{pintaLista(man);}catch(e){}
+    try{ await progreso(man); }catch(e){}}
    const antes=await usoBytes();
    pinta('Pidiendo almacenamiento permanente...',0.04,' ');
    let persistente=false;
