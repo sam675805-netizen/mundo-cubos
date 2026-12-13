@@ -760,6 +760,10 @@ window.__mc36Manda=function(z,i){
     return true;
   }
   window.__mc36EnMano = function () { return !!held; };
+  window.__mc36TocaInv = function (i, x, y) {
+    if (held) { sueltaEn('inv', i, x, y); return; }
+    if (datos('inv', i)) levanta('inv', i, x, y);
+  };
   window.__mc36TocaBarra = function (i, x, y) {
     if (held) { sueltaEn('bar', i, x, y); return; }
     if (datos('bar', i)) levanta('bar', i, x, y);
@@ -806,6 +810,8 @@ window.__mc36Manda=function(z,i){
     document.addEventListener(tn, corta, true);
   });
   document.addEventListener('pointerup', function (ev) {
+    var tg = ev.target;
+    if (tg && tg.closest && (tg.closest('#mc36inv') || tg.closest('#mc36barra'))) return;  /* esas casillas tienen su propio manejador */
     var c = celda(ev.clientX, ev.clientY);
     if (held) {
       if (c) sueltaEn(c.z, c.i, ev.clientX, ev.clientY);
@@ -887,5 +893,24 @@ window.__mc36Manda=function(z,i){
       }
     }
   }
+  function cablea() {
+    document.querySelectorAll('#mc36barra [data-b9]').forEach(function (c) {
+      if (c.__mc36w) return; c.__mc36w = 1;
+      c.addEventListener('pointerup', function (ev) {
+        ev.stopPropagation(); ev.preventDefault();
+        if (window.__mc36TocaBarra) window.__mc36TocaBarra(+c.dataset.b9, ev.clientX, ev.clientY);
+      }, false);
+      c.addEventListener('click', function (ev) { ev.stopPropagation(); ev.preventDefault(); }, false);
+    });
+    document.querySelectorAll('#mc36inv [data-s27]').forEach(function (c) {
+      if (c.__mc36w) return; c.__mc36w = 1;
+      c.addEventListener('pointerup', function (ev) {
+        ev.stopPropagation(); ev.preventDefault();
+        if (window.__mc36TocaInv) window.__mc36TocaInv(+c.dataset.s27, ev.clientX, ev.clientY);
+      }, false);
+      c.addEventListener('click', function (ev) { ev.stopPropagation(); ev.preventDefault(); }, false);
+    });
+  }
+  setInterval(function () { pinta(); cablea(); }, 350);
   setInterval(pinta, 350);
 })();
