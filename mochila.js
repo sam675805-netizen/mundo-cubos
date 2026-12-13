@@ -470,9 +470,16 @@ function pintar(){
   for(i=0;i<bs.length;i++){
     b=bs[i]; e=M.barra[i]||null;
     if(b.style.getPropertyPriority('display')==='important'||getComputedStyle(b).display==='none') b.style.setProperty('display','block','important');
-    cd=null; kids=b.children;
-    for(j=0;j<kids.length;j++){ s=kids[j].getAttribute('style')||''; if(s.indexOf('right:3px')>=0||s.indexOf('right: 3px')>=0) cd=kids[j]; }
-    if(cd&&cd.className!=='mc36n') cd.style.display='none';
+    /* v734 - la barra enseñaba DOS numeros en el mismo hueco (el del motor y el
+       mio: "8264"). Se esconde la etiqueta del motor y queda solo la mia; el
+       icono del motor se queda tal cual. */
+    kids=b.children;
+    for(j=0;j<kids.length;j++){ cd=kids[j];
+      if(cd.className==='mc36n') continue;
+      if(cd.tagName==='CANVAS'||(cd.querySelector&&cd.querySelector('canvas'))) continue;
+      var tx=(cd.textContent||'').trim();
+      if(/^[0-9]+$/.test(tx)) cd.style.display='none';   // solo la etiqueta de numero
+    }
     nd=b.querySelector('.mc36n');
     if(e){ if(!nd){ nd=document.createElement('div'); nd.className='mc36n'; nd.style.cssText='position:absolute;right:3px;bottom:1px;font:800 12px sans-serif;color:#fff;text-shadow:1px 1px 0 #000;pointer-events:none'; b.style.position='relative'; b.appendChild(nd);} nd.textContent=(esH(e.id)&&e.n<=1)?'':e.n; }
     else if(nd) nd.textContent='';
@@ -501,6 +508,19 @@ document.addEventListener('pointerdown',function(ev){
   var i=+b.dataset.i; if(isNaN(i)) return;
   try{ if(window.__juego&&__juego.slot) __juego.slot(i); }catch(e){}
 },true);
+/* v734 - el motor vuelve a esconder los huecos de las herramientas en cada
+   cuadro (display:none !important) y por eso la barra salia con huecos en
+   blanco y lo recogido no se veia. Aqui se vuelven a mostrar los 9, siempre. */
+(function(){
+  function muestra(){
+    var bs=document.querySelectorAll('#bar button'), i, b;
+    for(i=0;i<bs.length;i++){ b=bs[i];
+      if(b.style.getPropertyValue('display')==='none') b.style.setProperty('display','block','important');
+    }
+    requestAnimationFrame(muestra);
+  }
+  requestAnimationFrame(muestra);
+})();
 window.__mc36Estado=function(){return {barra:M.barra,inv:M.inv,hot:(W()&&W().me.hot)||null,invMotor:(W()&&W().me.inv)||null};};
 })();
 /* ---- vista de los 27 huecos del inventario dentro de la mochila ---- */
