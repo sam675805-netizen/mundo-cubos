@@ -391,7 +391,7 @@ function construirUI(E) {
   const st = document.createElement('style');
   st.textContent = '#mcxBtn{position:fixed;left:8px;top:calc(max(8px,env(safe-area-inset-top)) + 96px);width:48px;height:48px;border-radius:50%;border:3px solid #fff8;background:#0007;color:#fff;font-size:22px;z-index:7;display:none;align-items:center;justify-content:center;padding:0;touch-action:manipulation}' +
     '#mcxP{position:fixed;inset:0;z-index:11;background:#000b;display:none;align-items:center;justify-content:center;touch-action:manipulation}' +
-    '#mcxP .bx{background:#c6c6c6;border:4px solid #373737;border-radius:6px;width:min(94vw,400px);max-height:88vh;overflow:auto;padding:12px;color:#222;font:700 14px system-ui,sans-serif}' +
+    '#mcxP .bx{position:relative;background:#c6c6c6;border:4px solid #373737;border-radius:6px;width:min(94vw,400px);max-height:88vh;overflow:auto;padding:12px;color:#222;font:700 14px system-ui,sans-serif}' +
     '#mcxP h3{margin:0 0 8px;font-size:16px}#mcxP .tb{display:flex;gap:6px;margin-bottom:10px}#mcxP .tb button{flex:1;padding:9px;font:800 13px system-ui;border:3px solid #373737;border-radius:6px;background:#4a6a8a;color:#fff;touch-action:manipulation}' +
     '#mcxP .tb button.on{background:#c47a1a}#mcxP .gr{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}' +
     '#mcxP .gr button{aspect-ratio:1;border:3px solid #6b6b6b;background:#8b8b8b;padding:2px;position:relative;touch-action:manipulation}' +
@@ -402,7 +402,7 @@ function construirUI(E) {
     '#mcxP .rc .nm{flex:1;font:800 12px system-ui;line-height:1.2}#mcxP .rc .go{padding:8px 10px;font:800 12px system-ui;border:0;border-radius:5px;background:#2d7a2d;color:#fff;touch-action:manipulation}' +
     '#mcxP .rc .go:disabled{background:#888}#mcxP .gi{display:flex;gap:4px}#mcxP .gi button{width:26px;height:26px;padding:0;font:800 11px system-ui;border:2px solid #373737;border-radius:4px;background:#b9b9b9;color:#222}' +
     '#mcxP .gi button.on{background:#c47a1a;color:#fff}' +
-    '#mcxP .cl{margin-top:10px;width:100%;padding:13px;font:800 16px system-ui;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation}' +
+    '#mcxP .cl{margin-top:10px;width:100%;padding:13px;font:800 16px system-ui;border:0;border-radius:6px;background:#373737;color:#fff;touch-action:manipulation} #mcxClose{position:absolute;top:8px;right:8px;width:34px;height:34px;margin:0;padding:0;font:800 16px system-ui,sans-serif;border:0;border-radius:8px;background:#373737;color:#fff}' +
     /* pantalla de recetas estilo Minecraft */
     '#mcxP .crt{font:800 13px system-ui;color:#222;margin:0 0 6px}' +
     '#mcxP .crMid{display:flex;gap:6px;align-items:flex-start}' +
@@ -438,7 +438,7 @@ function construirUI(E) {
   document.body.appendChild(b);
 
   const p = document.createElement('div'); p.id = 'mcxP';
-  p.innerHTML = '<div class="bx"><h3>Bloques nuevos</h3><div class="tb"><button data-t="b" class="on">Bloques</button><button data-t="r">Recetas</button></div><div id="mcxBody"></div><button class="cl" id="mcxClose">Cerrar</button></div>';
+  p.innerHTML = '<div class="bx"><h3>Bloques nuevos</h3><div class="tb"><button data-t="b" class="on">Bloques</button><button data-t="r">Recetas</button></div><div id="mcxBody"></div><button class="cl" id="mcxClose" aria-label="Cerrar bloques">✕</button></div>';
   document.body.appendChild(p);
   const body = p.querySelector('#mcxBody');
   let tab = 'b';
