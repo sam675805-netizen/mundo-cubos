@@ -599,7 +599,8 @@ window.__mc36Manda=function(z,i){
       box.style.cssText='grid-column:1/-1;display:grid;grid-template-columns:repeat(9,1fr);gap:3px;margin:4px 0 10px';
       var h=document.createElement('div'); h.textContent='Inventario (27)'; h.style.cssText='grid-column:1/-1;font:800 12px system-ui;color:#333'; box.appendChild(h);
       for(var i=0;i<27;i++){ var s=document.createElement('div'); s.dataset.s27=i; s.style.cssText='position:relative;aspect-ratio:1/1;border:2px solid #6b6b6b;background:#8b8b8b;display:flex;align-items:center;justify-content:center'; box.appendChild(s); }
-      grid.insertBefore(box, grid.firstChild);
+      var ref = document.getElementById('mc36barra');
+      grid.insertBefore(box, ref && ref.nextSibling ? ref.nextSibling : grid.firstChild);
     }
     for(var k=0;k<27;k++){
       var cel=box.querySelector('[data-s27="'+k+'"]'), e=E.inv[k];
@@ -850,6 +851,7 @@ window.__mc36Manda=function(z,i){
       }
       g.insertBefore(caja, g.firstChild);
     }
+    if (g.firstChild !== caja) { g.insertBefore(caja, g.firstChild); }
     for (var k = 0; k < 9; k++) {
       var cel = caja.querySelector('[data-b9="' + k + '"]');
       if (!cel) continue;
