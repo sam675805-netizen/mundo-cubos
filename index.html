@@ -192,7 +192,7 @@ buscar();setInterval(buscar,300);
 
 <script src="personaje-lobby.js?v=2"></script><script src="misiones.js?v=6"></script><script src="mundos-offline570.js?v=1"></script><script src="lobby596.js?v=2"></script><script src="pad-final597.js?v=7" defer></script><script src="mochila.js?v=12" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=44" defer></script><script src="emotes-panel.js?v=8" defer></script><script src="personaje-mundo.js?v=4" defer></script><script src="vitrina-3d.js?v=1" defer></script><script src="monturas.js?v=7" defer></script><script src="mapa.js?v=11" defer></script><script src="modo-creativo.js?v=11" defer></script><script src="fps-contador.js?v=1" defer></script>
 <div id="selloVersion" style="position:fixed;right:2px;bottom:1px;z-index:2147483000;font:600 9px/1 system-ui,sans-serif;color:#cfe4ff;background:#000000a8;padding:2px 4px;border-radius:4px;pointer-events:none;user-select:none">v0</div>
-<script>const VER=715;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
+<script>const VER=716;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
 <script>/* 13 dic - una sola fuente de la version publicada: este VER. Lo leen el aviso de
    version nueva y el actualizador de la app, para que el numero no se escriba a mano. */
 window.__mcVerPublicada=function(seg){
@@ -233,6 +233,55 @@ window.__mcVerFechaPublicada=function(){
  addEventListener('touchend',entrar,true);
 })();</script>
 <script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw598.js',{updateViaCache:'none'}).then(function(){return navigator.serviceWorker.ready}).then(function(r){if(r.active)r.active.postMessage({tipo:'prepara-lobby',ver:VER})}).catch(function(err){console.warn('Instalación de Mundo Cubos:',err)})},{once:true})}</script>
+<script>/* 716 - Sam: "el nombre del jugador no aparece en el lobby, solo dice Jugador".
+   El lobby lee el nombre guardado en mc_name; si esta vacio escribe "Jugador".
+   Aqui: (1) mientras no haya nombre guardado, el lobby muestra "Sam"; (2) hay un
+   campo para escribir el nombre, se guarda en mc_name y no se vuelve a preguntar.
+   El campo se mete DENTRO de #lobby: la capa del lobby oculta lo que cuelga de
+   body (body.lb-on>*:not(#lobby){visibility:hidden!important}). */
+(function(){
+  'use strict';
+  function guardado(){ try{ return (localStorage.getItem('mc_name')||'').trim(); }catch(e){ return ''; } }
+  function pon(v){ try{ localStorage.setItem('mc_name',v); }catch(e){} }
+  var caja=null, entrado=0;
+  function creaCaja(){
+    if(caja||!document.getElementById('lobby')) return caja;
+    caja=document.createElement('div');
+    caja.id='mcNomCaja';
+    caja.style.cssText='position:fixed;right:14px;top:56px;z-index:70;display:none;'+
+      'background:#1b2740;border:3px solid #4a6a8a;border-radius:10px;padding:10px;'+
+      'font:700 13px system-ui;color:#fff;box-shadow:0 6px 18px #0008;visibility:visible!important';
+    caja.innerHTML='<div style="margin-bottom:6px">Escribe tu nombre</div>'+
+      '<input id="mcNomIn" maxlength="16" autocomplete="off" '+
+      'style="width:158px;padding:9px;border-radius:6px;border:2px solid #4a6a8a;background:#0e1626;color:#fff;font:700 14px system-ui">'+
+      '<button id="mcNomOk" style="margin-top:8px;width:100%;padding:11px;border:0;border-radius:6px;'+
+      'background:#2f7a3a;color:#fff;font:800 14px system-ui">Guardar</button>';
+    document.getElementById('lobby').appendChild(caja);
+    caja.querySelector('#mcNomOk').addEventListener('click',function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      var i=caja.querySelector('#mcNomIn'), v=(i.value||'').trim().slice(0,16);
+      if(!v) { i.focus(); return; }
+      pon(v); entrado=1; caja.style.display='none'; pinta();
+    },true);
+    return caja;
+  }
+  /* el nombre que enseña el lobby: un span suelto dentro de #lobby */
+  function spanNombre(){
+    var lob=document.getElementById('lobby'); if(!lob) return null;
+    var n=guardado()||'Sam', ss=lob.querySelectorAll('span'), i, e, t;
+    for(i=0;i<ss.length;i++){ e=ss[i]; if(e.children.length) continue; t=(e.textContent||'').trim();
+      if(t==='Jugador'||t==='Sam'||(n&&t===n)) return e; }
+    return null;
+  }
+  function pinta(){
+    var n=guardado(), s=spanNombre(), c=creaCaja();
+    if(s && s.textContent!==(n||'Sam')) s.textContent=n||'Sam';
+    if(c) c.style.display = n ? 'none' : 'block';
+  }
+  setInterval(pinta,600);
+  document.addEventListener('DOMContentLoaded',pinta);
+  addEventListener('load',pinta);
+})();</script>
 <script src="x-cinco.js?v=3"></script>
 </body>
 </html>
