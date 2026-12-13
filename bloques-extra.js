@@ -245,7 +245,7 @@ function montar(E) {
   setInterval(() => {
     try {
       if (localStorage.getItem('mc_hierro_sembrado')) return;
-      if (E.me && E.me.y > 1) sembrarHierro(E);
+      if (E.me && E.me.y > 1) sembrarPendientes(E);
     } catch (e) {}
   }, 20000);
   log('montado: ' + D.length + ' bloques');
@@ -850,20 +850,26 @@ function limpiar(E, cx, cz) {
 /* 13 dic - el hierro se siembra aparte y con su propia marca: los mundos que
    ya estaban sembrados (oro, diamante, arenisca) reciben el hierro la primera
    vez que se abren despues de esta version, y no se repite nunca mas. */
-function sembrarHierro(E) {
-  try { if (localStorage.getItem('mc_hierro_sembrado')) return 0; } catch (e) {}
+/* 13 dic - siembra de minerales alrededor del jugador, uno por uno y cada uno
+   con SU marca. Antes el oro, el diamante y la arenisca tenian una funcion que
+   nadie llamaba, asi que esos mundos no tenian ni una mena. Reglas:
+   - solo donde hay piedra o tierra Y los seis vecinos son solidos (no toca nada
+     construido ni lo excavado, porque ahi siempre hay aire al lado);
+   - solo alrededor del jugador, porque el resto del mapa no esta cargado;
+   - la marca NO se pone si no se ha puesto nada, para que se reintente. */
+const MINERALES = [
+  { k: 'hierro',   id: 56, marca: 'mc_hierro_sembrado',   vetas: 120, y0: 4, y1: 22, min: 20 },
+  { k: 'oro',      id: 41, marca: 'mc_oro_sembrado',      vetas: 90,  y0: 3, y1: 18, min: 12 },
+  { k: 'diamante', id: 42, marca: 'mc_diamante_sembrado', vetas: 45,  y0: 2, y1: 9,  min: 6 },
+  { k: 'arenisca', id: 40, marca: 'mc_arenisca_sembrada', vetas: 60,  y0: 3, y1: 14, min: 10 }
+];
+
+function sembrarMineral(E, cfg) {
+  try { if (localStorage.getItem(cfg.marca)) return 0; } catch (e) {}
   if (!E || !E.me || !(E.me.y > 1)) return 0;
-  /* 13 dic - el jugador escaneo su mundo y no habia ni una mena. Causa: el
-     terreno se carga por trozos alrededor del jugador; lejos de el, get()
-     devuelve aire y no hay donde sembrar. Ahora se siembra SOLO alrededor del
-     jugador (44 bloques) y la marca no se pone hasta que de verdad se hayan
-     puesto vetas, asi que se reintenta al volver a entrar o al rato. */
-  const rnd = mulberry(20261213 + (Math.floor(Date.now() / 60000) % 100000));
+  const rnd = mulberry(20261213 + cfg.id * 977 + (Math.floor(Date.now() / 60000) % 100000));
   const R = 44, px = Math.floor(E.me.x), pz = Math.floor(E.me.z);
   let puestas = 0;
-  /* Solo en roca maciza: piedra o tierra Y con los seis vecinos solidos. Asi no
-     toca nada construido ni las paredes o el suelo de lo excavado, porque ahi
-     siempre hay aire al lado. */
   const pon = (x, y, z, t) => {
     const cur = E.get(x, y, z);
     if (cur !== 3 && cur !== 2) return;
@@ -874,14 +880,29 @@ function sembrarHierro(E) {
     }
     E.setBlock(x, y, z, t); puestas++;
   };
-  for (let v = 0; v < 120; v++) {            // vetas de mena de hierro alrededor del jugador
-    const x = px - R + Math.floor(rnd() * R * 2), z = pz - R + Math.floor(rnd() * R * 2), y = 4 + Math.floor(rnd() * 19);
+  for (let v = 0; v < cfg.vetas; v++) {
+    const x = px - R + Math.floor(rnd() * R * 2), z = pz - R + Math.floor(rnd() * R * 2);
+    const y = cfg.y0 + Math.floor(rnd() * (cfg.y1 - cfg.y0));
     const n = 2 + Math.floor(rnd() * 4);
-    for (let i = 0; i < n; i++) pon(x + Math.floor(rnd() * 3) - 1, y + Math.floor(rnd() * 2), z + Math.floor(rnd() * 3) - 1, T_HIERRO.id);
+    for (let i = 0; i < n; i++) pon(x + Math.floor(rnd() * 3) - 1, y + Math.floor(rnd() * 2), z + Math.floor(rnd() * 3) - 1, cfg.id);
   }
-  if (puestas >= 20) { try { localStorage.setItem('mc_hierro_sembrado', '1'); } catch (e) {} }
-  log('hierro sembrado: ' + puestas);
+  if (puestas >= cfg.min) { try { localStorage.setItem(cfg.marca, '1'); } catch (e) {} }
+  log('sembrado ' + cfg.k + ': ' + puestas);
   return puestas;
+}
+
+function sembrarHierro(E) {
+  let total = 0;
+  MINERALES.forEach(c => { try { total += sembrarMineral(E, c); } catch (e) { err(e); } });
+  return total;
+}
+
+function sembrarPendientes(E) {
+  let total = 0;
+  MINERALES.forEach(c => {
+    try { if (!localStorage.getItem(c.marca)) total += sembrarMineral(E, c); } catch (e) {}
+  });
+  return total;
 }
 
 // minas: siembra menas y arenisca bajo tierra (una vez)
@@ -969,6 +990,7 @@ function api(E) {
     limpiar: () => limpiar(E),
     sembrar: () => sembrar(E),
     sembrarHierro: () => sembrarHierro(E),
+    sembrarPendientes: () => sembrarPendientes(E),
     panel: (t) => W.MCX_PANEL.abrir(t),
     ponerEnMano: (t) => { E.me.hot[E.me.slot] = t; try { E.refreshBar(); } catch (_) {} },
     celdas: () => MAPA.size,
