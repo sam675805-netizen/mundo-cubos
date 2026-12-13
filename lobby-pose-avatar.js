@@ -115,7 +115,26 @@
     if (i >= 0) s = s.slice(i + 9);
     return s;
   }
-  function hueso(o, n) { return o.getObjectByName(n) || o.getObjectByName('mixamorig' + n); }
+  /* los huesos se buscan por su nombre limpio: algunos modelos los traen con el
+     nombre del archivo pegado adelante (vis_char_002mixamorigHips). Se arma el
+     indice una vez por modelo y se consulta por el nombre normalizado. */
+  function indiceHuesos(o) {
+    if (o.userData && o.userData.__idxHuesos) return o.userData.__idxHuesos;
+    var m = {};
+    o.traverse(function (b) {
+      if (!b.isBone) return;
+      var k = norm(b.name).toLowerCase();
+      if (k && !m[k]) m[k] = b;
+    });
+    if (o.userData) o.userData.__idxHuesos = m;
+    return m;
+  }
+  function hueso(o, n) {
+    if (!o) return null;
+    var m = indiceHuesos(o), k = String(n).toLowerCase();
+    if (m[k]) return m[k];
+    return o.getObjectByName(n) || o.getObjectByName('mixamorig' + n) || null;
+  }
 
   /* apuntar un hueso hacia una direccion del mundo (hueso -> hijo) */
   function apuntar(o, a, b, d) {
@@ -331,7 +350,7 @@
           G.giros = orientar(o);
           posar(o, id);
           G.alcance = alcanceMano(o);
-          if (G.alcance > 0.13) { posturaNormal(o); G.pose = 'normal'; }
+          if (G.alcance > 0.16) { posturaNormal(o); G.pose = 'normal'; }
           else { G.pose = 'pose'; }
           apoyar(o);
           if (G.viejo && G.viejo.parent) G.viejo.parent.remove(G.viejo);   /* fuera el anterior */
