@@ -488,9 +488,20 @@
             var lee = window.__mcMunicion.leer();
             var t = document.getElementById('tip');
             if (t) {
-              t.textContent = lee.mochila > 0 ? ('No hay piedra en la mano: toca RECARGAR (' + lee.mochila + ' en la mochila)') : 'No tienes piedras: pica piedra para conseguirlas';
+              var texto = lee.mochila > 0 ? ('No hay piedra en la mano: toca RECARGAR (' + lee.mochila + ' en la mochila)') : 'No tienes piedras: pica piedra para conseguirlas';
+              t.textContent = texto;
+              /* el aviso nace oculto (display:none): hay que ensenarlo de verdad,
+                 no solo subir la opacidad, o el jugador no ve nada */
+              t.style.display = 'block';
               t.style.opacity = 1;
-              setTimeout(function () { try { t.style.opacity = 0; } catch (e) {} }, 1800);
+              clearTimeout(t.__mcPiedrasT);
+              t.__mcPiedrasT = setTimeout(function () {
+                try {
+                  if (t.textContent !== texto) return;   /* otro aviso lo reemplazo */
+                  t.style.opacity = 0;
+                  t.style.display = 'none';
+                } catch (e) {}
+              }, 2200);
             }
           } catch (e) {}
           return false;
