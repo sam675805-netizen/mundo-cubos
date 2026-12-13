@@ -741,6 +741,24 @@
     estiloBase(u);
     u.innerHTML = '';
     u.appendChild(cabecera(soloContactos ? 'Contactos' : 'Chat', null));
+    /* 625 · Sam: «Chat grupal» y «Chat privado» en apartados separados. */
+    if (!soloContactos) {
+      var pest = document.createElement('div');
+      pest.id = 'mcChatPestanas';
+      pest.style.cssText = 'display:flex;gap:4px;padding:4px;border-bottom:1px solid #2c3a52;flex:0 0 auto';
+      [['grupal', 'Chat grupal'], ['privado', 'Chat privado']].forEach(function (par) {
+        var on = (P.apartado || 'grupal') === par[0];
+        var b = document.createElement('button');
+        b.textContent = par[1];
+        b.setAttribute('data-apartado', par[0]);
+        b.style.cssText = 'flex:1 1 0;padding:4px 6px;border-radius:7px;border:1px solid ' + (on ? '#8fb4dd' : '#3a4a66') +
+          ';background:' + (on ? '#2f5d8a' : '#1b2637') + ';color:#fff;font:800 10.5px system-ui;cursor:pointer';
+        b.onclick = function (e) { if (e) e.stopPropagation(); P.apartado = par[0]; lista(soloContactos); };
+        pest.appendChild(b);
+      });
+      u.appendChild(pest);
+    }
+    var grupal = (P.apartado || 'grupal') === 'grupal';
     var cuerpo = document.createElement('div');
     cuerpo.id = 'mcListaCuerpo';
     cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-right:22px';
@@ -752,7 +770,7 @@
       return (mb.length ? mb[mb.length - 1].ts || 0 : 0) - (ma.length ? ma[ma.length - 1].ts || 0 : 0);
     };
     personas.sort(orden); bots.sort(orden);
-    if (!soloContactos && !nombres.length) {
+    if (!soloContactos && grupal && !nombres.length) {
       // Sin conversaciones todavia: al menos una puerta para escribir ya mismo.
       var v = document.createElement('div');
       v.textContent = 'Chat del mundo \u00b7 toca para escribir';
@@ -801,7 +819,7 @@
       };
       bi.addEventListener('input', function () { pintaFiltro(bi.value); });
       pintaFiltro('');
-    } else if (enMundo.length) {
+    } else if (!grupal && enMundo.length) {
       var sepM = document.createElement('div');
       sepM.textContent = 'EN EL MUNDO';
       sepM.style.cssText = 'padding:8px 12px 4px;font:800 11px system-ui;color:#7d8ea6;letter-spacing:.08em';
@@ -823,8 +841,14 @@
         cuerpo.appendChild(d0);
       });
     }
-    if (!soloContactos) personas.forEach(function (n) { cuerpo.appendChild(fila(n, false)); });
-    if (bots.length && !soloContactos) {
+    if (!soloContactos) {
+      personas.forEach(function (n) {
+        var esMundo = /^mundo$/i.test(n);
+        if (grupal !== esMundo) return;      // 625: cada conversacion en su apartado
+        cuerpo.appendChild(fila(n, false));
+      });
+    }
+    if (bots.length && !soloContactos && grupal) {
       var sep = document.createElement('div');
       sep.textContent = 'BOTS';
       sep.style.cssText = 'padding:8px 12px 4px;font:800 11px system-ui;color:#7d8ea6;letter-spacing:.08em';
