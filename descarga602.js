@@ -11,7 +11,17 @@
 
  function peso(b){if(b===undefined||b===null)return '—';return b<1048576?(b/1024).toFixed(0)+' KB':(b/1048576).toFixed(1)+' MB';}
  function conTiempo(p,ms,def){return Promise.race([p,new Promise(function(r){setTimeout(function(){r(def);},ms);})]);}
- async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate(),3000,{usage:0});return (e&&e.usage)||0;}catch(e){return 0;}}
+ /* 13 dic - Sam: el panel decia «Ocupa en el telefono 207.9 MB», que es lo que
+   estima el navegador para todo el sitio. Ahora se dice el peso real de lo
+   guardado, sumando los archivos del manifiesto que estan anotados. */
+function pesoGuardado(man){
+ const h=leido(); let t=0;
+ const suma=function(reg,lista){(lista||[]).forEach(function(f){if(reg&&reg[f.u])t+=(f.bytes||0);});};
+ suma(h['nucleo'],man.nucleo||[]);
+ Object.keys(man.mundos||{}).forEach(function(k){suma(h[k],(man.mundos[k]||{}).archivos||[]);});
+ return t;
+}
+async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate(),3000,{usage:0});return (e&&e.usage)||0;}catch(e){return 0;}}
  function leido(){try{return JSON.parse(localStorage.getItem(CLAVE)||'{}');}catch(e){return {};}}
  function guardaHecho(o){try{localStorage.setItem(CLAVE,JSON.stringify(o));}catch(e){}}
  function abs(u){try{return new URL(u,location.href).href;}catch(e){return u;}}
@@ -161,7 +171,7 @@ async function descargar(){
       if(Object.keys(reg2).length){hechos[g.k]=reg2;guardaHecho(hechos);}
     }
    }
-   const us=await usoBytes();
+   const us=pesoGuardado(man);
    const verAhora=await verPublicada(man)||man.ver||null;
    hechos.ver=verAhora;hechos.fecha=(await fechaPublicada(man))||null;guardaHecho(hechos);pintaEstado();
    /* 13 dic - el resumen decia «Version 660» (el numero del manifiesto) y «Bajado
@@ -201,7 +211,7 @@ async function descargar(){
    const fPub=await fechaPublicada(man);
    const fecha=function(v){try{return new Date(fPub).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});}catch(e){return '';}};
    if(tengo&&hay&&String(tengo)===String(hay)){
-    pinta('Al día.',1,'Ya tienes la versión '+tengo+' del '+fecha()+'. No hay nada nuevo que descargar. Ocupa '+peso(await usoBytes())+'.');
+    pinta('Al día.',1,'Ya tienes la versión '+tengo+' del '+fecha()+'. No hay nada nuevo que descargar. Ocupa '+peso(pesoGuardado(man))+' en el teléfono.');
     return;
    }
    if(tengo&&hay&&String(tengo)!==String(hay)){
