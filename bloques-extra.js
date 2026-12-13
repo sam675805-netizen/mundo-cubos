@@ -151,7 +151,7 @@ const T_BDIA = def({ n: 'Bloque de diamante', hard: 2.4, snd: 'stone', tex: { t:
 const DIRS = ['norte', 'este', 'sur', 'oeste'];
 const T_EP = DIRS.map((d, i) => def({ n: 'Escalera de piedra (' + d + ')', hard: 1.6, snd: 'stone', tex: { t: TX.EP_T, s: TX.EP_L, b: TX.EP_L }, forma: 'escalera', giro: i }));
 const T_EM = DIRS.map((d, i) => def({ n: 'Escalera de madera (' + d + ')', hard: .9, snd: 'wood', tex: { t: TX.EM_T, s: TX.EM_L, b: TX.EM_L }, forma: 'escalera', giro: i }));
-const T_BAR = def({ n: 'Barandal de madera', hard: .6, snd: 'wood', tex: { t: TX.BAR, s: TX.BAR, b: TX.BAR }, forma: 'barandal' });
+const T_BAR = def({ n: 'Barandilla de madera', hard: .6, snd: 'wood', tex: { t: TX.BAR, s: TX.BAR, b: TX.BAR }, forma: 'barandal' });
 
 // poste invisible: le da al barandal 2 bloques de alto de colisión para que el
 // auto-escalón del motor no permita treparlo (no se dibuja, no va al inventario)
@@ -690,7 +690,7 @@ function armarRecetas(E) {
   add('Bloque de diamante', [[T_DIAM.id, 4]], [T_BDIA.id, 1]);
   add('Escaleras de piedra', [[12, 6]], [T_EP[0].id, 4], T_EP.map(x => x.id));
   add('Escaleras de madera', [[11, 6]], [T_EM[0].id, 4], T_EM.map(x => x.id));
-  add('Barandales de madera', [[11, 6]], [T_BAR.id, 4]);
+  add('Barandillas de madera', [[11, 6]], [T_BAR.id, 4]);
   add('Manzana dorada', [[24, 1], [92, 1]], [93, 1]);   // 1 oro + 1 manzana -> manzana dorada
   add('Poción de regeneración', [[94, 1], [91, 2]], [95, 1]); // 1 escama + 2 hierbas -> poción
   add('Adoquín', [[3, 1]], [12, 1]);                     // 1 piedra -> 1 adoquín (manual)
