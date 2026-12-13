@@ -381,9 +381,16 @@ function construirMalla(E) {
 
 /* ------------------------------------------------------------ iconos y UI */
 function icono(id, px) {
-  const d = D[id - BASE], c = document.createElement('canvas');
+  /* 13 dic - se busca la definicion por id, no por posicion: despues del poste
+     invisible (id 55) la posicion y el id ya no coinciden. */
+  const d = D.find(o => o.id === id), c = document.createElement('canvas');
   c.width = c.height = px || 16; const g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
+  if (!d) {
+    const t = (window.__w && window.__w.TYPES) ? window.__w.TYPES[id] : null;
+    if (t && t.icono) { const im = new Image(); im.onload = () => { try { g.clearRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); } catch (_) {} }; im.src = t.icono; return c; }
+    g.fillStyle = '#888'; g.fillRect(0, 0, c.width, c.height); return c;
+  }
   const ti = d.tex.t;
   const draw = (t, dx, dy, w, h) => g.drawImage(atlas, (t % AC) * TS, Math.floor(t / AC) * TS, TS, TS, dx, dy, w, h);
   if (d.forma === 'barandal') {
