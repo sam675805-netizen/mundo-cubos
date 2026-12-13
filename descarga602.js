@@ -334,3 +334,73 @@
  else {intenta();avisoPrimeraVez();}
  let n=0;const t=setInterval(function(){montar();pintaAviso();vigilar();if(++n>20)clearInterval(t);},1000);
 })();
+
+/* ============================================================
+   DESCARGA DE TODOS LOS MUNDOS - 13 dic 2026
+   Sam: "Todo esto son juegos con avances míos y todo lo demás, nada debe
+   faltar". Hasta hoy el juego guardaba SOLO el mundo que estabas jugando, y
+   al abrir otro sin conexión decía "este mundo no está guardado".
+
+   Esto recorre el manifiesto publicado y guarda los archivos de TODOS los
+   mundos, uno por uno, y marca cada uno como listo para jugar sin red.
+   No cambia el motor ni el lobby: usa el mismo mensaje que ya usaba el juego
+   para guardar un mundo (cache-mundo) y la misma marca (mc_offline_worlds_570).
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__mcDescargaTodo) return;
+  window.__mcDescargaTodo = 1;
+
+  var CLAVE = 'mc_offline_worlds_570';
+
+  function marcas() { try { return JSON.parse(localStorage.getItem(CLAVE) || '{}') || {}; } catch (e) { return {}; } }
+  function marcar(k) {
+    try {
+      var d = marcas(); d[k] = Date.now();
+      localStorage.setItem(CLAVE, JSON.stringify(d));
+      document.dispatchEvent(new CustomEvent('mc:offline-estado', { detail: { k: k, ready: true } }));
+    } catch (e) {}
+  }
+
+  function guardarMundo(reg, k, core) {
+    return new Promise(function (done) {
+      var ch = new MessageChannel();
+      var fin = false;
+      var t = setTimeout(function () { if (!fin) { fin = true; done(false); } }, 30000);
+      ch.port1.onmessage = function (ev) {
+        if (fin) return; fin = true; clearTimeout(t);
+        done(!!(ev.data && ev.data.ok));
+      };
+      try { reg.active.postMessage({ tipo: 'cache-mundo', ver: 570, k: k, core: core, extras: [] }, [ch.port2]); }
+      catch (e) { if (!fin) { fin = true; clearTimeout(t); done(false); } }
+    });
+  }
+
+  async function corre() {
+    if (!navigator.onLine || !navigator.serviceWorker) return;
+    var reg = null;
+    try { reg = await navigator.serviceWorker.ready; } catch (e) { return; }
+    if (!reg || !reg.active) return;
+    var man = null;
+    try { man = await (await fetch('manifiesto-mundos2.json?v=' + Date.now(), { cache: 'no-store' })).json(); } catch (e) { return; }
+    var mundos = (man && man.mundos) || {};
+    var base = new URL('./', location.href);
+    var engine = new URL('juego570.js?v=1', base).href;
+    var hechos = 0, fallos = 0;
+    for (var k in mundos) {
+      if (!Object.prototype.hasOwnProperty.call(mundos, k)) continue;
+      var w = mundos[k] || {};
+      var core = [engine];
+      try { if (w.modulo) core.push(new URL(w.modulo, base).href); } catch (e) {}
+      (w.archivos || []).forEach(function (a) { try { if (a && a.u) core.push(new URL(a.u, base).href); } catch (e) {} });
+      if (core.length < 2) continue;
+      var ok = await guardarMundo(reg, k, core);
+      if (ok) { marcar(k); hechos++; } else { fallos++; }
+    }
+    window.__mcDescargaTodoEstado = { mundos: Object.keys(mundos).length, guardados: hechos, fallos: fallos, marcas: Object.keys(marcas()).length, cuando: Date.now() };
+  }
+
+  addEventListener('load', function () { setTimeout(function () { try { corre(); } catch (e) {} }, 4000); });
+  window.__mcDescargaTodoAhora = corre;
+  window.__mcDescargaTodoEstado = window.__mcDescargaTodoEstado || null;
+})();
