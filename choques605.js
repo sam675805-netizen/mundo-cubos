@@ -309,7 +309,11 @@
         animales daban veinte sonidos.
      3. Volumen bajo y sin sumar: cada sonido va a 0,45 y no se apilan. */
   var AC = null, BUF = {}, PIDIENDO = {}, VIVOS = 0, ULTIMO = 0;
-  var MAXVIVOS = 3, ESPERA_MS = 900, VOL = 0.45;
+  /* 13 dic - Sam: «ese limite no lo quiero». Fuera el limite de frecuencia: suenan
+     todos los animales que toque, como en Minecraft. Se compensa con volumen bajo
+     (0,22) y un tope alto de simultaneos (6) que solo protege del pico de una
+     piara entera sonando en el mismo cuadro. */
+  var MAXVIVOS = 6, ESPERA_MS = 0, VOL = 0.22;
 
   function ac() {
     try {
@@ -330,7 +334,7 @@
   window.__mcSuena = function (clave) {
     if (!D[clave]) return false;
     var ahora = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    if (ahora - ULTIMO < ESPERA_MS) return true;      // se ignora, pero el animal ya "sono"
+    if (ESPERA_MS && ahora - ULTIMO < ESPERA_MS) return true;
     if (VIVOS >= MAXVIVOS) return true;
     var c = ac(); if (!c) return false;
     if (!BUF[clave]) { pide(clave); return true; }     // se prepara para la proxima
