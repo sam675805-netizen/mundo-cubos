@@ -19,17 +19,17 @@
   let p=document.getElementById(PANEL); if(p)return p;
   const host=document.getElementById('lobby')||document.body;
   p=document.createElement('section');p.id=PANEL;p.setAttribute('role','dialog');p.setAttribute('aria-label','Descargar e instalar');
-  p.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:87;width:min(90vw,460px);max-height:84vh;overflow:auto;color:#fff;background:#111c31;border:1px solid #93afd0;border-radius:13px;padding:12px;font:700 13px system-ui';
-  const h=document.createElement('h3');h.textContent='Descargar e instalar aplicación';
+  p.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:87;width:min(92vw,460px);max-height:min(88vh,88vw);display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;color:#fff;background:#111c31;border:1px solid #93afd0;border-radius:13px;padding:10px;font:700 13px system-ui';
+  const h=document.createElement('h3');h.textContent='Descargar e instalar aplicación';h.style.cssText='margin:0 26px 6px 0;font:800 15px system-ui';
   const paso=document.createElement('p');paso.id='mcDlPaso';paso.setAttribute('aria-live','polite');paso.textContent='Listo para empezar.';
   const barra=document.createElement('div');barra.style.cssText='height:10px;background:#0d182a;border:1px solid #567096;border-radius:6px;overflow:hidden';
   const relleno=document.createElement('div');relleno.id='mcDlBarra';relleno.style.cssText='height:100%;width:0;background:#4f8cff;transition:width .2s';barra.appendChild(relleno);
-  const est=document.createElement('p');est.id='mcDlEstado';est.setAttribute('aria-live','polite');est.style.cssText='margin:0 0 8px;padding:7px 9px;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#cfe0f5;font:700 12px system-ui';
+  const est=document.createElement('p');est.id='mcDlEstado';est.setAttribute('aria-live','polite');est.style.cssText='flex:0 0 auto;margin:0 0 8px;padding:7px 9px;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#cfe0f5;font:700 12px system-ui';
   const det=document.createElement('p');det.id='mcDlDetalle';det.setAttribute('aria-live','polite');det.style.cssText='font-weight:600;color:#aec4e0';
   const lib=document.createElement('button');lib.textContent='Liberar espacio';lib.type='button';
   const cerrar=document.createElement('button');cerrar.textContent='Cerrar';cerrar.type='button';
-  [lib,cerrar].forEach(function(b){b.style.cssText='border:1px solid #91a7c7;border-radius:8px;margin:4px 4px 0 0;padding:8px 10px;background:#253957;color:#fff'});
-  const lista=document.createElement('div');lista.id='mcDlLista';lista.style.cssText='margin:8px 0;padding:7px 9px;max-height:150px;overflow:auto;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#bcd0ea;font:600 11px/1.5 system-ui';
+  [lib,cerrar].forEach(function(b){b.style.cssText='border:1px solid #91a7c7;border-radius:8px;margin:4px 4px 0 0;padding:8px 10px;background:#253957;color:#fff;flex:0 0 auto'});
+  const lista=document.createElement('div');lista.id='mcDlLista';lista.style.cssText='margin:8px 0;padding:7px 9px;flex:1 1 auto;min-height:64px;overflow:auto;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#bcd0ea;font:600 11px/1.5 system-ui';
   p.append(h,est,paso,barra,det,lista,lib,cerrar);host.appendChild(p);setTimeout(pintaEstado,50);
   cerrar.onclick=function(){if(!corriendo)p.remove();};
   lib.onclick=async function(){
