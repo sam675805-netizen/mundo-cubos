@@ -11,6 +11,8 @@
    2,6 s y la pantalla queda igual, como si el boton no hiciera nada.
 
    Que hace este archivo (no toca el motor ni el lobby):
+   0) Solo atiende al INICIAR de la tarjeta del selector (click por codigo). El
+      INICIAR grande del lobby, tocado con el dedo, no pasa por aqui.
    1) Si el motor ya esta listo, no hace nada: el lobby trabaja como siempre.
    2) Si no esta listo, avisa en pantalla que se esta preparando y reintenta el
       arranque en cuanto el motor aparece, para que el toque no se pierda.
@@ -76,6 +78,11 @@
     var t = e.target;
     if (!t || !t.closest) return;
     if (!t.closest('#lbStart')) return;
+    /* Solo el INICIAR de la tarjeta del selector: ese boton no arranca por su
+       cuenta, cierra el selector y hace click por codigo en el INICIAR del lobby,
+       asi que llega aqui como un click NO confiable. El toque real de Sam en el
+       INICIAR del lobby es confiable y se deja intacto, como estaba. */
+    if (e.isTrusted) return;
     if (motorListo()) return;
     esperando = true; intentos = 0;
     pinta('Preparando el mundo...');
