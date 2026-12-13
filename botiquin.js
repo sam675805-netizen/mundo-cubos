@@ -21,7 +21,7 @@
   window.__mcBotiquin = true;
 
   var ID_KIT = 90, ID_YERBA = 91, ID_MANZANA = 92, ID_DORADA = 93, ID_ESCAMA = 94, ID_POCION = 95;
-  var HOJAS = 6, ORO = 22, PROB_MANZANA = 0.08;
+  var HOJAS = 6, ORO = 24, PROB_MANZANA = 0.08;   /* 24 = Oro de verdad (el 22 era Cristal azul) */
   var CURA_KIT = 8, CURA_YERBA = 2, SEGUNDOS_KIT = 4, PAUSA_YERBA = 1000;
   var KITS_CERCA = 3, YERBAS_CERCA = 8, RADIO_APARICION = 34;
 
@@ -434,24 +434,12 @@
     return true;
   }
 
-  /* ---------- fabricar ---------- */
-  var fabricando = false;
-  function fabricar() {
-    if (fabricando) return;
-    var i = inventario(); if (!i) return;
-    fabricando = true;
-    if ((i[ORO] || 0) >= 1 && (i[ID_MANZANA] || 0) >= 1 && (i[ID_DORADA] || 0) < 1) {
-      gastar(ORO, 1); gastar(ID_MANZANA, 1);
-      try { w().addInv(ID_DORADA, 1); } catch (e) {}
-      aviso('Manzana dorada fabricada (oro + manzana)', '#ffe680');
-    }
-    if ((i[ID_ESCAMA] || 0) >= 1 && (i[ID_YERBA] || 0) >= 2 && (i[ID_POCION] || 0) < 1) {
-      gastar(ID_ESCAMA, 1); gastar(ID_YERBA, 2);
-      try { w().addInv(ID_POCION, 1); } catch (e) {}
-      aviso('Pocion fabricada (escama + 2 hierbas)', '#f0b6ff');
-    }
-    fabricando = false;
-  }
+  /* ---------- fabricar: ahora SOLO en la mesa de recetas ----------
+     La fabricación automática se quitó (Sam: «quita lo automático»).
+     Las recetas viven en bloques-extra.js (pestaña Recetas):
+       oro + manzana -> manzana dorada
+       escama + 2 hierbas -> poción
+     Aquí solo quedan los EFECTOS: comer la dorada y beber la poción. */
 
   /* ---------- manzanas al romper hojas: caen al mundo ---------- */
   var HOJAS_BLOQUE = 6;
@@ -511,6 +499,5 @@
     recoger();
     girar();
     caer();
-    fabricar();
   }, 700);
 })();
