@@ -86,7 +86,41 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   if(barra&&frac!=null)barra.style.width=Math.max(0,Math.min(100,Math.round(frac*100)))+'%';
   if(d&&texto!=null)d.textContent=texto;
  }
- async function pedirCache(urls){
+ /* 13 dic - Sam: cuando el repositorio cambia, los archivos que ya no existen se
+   quedaban guardados ocupando espacio. Antes de bajar, se borran de la cache los
+   que estaban anotados y ya no estan en el manifiesto, y se dice cuanto se libero. */
+async function limpiaViejos(man){
+ const vivos={};
+ (man.nucleo||[]).forEach(function(f){vivos[abs(f.u)]=1;});
+ Object.keys(man.mundos||{}).forEach(function(k){((man.mundos[k]||{}).archivos||[]).forEach(function(f){vivos[abs(f.u)]=1;});});
+ const h=leido(), viejos=[];
+ Object.keys(h).forEach(function(k){
+  if(h[k]&&typeof h[k]==='object'){
+   Object.keys(h[k]).forEach(function(u){const A=abs(u);if(!vivos[A])viejos.push({k:k,u:u,A:A});});
+  }
+ });
+ if(!viejos.length)return {n:0,b:0,fuera:0};
+ let ks=[];
+ try{ks=(await caches.keys()).filter(function(k){return k.indexOf('mc-mundo-cubos')===0;});}catch(e){ks=[];}
+ let n=0,b=0,fuera=0;
+ for(let i=0;i<viejos.length;i++){
+  const A=viejos[i].A; let borrado=false;
+  for(let j=0;j<ks.length;j++){
+   try{
+    const c=await caches.open(ks[j]);
+    const r=await c.match(A);
+    if(r){ try{b+=(await r.clone().blob()).size;}catch(e){} if(await c.delete(A))borrado=true; }
+   }catch(e){}
+  }
+  if(!borrado)fuera++;
+  try{delete h[viejos[i].k][viejos[i].u];}catch(e){}
+  n++;
+ }
+ guardaHecho(h);
+ return {n:n,b:b,fuera:fuera};
+ }
+
+async function pedirCache(urls){
   const reg=await navigator.serviceWorker.ready;
   if(!reg.active)return {ok:false,guardados:0,fallos:urls.length};
   const ch=new MessageChannel();
@@ -138,6 +172,8 @@ async function descargar(){
    if(!man){pinta('No se pudo leer la lista. Comprueba la conexión.',0.02,' ');return;}
     try{pintaLista(man);}catch(e){}
     try{ await progreso(man); }catch(e){}
+    let liberado={n:0,b:0,fuera:0};
+    try{ pinta('Revisando archivos viejos...',0.05,' '); liberado=await limpiaViejos(man); }catch(e){}
    const antes=await usoBytes();
    pinta('Pidiendo almacenamiento permanente...',0.04,' ');
    let persistente=false;
@@ -179,7 +215,7 @@ async function descargar(){
       publicada con la que se acaba de actualizar, y si no habia nada que bajar
       se dice con palabras en vez de un cero. */
    const cuanto = bajados>0 ? ('Bajado ahora '+peso(bajados)+'.') : 'No hubo que bajar nada: ya estaban descargados.';
-   pinta('Terminado.',1,'Guardados '+okGrupos+' de '+grupos.length+' bloques'+(fallos?(', '+fallos+' fallaron'):'')+'. '+cuanto+' Ocupa en el teléfono '+peso(us)+'. Versión '+(verAhora||'—')+'.');
+   pinta('Terminado.',1,'Guardados '+okGrupos+' de '+grupos.length+' bloques'+(fallos?(', '+fallos+' fallaron'):'')+'. '+cuanto+(liberado.n?('Se liberaron '+liberado.n+' archivos viejos, '+peso(liberado.b)+'. '):'')+' Ocupa en el teléfono '+peso(us)+'. Versión '+(verAhora||'—')+'.');
    if(!fallos){try{if(window.__mcSelloVersion)window.__mcSelloVersion(verAhora);}catch(e){}}
   }finally{corriendo=false;}
  }
