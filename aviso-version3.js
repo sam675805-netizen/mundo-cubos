@@ -151,7 +151,8 @@
     705: ['Descarga completa: ya entra también el motor del juego'],
     706: ['Lo que recoges entra en la barra de abajo si hay hueco libre'],
     707: ['La barra ya no muestra objetos que no llevas'],
-    708: ['Se descargan todos los mundos, no solo el que estabas jugando']
+    708: ['Se descargan todos los mundos, no solo el que estabas jugando'],
+    709: ['Los mundos del motor también quedan listos sin conexión']
   };
 
   function lee() { try { return Number(localStorage.getItem(CLAVE) || 0) || 0; } catch (e) { return 0; } }
