@@ -543,6 +543,20 @@ window.__mc36Mueve=function(a,b){
   guardar(); pintar();
   return true;
 };
+/* atajo (Shift y clic / toque largo): el monton entero pasa a la otra zona */
+window.__mc36Manda=function(z,i){
+  var A=(z==='bar')?M.barra:M.inv, B=(z==='bar')?M.inv:M.barra;
+  var e=A[i]; if(!e||!e.n) return false;
+  var hueco=0,k,t,c;
+  for(k=0;k<B.length;k++){ t=B[k]; if(!t) hueco+=MAX; else if(t.id===e.id) hueco+=(MAX-t.n); }
+  if(hueco<=0) return false;                 /* no cabe: se queda donde esta */
+  var mover=Math.min(hueco,e.n), resto=e.n-mover;
+  for(k=0;k<B.length&&mover>0;k++){ t=B[k]; if(t&&t.id===e.id&&t.n<MAX){ c=Math.min(MAX-t.n,mover); t.n+=c; mover-=c; } }
+  for(k=0;k<B.length&&mover>0;k++){ if(!B[k]){ c=Math.min(MAX,mover); B[k]={id:e.id,n:c}; mover-=c; } }
+  if(resto>0) e.n=resto; else A[i]=null;
+  normaliza(); guardar(); pintar();
+  return true;
+};
 })();
 /* ---- vista de los 27 huecos del inventario dentro de la mochila ---- */
 (function(){
@@ -671,13 +685,17 @@ window.__mc36Mueve=function(a,b){
   requestAnimationFrame(pinta);
 })();
 
-/* ---- el arrastre de verdad (dedo y raton) ---- */
+/* ---- TOCAR PARA AGARRAR Y TOCAR PARA SOLTAR (como Minecraft) ---- */
 (function () {
   'use strict';
-  if (window.__mc36Drag) return;
-  window.__mc36Drag = 1;
-  var pend = null, fant = null, arrastrando = false, umbral = 7, listo = false, timer = null;
+  if (window.__mc36Tap) return;
+  window.__mc36Tap = 1;
+  var held = null, fant = null;
 
+  function abierto() {
+    var g = document.getElementById('invgrid');
+    return !!(g && getComputedStyle(g).display !== 'none');
+  }
   function celda(x, y) {
     var e = document.elementFromPoint(x, y);
     if (!e || !e.closest) return null;
@@ -690,76 +708,70 @@ window.__mc36Mueve=function(a,b){
   function datos(z, i) {
     var E = window.__mc36Estado ? window.__mc36Estado() : null;
     if (!E) return null;
-    var L = (z === 'bar') ? E.barra : E.inv;
-    return L[i] || null;
+    return ((z === 'bar') ? E.barra : E.inv)[i] || null;
   }
-  function fantasma(z, i, x, y) {
-    var d = datos(z, i); if (!d) return;
-    var src = null;
-    if (z === 'bar') src = document.querySelector('#bar button[data-i="' + i + '"]');
-    else src = document.querySelector('#mc36inv [data-s27="' + i + '"]');
-    var cv = src ? src.querySelector('canvas') : null;
-    fant = document.createElement('div');
-    fant.style.cssText = 'position:fixed;z-index:2147483600;width:44px;height:44px;pointer-events:none;opacity:.9;transform:translate(-50%,-50%);border:2px solid #3b3b3b;background:#8b8b8b;display:flex;align-items:center;justify-content:center';
-    if (cv) { var c2 = document.createElement('canvas'); c2.width = 16; c2.height = 16; c2.style.cssText = 'width:32px;height:32px;image-rendering:pixelated'; try { c2.getContext('2d').drawImage(cv, 0, 0, 16, 16); } catch (e) {} fant.appendChild(c2); }
-    var n = document.createElement('div'); n.textContent = d.n; n.style.cssText = 'position:absolute;right:2px;bottom:0;font:800 12px sans-serif;color:#fff;text-shadow:1px 1px 0 #000'; fant.appendChild(n);
-    fant.style.left = x + 'px'; fant.style.top = y + 'px';
-    document.body.appendChild(fant);
-  }
-  function empieza(x, y) {
-    if (!pend || arrastrando) return;
-    if (!datos(pend.z, pend.i)) { pend = null; return; }
-    arrastrando = true;
-    fantasma(pend.z, pend.i, x, y);
-    document.body.style.cursor = 'grabbing';
-  }
-  function suelta(x, y) {
-    var desde = pend; pend = null;
+  function quitaFant() {
     if (fant && fant.parentNode) fant.parentNode.removeChild(fant);
-    fant = null; document.body.style.cursor = '';
-    if (!arrastrando) { arrastrando = false; return; }
-    arrastrando = false;
-    if (!desde) return;
-    var hasta = celda(x, y);
-    if (!hasta) return;                    /* fuera: regresa, no se pierde nada */
-    if (window.__mc36Mueve) window.__mc36Mueve(desde, hasta);
+    fant = null;
   }
-  function onDown(ev) {
-    var t = ev.target;
-    if (!t || !t.closest) return;
-    var b = t.closest('#bar button'), c = t.closest('[data-s27]');
-    if (!b && !c) return;
-    if (ev.button !== undefined && ev.button !== 0) return;
-    pend = b ? { z: 'bar', i: +b.dataset.i } : { z: 'inv', i: +c.dataset.s27 };
-    arrastrando = false;
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(function () { if (pend) empieza(pend.x || 0, pend.y || 0); }, 140);
-    pend.x = ev.clientX; pend.y = ev.clientY;
-  }
-  function onMove(ev) {
-    if (!pend) return;
-    pend.x = ev.clientX; pend.y = ev.clientY;
-    if (!arrastrando) {
-      var dx = ev.clientX - (pend.sx || ev.clientX), dy = ev.clientY - (pend.sy || ev.clientY);
-      if (pend.sx === undefined) { pend.sx = ev.clientX; pend.sy = ev.clientY; dx = 0; dy = 0; }
-      if (Math.abs(dx) > umbral || Math.abs(dy) > umbral) empieza(ev.clientX, ev.clientY);
+  function pintaFant(x, y) {
+    if (!fant) {
+      var src = null;
+      if (held.z === 'bar') src = document.querySelector('#bar button[data-i="' + held.i + '"]');
+      else src = document.querySelector('#mc36inv [data-s27="' + held.i + '"]');
+      var cv = src ? src.querySelector('canvas') : null;
+      fant = document.createElement('div');
+      fant.style.cssText = 'position:fixed;z-index:2147483600;width:44px;height:44px;pointer-events:none;opacity:.92;transform:translate(-50%,-50%);border:2px solid #3b3b3b;background:#8b8b8b;display:flex;align-items:center;justify-content:center';
+      if (cv) {
+        var c2 = document.createElement('canvas');
+        c2.width = 16; c2.height = 16;
+        c2.style.cssText = 'width:32px;height:32px;image-rendering:pixelated';
+        try { c2.getContext('2d').drawImage(cv, 0, 0, 16, 16); } catch (e) {}
+        fant.appendChild(c2);
+      }
+      var n = document.createElement('div');
+      n.textContent = held.n;
+      n.style.cssText = 'position:absolute;right:2px;bottom:0;font:800 12px sans-serif;color:#fff;text-shadow:1px 1px 0 #000';
+      fant.appendChild(n);
+      document.body.appendChild(fant);
     }
-    if (arrastrando && fant) { fant.style.left = ev.clientX + 'px'; fant.style.top = ev.clientY + 'px'; ev.preventDefault(); }
+    fant.style.left = x + 'px';
+    fant.style.top = y + 'px';
   }
-  function onUp(ev) { if (timer) { clearTimeout(timer); timer = null; } suelta(ev.clientX, ev.clientY); }
-  function engancha() {
-    if (listo) return; listo = true;
-    document.addEventListener('pointerdown', onDown, true);
-    document.addEventListener('pointermove', onMove, true);
-    document.addEventListener('pointerup', onUp, true);
-    document.addEventListener('pointercancel', onUp, true);
+  function devuelve() { held = null; quitaFant(); }
+  function levanta(z, i, x, y) {
+    var d = datos(z, i);
+    if (!d) return false;
+    held = { z: z, i: i, id: d.id, n: d.n };
+    pintaFant(x, y);
+    return true;
   }
-  engancha();
+  function sueltaEn(z, i) {
+    if (!held) return;
+    if (held.z === z && held.i === i) { devuelve(); return; }
+    if (window.__mc36Mueve) window.__mc36Mueve({ z: held.z, i: held.i }, { z: z, i: i });
+    devuelve();
+  }
+  document.addEventListener('pointermove', function (ev) {
+    if (held && fant) pintaFant(ev.clientX, ev.clientY);
+  }, true);
+  document.addEventListener('pointerup', function (ev) {
+    var c = celda(ev.clientX, ev.clientY);
+    if (held) {
+      if (c) sueltaEn(c.z, c.i);
+      else devuelve();
+      return;
+    }
+    if (!c || !abierto()) return;
+    if (ev.shiftKey && window.__mc36Manda) { window.__mc36Manda(c.z, c.i); return; }
+    if (datos(c.z, c.i)) levanta(c.z, c.i, ev.clientX, ev.clientY);
+  }, true);
   setInterval(function () {
-    var g = document.getElementById('invgrid');
-    if (g && getComputedStyle(g).display !== 'none') {
-      g.querySelectorAll('[data-s27]').forEach(function (c) { c.style.touchAction = 'none'; });
-      document.querySelectorAll('#bar button').forEach(function (b) { b.style.touchAction = 'none'; });
+    if (held && !abierto()) devuelve();
+    if (abierto()) {
+      document.querySelectorAll('#mc36inv [data-s27], #bar button').forEach(function (e) {
+        e.style.touchAction = 'none';
+      });
     }
-  }, 700);
+  }, 600);
 })();
