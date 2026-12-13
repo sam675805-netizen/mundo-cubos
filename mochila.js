@@ -400,3 +400,86 @@
     return m ? { hot: m.hot.slice(0, 9), inv: m.inv } : null;
   };
 })();
+
+/* ============================================================
+   OBJETO EN LA MANO - 13 dic 2026 (v723)
+   Sam: "el objeto que el personaje tiene en la mano sale como un bloque negro
+   enorme en vez de salir el pico o el hacha".
+
+   Por que: el motor tiene en la camara una caja de 0.5 sin material ni textura
+   (color nulo, sin mapa): se ve negra, sea cual sea el objeto.
+
+   Aqui se le pone a esa caja la textura REAL del objeto seleccionado, sacada del
+   mismo icono que el motor ya pinta en la barra de abajo (16x16 del atlas). Las
+   herramientas y los objetos van como placa plana, los bloques como cubo, y
+   cambia en cuanto cambias de hueco.
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__mcMano) return;
+  window.__mcMano = 1;
+
+  function W() { try { return window.__w; } catch (e) { return null; } }
+
+  var malla = null, idVisto = null, tex = null;
+
+  function buscaMalla() {
+    var w = W();
+    if (!w || !w.camera || !window.THREE) return null;
+    var cam = w.camera, cp = cam.position, sc = cam.parent, out = null;
+    if (!sc) return null;
+    try {
+      sc.traverse(function (o) {
+        if (out || !o.isMesh || !o.geometry) return;
+        var p = new THREE.Vector3();
+        o.getWorldPosition(p);
+        if (p.distanceTo(cp) < 0.12 && o.geometry.type === 'BoxGeometry') out = o;
+      });
+    } catch (e) {}
+    return out;
+  }
+
+  /* el icono que el motor ya dibuja para el hueco elegido: es la textura real */
+  function canvasDelHueco(w) {
+    var slot = w.me.slot | 0;
+    var b = document.querySelector('#bar button[data-i="' + slot + '"]');
+    var c = b && b.querySelector('canvas');
+    return c || null;
+  }
+
+  function aplica() {
+    var w = W();
+    if (!w || !w.me || !window.THREE) return;
+    if (!malla || !malla.parent) { malla = buscaMalla(); if (!malla) return; }
+    var id = w.me.hot[w.me.slot] || 0;
+    if (id === idVisto) return;
+    var T = w.TYPES || {}, t = T[id] || {};
+    var cv = canvasDelHueco(w);
+    var mat = null;
+    if (cv) {
+      tex = new THREE.CanvasTexture(cv);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
+    } else if (typeof t.icono === 'string') {
+      var im = new Image();
+      tex = new THREE.Texture(im);
+      im.onload = function () { tex.needsUpdate = true; };
+      im.src = t.icono;
+      mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
+    }
+    if (!mat) return;
+    try { if (malla.material && malla.material.dispose) malla.material.dispose(); } catch (e) {}
+    malla.material = mat;
+    /* herramienta u objeto: placa plana como en Minecraft. Bloque: cubo. */
+    var plano = !!(t.tool || typeof t.icono === 'string');
+    malla.scale.set(1, 1, plano ? 0.12 : 1);
+    idVisto = id;
+  }
+
+  setInterval(aplica, 400);
+  window.__mcManoEstado = function () {
+    var w = W();
+    return { malla: !!malla, id: malla ? (w && w.me ? w.me.hot[w.me.slot] : null) : null, textura: !!(tex && tex.image) };
+  };
+})();
