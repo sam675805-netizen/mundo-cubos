@@ -135,7 +135,24 @@
         var u = new URL(location.href);
         u.searchParams.set('w', wGuardado);
         u.searchParams.set('v', Date.now());
-        location.replace(u.toString());
+        /* 605: aqui habia un location.replace, que RECARGA la pagina. Esa recarga
+           caia en el primer toque de INICIAR (este bloque corre al inyectarse el
+           archivo, y eso pasa con la primera interaccion), mataba el arranque que
+           ya iba en marcha y obligaba a tocar dos veces. Con replaceState la URL
+           queda igual de bien y no se recarga nada. */
+        history.replaceState(null, '', u.toString());
+        /* Red de seguridad: si el motor no arranca solo en 2,5 s y el jugador
+           todavia no ha tocado INICIAR, se recarga como antes (asi la reentrada
+           automatica sigue funcionando igual que hoy). Si ya toco, no se recarga
+           nada: ese era el fallo que obligaba a tocar dos veces. */
+        setTimeout(function () {
+          try {
+            if (window.__triedLobby) return;
+            if (window.__enMundo) return;
+            if (typeof window.__startGame === 'function') return;   // motor listo: lo arranca el mc_auto
+            location.replace(u.toString());
+          } catch (e) {}
+        }, 2500);
       } catch (e) {}
     }
   })();
