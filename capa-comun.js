@@ -339,33 +339,9 @@
     C.ultimo = 'ctrl ' + CTRL;
   }
 
-  /* boton visible en el telefono: cambia entre control propio y libreria y muestra cual esta activo */
-  function pintarCtrl(b) {
-    if (!b) return;
-    b.innerHTML = '<span style="font-size:7px;opacity:.75;line-height:1">CONTROL</span>' +
-      '<span style="font-size:10px;line-height:1.15">' + (CTRL === 'lib' ? 'librería' : 'propio') + '</span>';
-    b.setAttribute('aria-label', 'Capa de control: ' + (CTRL === 'lib' ? 'librería' : 'propio'));
-    b.style.background = CTRL === 'lib' ? '#6a3f8f' : '#2b4d7a';
-  }
-
-  function selectorCtrl() {
-    if ($('mcCtrl')) return;
-    var b = document.createElement('button');
-    b.id = 'mcCtrl';
-    b.style.cssText = 'position:fixed;right:8px;top:84px;width:78px;height:38px;border-radius:12px;border:3px solid #373737;background:#2b4d7a;color:#fff;font:800 9px system-ui,sans-serif;z-index:45;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 3px;line-height:1.05;box-sizing:border-box';
-    pintarCtrl(b);
-    b.addEventListener('click', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      CTRL = CTRL === 'lib' ? 'propio' : 'lib';
-      guardar('mc_ctrl', CTRL);
-      pintarCtrl(b);
-      var ids = ['stick', 'bJump', 'bDown', 'bFly', 'bMic', 'bInv'];
-      ids.forEach(function (i) { var el = $(i); if (el) el.style.display = (CTRL === 'lib') ? 'none' : (i === 'stick' ? 'block' : 'flex'); });
-      aplicarCapa();
-    });
-    document.body.appendChild(b);
-  }
+  /* 12 dic 22:35 · BORRADO el boton de control propio, su accion y su
+     pintado, por orden de Sam: «Borralo y deja de perder el tiempo en eso».
+     No se deja respaldo que lo devuelva. */
 
   /* ============ 4. BOTONES MOVIBLES, GUARDADOS POR MUNDO ============ */
   var CLAVE = 'mc_btnpos_' + MUNDO;
@@ -490,7 +466,6 @@
       if (vueltas > 40) { clearInterval(iv); }
     }, 700);
     pantallaCompleta();
-    selectorCtrl();
     aplicarCapa();
     hacerMovibles();
     setInterval(revisarOcultas, 800);
