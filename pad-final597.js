@@ -673,6 +673,11 @@
         var W2 = window.__w;
         if (W2 && W2.me && typeof W2.me.hp === 'number') {
           var mx = W2.me.hpMax || 20;
+          /* 655 · Sam (12 dic 22:52): «dice vida al maximo y a los corazones les
+             faltan 3». El aviso y la barra leen el mismo numero (me.hp); la barra
+             solo se repintaba si el motor queria. Se pinta aqui antes de decidir,
+             asi el aviso nunca dice «maximo» con corazones a medias. */
+          try { if (W2.drawHearts) W2.drawHearts(); } catch (e) {}
           if (W2.me.hp >= mx) return aviso('Vida al maximo (' + W2.me.hp + '/' + mx + ')');
           W2.me.hp = Math.min(mx, W2.me.hp + 5);
           try { if (W2.drawHearts) W2.drawHearts(); } catch (e) {}
