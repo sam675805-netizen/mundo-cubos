@@ -562,9 +562,16 @@ function engancharNiebla(){
 /* =========================== 3. CALIDAD Y BOTÓN ========================== */
 var btn=null,aviso=null,avisoT=0;
 function pintarBoton(){
+  /* 12 dic · Sam: «pon ese boton, pero ponlo como un icono, no como una palabra.
+     Ponlo unico nada mas para cambiar el ambiente». Solo dibujo: un altavoz y
+     uno, dos o tres arcos segun el nivel (baja, media, alta). Sin texto. */
   if(!btn)return;
-  var nom={baja:'Baja',media:'Media',alta:'Alta'}[nivel];
-  btn.innerHTML='<span style="font-size:11px;line-height:1">✦</span><span style="font-size:10px;font-weight:800">'+nom+'</span>';
+  var n={baja:1,media:2,alta:3}[nivel]||2,i,arcos='';
+  for(i=1;i<=3;i++){
+    arcos+='<path d="M'+(11+i*2.8)+' '+(11-i*1.9)+'a'+(i*3.4)+' '+(i*3.4)+' 0 0 1 0 '+(i*3.8)+'" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity="'+(i<=n?1:0.22)+'"/>';
+  }
+  btn.innerHTML='<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M2.6 8.2h3.1L10 4.6v12.8L5.7 13.8H2.6z" fill="#fff"/>'+arcos+'</svg>';
+  btn.setAttribute('aria-label','Calidad de ambiente: '+nivel);
 }
 function avisar(txt){
   try{
@@ -581,7 +588,7 @@ function cicloCalidad(){
 function botonCalidad(){
   if(btn)return;
   btn=document.createElement('button');btn.id='ambQ';btn.setAttribute('aria-label','Calidad de ambiente');
-  btn.style.cssText='position:fixed;right:8px;top:52px;z-index:31;height:22px;padding:0 7px;display:flex;align-items:center;gap:4px;border:0;border-radius:11px;background:rgba(0,0,0,.45);color:#fff;font:700 10px system-ui;touch-action:manipulation;cursor:pointer';
+  btn.style.cssText='position:fixed;right:8px;top:52px;z-index:31;width:30px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:11px;background:rgba(0,0,0,.45);color:#fff;font:700 10px system-ui;touch-action:manipulation;cursor:pointer';
   btn.addEventListener('touchstart',function(e){e.stopPropagation()},{passive:true});
   btn.addEventListener('touchend',function(e){e.stopPropagation();e.preventDefault();cicloCalidad()},{passive:false});
   btn.addEventListener('click',function(e){e.stopPropagation();if(performance.now()-(btn.__t||0)<400)return;btn.__t=performance.now();cicloCalidad()});
