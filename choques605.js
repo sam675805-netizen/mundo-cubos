@@ -46,7 +46,10 @@
   function cuerpos() {
     var out = [], w = window.__w;
     try { (w.mobs || []).forEach(function (m) { if (m && !m.dead && typeof m.x === 'number' && !m.caido) out.push({ o: m, mover: true }); }); } catch (e) {}
-    try { (w.bots || []).forEach(function (b) { if (b && !b.caido && typeof b.x === 'number') out.push({ o: b, mover: false }); }); } catch (e) {}
+    /* 629 · Sam: «que los vivos nos atraviesen». Antes solo se apartaba el jugador
+       local, asi que el otro seguia caminando por dentro. Ahora tambien se aparta
+       el cuerpo del otro: los dos ceden la mitad y ninguno atraviesa a nadie. */
+    try { (w.bots || []).forEach(function (b) { if (b && !b.caido && typeof b.x === 'number') out.push({ o: b, mover: true }); }); } catch (e) {}
     return out;
   }
 
