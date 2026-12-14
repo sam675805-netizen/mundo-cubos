@@ -4,6 +4,11 @@
    (selector de mundos, personaje, equipo, nombre, su propio panel), el boton se oculta.
    Baja el nucleo y los mundos desde el manifiesto publicado (con hash), guarda cada archivo en el
    service worker, pide almacenamiento permanente, muestra cuanto ocupa y permite liberar espacio. */
+/* 14 dic - Sam: el boton ofrecia 447 archivos y 95 MB. Esto es lo que la
+   pagina pide de verdad para dibujar el lobby, medido con performance: 102
+   archivos, ~5.5 MB. Los mundos se bajan aparte, cuando se elige el mundo. */
+const LOBBY_MIN=(function(){const s={};JSON.parse('["ambiente.js", "ao.js", "app-cubo-192.svg", "arranque602.js", "avatares-codigo.js", "aviso-franja.js", "aviso-version3.js", "barras.js", "biblioteca.js", "biblioteca/avatares.js", "biblioteca/biblioteca.js", "biblioteca/conducir.js", "biblioteca/controles.js", "biblioteca/entrar.js", "biblioteca/menu-biblioteca.js", "biblioteca/pintar.js", "bloques-extra.js", "brazos.js", "camara.js", "capa-comun.js", "chat-instinct.js", "choques605.js", "combate-hud.js", "combate.js", "creditos.js", "cuevas.js", "descarga602.js", "dron/dron.js", "drones.js", "edificios.js", "elevador.js", "emotes-panel.js", "equipo.js", "exportador-glb.js", "fps-contador.js", "gltf-adaptador.js", "gltfloader.js", "golpe-cerca.js", "golpeBots.js", "guardado-sitio.js", "hud.css", "iconos/ff/01-mochila.svg", "iconos/ff/02-chat.svg", "iconos/ff/05-correr.svg", "iconos/ff/07-carita.svg", "iconos/ff/08-mira.svg", "iconos/ff/10-saltar.svg", "iconos/ff/12-recargar.svg", "iconos/ff/13-curar.svg", "iconos/ff/14-cuerpo-a-tierra.svg", "iconos/ff/15-evolucion.svg", "iconos/ff/17-puno.svg", "inicio-directo.js", "juego572.js", "lista-mundos.js", "lobby-pose-avatar.js", "lobby.css", "lobby596.js", "manifest567.json", "manifiesto-mundos2.json", "mapa.js", "miniaturas-datos-1.js", "miniaturas-datos-2.js", "miniaturas-datos-3.js", "misiones.js", "mochila.js", "modo-creativo.js", "monturas.js", "motor-foto.js", "mqtt.min.js", "mundos-offline570.js", "mundos.js", "pad-final.js", "pad-final597.js", "panel-limpio.js", "parche-picar.js", "pelicula.js", "personaje-lobby.js", "personaje-mundo.js", "personaje.js", "piedra-bots.js", "portadas.js", "precarga572.js", "pueblo-cine.js", "push572.js", "registro587.js", "respaldo573.js", "sam-avatar/control/conectar.js", "sam-avatar/movimientos.js", "sam-avatar/sam-avatar.js", "seccion-foto-bloques.js", "seccion-personajes.js", "sello-juego.js", "sello-personal.js", "texturas-biblioteca.js", "texturas-panel.js", "texturas-selector.js", "three.min.js", "thumbs.js", "vigilancia.js", "vitrina-3d.js", "x-cinco.js"]').forEach(function(x){s[x]=1;});return s;})();
+
 (function(){
  const ID='mcDescargaBoton', PANEL='mcDescargaPanel', CLAVE='mc_descarga_hecha_575';
  let avisoInstalar=null, corriendo=false;
@@ -57,8 +62,11 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
    try{ const r=await fetch(url,{cache:modo}); if(!r||!r.ok)return null; const t=await r.text(); return JSON.parse(t); }catch(e){ return null; }
   };
   let m=await uno('manifiesto-mundos2.json','no-store');
-  if(m)return m;
-  m=await uno('manifiesto-mundos2.json?cb='+Date.now(),'reload');
+  if(!m) m=await uno('manifiesto-mundos2.json?cb='+Date.now(),'reload');
+  /* 14 dic - Sam: el paquete tiene que ser el minimo para jugar. De la lista
+     publicada solo se queda lo que el lobby pide de verdad (medido, ver
+     LOBBY_MIN arriba); el resto de lo comun no se baja aqui. */
+  try{ if(m&&m.nucleo){ m.nucleo=m.nucleo.filter(function(f){const u=String(f.u||'').replace(/^\.\//,'').replace(/^\//,'');return LOBBY_MIN[u]===1;}); } }catch(e){}
   return m||null;
  }
 
