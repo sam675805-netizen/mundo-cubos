@@ -24,7 +24,46 @@ function pesoGuardado(man){
 async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate(),3000,{usage:0});return (e&&e.usage)||0;}catch(e){return 0;}}
  function leido(){try{return JSON.parse(localStorage.getItem(CLAVE)||'{}');}catch(e){return {};}}
  function guardaHecho(o){try{localStorage.setItem(CLAVE,JSON.stringify(o));}catch(e){}}
+ /* 14 dic - Sam: «vuelve a decir que lo descargue completo, no se descarga el
+    ultimo bloque». Si un archivo no se puede guardar por una razon legitima,
+    el panel no puede volver a pedir la descarga entera para siempre: se apunta
+    cuantas veces fallo y a la segunda se da por imposible y se dice cual es. */
+ function imposibles(){try{return JSON.parse(localStorage.getItem('mc_dl_imposibles_575')||'{}')||{};}catch(e){return {};}}
+ function guardaImposibles(o){try{localStorage.setItem('mc_dl_imposibles_575',JSON.stringify(o));}catch(e){}}
+ function marcaOk(u){const d=imposibles();if(d[u]){delete d[u];guardaImposibles(d);}}
+ function marcaFallo(u){const d=imposibles();d[u]=(d[u]||0)+1;guardaImposibles(d);}
  function abs(u){try{return new URL(u,location.href).href;}catch(e){return u;}}
+
+ /* 14 dic - Sam: el panel decia "al dia" con la cache vacia. La verdad no esta
+    en el libro de cuentas (localStorage), esta en Cache Storage: aqui se mira
+    archivo por archivo, que es lo unico que no miente. */
+ async function enCache(u){
+  try{ if(await caches.match(abs(u)))return true; }catch(e){}
+  try{
+   const ks=await caches.keys();
+   for(let i=0;i<ks.length;i++){ if(ks[i].indexOf('mc-mundo-cubos')!==0)continue;
+    try{ if(await caches.match(abs(u),{cacheName:ks[i]}))return true; }catch(e){} }
+  }catch(e){}
+  return false;
+ }
+ function urlsDelManifiesto(man){
+  const out=[];
+  (man.nucleo||[]).forEach(function(f){if((f.bytes||0)>1)out.push({u:abs(f.u),b:(f.bytes||0)});});
+  Object.keys(man.mundos||{}).forEach(function(k){
+   ((man.mundos[k]||{}).archivos||[]).forEach(function(f){if((f.bytes||0)>1)out.push({u:abs(f.u),b:(f.bytes||0)});});
+  });
+  return out;
+ }
+ async function cuentaReal(man){
+  const items=urlsDelManifiesto(man);
+  const faltan=[]; let bytes=0;
+  for(let i=0;i<items.length;i+=16){
+   await Promise.all(items.slice(i,i+16).map(async function(it){ if(await enCache(it.u))bytes+=it.b; else faltan.push(it.u); }));
+  }
+  const imp=imposibles();
+  const impUrls=faltan.filter(function(u){return (imp[u]||0)>=2;});
+  return {total:items.length,faltan:faltan.length,faltanUrls:faltan,bytes:bytes,imposibles:impUrls};
+ }
  function panel(){
   let p=document.getElementById(PANEL); if(p)return p;
   const host=document.getElementById('lobby')||document.body;
@@ -38,10 +77,19 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   const det=document.createElement('p');det.id='mcDlDetalle';det.setAttribute('aria-live','polite');det.style.cssText='font-weight:600;color:#aec4e0';
   const lib=document.createElement('button');lib.textContent='Liberar espacio';lib.type='button';
   const cerrar=document.createElement('button');cerrar.textContent='Cerrar';cerrar.type='button';
+  /* 14 dic - Sam: tiene que haber SIEMPRE un boton para bajar, aunque el panel
+     diga "al dia". Antes solo aparecia dentro de pulsar(), y pulsar() solo
+     corria desde un boton que nunca se creaba: no habia forma de descargar. */
+  const bajar=document.createElement('button');bajar.id='mcDlBajar';bajar.type='button';bajar.textContent='Descargar todo otra vez';
+  bajar.style.cssText='border:1px solid #fff2b8;border-radius:8px;margin:4px 4px 0 0;padding:9px 12px;background:#f5c211;color:#2b1a00;font:800 13px system-ui;flex:0 0 auto';
   [lib,cerrar].forEach(function(b){b.style.cssText='border:1px solid #91a7c7;border-radius:8px;margin:4px 4px 0 0;padding:8px 10px;background:#253957;color:#fff;flex:0 0 auto'});
   const lista=document.createElement('div');lista.id='mcDlLista';lista.style.cssText='margin:8px 0;padding:7px 9px;flex:1 1 auto;min-height:64px;overflow:auto;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#bcd0ea;font:600 11px/1.5 system-ui';
-  p.append(h,est,paso,barra,det,lista,lib,cerrar);host.appendChild(p);setTimeout(pintaEstado,50);
+  p.append(h,est,paso,barra,det,lista,bajar,lib,cerrar);host.appendChild(p);setTimeout(pintaEstado,50);
   cerrar.onclick=function(){if(!corriendo)p.remove();};
+  bajar.onclick=function(){
+   if(corriendo){det.textContent='Espera a que termine la descarga.';return;}
+   try{descargar();}catch(e){det.textContent='No se pudo empezar la descarga.';}
+  };
   lib.onclick=async function(){
    if(corriendo){det.textContent='Espera a que termine la descarga.';return;}
    lib.disabled=true;det.textContent='Borrando los archivos guardados...';
@@ -73,12 +121,29 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   const e=document.getElementById('mcDlEstado'); if(!e)return;
   const h=leido();
   const tengo=h.ver||null;
-  let hay=null;
-  try{const m=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),8000,null);hay=await verPublicada(m);}catch(err){}
-  if(!tengo){e.textContent='Versión descargada: ninguna todavía.'+(hay?(' Hay v'+hay+' disponible.'):'');return;}
-  if(hay&&String(tengo)===String(hay)){e.textContent='Versión descargada: v'+tengo+' · al día.';return;}
-  if(hay){e.textContent='Versión descargada: v'+tengo+' · hay v'+hay+' disponible.';return;}
-  e.textContent='Versión descargada: v'+tengo+' · no se pudo comprobar si hay una nueva (sin conexión).';
+  let man=null,hay=null;
+  try{man=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),8000,null);hay=await verPublicada(man);}catch(err){}
+  /* 14 dic - Sam: decia "al dia" con la cache vacia. Ahora se cuentan los
+     archivos que de verdad estan guardados, uno por uno. */
+  let real=null;
+  if(man){ try{real=await conTiempo(cuentaReal(man),15000,null);}catch(err){} }
+  const bajar=document.getElementById('mcDlBajar');
+  /* los que ya fallaron dos veces no se vuelven a pedir: el resto queda terminado */
+  const impN = (real&&real.imposibles)?real.imposibles.length:0;
+  const pend = real ? Math.max(0,real.faltan-impN) : 0;
+  if(bajar) bajar.textContent = pend?('Descargar lo que falta ('+pend+')'):'Descargar todo otra vez';
+  const falta = real ? (' Faltan '+pend+' de '+real.total+' archivos en este teléfono.'
+    +(impN?(' '+impN+' no se pueden guardar: '+real.imposibles.slice(0,3).join(', ')+'.'):'')) : '';
+  if(!tengo){e.textContent='Versión descargada: ninguna todavía.'+(hay?(' Hay v'+hay+' disponible.'):'')+falta;return;}
+  if(real&&real.faltan===0){
+   if(hay&&String(tengo)===String(hay)){e.textContent='Versión descargada: v'+tengo+' · al día. Los '+real.total+' archivos están guardados.';return;}
+   if(hay){e.textContent='Versión descargada: v'+tengo+' · hay v'+hay+' disponible. Los '+real.total+' archivos están guardados.';return;}
+   e.textContent='Versión descargada: v'+tengo+' · los '+real.total+' archivos están guardados (sin conexión no se pudo comprobar si hay una nueva).';
+   return;
+  }
+  if(hay&&String(tengo)===String(hay)){e.textContent='Versión descargada: v'+tengo+' · al día en la cuenta, pero NO están todos los archivos.'+falta;return;}
+  if(hay){e.textContent='Versión descargada: v'+tengo+' · hay v'+hay+' disponible.'+falta;return;}
+  e.textContent='Versión descargada: v'+tengo+' · no se pudo comprobar si hay una nueva (sin conexión).'+falta;
  }
  function pinta(txt,frac,texto){
   const paso=document.getElementById('mcDlPaso'),barra=document.getElementById('mcDlBarra'),d=document.getElementById('mcDlDetalle');
@@ -121,13 +186,11 @@ async function progreso(man){
     /* 13 dic - Sam: los archivos de 0 bytes no tienen nada que guardar, se
        palomean igual y se cuentan. No se piden a la red ni a la cache. */
     if(vacio){ok=true;}else{
-     /* 14 dic - UNICO cambio de red: antes pedia con cache:'force-cache', o sea
-        "dame la copia guardada y no molestes a la red", y por eso una version
-        nueva se "descargaba" con los archivos viejos. Ahora pide a la red, con
-        un reintento por cache-buster si la respuesta falla. */
-     try{ const r=await fetch(abs(f.u),{cache:'reload'}); ok=!!(r&&r.ok); if(ok){try{await r.arrayBuffer();}catch(e){}} }catch(e){}
-     if(!ok){ try{ const sep=abs(f.u).indexOf('?')>=0?'&':'?';
-       const r2=await fetch(abs(f.u)+sep+'__cb='+Date.now(),{cache:'no-store'}); ok=!!(r2&&r2.ok); if(ok){try{await r2.arrayBuffer();}catch(e){}} }catch(e){} }
+     /* 14 dic - Sam: la lista decia «444 de 444 archivos - 95.4 MB descargados»
+        mientras arriba ponia «Lleva 0 KB». Ahora cada fila se pinta con lo que
+        hay DE VERDAD en la cache, y de paso no se vuelve a bajar 95 MB solo
+        para pintar la lista. */
+     try{ ok=await enCache(f.u); }catch(e){ ok=false; }
     }
     if(ok){hechos++;bytes+=(f.bytes||0);}
     const fila=document.getElementById('mcDlF'+i);
@@ -153,25 +216,52 @@ async function descargar(){
    try{persistente=!!(await conTiempo(navigator.storage.persist(),3000,false));}catch(e){}
    pinta(null,0.06,persistente?'Almacenamiento permanente concedido.':'El sistema no concedió el almacenamiento permanente; puede borrar los archivos si falta espacio.');
    const hechos=leido();
+   /* 14 dic - para pintar cada fila de la lista en cuanto su archivo queda
+      comprobado, sin volver a bajar nada. */
+   const filas={};let nf=0;
+   (man.nucleo||[]).forEach(function(f){filas[f.u]=nf++;});
+   Object.keys(man.mundos||{}).forEach(function(k){((man.mundos[k]||{}).archivos||[]).forEach(function(f){filas[f.u]=nf++;});});
+   function pintaFila(u,ok){
+    const el=document.getElementById('mcDlF'+filas[u]); if(!el)return;
+    el.style.color=ok?'#5ee08a':'#ff8a8a';
+    if(!/^(OK|FALLA) /.test(el.textContent))el.textContent=(ok?'OK ':'FALLA ')+el.textContent;
+   }
    const grupos=[];
    if(man.nucleo&&man.nucleo.length)grupos.push({k:'nucleo',lista:man.nucleo});
    Object.keys(man.mundos||{}).forEach(function(k){const m=man.mundos[k];if(m&&m.archivos&&m.archivos.length)grupos.push({k:k,lista:m.archivos});});
+   /* 14 dic - lo que manda es la cache, no el libro: se mira archivo por
+      archivo que de verdad esta guardado antes de decidir que falta. */
+   pinta('Comprobando lo que ya está guardado...',0.055,' ');
+   let presencia={}, bytesAntes=0;
+   try{ const real=await cuentaReal(man); real.faltanUrls.forEach(function(u){presencia[u]=0;}); bytesAntes=real.bytes||0; }catch(e){}
    const totalBytes=grupos.reduce(function(a,g){return a+g.lista.reduce(function(x,y){return x+(y.bytes||0);},0);},0);
    let bajados=0, okGrupos=0, fallos=0;
    for(let i=0;i<grupos.length;i++){
     const g=grupos[i], ya=hechos[g.k];
-    const pendientes=g.lista.filter(function(f){return (f.bytes||0)>1&&(!ya||ya[f.u]!==f.sha);});
+    const pendientes=g.lista.filter(function(f){
+      if((f.bytes||0)<=1)return false;
+      if(presencia[abs(f.u)]===0)return true;      /* comprobado: NO esta en la cache */
+      return (!ya||ya[f.u]!==f.sha);               /* o el libro no lo tiene con este sha */
+    });
     const bytesPend=pendientes.reduce(function(a,f){return a+(f.bytes||0);},0);
     pinta('Descargando '+(g.k==='nucleo'?'lo básico':g.k)+' ('+(i+1)+' de '+grupos.length+')...',0.06+0.9*(i/Math.max(1,grupos.length)),
       pendientes.length?('Bajando '+peso(bytesPend)+' de '+peso(totalBytes)+'. Lleva '+peso(bajados)+'.'):'Ya estaba al día.');
     if(pendientes.length){
      const r=await pedirCache(pendientes);
      if(r&&r.ok){
+      /* 14 dic - el libro SOLO se escribe con lo que se confirmo en la cache:
+         antes se apuntaba aunque el service worker no hubiera guardado nada. */
       const reg=hechos[g.k]||{};
-      pendientes.forEach(function(f){reg[f.u]=f.sha;});
+      let guardados=0;
+      for(let q=0;q<pendientes.length;q++){
+       const f=pendientes[q];
+       if(await enCache(f.u)){reg[f.u]=f.sha;guardados++;marcaOk(f.u);pintaFila(f.u,true);}
+       else{marcaFallo(f.u);pintaFila(f.u,false);}
+      }
       g.lista.forEach(function(f){if((f.bytes||0)<=1)reg[f.u]='vacio';});
       hechos[g.k]=reg;guardaHecho(hechos);
       bajados+=bytesPend;okGrupos++;
+      if(guardados<pendientes.length)fallos++;
      }else{fallos++;}
     }else{
       okGrupos++;
@@ -187,8 +277,25 @@ async function descargar(){
       ahora 0 KB» aunque hubiera guardado los 18 bloques. Ahora la version es la
       publicada con la que se acaba de actualizar, y si no habia nada que bajar
       se dice con palabras en vez de un cero. */
-   const cuanto = bajados>0 ? ('Bajado ahora '+peso(bajados)+'.') : 'No hubo que bajar nada: ya estaban descargados.';
-   pinta('Terminado.',1,'Guardados '+okGrupos+' de '+grupos.length+' bloques'+(fallos?(', '+fallos+' fallaron'):'')+'. '+cuanto+' Ocupa en el teléfono '+peso(us)+'. Versión '+(verAhora||'—')+'.');
+   /* 14 dic - los numeros del resumen salen de la cache comprobada, no del
+      contador de lo que se pidio: antes decia «Bajado ahora 1.1 MB» y «Ocupa
+      0 KB» despues de bajar 95 MB. */
+   let realFin=null;
+   try{realFin=await cuentaReal(man);}catch(e){}
+   const bajadoReal = realFin ? Math.max(0,(realFin.bytes||0)-bytesAntes) : bajados;
+   /* 14 dic - el contador de la lista decia «444 de 444» (lo que contesto el
+      service worker) mientras arriba ponia «faltan 8». Ahora la lista muestra
+      lo comprobado en la cache, que es lo que de verdad hay en el telefono. */
+   if(realFin){ const cu=document.getElementById('mcDlCuenta');
+    if(cu)cu.textContent=(realFin.total-realFin.faltan)+' de '+realFin.total+' archivos comprobados en el teléfono - '+peso(realFin.bytes||0)+(realFin.faltan?(' (faltan '+realFin.faltan+')'):''); }
+   /* 14 dic - Sam: «No hubo que bajar nada: ya estaban descargados» con 1.1 MB
+      en el telefono. Esa frase solo puede salir si de verdad no falta nada. */
+   const cuanto = bajadoReal>0 ? ('Bajado ahora '+peso(bajadoReal)+'.')
+     : ((realFin&&realFin.faltan===0) ? 'No hubo que bajar nada: ya estaban descargados.' : 'No se pudo bajar lo que falta; abajo dice cuáles.');
+   pinta('Terminado.',1,'Guardados '+okGrupos+' de '+grupos.length+' bloques'+(fallos?(', '+fallos+' fallaron'):'')+'. '+cuanto+
+     (realFin?('En el teléfono quedan '+realFin.total+' archivos comprobados, faltan '+realFin.faltan+'. '):'')+
+     'Ocupa en el teléfono '+peso(realFin?(realFin.bytes||0):us)+'. Versión '+(verAhora||'—')+'.'+
+     (realFin&&realFin.imposibles&&realFin.imposibles.length?(' No se pueden guardar '+realFin.imposibles.length+' archivos: '+realFin.imposibles.slice(0,4).join(', ')+'.'):''));
    if(!fallos){try{if(window.__mcSelloVersion)window.__mcSelloVersion(verAhora);}catch(e){}}
   }finally{corriendo=false;}
  }
@@ -220,7 +327,15 @@ async function descargar(){
    const fPub=await fechaPublicada(man);
    const fecha=function(v){try{return new Date(fPub).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});}catch(e){return '';}};
    if(tengo&&hay&&String(tengo)===String(hay)){
-    pinta('Al día.',1,'Ya tienes la versión '+tengo+' del '+fecha()+'. No hay nada nuevo que descargar. Ocupa '+peso(pesoGuardado(man))+' en el teléfono.');
+    /* 14 dic - aqui estaba la otra mitad de la mentira: el encabezado ya decia
+       «faltan N» y esta linea seguia diciendo «Al dia». Ahora las dos salen de
+       la misma comprobacion de la cache. */
+    let rr=null; try{rr=await cuentaReal(man);}catch(e){}
+    if(rr&&rr.faltan){
+     pinta('Faltan archivos.',0.35,'La cuenta dice versión '+tengo+' del '+fecha()+', pero en este teléfono faltan '+rr.faltan+' de '+rr.total+' archivos. Usa «Descargar lo que falta».');
+     return;
+    }
+    pinta('Al día.',1,'Ya tienes la versión '+tengo+' del '+fecha()+'. No hay nada nuevo que descargar. Ocupa '+peso(rr?(rr.bytes||0):pesoGuardado(man))+' en el teléfono.');
     return;
    }
    if(tengo&&hay&&String(tengo)!==String(hay)){
@@ -354,7 +469,15 @@ async function descargar(){
     if(!pend.length)continue;
     if(window.__triedLobby) return;
     const r=await pedirCache(pend);
-    if(r&&r.ok){const reg=hechos[g.k]||{};pend.forEach(function(f){reg[f.u]=f.sha;});hechos[g.k]=reg;guardaHecho(hechos);}
+    if(r&&r.ok){
+     /* 14 dic - aqui tambien: el libro solo se escribe con lo que se comprobo
+        en la cache, archivo por archivo. Antes se apuntaba con solo pedirlo. */
+     const reg=hechos[g.k]||{};let guardados=0;
+     for(let q=0;q<pend.length;q++){const f=pend[q];if(await enCache(f.u)){reg[f.u]=f.sha;guardados++;}}
+     g.lista.forEach(function(f){if((f.bytes||0)<=1)reg[f.u]='vacio';});
+     hechos[g.k]=reg;guardaHecho(hechos);
+     if(guardados<pend.length)fallos++;
+    }
     else fallos++;
    }
    if(!fallos){hechos.ver=hay;hechos.fecha=(await fechaPublicada(man))||null;guardaHecho(hechos);try{if(window.__mcSelloVersion)window.__mcSelloVersion(hay);}catch(e){}const d=document.getElementById('mcAvisoActualizar');if(d)d.remove();return;}
