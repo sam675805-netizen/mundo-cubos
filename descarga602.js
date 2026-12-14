@@ -7,12 +7,7 @@
 (function(){
  const ID='mcDescargaBoton', PANEL='mcDescargaPanel', CLAVE='mc_descarga_hecha_575';
  let avisoInstalar=null, corriendo=false;
- /* 14 dic - Sam: la franja salia en CADA carga y tapaba la barra de abajo, y
-    habia que darle «Ahora no» para poder tocar INVENTARIO. Ahora solo aparece
-    cuando el navegador de verdad puede instalar (o sea cuando llega este
-    aviso), y una sola vez en la vida del telefono, no una por sesion. */
- addEventListener('beforeinstallprompt',function(e){e.preventDefault();avisoInstalar=e;
-   try{ofrecerInstalar();}catch(err){}});
+ addEventListener('beforeinstallprompt',function(e){e.preventDefault();avisoInstalar=e;});
 
  function peso(b){if(b===undefined||b===null)return '—';return b<1048576?(b/1024).toFixed(0)+' KB':(b/1048576).toFixed(1)+' MB';}
  function conTiempo(p,ms,def){return Promise.race([p,new Promise(function(r){setTimeout(function(){r(def);},ms);})]);}
@@ -73,18 +68,11 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   }catch(e){}
   return false;
  }
- /* 14 dic - Sam: el panel decia «Los 447 archivos estan guardados» y el
-    manifiesto tiene 453. Faltaban siempre 6, porque aqui se tiraban las
-    entradas de 1 byte (los .keep de las carpetas vacias y un NOTA.md metido en
-    una carpeta que tambien se llama NOTA.md). Ahora se cuentan TODAS las
-    entradas del manifiesto; las de 1 byte se marcan como marcador vacio y no
-    se buscan en la cache, porque no tienen contenido que guardar. */
  function urlsDelManifiesto(man){
   const out=[];
-  const mete=function(f){const b=(f.bytes||0);out.push({u:abs(f.u),b:b,vacio:b<=1});};
-  (man.nucleo||[]).forEach(mete);
+  (man.nucleo||[]).forEach(function(f){if((f.bytes||0)>1)out.push({u:abs(f.u),b:(f.bytes||0)});});
   Object.keys(man.mundos||{}).forEach(function(k){
-   ((man.mundos[k]||{}).archivos||[]).forEach(mete);
+   ((man.mundos[k]||{}).archivos||[]).forEach(function(f){if((f.bytes||0)>1)out.push({u:abs(f.u),b:(f.bytes||0)});});
   });
   return out;
  }
@@ -107,21 +95,19 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
  }
  async function cuentaReal(man){
   const items=urlsDelManifiesto(man);
-  const reales=items.filter(function(it){return !it.vacio;});
   const faltan=[]; let bytes=0;
-  for(let i=0;i<reales.length;i+=16){
-   await Promise.all(reales.slice(i,i+16).map(async function(it){ if(await enCache(it.u))bytes+=it.b; else faltan.push(it.u); }));
+  for(let i=0;i<items.length;i+=16){
+   await Promise.all(items.slice(i,i+16).map(async function(it){ if(await enCache(it.u))bytes+=it.b; else faltan.push(it.u); }));
   }
   const imp=imposibles();
   const impUrls=faltan.filter(function(u){return (imp[u]||0)>=2;});
-  return {total:items.length,faltan:faltan.length,faltanUrls:faltan,bytes:bytes,imposibles:impUrls,
-    vacios:items.length-reales.length,guardados:reales.length-faltan.length};
+  return {total:items.length,faltan:faltan.length,faltanUrls:faltan,bytes:bytes,imposibles:impUrls};
  }
  function panel(){
   let p=document.getElementById(PANEL); if(p)return p;
-  const host=document.getElementById('lobby')||document.body;
+  const host=document.body; /* 14 dic, v811 - el panel vivia dentro del lobby, que se encoge; fuera, fijo a la pantalla */
   p=document.createElement('section');p.id=PANEL;p.setAttribute('role','dialog');p.setAttribute('aria-label','Descargar e instalar');
-  p.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:87;width:min(92vw,460px);max-height:min(88vh,88vw);display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;color:#fff;background:#111c31;border:1px solid #93afd0;border-radius:13px;padding:10px;font:700 13px system-ui';
+  p.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483003;width:min(94vw,460px);max-height:calc(100dvh - 16px);height:auto;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;color:#fff;background:#111c31;border:1px solid #93afd0;border-radius:13px;padding:10px;font:700 13px system-ui';
   const h=document.createElement('h3');h.textContent='Descargar e instalar aplicación';h.style.cssText='margin:0 26px 6px 0;font:800 15px system-ui';
   const paso=document.createElement('p');paso.id='mcDlPaso';paso.setAttribute('aria-live','polite');paso.textContent='Listo para empezar.';
   const barra=document.createElement('div');barra.style.cssText='height:10px;background:#0d182a;border:1px solid #567096;border-radius:6px;overflow:hidden';
@@ -136,7 +122,7 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   const bajar=document.createElement('button');bajar.id='mcDlBajar';bajar.type='button';bajar.textContent='Descargar todo otra vez';
   bajar.style.cssText='border:1px solid #fff2b8;border-radius:8px;margin:4px 4px 0 0;padding:9px 12px;background:#f5c211;color:#2b1a00;font:800 13px system-ui;flex:0 0 auto';
   [lib,cerrar].forEach(function(b){b.style.cssText='border:1px solid #91a7c7;border-radius:8px;margin:4px 4px 0 0;padding:8px 10px;background:#253957;color:#fff;flex:0 0 auto'});
-  const lista=document.createElement('div');lista.id='mcDlLista';lista.style.cssText='margin:8px 0;padding:7px 9px;flex:1 1 auto;min-height:64px;overflow:auto;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#bcd0ea;font:600 11px/1.5 system-ui';
+  const lista=document.createElement('div');lista.id='mcDlLista';lista.style.cssText='margin:8px 0;padding:7px 9px;flex:1 1 auto;min-height:64px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#bcd0ea;font:600 11px/1.5 system-ui';
   /* 14 dic - Sam: «el icono de instalacion se borro y ahora solo descarga
      archivos, no instala». El boton de instalar va SIEMPRE en el panel, no se
      consume, y el aviso del navegador solo se dispara si el jugador lo pulsa. */
@@ -238,21 +224,15 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   if(bajar) bajar.textContent = pend?('Descargar lo que falta ('+pend+')'):'Descargar todo otra vez';
   const falta = real ? (' Faltan '+pend+' de '+real.total+' archivos en este teléfono.'
     +(impN?(' '+impN+' no se pueden guardar: '+real.imposibles.slice(0,3).join(', ')+'.'):'')) : '';
-  /* 14 dic - el numero que se muestra es el del manifiesto, no el de los
-     archivos que el panel se dignaba contar. Si de verdad falta algo, lo dice
-     con esas palabras; y si solo son marcadores vacios, lo dice tambien. */
-  const cuantos = real ? (real.vacios
-    ? ('Los '+real.total+' archivos del manifiesto: '+real.guardados+' guardados y '+real.vacios+' marcadores vacíos que no ocupan espacio.')
-    : ('Los '+real.total+' archivos están guardados.')) : '';
   if(!tengo){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: ninguna todavía.'+(hay?(' Hay v'+hay+' disponible.'):'')+falta;return;}
   if(real&&real.faltan===0){
    /* 14 dic - con todo comprobado no puede quedar la tarjeta azul ofreciendo
       una actualizacion que ya esta puesta: las dos leen el mismo libro. */
    try{const av=document.getElementById('mcAvisoActualizar');if(av)av.remove();}catch(e){}
-   if(hay&&String(tengo)===String(hay)){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · al día. '+cuantos;return;}
-   if(hay){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · hay v'+hay+' disponible. '+cuantos;return;}
+   if(hay&&String(tengo)===String(hay)){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · al día. Los '+real.total+' archivos están guardados.';return;}
+   if(hay){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · hay v'+hay+' disponible. Los '+real.total+' archivos están guardados.';return;}
    guardaCuenta(real,impN,hay);
-   e.textContent='Versión descargada: v'+tengo+' · '+cuantos+' No se pudo leer la lista publicada para ver si hay una nueva: revisa la conexión y vuelve a intentar.';
+   e.textContent='Versión descargada: v'+tengo+' · los '+real.total+' archivos están guardados. No se pudo leer la lista publicada para ver si hay una nueva: revisa la conexión y vuelve a intentar.';
    return;
   }
   if(hay&&String(tengo)===String(hay)){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · al día en la cuenta, pero NO están todos los archivos.'+falta;return;}
@@ -303,13 +283,7 @@ async function progreso(man,marcar){
      mismo cuadro. Eran dos denominadores distintos: uno contaba todas las
      entradas y el otro solo las que se pueden bajar. Ahora manda uno solo: las
      entradas del manifiesto con bytes. */
-  /* 14 dic - este contador seguia con el filtro viejo (solo las entradas con
-     bytes) mientras el cuadro de arriba ya cuenta todas: en la misma pantalla
-     salian 446 de 446 y 452 del manifiesto, que es justo el «dos denominadores
-     distintos» que Sam ya habia marcado. Ahora el total es el del manifiesto y
-     los marcadores vacios cuentan como comprobados, porque no hay nada que
-     bajar de ellos. */
-  const totalCuenta=todos.length;
+  const totalCuenta=todos.filter(function(f){return (f.bytes||0)>1;}).length;
   let hechos=0,bytes=0;
   for(let i=0;i<todos.length;i++){
     const f=todos[i];
@@ -323,7 +297,7 @@ async function progreso(man,marcar){
         para pintar la lista. */
      try{ ok=await enCache(f.u); }catch(e){ ok=false; }
     }
-    if(ok){hechos++;bytes+=(f.bytes||0);}
+    if(ok){if((f.bytes||0)>1)hechos++;bytes+=(f.bytes||0);}
     const fila=document.getElementById('mcDlF'+i);
     if(fila){
      if(!fila.getAttribute('data-base'))fila.setAttribute('data-base',fila.textContent);
@@ -565,20 +539,11 @@ async function descargar(){
       real de la cache que usa todo el panel. */
    let rr=null; try{ rr=await cuentaReal(man); }catch(e){}
    let guardadosN=0;
-   if(rr){ guardadosN=Math.max(0,rr.guardados); }
+   if(rr){ guardadosN=Math.max(0,rr.total-rr.faltan); }
    else { Object.keys(hechos).forEach(function(k){if(hechos[k]&&typeof hechos[k]==='object')guardadosN+=Object.keys(hechos[k]).length;}); }
    const totalMan=rr?rr.total:cuentaMan(man);
-   /* 14 dic - el titular decia «Faltan archivos por bajar» cuando lo unico que
-      no estaba en la cache eran los 6 marcadores de 1 byte del manifiesto. Con
-      el numero bueno al lado, esa frase era peor que el defecto de antes: el
-      dato correcto le daba credibilidad a una mentira. Ahora el titular se
-      decide por los archivos que de verdad faltan, no por la resta de dos
-      numeros que cuentan cosas distintas. */
-   const faltanDeVerdad = rr ? rr.faltan : Math.max(0,totalMan-guardadosN);
-   const vacios = rr ? (rr.vacios||0) : 0;
-   const notaVacios = vacios ? (' Los '+totalMan+' del manifiesto: '+guardadosN+' guardados y '+vacios+' marcadores vacíos que no ocupan espacio; no falta ningún archivo.') : '';
-   if(faltanDeVerdad>0){
-    /* falta gente de verdad: aunque la version coincida, hay que bajar */
+   if(guardadosN<totalMan){
+    /* falta gente: aunque la version coincida, hay que bajar */
     pinta('Faltan archivos por bajar.',0.02,'Tienes '+guardadosN+' de '+totalMan+' archivos guardados. Se descarga lo que falta.');
     const p2=document.getElementById(PANEL);
     if(p2&&!document.getElementById('mcDlCompletar')){
@@ -601,7 +566,7 @@ async function descargar(){
      pinta('Faltan archivos.',0.35,'La cuenta dice versión '+tengo+' del '+fecha()+', pero en este teléfono faltan '+rr.faltan+' de '+rr.total+' archivos. Usa «Descargar lo que falta».');
      return;
     }
-    pinta('Al día.',1,'Ya tienes la versión '+tengo+' del '+fecha()+'. No hay nada nuevo que descargar. Ocupa '+peso(rr?(rr.bytes||0):pesoGuardado(man))+' en el teléfono.'+notaVacios);
+    pinta('Al día.',1,'Ya tienes la versión '+tengo+' del '+fecha()+'. No hay nada nuevo que descargar. Ocupa '+peso(rr?(rr.bytes||0):pesoGuardado(man))+' en el teléfono.');
     return;
    }
    if(tengo&&hay&&String(tengo)!==String(hay)){
@@ -628,22 +593,8 @@ async function descargar(){
   b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 3v9" stroke="#dfe9f7" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M7.5 8.5 12 13l4.5-4.5" stroke="#dfe9f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M4 15v3.2c0 .9.7 1.6 1.6 1.6h12.8c.9 0 1.6-.7 1.6-1.6V15" stroke="#dfe9f7" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>';
   b.style.cssText='position:absolute;z-index:2147483002;display:flex;align-items:center;justify-content:center;padding:0;border-radius:10px;border:1px solid #91a7c7;background:#16223a;color:#fff;cursor:pointer';
   b.onclick=function(e){e.preventDefault();e.stopPropagation();pulsar();};
-  /* 14 dic - Sam: el boton de instalar tiene que estar SIEMPRE a la vista y la
-     franja de abajo tapaba INVENTARIO. Ahora es un boton chico pegado al de
-     descargar, en la cabecera: se ve siempre, no tapa nada y no hay nada que
-     cerrar. Si el navegador no puede instalar de un toque, abre el panel, que
-     es donde estan los pasos escritos. */
-  const bi=document.createElement('button');bi.id='mcInstalarBoton';bi.type='button';
-  bi.setAttribute('aria-label','Instalar la aplicación');bi.title='Instalar la aplicación';
-  bi.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 4v8" stroke="#eafff1" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M8.5 9 12 12.5 15.5 9" stroke="#eafff1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="6" y="16" width="12" height="4.6" rx="1.2" fill="none" stroke="#eafff1" stroke-width="2.2"/></svg>';
-  bi.style.cssText='position:absolute;z-index:2147483002;display:flex;align-items:center;justify-content:center;padding:0;border-radius:10px;border:1px solid #9ad9b0;background:#1f6b3f;color:#fff;cursor:pointer';
-  bi.onclick=function(e){e.preventDefault();e.stopPropagation();
-   let r='pasos';
-   try{r=hacerInstalar();}catch(err){r='error';}
-   if(r!=='prompt'){try{pulsar();}catch(err){}}};
   const padre=inicio.parentElement;
   padre.insertBefore(b,inicio.nextSibling);
-  padre.insertBefore(bi,inicio.nextSibling);
   const coloca=function(){
    const pr=padre.getBoundingClientRect();
    let rotado=false;
@@ -678,18 +629,6 @@ async function descargar(){
     }
    }
    if(!puesto){const s2=sitio(16);pinta(16,Math.max(0,s2[0]),Math.max(0,s2[1]));const sv=b.querySelector('svg');if(sv){sv.setAttribute('width','9');sv.setAttribute('height','9');}}
-   /* el boton de instalar se pega a la izquierda del de descargar, del mismo
-      tamaño, para que la pareja se mueva junta al girar o al achicarse */
-   try{
-    const bi2=document.getElementById('mcInstalarBoton');
-    if(bi2){
-     const tam=parseInt(b.style.width,10)||24;
-     bi2.style.width=tam+'px';bi2.style.height=tam+'px';
-     bi2.style.top=b.style.top;
-     bi2.style.left=Math.max(0,(parseInt(b.style.left,10)||0)-tam-6)+'px';
-     const sv2=bi2.querySelector('svg'); if(sv2){const q=Math.round(tam*0.55);sv2.setAttribute('width',String(q));sv2.setAttribute('height',String(q));}
-    }
-   }catch(e){}
   };
   coloca();
   addEventListener('resize',coloca);
@@ -716,8 +655,6 @@ async function descargar(){
  function soloEnLobby(){
   const b=document.getElementById(ID); if(!b)return;
   b.style.display=ventanaEncima()?'none':'flex';
-  const bi=document.getElementById('mcInstalarBoton');
-  if(bi)bi.style.display=b.style.display;
  }
  let vigiaPuesto=false;
  function vigilar(){
@@ -819,10 +756,24 @@ async function descargar(){
   d.append(t,b,x);host.appendChild(d);avisoHecho=true;
  }
  function ofrecerInstalar(){
-  /* 14 dic - la franja ya no se dibuja nunca: su lugar lo ocupa el boton de la
-     cabecera. Se deja la funcion vacia para no tocar las llamadas que ya
-     existen (intenta y el aviso de instalacion). */
-  return;
+  try{ if(yaInstaladaApp())return; if(sessionStorage.getItem('mc_instalar_visto')==='1')return; }catch(e){return;}
+  const host=document.getElementById('lobby'); if(!host||!document.getElementById('lbStart'))return;
+  if(document.getElementById('mcAvisoInstalar'))return;
+  /* 14 dic - Sam: la tarjeta tapaba el centro del lobby y el boton Guardar, y
+     habia dos «Ahora no» (el otro era el aviso de descarga). Ahora es una
+     franja angosta abajo, una sola vez, y no se dibuja si el panel ya esta. */
+  if(document.getElementById('mcDescargaPanel'))return;
+  const d=document.createElement('div'); d.id='mcAvisoInstalar';
+  d.style.cssText='position:absolute;left:50%;bottom:6px;transform:translateX(-50%);z-index:96;max-width:min(92vw,460px);padding:6px 9px;border-radius:10px;background:#16223a;border:1px solid #9ad9b0;color:#fff;font:700 11px/1.3 system-ui;text-align:center;display:flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(0,0,0,.4)';
+  const t=document.createElement('div');t.textContent='Instala el juego en este teléfono.';t.style.flex='0 1 auto';
+  const b=document.createElement('button');b.type='button';b.id='mcAvisoInstalarBtn';b.textContent='Instalar la aplicación';
+  b.style.cssText='flex:0 0 auto;padding:6px 10px;border-radius:8px;border:1px solid #9ad9b0;background:#1f6b3f;color:#fff;font:800 12px system-ui;cursor:pointer';
+  const x=document.createElement('button');x.type='button';x.textContent='Ahora no';
+  x.style.cssText='flex:0 0 auto;padding:6px 8px;border-radius:8px;border:1px solid #567096;background:transparent;color:#cfe0f5;font:700 11px system-ui;cursor:pointer';
+  b.onclick=function(){const r=hacerInstalar();try{sessionStorage.setItem('mc_instalar_visto','1');}catch(e){}
+   if(r==='pasos'){t.textContent=pasosInstalar();b.style.display='none';return;} d.remove();};
+  x.onclick=function(){try{sessionStorage.setItem('mc_instalar_visto','1');}catch(e){}d.remove();};
+  d.append(t,b,x);host.appendChild(d);
  }
  function avisoPrimeraVez(){
   try{ if(localStorage.getItem('mc_aviso_descarga_576'))return; }catch(e){return;}
