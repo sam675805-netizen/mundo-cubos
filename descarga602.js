@@ -298,7 +298,13 @@ async function progreso(man,marcar){
      mismo cuadro. Eran dos denominadores distintos: uno contaba todas las
      entradas y el otro solo las que se pueden bajar. Ahora manda uno solo: las
      entradas del manifiesto con bytes. */
-  const totalCuenta=todos.filter(function(f){return (f.bytes||0)>1;}).length;
+  /* 14 dic - este contador seguia con el filtro viejo (solo las entradas con
+     bytes) mientras el cuadro de arriba ya cuenta todas: en la misma pantalla
+     salian 446 de 446 y 452 del manifiesto, que es justo el «dos denominadores
+     distintos» que Sam ya habia marcado. Ahora el total es el del manifiesto y
+     los marcadores vacios cuentan como comprobados, porque no hay nada que
+     bajar de ellos. */
+  const totalCuenta=todos.length;
   let hechos=0,bytes=0;
   for(let i=0;i<todos.length;i++){
     const f=todos[i];
@@ -312,7 +318,7 @@ async function progreso(man,marcar){
         para pintar la lista. */
      try{ ok=await enCache(f.u); }catch(e){ ok=false; }
     }
-    if(ok){if((f.bytes||0)>1)hechos++;bytes+=(f.bytes||0);}
+    if(ok){hechos++;bytes+=(f.bytes||0);}
     const fila=document.getElementById('mcDlF'+i);
     if(fila){
      if(!fila.getAttribute('data-base'))fila.setAttribute('data-base',fila.textContent);
@@ -557,8 +563,17 @@ async function descargar(){
    if(rr){ guardadosN=Math.max(0,rr.guardados); }
    else { Object.keys(hechos).forEach(function(k){if(hechos[k]&&typeof hechos[k]==='object')guardadosN+=Object.keys(hechos[k]).length;}); }
    const totalMan=rr?rr.total:cuentaMan(man);
-   if(guardadosN<totalMan){
-    /* falta gente: aunque la version coincida, hay que bajar */
+   /* 14 dic - el titular decia «Faltan archivos por bajar» cuando lo unico que
+      no estaba en la cache eran los 6 marcadores de 1 byte del manifiesto. Con
+      el numero bueno al lado, esa frase era peor que el defecto de antes: el
+      dato correcto le daba credibilidad a una mentira. Ahora el titular se
+      decide por los archivos que de verdad faltan, no por la resta de dos
+      numeros que cuentan cosas distintas. */
+   const faltanDeVerdad = rr ? rr.faltan : Math.max(0,totalMan-guardadosN);
+   const vacios = rr ? (rr.vacios||0) : 0;
+   const notaVacios = vacios ? (' Los '+totalMan+' del manifiesto: '+guardadosN+' guardados y '+vacios+' marcadores vacíos que no ocupan espacio; no falta ningún archivo.') : '';
+   if(faltanDeVerdad>0){
+    /* falta gente de verdad: aunque la version coincida, hay que bajar */
     pinta('Faltan archivos por bajar.',0.02,'Tienes '+guardadosN+' de '+totalMan+' archivos guardados. Se descarga lo que falta.');
     const p2=document.getElementById(PANEL);
     if(p2&&!document.getElementById('mcDlCompletar')){
@@ -581,7 +596,7 @@ async function descargar(){
      pinta('Faltan archivos.',0.35,'La cuenta dice versión '+tengo+' del '+fecha()+', pero en este teléfono faltan '+rr.faltan+' de '+rr.total+' archivos. Usa «Descargar lo que falta».');
      return;
     }
-    pinta('Al día.',1,'Ya tienes la versión '+tengo+' del '+fecha()+'. No hay nada nuevo que descargar. Ocupa '+peso(rr?(rr.bytes||0):pesoGuardado(man))+' en el teléfono.');
+    pinta('Al día.',1,'Ya tienes la versión '+tengo+' del '+fecha()+'. No hay nada nuevo que descargar. Ocupa '+peso(rr?(rr.bytes||0):pesoGuardado(man))+' en el teléfono.'+notaVacios);
     return;
    }
    if(tengo&&hay&&String(tengo)!==String(hay)){
