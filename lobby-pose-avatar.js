@@ -453,9 +453,15 @@
     G.cam = new T.PerspectiveCamera(fov, G.W / G.H, 0.1, 60);
     G.cam.position.set(0, 1.16, d);
     G.cam.lookAt(0, 1.02, 0);
-    G.esc.add(new T.AmbientLight(0xffffff, 1.0));
-    var d1 = new T.DirectionalLight(0xffffff, 1.15); d1.position.set(2.4, 5, 4.2); G.esc.add(d1);
-    var d2 = new T.DirectionalLight(0x9fc4ff, 0.5); d2.position.set(-3, 2.4, -2.2); G.esc.add(d2);
+    /* 14 dic - la luz sumaba 1,7 sobre una cara de frente (ambiente 1,0 mas
+       direccional 1,15), y en three r128 sin conversion de color eso multiplica
+       el color de la piel tal cual: la camiseta #444444 salia #737373 y la piel
+       #BB8877 salia #FFE6CA. Ahora una cara de frente suma 1,00 justo
+       (0,72 + 0,46 * 0,604 = 0,998) y el 3D pinta el mismo hex que el 2D; los
+       lados quedan en 0,84-0,88 para que la caja se siga leyendo en 3D. */
+    G.esc.add(new T.AmbientLight(0xffffff, 0.72));
+    var d1 = new T.DirectionalLight(0xffffff, 0.46); d1.position.set(2.4, 5, 4.2); G.esc.add(d1);
+    var d2 = new T.DirectionalLight(0x9fc4ff, 0.18); d2.position.set(-3, 2.4, -2.2); G.esc.add(d2);
     /* sombra suave en el piso */
     try {
       var m = new T.Mesh(new T.CircleGeometry(0.40, 24),
