@@ -204,6 +204,15 @@
 
   function posar(o, id) {
     var p = POSE, aj = AJUSTES[id] || {};
+    /* Los cuerpos hechos por codigo (piel de 64x64) llevan los brazos a plomo:
+       la pose de la foto abre los brazos y en estos cuerpos el hombro esta
+       dentro del torso, asi que el brazo se despega. Derecho queda pegado. */
+    var codigo = !!(o && o.userData && o.userData.__codigo);
+    if (codigo) {
+      p = { vertical: true, a: { L: [0.05, -1, 0], LF: [0, -1, 0], R: [-0.05, -1, 0], RF: [0, -1, 0] },
+            p: { L: [0.215, -0.977, 0], R: [-0.215, -0.977, 0] } };
+      aj = { rf: false };
+    }
     var a = {}, k;
     for (k in p.a) a[k] = p.a[k];
     for (k in (aj.a || {})) a[k] = aj.a[k];
@@ -678,6 +687,7 @@
   }
 
   /* para probar a mano: __lobbyPoseCambia('kiba') */
+  window.__lobbyObj = function () { return G.obj; };
   window.__lobbyPoseCambia = function (id) { return cargarAvatar(id || idElegido()); };
   window.__lobbyPoseMedir = function () {
     var T = T3(), o = G.obj;
