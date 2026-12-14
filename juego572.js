@@ -158,7 +158,34 @@ if(Jn.ground&&!Jn.fly&&!so(h,Jn.y+oo-.79,Jn.z,no,oo)&&!so(Jn.x,Jn.y+oo-.79,Jn.z,
 const t=window.__MI&&__MI.reaparecer(Jn)||$n();Jn.x=t[0];Jn.y=t[1];Jn.z=t[2];Jn.vx=Jn.vy=Jn.vz=0;Jn.peak=Jn.y;Oa("Caíste del mundo: de vuelta al inicio")}if(O!=="plano"&&!(window.__MI&&__MI.activo)){Jn.x=Math.max(1.6,Math.min(k-1.6,Jn.x));Jn.z=Math.max(1.6,Math.min(S-1.6,Jn.z))}if(O==="plano"){const t=Math.floor(Jn.x/R),e=Math.floor(Jn.z/R)
 ;for(let n=e-5;n<=e+5;n++)for(let e=t-5;e<=t+5;e++){if(e>=0&&e<St&&n>=0&&n<Ct)continue;const t=e+","+n;if(!Ft.has(t)){Ft.set(t,{cx:e,cz:n,mo:null,mw:null});Rt.add(t)}}for(const[n,o]of Ft)if(Math.abs(o.cx-t)>7||Math.abs(o.cz-e)>7){qt(o.mo);qt(o.mw);Ft.delete(n);Rt.delete(n)}}if(so(Jn.x,Jn.y,Jn.z,no,oo)){let t=false;for(let e=.7;e<=9&&!t;e+=.45)for(let n=0;n<10;n++){
 const o=Jn.x+Math.cos(n*.6283)*e,a=Jn.z+Math.sin(n*.6283)*e;if(!so(o,Jn.y,a,no,oo)){Jn.x=o;Jn.z=a;t=true;break}}if(!t)for(let e=Jn.y+1;e<C-2;e++){if(!so(Jn.x,e,Jn.z,no,oo)){Jn.y=e;t=true;break}}if(t){Jn.vx=Jn.vz=0;Oa("Te saqué de los bloques")}}const M=Math.hypot(Jn.vx,Jn.vz);if(Jn.ground&&M>1&&!Jn.fly){co+=M*t;if(co>2){co=0;In(1)}}}let mo=0;const yo=4;let xo=null
-;function go(){const t=new THREE.Group;const e=(t,e,n,o)=>new THREE.Mesh(new THREE.BoxGeometry(t,e,n),o);const n=t=>new THREE.MeshBasicMaterial({color:t});const o=(new THREE.Color).setHSL((Jn.hue||200)%360/360,.62,.5).getHex();const a="#e8b98f",i="#4a3220",r="#35507a";const s=e(.5,.7,.26,n(o));s.position.y=1;t.add(s);const c=new THREE.Group;c.position.y=1.35;t.add(c)
+/* 14 dic - el muñeco de tercera persona iba con una paleta FIJA (piel #e8b98f, pelo
+   #4a3220, pantalon #35507a y la camiseta del color de hue): el personaje del mundo no
+   tenia nada que ver con la foto que subio el jugador. Ahora la paleta sale de la piel
+   de 64x64 guardada, leyendo los mismos trozos que usa el cuerpo. Sin piel guardada se
+   queda la paleta de siempre. */
+let mcPalC=null,mcPalPed=null;
+function mcPaletaCuerpo(){try{
+ const av=JSON.parse(localStorage.getItem("mc_avatar")||"{}");
+ const id=av.personaje||"sam";
+ const mini=JSON.parse(localStorage.getItem("mc_pieles_mini")||"{}");
+ const todo=JSON.parse(localStorage.getItem("mc_pieles")||"{}");
+ const uri=mini[id]||((todo[id]||{}).piel);
+ if(!uri)return null;
+ if(mcPalC&&mcPalC.uri===uri)return mcPalC;
+ if(mcPalPed===uri)return null;
+ mcPalPed=uri;
+ const im=new Image();
+ im.onload=function(){try{
+  const cv=document.createElement("canvas");cv.width=64;cv.height=64;
+  const g2=cv.getContext("2d");g2.imageSmoothingEnabled=false;g2.drawImage(im,0,0,64,64);
+  const d=g2.getImageData(0,0,64,64).data;
+  const px=(x,y)=>{const k=(y*64+x)*4;return "#"+((d[k]<<16|d[k+1]<<8|d[k+2]).toString(16).padStart(6,"0"))};
+  mcPalC={uri:uri,piel:px(11,13),pelo:px(10,2),ropa:px(22,24),pantalon:px(6,24)};
+  xo=null;
+ }catch(e){}};
+ im.src=uri;
+}catch(e){}return null}
+;function go(){const t=new THREE.Group;const e=(t,e,n,o)=>new THREE.Mesh(new THREE.BoxGeometry(t,e,n),o);const n=t=>new THREE.MeshBasicMaterial({color:t});const mcP=mcPaletaCuerpo();const o=mcP?mcP.ropa:(new THREE.Color).setHSL((Jn.hue||200)%360/360,.62,.5).getHex();const a=mcP?mcP.piel:"#e8b98f",i=mcP?mcP.pelo:"#4a3220",r=mcP?mcP.pantalon:"#35507a";const s=e(.5,.7,.26,n(o));s.position.y=1;t.add(s);const c=new THREE.Group;c.position.y=1.35;t.add(c)
 ;const l=n(a),f=n(i);const d=new THREE.MeshBasicMaterial({map:ni(a,i)});const u=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),[l,l,f,l,d,f]);u.position.y=.25;c.add(u);const p=a=>{const i=new THREE.Group;i.position.set(a*.35,1.33,0);const r=e(.2,.7,.22,n(o));r.position.y=-.3;i.add(r);const s=e(.2,.14,.22,l);s.position.y=-.66;i.add(s);t.add(i);return i};const h=p(-1),m=p(1)
 ;const y=o=>{const a=new THREE.Group;a.position.set(o*.13,.68,0);const i=e(.24,.68,.26,n(r));i.position.y=-.34;a.add(i);t.add(a);return a};const x=y(-1),g=y(1);t.userData={headG:c,armL:h,armR:m,legL:x,legR:g,ph:0};gt.add(t);t.visible=false;return t}function vo(){bo((mo+1)%3)}function bo(t){mo=((t|0)%3+3)%3
 ;Oa(mo===0?"Cámara: 1RA":mo===1?"Cámara: 3RA (atrás)":"Cámara: 2DA (atrás, cerca)");try{Xc()}catch(t){}}function wo(t){const e=Jn.ground&&Math.hypot(Jn.vx,Jn.vz)>1?Math.sin(t*.012)*.03:0;const n=Jn.y+ao+e;if(mo===0){bt.position.set(Jn.x,n,Jn.z);bt.rotation.y=Jn.yaw;bt.rotation.x=Jn.pitch}else{const t=Math.cos(Jn.pitch)
