@@ -248,6 +248,20 @@ self.addEventListener('notificationclick',event=>{
    cualquier archivo que YA estuviera guardado, sin mirar si era el nuevo, y
    respondia "guardado" sin bajar nada. Ahora siempre se pide a la red, y si la
    lista trae el sha256 (lo trae el manifiesto) se comprueba el archivo bajado. */
+/* 14 dic - Sam: el panel decia «al dia» y la app seguia vieja. La descarga
+   guardaba en el cajon del mundo, pero el armazon (index.html y los scripts que
+   de verdad corren) sale de mc-mundo-cubos-app-app, que nadie refrescaba.
+   Este mensaje rehace el armazon con la version publicada y deja el cajon de la
+   app listo para abrir sin conexion. */
+self.addEventListener('message',function(e){
+ const d0=e.data; if(!d0||d0.tipo!=='refrescar-armazon')return;
+ const p0=e.ports&&e.ports[0];
+ e.waitUntil((async function(){
+  try{ await prepara(); if(p0)p0.postMessage({ok:true,ver:VERSION}); }
+  catch(err){ if(p0)p0.postMessage({ok:false,error:String(err&&err.message||err)}); }
+ })());
+});
+
 self.addEventListener('message',function(e){
  const d=e.data; if(!d||d.tipo!=='cache-lista'||(d.ver!==575&&d.ver!==576))return;
  const p=e.ports&&e.ports[0];
