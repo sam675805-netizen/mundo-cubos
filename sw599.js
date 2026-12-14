@@ -186,8 +186,14 @@ self.addEventListener('fetch',function(e){
 });
 
 const WM='mc-mundo-cubos-mundo-570'+'-', META=new URL('./__mc_world_meta__',RAIZ).href;
-const extensiones=/\.(?:js|css|json|png|jpe?g|gif|webp|avif|svg|glb|gltf|bin|ogg|mp3|wav|woff2?)$/i;
-function valida(u){try{const x=new URL(u);return x.href.startsWith(RAIZ)&&extensiones.test(x.pathname)&&!x.pathname.includes('/aviones/');}catch(e){return false;}}
+const extensiones=/\.(?:js|css|json|html?|txt|md|markdown|png|jpe?g|gif|webp|avif|svg|glb|gltf|bin|ogg|mp3|wav|woff2?)$/i;
+/* 14 dic - Sam: el panel decia «faltan 8» y no habia forma de bajarlos. Eran
+   justo los que este filtro rechazaba: index.html, pad.html, los .txt, los .md
+   (CAMBIOS.md) y los que no tienen extension (LICENSE), y ademas todo lo que
+   vive bajo /aviones/. Sin index.html la app no abre sin conexion, asi que se
+   aceptan: misma raiz, y o extension conocida o nombre sin extension. */
+function valida(u){try{const x=new URL(u);const p=x.pathname;
+ return x.href.startsWith(RAIZ)&&(extensiones.test(p)||!/\.[a-z0-9]{1,5}$/i.test(p));}catch(e){return false;}}
 let cola=Promise.resolve();
 async function buscaMundo(r){if(!valida(r.url))return null;for(const n of (await caches.keys()).filter(x=>x.startsWith(WM))){const hit=await caches.match(r,{cacheName:n});if(hit)return hit;}return null;}
 async function guardarRecursos(e){
