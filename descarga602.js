@@ -168,6 +168,12 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   pie.style.cssText='flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid #3d5478;background:#111c31';
   [bajar,instalar,lib,cerrar].forEach(function(b){b.style.margin='0';pie.appendChild(b);});
   cab.append(h,bloqueInst,est,paso,barra,det);
+  /* 14 dic - el lobby deja en visibility:hidden los paneles que cuelgan del
+     documento cuando abre el suyo (mismo caso que seccion-personajes.js:827).
+     Por eso el panel se creaba, tenia sus botones dentro de pantalla y no se
+     veia nada. Se fuerza visible con important, como se hace alli. */
+  p.style.setProperty('visibility','visible','important');
+  p.style.setProperty('display','flex','important');
   p.append(cab,lista,pie);host.appendChild(p);setTimeout(pintaInstalar,60);setTimeout(pintaEstado,50);
   cerrar.onclick=function(){if(!corriendo)p.remove();};
   bajar.onclick=function(){
