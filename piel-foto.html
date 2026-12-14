@@ -13,7 +13,10 @@ html,body{margin:0;height:100%;background:#0e1116;color:#d7ecf7;font:14px/1.35 s
 body.embebido #barra{height:40px;flex-basis:40px;background:transparent;border-bottom:0}
 #volver svg{width:16px;height:16px;flex:0 0 auto}
 @media (max-width:700px){#barra b{display:none}}
-@media (max-width:560px){#estado{display:none}#barra{gap:5px;padding:0 5px;flex-wrap:wrap;height:auto}
+@media (max-width:560px){#estado{display:none}
+  /* con la barra envuelta en varias filas, la base fija de 44px recortaba los
+     botones: se deja crecer */
+  #barra{gap:5px;padding:4px 5px;flex-wrap:wrap;height:auto;flex:0 0 auto}
   #estado.aviso{display:block;flex:1 1 100%;order:9;white-space:normal;line-height:1.3;
     font-size:12.5px;font-weight:600;color:#ffd166;padding:2px 2px 5px}
   #volver span{display:none}#volver{padding:7px 10px}
@@ -104,10 +107,12 @@ try {
   Vision = await import(CDN + '/vision_bundle.mjs');
   origenVision = 'cdn';
 } catch (e) {
-  Vision = await import('./pruebas/mp/vision_bundle.mjs');
-  origenVision = 'local';
+  /* sin CDN se prueba con los archivos del repo; si tampoco estan, la pagina
+     sigue viva y el molde se arma recortando la foto, sin detector */
+  try { Vision = await import('./pruebas/mp/vision_bundle.mjs'); origenVision = 'local'; }
+  catch (e2) { Vision = null; origenVision = ''; }
 }
-const { PoseLandmarker, ImageSegmenter, FilesetResolver } = Vision;
+const { PoseLandmarker, ImageSegmenter, FilesetResolver } = (Vision || {});
 const SEG_URL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 const q = new URLSearchParams(location.search);
 const estadoEl = document.getElementById('estado');
@@ -500,12 +505,16 @@ const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 200);
 const escenaMC = new THREE.Scene();
 escenaMC.background = new THREE.Color(0x0b1620);
 const camMC = new THREE.PerspectiveCamera(30, 1, 0.01, 200);
-let moldeMC = null, giroMC = q.has('giromc') ? parseFloat(q.get('giromc')) : -0.5;
+let moldeMC = null, giroMC = q.has('giromc') ? parseFloat(q.get('giromc')) : 0;
 ren.setScissorTest(true);
 
 let detector = null;
 const FOTO = { img: null, pts: null, mascara: null, base: null };
-let molde = null, modoVol = q.get('vol') || 'grosor', girando = false, giroY = q.has('giro') ? parseFloat(q.get('giro')) : -0.30, ultimoX = 0;
+/* cuantas articulaciones movibles tiene el personaje (la lista HUESOS, al final
+   del archivo): el detector devuelve 33 puntos de referencia, pero no todos se
+   pueden tocar */
+const ARTICULACIONES = 23;
+let molde = null, modoVol = q.get('vol') || 'grosor', girando = false, giroY = q.has('giro') ? parseFloat(q.get('giro')) : 0, ultimoX = 0;
 
 /* ---------- recorte con alfa: la app quita el fondo sola ---------- */
 /* deja la silueta en 0 o 255: sin islas sueltas (restos del fondo entre las
@@ -1803,6 +1812,89 @@ function vaciarEscenas() {
 }
 
 /* la foto sirve solo si es una sola persona de cuerpo entero: si no, aviso */
+/* MediaPipe puede devolver los 33 puntos degenerados: todos en la misma x
+   (una columna fina), colineales, en cero o fuera del cuadro. Con eso el molde
+   sale como una rebanada invisible, asi que esos puntos no se usan. */
+function puntosValidos(pts) {
+  if (!pts || pts.length < 29) return false;
+  let x0 = 2, x1 = -1, y0 = 2, y1 = -1, n = 0;
+  for (const p of pts) {
+    if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') continue;
+    if (!isFinite(p.x) || !isFinite(p.y)) return false;
+    n++;
+    if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x;
+    if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y;
+  }
+  if (n < 29) return false;
+  const ancho = x1 - x0, alto = y1 - y0;
+  if (!(alto > 0.30) || !(ancho > 0.05)) return false;   /* columna o punto */
+  if (ancho / alto < 0.12) return false;                 /* aplastado en vertical */
+  if (x0 < -0.15 || y0 < -0.15 || x1 > 1.15 || y1 > 1.15) return false;
+  const s = pts[11], t = pts[12], c1 = pts[23], c2 = pts[24];
+  if (!s || !t || !c1 || !c2) return false;
+  if (Math.abs(s.x - t.x) < 0.015) return false;         /* hombros uno sobre otro */
+  if (Math.abs(c1.x - c2.x) < 0.010) return false;
+  return true;
+}
+
+/* una textura sin pixeles opacos deja el cuerpo invisible aunque las piezas
+   existan: eso es lo que se veia como «solo aros y nada adentro». Ninguna rama
+   puede terminar con el molde vacio. */
+function hayCuerpo(b) {
+  if (!b || !b.data) return false;
+  const d = b.data, n = d.length / 4, minimo = Math.max(60, n * 0.004);
+  let op = 0;
+  for (let i = 3; i < d.length; i += 4) { if (d[i] > 16) { op++; if (op > minimo) return true; } }
+  return false;
+}
+
+/* una base que quedo como una tira vertical tampoco sirve: con eso el molde no
+   tiene ancho y todos los aros caen en la misma columna (la torre verde) */
+function baseSirve(b) {
+  if (!hayCuerpo(b)) return false;
+  const c = cajaDeSilueta(b);
+  if (!c || c.cobertura < 0.004) return false;
+  const ancho = c.x1 - c.x0 + 1, alto = c.y1 - c.y0 + 1;
+  if (ancho / Math.max(1, b.width) < 0.05) return false;
+  if (ancho / alto < 0.06) return false;
+  return true;
+}
+
+/* si la textura quedo vacia o aplastada se usa la foto tal cual, y si tampoco
+   hay puntos se arma el esqueleto por caja sobre lo que haya */
+function rescatarBase(img) {
+  if (baseSirve(FOTO.base)) return true;
+  const foto = recortar(img, null);
+  if (!hayCuerpo(foto)) return false;
+  FOTO.base = foto;
+  FOTO.aviso = 'sin quitar el fondo';
+  const c = cajaDeSilueta(foto);
+  if ((!FOTO.pts || !FOTO.pts.length) && c) FOTO.pts = puntosPorProporcion(foto, c);
+  log('la textura salio vacia: la foto entera');
+  return true;
+}
+
+/* ultima red: la foto tal cual, sin quitarle el fondo, dentro de la caja de
+   las articulaciones. Sale con fondo, pero nunca vacia. */
+function fotoEnCajaDePose(img, pts) {
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  for (const p of pts) {
+    if (!p) continue;
+    const x = p.x * W, y = p.y * H;
+    if (!isFinite(x) || !isFinite(y)) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x;
+    if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (!(x1 > x0) || !(y1 > y0)) return null;
+  const mx = (x1 - x0) * 0.18, my = (y1 - y0) * 0.08;
+  const caja = { x0: Math.max(0, Math.round(x0 - mx)), y0: Math.max(0, Math.round(y0 - my)),
+                 x1: Math.min(W - 1, Math.round(x1 + mx)), y1: Math.min(H - 1, Math.round(y1 + my)) };
+  const b = recortarCaja(img, caja, 1);
+  const c = cajaDeSilueta(b);
+  return (c && c.cobertura > 0.02) ? b : null;
+}
+
 function motivoFotoNoSirve(r) {
   const AVISO = 'no encontré una sola persona de cuerpo entero en esta foto: elige otra';
   const lms = (r && r.landmarks) || [];
@@ -2303,7 +2395,7 @@ function encuadrar() {
     camera.position.set(tx, ty, cen.z + dist);
     camera.lookAt(tx, ty, cen.z);
   };
-  poner(escena, cam, 1.8, 1.03, zoomH, panHx, panHy, P.humano);
+  poner(escena, cam, 1.8, 1.10, zoomH, panHx, panHy, P.humano);
   poner(escenaMC, camMC, 2.0, 1.35, 1, 0, 0, P.mc);
   pintar();
   try { revisarVerTodo(); } catch (e) { }
@@ -2537,21 +2629,32 @@ async function procesar(img) {
   document.getElementById('mini').style.display = 'none';
   previa.src = img.src; previa.style.display = 'block';
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-  log('buscando articulaciones');
   const lienzo = lienzoDeFoto(img);
-  let r = null;
-  try {
-    r = detector.detect(lienzo);
-  } catch (e) {
-    /* si el detector se cae tambien se sigue: el personaje se arma con la silueta */
-    log('el detector fallo: ' + (e && e.message ? e.message : e));
-    r = null;
+  let r = null, sinPoseValida = false;
+  if (!detector) {
+    log('sin detector: molde por caja');
+  } else {
+    log('buscando articulaciones');
+    try {
+      r = detector.detect(lienzo);
+    } catch (e) {
+      /* si el detector se cae tambien se sigue: el personaje se arma con la silueta */
+      log('el detector fallo: ' + (e && e.message ? e.message : e));
+      r = null;
+    }
+    /* puntos degenerados (columna, colineales, fuera de cuadro): no se usan */
+    const cand = (r && r.landmarks && r.landmarks[0]) || [];
+    if (cand.length && !puntosValidos(cand)) {
+      log('articulaciones invalidas: no se usan');
+      r = null; sinPoseValida = true;
+    }
   }
   /* la mascara de la pose aborta en esta version, asi que el fondo lo saca el
      segmentador: son dos modelos del mismo paquete */
   let mascara = null;
   try {
     if (!segmentador) segmentador = await crearSegmentador();
+    if (!segmentador) throw new Error('no hay segmentador');
     const seg = segmentador.segment(lienzo);
     mascara = (seg.confidenceMasks && seg.confidenceMasks[0]) || null;
     if (seg.categoryMask && seg.categoryMask.close) seg.categoryMask.close();
@@ -2580,15 +2683,17 @@ async function procesar(img) {
       mg.lineTo(g.caja.x*mini.width, g.caja.y2*mini.height);
       mg.closePath(); mg.stroke();
     }
+    if (!baseSirve(FOTO.base)) rescatarBase(img);
     log('separando las piezas');
     const npv = construirMolde(); encuadrar();
     document.getElementById('previa').style.display = 'none';
     document.getElementById('mini').style.display = 'block';
-    log('listo: ' + gente.length + ' personas · ' + npv + ' piezas · ' + modoVol);
+    log('listo: ' + gente.length + ' personas · ' + ARTICULACIONES + ' articulaciones · ' + npv + ' piezas · ' + modoVol);
     return;
   }
-  /* si la foto no es una sola persona de cuerpo entero, se dice y no se dibuja nada */
-  const motivo = motivoFotoNoSirve(r);
+  /* si la foto no es una sola persona de cuerpo entero, se dice y no se dibuja nada.
+     Con articulaciones invalidas no se rechaza: se arma el molde por caja. */
+  const motivo = (sinPoseValida || !r) ? null : motivoFotoNoSirve(r);
   if (motivo) {
     vaciarEscenas();
     FOTO.base = null; FOTO.pts = null; FOTO.modo = null;
@@ -2608,7 +2713,13 @@ async function procesar(img) {
     if (!cb || cb.cobertura < 0.01) {
       const alt = figuraPorPose(img, pts);
       if (alt) { FOTO.base = alt; log('recorte por articulaciones'); }
-      else log('no se pudo recortar la figura');
+      else {
+        /* ni la mascara ni la capsula dieron cuerpo: se usa la foto tal cual
+           dentro de la caja de las articulaciones. Con fondo, pero con cuerpo. */
+        const alt2 = fotoEnCajaDePose(img, pts);
+        if (alt2) { FOTO.base = alt2; FOTO.modo = 'pose-sin-fondo'; FOTO.aviso = 'sin quitar el fondo'; log('sin quitar el fondo: la foto entera'); }
+        else { const alt3 = recortar(img, null); FOTO.base = alt3; FOTO.modo = 'pose-sin-fondo'; FOTO.aviso = 'sin quitar el fondo'; log('sin quitar el fondo: la foto entera'); }
+      }
     }
   } else {
     /* sin articulaciones (figuras de bloques, dibujos, estatuas): se recorta
@@ -2672,8 +2783,16 @@ async function procesar(img) {
     });
     let elegida = prueba.find(vale);
     if (!elegida) elegida = prueba.find(x => x.c && x.c.cobertura > 0.02 && x.c.cobertura < 0.995);
-    if (!elegida) { decir('no encontre ni persona ni silueta en la foto'); return; }
-    log('silueta por ' + elegida.via);
+    if (!elegida) {
+      /* ultima red: la foto entera sin quitar el fondo, con el molde por caja */
+      const b9 = recortar(img, null);
+      const c9 = cajaDeSilueta(b9) || { x0: 0, y0: 0, x1: b9.width - 1, y1: b9.height - 1, cobertura: 0.5 };
+      elegida = { b: b9, c: c9, via: 'foto entera' };
+      FOTO.aviso = 'sin quitar el fondo';
+      log('sin silueta: molde por caja sobre la foto entera');
+    } else {
+      log('silueta por ' + elegida.via);
+    }
     FOTO.base = elegida.b;
     FOTO.mascara = null;
     FOTO.modo = 'silueta';
@@ -2688,12 +2807,22 @@ async function procesar(img) {
     mg.beginPath(); mg.moveTo(pts[a].x*mini.width, pts[a].y*mini.height); mg.lineTo(pts[b].x*mini.width, pts[b].y*mini.height); mg.stroke(); }
   mg.fillStyle = '#ffea00';
   for (const p of pts) { mg.beginPath(); mg.arc(p.x*mini.width, p.y*mini.height, 1.3, 0, Math.PI*2); mg.fill(); }
+  if (!rescatarBase(img)) {
+    avisar('no pude sacar el cuerpo de esta foto: elegi otra');
+    return;
+  }
   log('separando las piezas');
   const np = construirMolde();
   encuadrar();
   document.getElementById('previa').style.display = 'none';
   document.getElementById('mini').style.display = 'block';
-  log('listo: ' + (FOTO.modo === 'pose' ? pts.length + ' puntos · ' : 'sin articulaciones · ') + np + ' piezas · ' + modoVol);
+  /* el detector devuelve 33 puntos de referencia, pero las articulaciones que
+     se pueden mover son las de la lista de huesos: se dice eso, que es lo que
+     uno ve en pantalla */
+  /* el estado dice por donde salio el molde, sin llamar «listo» a un cuerpo
+     que se armo sin pose o sin quitar el fondo */
+  const como = FOTO.aviso ? FOTO.aviso : (FOTO.modo === 'pose' ? 'con pose' : 'sin pose, molde por caja');
+  log((FOTO.aviso ? 'molde por caja: ' : 'listo: ') + como + ' · ' + ARTICULACIONES + ' articulaciones · ' + np + ' piezas · ' + modoVol);
 }
 
 /* ---------- volver: siempre arriba a la izquierda ---------- */
@@ -2731,6 +2860,7 @@ document.getElementById('file').addEventListener('change', async e => {
 
 /* ---------- arranque ---------- */
 async function crearDetector(conMascara) {
+  if (!Vision) return null;
   let base;
   try { base = await FilesetResolver.forVisionTasks(origenVision === 'cdn' ? CDN + '/wasm' : './pruebas/mp/wasm'); }
   catch (e) { base = await FilesetResolver.forVisionTasks('./pruebas/mp/wasm'); }
@@ -2740,6 +2870,7 @@ async function crearDetector(conMascara) {
 }
 let segmentador = null;
 async function crearSegmentador() {
+  if (!Vision) return null;
   let base;
   try { base = await FilesetResolver.forVisionTasks(origenVision === 'cdn' ? CDN + '/wasm' : './pruebas/mp/wasm'); }
   catch (e) { base = await FilesetResolver.forVisionTasks('./pruebas/mp/wasm'); }
@@ -2750,12 +2881,13 @@ async function crearSegmentador() {
 
 (async () => {
   decir('cargando el detector...');
-  detector = await crearDetector();
-  decir('listo. Elegi una foto');
+  try { detector = await crearDetector(); } catch (e) { detector = null; }
+  if (detector) decir('listo. Elegi una foto');
+  else decir('sin detector: se recorta la silueta de la foto');
   window.__app = { procesar, FOTO, construirMolde, encuadrar, cam, cont, get detector() { return detector; }, get segmentador() { return segmentador; }, get molde() { return molde; }, girar: a => { giroY = a; },
     dbg: { cajaDeSilueta, puntosPorProporcion, mapaDePiezas, recortar, quitarFondoPorColor,
       cajaDeContenido, cajaDeColor, recortarACaja, recortarCaja, mascaraEn, conMascara, quitarFondoPorBorde, quitarFondoPorColores, mayorZona,
-      quitarFondoPorRegion, zonasOpacas, personasEn, partirCaja, valeFigura, perfilDeCaja, personasPorEsqueleto, cajaDeEsqueleto, figuraPorPose, capsulaDePose, quitarFondoDentroDeCapsula, recortarCaja, recortarACaja, cajaDeSilueta, quitarFondoPorColores, limpiarMascara,
+      quitarFondoPorRegion, zonasOpacas, personasEn, puntosValidos, hayCuerpo, baseSirve, fotoEnCajaDePose, partirCaja, valeFigura, perfilDeCaja, personasPorEsqueleto, cajaDeEsqueleto, figuraPorPose, capsulaDePose, quitarFondoDentroDeCapsula, recortarCaja, recortarACaja, cajaDeSilueta, quitarFondoPorColores, limpiarMascara,
       volcar: (d) => { const c = document.createElement('canvas'); c.width = d.width; c.height = d.height;
         c.getContext('2d').putImageData(d, 0, 0); return c.toDataURL('image/png'); } } };
   const f = q.get('foto');
@@ -2927,7 +3059,9 @@ document.getElementById('cartaNombre').addEventListener('keydown', e => { if (e.
     { n: 'Spine',         g: 'torso',  refs: [[11, 0.15], [12, 0.15], [23, 0.35], [24, 0.35]] },
     { n: 'Chest',         g: 'torso',  refs: [[11, 0.30], [12, 0.30], [23, 0.20], [24, 0.20]] },
     { n: 'Neck',          g: 'torso',  refs: [[11, 0.5], [12, 0.5]] },
-    { n: 'Head',          g: 'torso',  refs: [[0, 1]] },
+    /* Head va al centro de la cabeza, no a la nariz: se toma el medio de los
+       ojos y se sube un poco hacia arriba, medido con la distancia al cuello */
+    { n: 'Head',          g: 'torso',  refs: [[2, 0.59], [5, 0.59], [11, -0.09], [12, -0.09]], mueve: [0, 2, 5, 7, 8] },
     /* brazo izquierdo */
     { n: 'LeftShoulder',  g: 'brazo',  refs: [[11, 0.7], [12, 0.3]] },
     { n: 'LeftArm',       g: 'brazo',  refs: [[11, 1]] },
@@ -3088,7 +3222,8 @@ document.getElementById('cartaNombre').addEventListener('keydown', e => { if (e.
     /* se mueven las articulaciones que forman el hueso, todas con el mismo
        desplazamiento: Hips mueve las dos caderas, Neck los dos hombros, y
        Spine el centro del torso */
-    h.h.refs.forEach(r => { const p = pts[r[0]]; if (p) { p.x += dx; p.y += dy; } });
+    const mover = h.h.mueve || h.h.refs.map(r => r[0]);
+    mover.forEach(i => { const p = pts[i]; if (p) { p.x += dx; p.y += dy; } });
     try { app.construirMolde(); app.encuadrar(); } catch (e) { }
     pintarPuntos();
   }
