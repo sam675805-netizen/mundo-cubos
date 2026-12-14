@@ -13,7 +13,9 @@ html,body{margin:0;height:100%;background:#0e1116;color:#d7ecf7;font:14px/1.35 s
 body.embebido #barra{height:40px;flex-basis:40px;background:transparent;border-bottom:0}
 #volver svg{width:16px;height:16px;flex:0 0 auto}
 @media (max-width:700px){#barra b{display:none}}
-@media (max-width:560px){#estado{display:none}#barra{gap:5px;padding:0 5px}
+@media (max-width:560px){#estado{display:none}#barra{gap:5px;padding:0 5px;flex-wrap:wrap;height:auto}
+  #estado.aviso{display:block;flex:1 1 100%;order:9;white-space:normal;line-height:1.3;
+    font-size:12.5px;font-weight:600;color:#ffd166;padding:2px 2px 5px}
   #volver span{display:none}#volver{padding:7px 10px}
   #btnFoto,#usar{font-size:12px;padding:6px 9px}
   #barra .seg button{padding:6px 6px;font-size:10px}}
@@ -89,7 +91,8 @@ const { PoseLandmarker, ImageSegmenter, FilesetResolver } = Vision;
 const SEG_URL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 const q = new URLSearchParams(location.search);
 const estadoEl = document.getElementById('estado');
-const decir = t => { estadoEl.textContent = t; };
+const decir = t => { estadoEl.textContent = t; estadoEl.classList.remove('aviso'); };
+const avisar = t => { estadoEl.textContent = t; estadoEl.classList.add('aviso'); estadoLog = [t]; document.title = t; };
 let estadoLog = [];
 const log = t => { estadoLog.push(t); decir(estadoLog.slice(-3).join(' · ')); document.title = estadoLog.join(' | '); };
 
@@ -1418,11 +1421,11 @@ function volumenRedondo(pieza, prof, factor) {
   return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
 }
 
-function paredDeCanto(pieza, prof, color, campo) {
+function paredDeCanto(pieza, prof, color, campo, datos) {
   const { alfa, w, h } = pieza;
-  const pos = [], idx = [];
+  const pos = [], idx = [], col = [];
   let n = 0;
-  const mete = (x, y, z) => { pos.push(x, y, z); return n++; };
+  const mete = (x, y, z, c) => { pos.push(x, y, z); col.push(c[0], c[1], c[2]); return n++; };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (!alfa[y*w+x]) continue;
     /* el canto ya no es una pared de altura fija: sigue el perfil de la pieza,
@@ -1434,17 +1437,25 @@ function paredDeCanto(pieza, prof, color, campo) {
       if (nx >= 0 && nx < w && ny >= 0 && ny < h && alfa[ny*w+nx]) continue;
       const x0 = x - w/2, y0 = -(y - h/2);
       const x1 = x0 + dx, y1 = y0 - dy;
-      const a = mete(x0, y0, -alto), b = mete(x1, y1, -alto);
-      const c = mete(x1, y1, alto), d = mete(x0, y0, alto);
+      /* el canto lleva el color de la foto en ese mismo pixel, no un color
+         parejo para toda la pieza: asi la manga se ve manga y el antebrazo se
+         ve piel tambien de costado y de espaldas */
+      const k = (y*w+x)*4;
+      const cc = (datos && datos[k+3] > 40)
+        ? [datos[k]/255*0.80, datos[k+1]/255*0.80, datos[k+2]/255*0.80]
+        : [color.r, color.g, color.b];
+      const a = mete(x0, y0, -alto, cc), b = mete(x1, y1, -alto, cc);
+      const c = mete(x1, y1, alto, cc), d = mete(x0, y0, alto, cc);
       idx.push(a, b, c, a, c, d);
     }
   }
   if (!idx.length) return null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  const malla = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+  const malla = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   return malla;
 }
 
@@ -1462,6 +1473,30 @@ function pieza3D(pieza, modo, prof, factor) {
   const texB = new THREE.CanvasTexture(cvB || cv);
   texB.magFilter = THREE.LinearFilter; texB.minFilter = THREE.LinearFilter;
   const grupo = new THREE.Group();
+  /* placa maciza por detras, recortada con la silueta de la pieza: es la
+     espalda. Sin ella, de espaldas el tronco quedaba hueco y la cabeza
+     mostraba la cara en la nuca */
+  (function () {
+    /* la placa de atras es la misma tela de la espalda, no un color parejo:
+       con un color parejo la franja que sobresale de una pieza (el brazo al
+       lado del torso) se ve como una mancha lisa de piel */
+    const kS = pieza.oscuro || 0.9;
+    const cvS = document.createElement('canvas'); cvS.width = w; cvS.height = h;
+    const gS = cvS.getContext('2d');
+    gS.drawImage(cvB || cv, 0, 0);
+    const idS = gS.getImageData(0, 0, w, h);
+    for (let i = 0; i < w * h; i++) {
+      if (!alfa[i]) { idS.data[i * 4 + 3] = 0; continue; }
+      if (kS < 0.5) { idS.data[i*4] = Math.round(medio[0]*kS); idS.data[i*4+1] = Math.round(medio[1]*kS); idS.data[i*4+2] = Math.round(medio[2]*kS); }
+    }
+    gS.putImageData(idS, 0, 0);
+    const texS = new THREE.CanvasTexture(cvS);
+    texS.magFilter = THREE.LinearFilter; texS.minFilter = THREE.LinearFilter;
+    const mallaS = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ map: texS, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide }));
+    mallaS.position.z = -(prof ? prof + 0.15 : 0.12);
+    grupo.add(mallaS);
+  })();
   const col = new THREE.Color(medio[0]/255, medio[1]/255, medio[2]/255);
   if (modo === 'grosor' || modo === 'bulto') {
     const colCanto = new THREE.Color(col.r * 0.78, col.g * 0.78, col.b * 0.78);
@@ -1488,7 +1523,9 @@ function pieza3D(pieza, modo, prof, factor) {
       let k = Math.sqrt(Math.max(0, f));
       campo[i] = Math.max(0, Math.min(1, k));
     }
-    const pared = paredDeCanto({ alfa, w, h }, prof, colCanto, campo);
+    let datosP = null;
+    try { datosP = cv.getContext('2d').getImageData(0, 0, w, h).data; } catch (e) { datosP = null; }
+    const pared = paredDeCanto({ alfa, w, h }, prof, colCanto, campo, datosP);
     if (pared) grupo.add(pared);
     const seg = Math.max(6, Math.min(28, Math.round(Math.max(w, h) / 7)));
     const geo = new THREE.PlaneGeometry(w, h, seg, seg);
@@ -1568,7 +1605,10 @@ function armarFigura(base, pts) {
   /* el tobillo cuelga de la cadera: su posicion es la DIFERENCIA, en local */
   J.tobilloI.position.set(px(27).x - px(23).x, -(px(27).y - px(23).y), 0);
   J.tobilloD.position.set(px(28).x - px(24).x, -(px(28).y - px(24).y), 0);
-  const Z = { cabeza: 3, tronco: 0, brazoI: 4, brazoD: 4, piernaI: 2, piernaD: 2, pieI: 5, pieD: 5 };
+  /* las piezas van casi a la misma hondura: cada una ya tiene su propio
+     relieve, y si se separan unas de otras al girar se ven como placas
+     sueltas, una detras de otra, en vez de un cuerpo */
+  const Z = { cabeza: 0.10, tronco: 0, brazoI: 0.14, brazoD: 0.14, piernaI: 0.06, piernaD: 0.06, pieI: 0.18, pieD: 0.18 };
   const DE = { cabeza: null, tronco: null, brazoI: 'hombroI', brazoD: 'hombroD',
                piernaI: 'caderaI', piernaD: 'caderaD', pieI: 'tobilloI', pieD: 'tobilloD' };
   const pxPorArticulacion = { hombroI: 11, hombroD: 12, caderaI: 23, caderaD: 24, tobilloI: 27, tobilloD: 28 };
@@ -1648,10 +1688,27 @@ function armarFigura(base, pts) {
     }
     g2.putImageData(id, 0, 0);
     gB.putImageData(idB, 0, 0);
+    const nombre = nombres[k];
+    /* el color del pelo: la parte de arriba de la cabeza. Sirve para que la
+       nuca sea pelo y no se asome la cara cuando la figura se gira */
+    let peloC = null;
+    if (nombre === 'cabeza') {
+      let pr = 0, pg = 0, pb = 0, pn = 0;
+      const hasta = Math.max(1, Math.round(h*0.18));
+      for (let y = 0; y < hasta; y++) for (let x = 0; x < w; x++) {
+        const p = (miny+y)*W + (minx+x);
+        if (!mascara[y*w+x] || base.data[p*4+3] < 200) continue;
+        pr += base.data[p*4]; pg += base.data[p*4+1]; pb += base.data[p*4+2]; pn++;
+      }
+      if (pn > 40) peloC = [Math.round(pr/pn), Math.round(pg/pn), Math.round(pb/pn)];
+    }
     /* la espalda no repite la cara: se aplana la foto hasta que queda el color
-       de la ropa, y se recorta con la silueta de la pieza */
+       de la ropa, y se recorta con la silueta de la pieza. En los brazos y las
+       piernas casi no se aplana: son angostos y con mucho desenfoque la manga
+       se mezcla con la piel y la espalda sale de un solo color claro */
+    const bf = nombre === 'tronco' ? 8 : 3;
     const chico = document.createElement('canvas');
-    chico.width = Math.max(2, Math.round(w/8)); chico.height = Math.max(2, Math.round(h/8));
+    chico.width = Math.max(2, Math.round(w/bf)); chico.height = Math.max(2, Math.round(h/bf));
     chico.getContext('2d').drawImage(cvB, 0, 0, chico.width, chico.height);
     gB.clearRect(0, 0, w, h);
     gB.imageSmoothingEnabled = true;
@@ -1667,24 +1724,42 @@ function armarFigura(base, pts) {
     gB.globalCompositeOperation = 'destination-in';
     gB.drawImage(cvM, 0, 0);
     gB.globalCompositeOperation = 'source-over';
+    /* la nuca es pelo: se tapa con el color del pelo todo lo de arriba de la
+       cabeza y se deja el desenfoque abajo, donde empieza el cuello */
+    if (peloC) {
+      const cvH = document.createElement('canvas'); cvH.width = w; cvH.height = h;
+      const gH = cvH.getContext('2d');
+      gH.fillStyle = 'rgb(' + peloC[0] + ',' + peloC[1] + ',' + peloC[2] + ')';
+      gH.fillRect(0, 0, w, h);
+      gH.globalCompositeOperation = 'destination-in';
+      gH.drawImage(cvM, 0, 0);
+      gH.globalCompositeOperation = 'destination-out';
+      const gr = gH.createLinearGradient(0, h*0.72, 0, h*0.96);
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
+      gH.fillStyle = gr; gH.fillRect(0, h*0.72, w, h*0.28);
+      gB.drawImage(cvH, 0, 0);
+    }
     const medio = m ? [Math.round(R/m), Math.round(G/m), Math.round(B/m)] : [150,150,150];
     /* el canto se pinta con el color de la pieza: si se deja la foto estirada,
        el borde de la silueta se ve como una mancha oscura al girar */
     const alfaPieza = new Uint8Array(w*h);
     for (let i = 0; i < w*h; i++) alfaPieza[i] = mascara[i] ? 255 : 0;
     const distPieza = distanciaAlBorde(alfaPieza, w, h);
-    const banda = 2;
+    /* en la cabeza la banda es mas ancha y arriba va con el color del pelo:
+       si el borde de la cara se ve de costado, se ve pelo y no piel */
+    const banda = nombre === 'cabeza' ? 6 : 2;
     const pintarCanto = (img) => {
       for (let i = 0; i < w*h; i++) {
         if (img.data[i*4+3] === 0 || distPieza[i] > banda) continue;
-        img.data[i*4] = medio[0]*0.82; img.data[i*4+1] = medio[1]*0.82; img.data[i*4+2] = medio[2]*0.82;
+        const yy = Math.floor(i / w);
+        const col = (peloC && yy < h*0.62) ? peloC : medio;
+        img.data[i*4] = col[0]*0.82; img.data[i*4+1] = col[1]*0.82; img.data[i*4+2] = col[2]*0.82;
       }
     };
     pintarCanto(id); g2.putImageData(id, 0, 0);
     const imgB = gB.getImageData(0, 0, w, h);
     pintarCanto(imgB); gB.putImageData(imgB, 0, 0);
-    const nombre = nombres[k];
-    const cuadro = pieza3D({ cv, cvB, w, h, alfa, alfaFig, medio }, modoVol, prof * (HONDO[nombres[k]] || 1), PERFIL[nombre] || 0.8);
+    const cuadro = pieza3D({ cv, cvB, w, h, alfa, alfaFig, medio, oscuro: nombre === 'cabeza' ? 0.42 : 0.9 }, modoVol, prof * (HONDO[nombres[k]] || 1), PERFIL[nombre] || 0.8);
     const cx = minx + w/2, cy = miny + h/2;
     const d = DE[nombre];
     const baseP = d ? px(pxPorArticulacion[d]) : { x: W/2, y: H/2 };
@@ -1693,6 +1768,44 @@ function armarFigura(base, pts) {
     if (d) J[d].position.z = Z[nombre]; else cuadro.position.z = Z[nombre];
   }
   return { raizM, J, nombres };
+}
+
+/* se vacian las dos escenas: no queda ninguna figura dibujada */
+function vaciarEscenas() {
+  if (molde) { escena.remove(molde); molde = null; }
+  if (moldeMC) { escenaMC.remove(moldeMC); moldeMC = null; }
+  try {
+    ren.setScissorTest(false);
+    ren.setViewport(0, 0, cont.clientWidth, cont.clientHeight);
+    ren.setClearColor(0x0b1620, 1);
+    ren.clear();
+  } catch (e) { }
+}
+
+/* la foto sirve solo si es una sola persona de cuerpo entero: si no, aviso */
+function motivoFotoNoSirve(r) {
+  const AVISO = 'no encontré una sola persona de cuerpo entero en esta foto: elige otra';
+  const lms = (r && r.landmarks) || [];
+  if (!lms.length) return AVISO;
+  const lm = lms[0];
+  if (!lm || lm.length < 29) return AVISO;
+  const claves = [0, 11, 12, 23, 24, 27, 28];
+  for (const i of claves) {
+    const v = (lm[i] && lm[i].visibility == null) ? 1 : lm[i].visibility;
+    if (!(v >= 0.5)) return AVISO;
+  }
+  for (const i of claves) {
+    const p = lm[i];
+    if (p.x < 0.005 || p.x > 0.995 || p.y < 0.005 || p.y > 0.995) {
+      return 'la persona se sale del cuadro: elige una foto donde se vea entera';
+    }
+  }
+  const alto = Math.abs(lm[27].y - lm[0].y);
+  const ancho = Math.abs(lm[11].x - lm[12].x);
+  if (alto < 0.45 || ancho < 0.05) return AVISO;
+  const buenas = lms.filter(l => l && l[0] && (l[0].visibility == null || l[0].visibility >= 0.5));
+  if (buenas.length > 1) return AVISO;
+  return null;
 }
 
 /* el molde de la foto: una figura, o una por persona si hay varias */
@@ -1890,21 +2003,151 @@ function pielDesdeFoto(img, pts) {
     var tobs = pts[27] && pts[28] ? { x: (pts[27].x + pts[28].x) / 2, y: (pts[27].y + pts[28].y) / 2 } : pts[27];
     if (tobs) { var z1 = cajaP(tobs.x - ax * 0.6, tobs.y + 0.006, tobs.x + ax * 0.6, tobs.y + 0.03); if (z1) calzado = z1; }
   }
+  /* el color de cada rasgo, medido en la foto: se toma el pixel mas oscuro de
+     su zona, que es el del rasgo y no el de la piel de alrededor */
+  var oscuroDe = function (x0, y0, x1, y1) {
+    var w = Math.max(1, Math.round((x1 - x0) * IW)), h = Math.max(1, Math.round((y1 - y0) * IH));
+    var t = document.createElement('canvas'); t.width = Math.max(1, Math.min(20, w)); t.height = Math.max(1, Math.min(20, h));
+    var tx = t.getContext('2d');
+    tx.drawImage(img, Math.round(x0 * IW), Math.round(y0 * IH), w, h, 0, 0, t.width, t.height);
+    var d = tx.getImageData(0, 0, t.width, t.height).data, mejor = null, lum = 1e9;
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 40) continue;
+      var l = d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1;
+      if (l < lum) { lum = l; mejor = [d[i], d[i + 1], d[i + 2]]; }
+    }
+    return mejor ? 'rgb(' + mejor[0] + ',' + mejor[1] + ',' + mejor[2] + ')' : null;
+  };
+  var lumDe = function (t) { var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(t || ''); return m ? (+m[1] * 0.3 + +m[2] * 0.6 + +m[3] * 0.1) : 128; };
+  /* la banda sobre los ojos puede caer en el fondo: si el tono medido tira a
+     verde no es pelo, y se usa uno oscuro sacado de la propia cara */
+  var peloUso = pelo;
+  (function () {
+    var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(pelo || '');
+    if (!m) return;
+    var lumP = +m[1] * 0.3 + +m[2] * 0.6 + +m[3] * 0.1;
+    var verdoso = (+m[2] >= +m[1]) && (+m[3] < +m[2] * 0.75) && lumP < 135;
+    if (verdoso) {
+      var f = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(cara || '') || [0, 200, 160, 130];
+      peloUso = 'rgb(' + Math.round(+f[1] * 0.42) + ',' + Math.round(+f[2] * 0.36) + ',' + Math.round(+f[3] * 0.30) + ')';
+    }
+  })();
+  var cajaOjos = null, cajaCeja = null, cajaBoca = null, cajaBarba = null;
+  if (hayPts) {
+    var anchoOjo = Math.max(0.012, Math.abs((pts[2] ? pts[2].x : pts[0].x) - (pts[5] ? pts[5].x : pts[0].x)));
+    var oy = (pts[2] && pts[5]) ? Math.min(pts[2].y, pts[5].y) : pts[0].y - 0.02;
+    cajaOjos = [pts[0].x - anchoOjo * 0.62, oy - 0.008, pts[0].x + anchoOjo * 0.62, oy + 0.012];
+    cajaCeja = [pts[0].x - anchoOjo * 0.62, oy - 0.026, pts[0].x + anchoOjo * 0.62, oy - 0.012];
+    var by = (pts[9] && pts[10]) ? (pts[9].y + pts[10].y) / 2 : pts[0].y + 0.03;
+    cajaBoca = [pts[0].x - anchoOjo * 0.30, by - 0.008, pts[0].x + anchoOjo * 0.30, by + 0.010];
+    cajaBarba = [pts[0].x - anchoOjo * 0.5, by + 0.012, pts[0].x + anchoOjo * 0.5, by + 0.045];
+  }
+  var ojoP = cajaOjos ? (oscuroDe.apply(null, cajaOjos) || '#1c1410') : '#1c1410';
+  var cejaP = cajaCeja ? (oscuroDe.apply(null, cajaCeja) || '#3a2a1c') : '#3a2a1c';
+  var rojizoDe = function (x0, y0, x1, y1) {
+    var w = Math.max(1, Math.round((x1 - x0) * IW)), h = Math.max(1, Math.round((y1 - y0) * IH));
+    var t = document.createElement('canvas'); t.width = Math.max(1, Math.min(20, w)); t.height = Math.max(1, Math.min(20, h));
+    var tx = t.getContext('2d');
+    tx.drawImage(img, Math.round(x0 * IW), Math.round(y0 * IH), w, h, 0, 0, t.width, t.height);
+    var d = tx.getImageData(0, 0, t.width, t.height).data, mejor = null, rojo = -1e9;
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 40) continue;
+      var rr = d[i] - (d[i + 1] + d[i + 2]) / 2;
+      if (rr > rojo) { rojo = rr; mejor = [d[i], d[i + 1], d[i + 2]]; }
+    }
+    return mejor ? 'rgb(' + mejor[0] + ',' + mejor[1] + ',' + mejor[2] + ')' : null;
+  };
+  var labioP = cajaBoca ? (rojizoDe.apply(null, cajaBoca) || '#8a4a3c') : '#8a4a3c';
+  var cBarba = cajaBarba ? (oscuroDe.apply(null, cajaBarba) || '#3a2a1c') : '#3a2a1c';
+  /* lentes: si entre los dos ojos tambien hay oscuro, lo que hay es montura */
+  var hayLentes = false;
+  if (cajaOjos) {
+    var puente = oscuroDe(pts[0].x - anchoOjo * 0.16, cajaOjos[1], pts[0].x + anchoOjo * 0.16, cajaOjos[3]);
+    hayLentes = !!puente && lumDe(puente) < 95;
+  }
+  var hayBarba = false;
+  /* barba: solo cuando el menton tiene pelo claramente oscuro. Una sombra
+     bajo la boca tambien es oscura, y con dos fotos de prueba el corte que
+     separa pelo de sombra es estrecho: ante la duda, sin barba. */
+  if (cajaBarba) { var lb = lumDe(cBarba), lm = lumDe(cara); hayBarba = lb < 40 && lb < lm * 0.25; }
   /* se llena TODO el lienzo con el color de la ropa: nada queda transparente
      y ningun rectangulo del acomodo sale negro */
   rect(0, 0, 64, 64, ropa);
+  /* la prenda se copia de la foto pixel a pixel, pero recortada a la silueta:
+     los pixeles del fondo se descartan y debajo queda el color liso de la ropa */
+  var patron = function (ax2, ay2, aw2, ah2, bx0, by0, bx1, by1, bl) {
+    bl = bl || 2;
+    var cw = Math.max(1, Math.round(aw2 / bl)), ch = Math.max(1, Math.round(ah2 / bl));
+    var t = document.createElement('canvas'); t.width = cw; t.height = ch;
+    var tx = t.getContext('2d');
+    tx.drawImage(img, Math.round(bx0 * IW), Math.round(by0 * IH),
+      Math.max(1, Math.round((bx1 - bx0) * IW)), Math.max(1, Math.round((by1 - by0) * IH)), 0, 0, cw, ch);
+    var d = tx.getImageData(0, 0, cw, ch).data;
+    for (var j = 0; j < ch; j++) {
+      for (var i = 0; i < cw; i++) {
+        var k = (j * cw + i) * 4;
+        if (d[k + 3] < 40) continue;
+        var dr = d[k] - fondo[0], dg = d[k + 1] - fondo[1], db = d[k + 2] - fondo[2];
+        if (dr * dr + dg * dg + db * db < 38 * 38) continue;
+        rect(ax2 + i * bl, ay2 + j * bl, bl, bl, 'rgb(' + d[k] + ',' + d[k + 1] + ',' + d[k + 2] + ')');
+      }
+    }
+  };
   /* Cabeza: cara al frente, pelo en las otras cinco caras */
-  rect(8, 0, 8, 8, pelo); rect(16, 0, 8, 8, pelo);
-  rect(0, 8, 8, 8, pelo); rect(16, 8, 8, 8, pelo); rect(24, 8, 8, 8, pelo);
+  rect(8, 0, 8, 8, peloUso); rect(16, 0, 8, 8, peloUso);
+  rect(0, 8, 8, 8, peloUso); rect(16, 8, 8, 8, peloUso); rect(24, 8, 8, 8, peloUso);
+  /* el pelo largo baja por los lados de la cabeza; el corto deja ver la
+     mejilla y la oreja. Se mira si al lado de la mandibula hay pelo o piel */
+  var peloLargo = false;
+  if (hayPts && pts[7] && pts[8]) {
+    var eL = Math.min(pts[7].x, pts[8].x), eR = Math.max(pts[7].x, pts[8].x);
+    var eY = (pts[7].y + pts[8].y) / 2;
+    var cLado = cajaP(eL - 0.035, eY + 0.015, eL - 0.005, eY + 0.075);
+    var cLado2 = cajaP(eR + 0.005, eY + 0.015, eR + 0.035, eY + 0.075);
+    var hp = aRGB(peloUso);
+    peloLargo = [cLado, cLado2].some(function (cc) {
+      var q = aRGB(cc);
+      if (!q || !hp) return false;
+      var d0 = q[0] - hp[0], d1 = q[1] - hp[1], d2 = q[2] - hp[2];
+      return d0 * d0 + d1 * d1 + d2 * d2 < 55 * 55;
+    });
+  }
+  /* los lados de la cabeza van con pelo: con piel abajo la espalda salia rota */
   rect(8, 8, 8, 8, cara);
-  rect(8, 8, 8, 1, pelo);
-  rect(10, 9, 1, 1, '#3a2a1c'); rect(13, 9, 1, 1, '#3a2a1c');
-  rect(10, 10, 1, 1, '#1c1410'); rect(13, 10, 1, 1, '#1c1410');
-  rect(11, 12, 2, 1, '#8a4a3c');
+  rect(8, 8, 8, 1, peloUso);
+  /* la cara son bloques limpios, pero con los colores de esta persona: el ojo,
+     la ceja y el labio se miden en su sitio y se pintan del color que traen.
+     El grosor de la ceja y los lentes salen de lo que se ve en la foto. */
+  /* la manga se separa del torso por tono: del mismo color, brazo y torso se
+     leian como un solo bloque ancho */
+  (function () {
+    var q = aRGB(mangas), q2 = aRGB(ropa);
+    if (q && q2) mangas = 'rgb(' + Math.round(q[0] * 0.78) + ',' + Math.round(q[1] * 0.78) + ',' + Math.round(q[2] * 0.78) + ')';
+  })();
+  var cOjo = ojoP, cLabio = labioP, cCeja = cejaP;
+  if (lumDe(cCeja) > lumDe(cara) * 0.85) {
+    var mc = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(cCeja) || [0, 58, 42, 28];
+    cCeja = 'rgb(' + Math.round(+mc[1] * 0.55) + ',' + Math.round(+mc[2] * 0.50) + ',' + Math.round(+mc[3] * 0.45) + ')';
+  }
+  rect(9, 9, 2, 1, cCeja); rect(13, 9, 2, 1, cCeja);
+  rect(10, 10, 1, 1, cOjo); rect(13, 10, 1, 1, cOjo);
+  rect(11, 12, 2, 1, cLabio);
+  if (hayLentes) { rect(9, 9, 6, 2, cOjo); rect(10, 10, 1, 1, '#e8eefc'); rect(13, 10, 1, 1, '#e8eefc'); }
+  if (hayBarba) {
+    rect(9, 14, 6, 1, cBarba);
+    rect(9, 13, 2, 1, cBarba); rect(13, 13, 2, 1, cBarba);
+    rect(11, 12, 2, 1, cLabio);
+  }
   /* Cuerpo: la camiseta en las seis caras */
   rect(20, 16, 8, 4, ropa); rect(28, 16, 8, 4, ropa);
   rect(16, 20, 4, 12, ropa); rect(28, 20, 4, 12, ropa);
   rect(20, 20, 8, 12, ropa); rect(32, 20, 8, 12, ropa);
+  /* la trama de la prenda, solo si hay puntos del cuerpo para situarla */
+  if (hayPts && cHombro) {
+    var cx0 = cHombro.x - anchoH * 0.15, cx1 = cHombro.x + anchoH * 0.15;
+    var cy0 = pechoY0 + (pechoY1 - pechoY0) * 0.25;
+    patron(20, 20, 8, 12, cx0, cy0, cx1, pechoY1, 2);
+  }
   /* Brazos: manga arriba, mano de piel abajo */
   [[40, 16], [32, 48]].forEach(function (b2) {
     rect(b2[0] + 4, b2[1], 4, 4, mangas); rect(b2[0] + 8, b2[1], 4, 4, mangas);
@@ -1919,14 +2162,24 @@ function pielDesdeFoto(img, pts) {
     rect(b2[0] + 4, b2[1] + 4, 4, 12, piernas); rect(b2[0] + 12, b2[1] + 4, 4, 12, piernas);
     rect(b2[0] + 4, b2[1] + 13, 4, 3, calzado); rect(b2[0] + 12, b2[1] + 13, 4, 3, calzado);
   });
+  /* costura interior de cada pierna: asi se ven dos piernas y no una */
+  (function () {
+    var q = aRGB(piernas);
+    if (!q) return;
+    var osc = 'rgb(' + Math.round(q[0] * 0.62) + ',' + Math.round(q[1] * 0.62) + ',' + Math.round(q[2] * 0.62) + ')';
+    rect(7, 20, 1, 12, osc); rect(15, 20, 1, 12, osc);
+    rect(20, 52, 1, 12, osc); rect(28, 52, 1, 12, osc);
+    rect(7, 33, 1, 3, 'rgb(' + Math.round(q[0] * 0.45) + ',' + Math.round(q[1] * 0.45) + ',' + Math.round(q[2] * 0.45) + ')');
+    rect(20, 65, 1, 3, 'rgb(' + Math.round(q[0] * 0.45) + ',' + Math.round(q[1] * 0.45) + ',' + Math.round(q[2] * 0.45) + ')');
+  })();
   /* Bloques de color planos: se baja la paleta y se quita la transparencia.
      Asi la piel se ve como las del juego y no como una foto pegada. */
   try {
     var id = x.getImageData(0, 0, W, H), px = id.data;
     for (var p = 0; p < px.length; p += 4) {
-      px[p] = Math.round(px[p] / 34) * 34;
-      px[p + 1] = Math.round(px[p + 1] / 34) * 34;
-      px[p + 2] = Math.round(px[p + 2] / 34) * 34;
+      px[p] = Math.round(px[p] / 17) * 17;
+      px[p + 1] = Math.round(px[p + 1] / 17) * 17;
+      px[p + 2] = Math.round(px[p + 2] / 17) * 17;
       px[p + 3] = 255;
     }
     x.putImageData(id, 0, 0);
@@ -2224,6 +2477,16 @@ async function procesar(img) {
     log('listo: ' + gente.length + ' personas · ' + npv + ' piezas · ' + modoVol);
     return;
   }
+  /* si la foto no es una sola persona de cuerpo entero, se dice y no se dibuja nada */
+  const motivo = motivoFotoNoSirve(r);
+  if (motivo) {
+    vaciarEscenas();
+    FOTO.base = null; FOTO.pts = null; FOTO.modo = null;
+    document.getElementById('previa').style.display = 'none';
+    document.getElementById('mini').style.display = 'none';
+    avisar(motivo);
+    return;
+  }
   log('quitando el fondo');
   if (pts.length) {
     FOTO.pts = pts; FOTO.mascara = mascara; FOTO.modo = 'pose';
@@ -2379,7 +2642,7 @@ async function crearSegmentador() {
   decir('cargando el detector...');
   detector = await crearDetector();
   decir('listo. Elegi una foto');
-  window.__app = { procesar, FOTO, get detector() { return detector; }, get segmentador() { return segmentador; }, get molde() { return molde; }, girar: a => { giroY = a; },
+  window.__app = { procesar, FOTO, construirMolde, encuadrar, cam, cont, get detector() { return detector; }, get segmentador() { return segmentador; }, get molde() { return molde; }, girar: a => { giroY = a; },
     dbg: { cajaDeSilueta, puntosPorProporcion, mapaDePiezas, recortar, quitarFondoPorColor,
       cajaDeContenido, cajaDeColor, recortarACaja, recortarCaja, mascaraEn, conMascara, quitarFondoPorBorde, quitarFondoPorColores, mayorZona,
       quitarFondoPorRegion, zonasOpacas, personasEn, partirCaja, valeFigura, perfilDeCaja, personasPorEsqueleto, cajaDeEsqueleto, figuraPorPose, capsulaDePose, quitarFondoDentroDeCapsula, recortarCaja, recortarACaja, cajaDeSilueta, quitarFondoPorColores, limpiarMascara,
@@ -2539,4 +2802,98 @@ document.getElementById('cartaSi').addEventListener('click', () => {
 });
 document.getElementById('cartaNombre').addEventListener('keydown', e => { if (e.key === 'Enter') guardarFiguras(); });
 </script>
+
+<script>
+/* ---------- articulaciones que se arrastran con el dedo (panel HUMANO) ---------- */
+(function () {
+  const PT = [
+    { i: 0, n: 'cabeza' }, { i: 11, n: 'hombro izq' }, { i: 12, n: 'hombro der' },
+    { i: 13, n: 'codo izq' }, { i: 14, n: 'codo der' }, { i: 15, n: 'muñeca izq' }, { i: 16, n: 'muñeca der' },
+    { i: 23, n: 'cadera izq' }, { i: 24, n: 'cadera der' }, { i: 25, n: 'rodilla izq' }, { i: 26, n: 'rodilla der' },
+    { i: 27, n: 'tobillo izq' }, { i: 28, n: 'tobillo der' }
+  ];
+  let capa = null, puntos = [], activo = null, arrastrando = false, giro = 0;
+
+  function crear() {
+    const vista = document.getElementById('vista');
+    if (!vista || capa) return;
+    capa = document.createElement('div');
+    capa.id = 'puntos';
+    capa.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:50%;z-index:6;pointer-events:none';
+    vista.appendChild(capa);
+    PT.forEach(pt => {
+      const d = document.createElement('div');
+      d.style.cssText = 'position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;' +
+        'background:rgba(0,230,118,.55);border:2px solid #eafff5;box-shadow:0 0 6px rgba(0,0,0,.6);' +
+        'pointer-events:auto;touch-action:none;cursor:grab';
+      d.dataset.i = pt.i; d.title = pt.n;
+      d.addEventListener('pointerdown', e => { arrastrando = true; activo = d; try { d.setPointerCapture(e.pointerId); } catch (err) { } e.preventDefault(); });
+      d.addEventListener('pointerup', e => { if (!arrastrando) return; arrastrando = false; activo = null; soltar(d); });
+      d.addEventListener('pointercancel', () => { arrastrando = false; activo = null; });
+      capa.appendChild(d);
+      puntos.push(d);
+    });
+  }
+
+  function datos() {
+    const app = window.__app; if (!app) return null;
+    const molde = app.molde; if (!molde || !molde.children || !molde.children.length) return null;
+    const g = molde.children[0];
+    const base = app.FOTO.base; if (!base) return null;
+    return { app, molde, g, W: base.width, H: base.height };
+  }
+
+  function aPantalla(d, nx, ny) {
+    const D = datos(); if (!D) return;
+    const { g, W, H, app } = D;
+    const s = g.scale.x, tx = g.position.x, ty = g.position.y;
+    const wx = s * (W * (nx - 0.5)) + tx, wy = s * (H * (0.5 - ny)) + ty;
+    const c = Math.cos(app.molde.rotation.y), sn = Math.sin(app.molde.rotation.y);
+    const v = new THREE.Vector3(wx * c, wy, -wx * sn).project(app.cam);
+    d.style.left = ((v.x * 0.5 + 0.5) * 100) + '%';
+    d.style.top = ((1 - (v.y * 0.5 + 0.5)) * 100) + '%';
+    d.style.display = (v.z < 1) ? 'block' : 'none';
+  }
+
+  function pintarPuntos() {
+    const D = datos(); if (!D) return;
+    const pts = (D.app.FOTO.gente && D.app.FOTO.gente[0] && D.app.FOTO.gente[0].pts) || D.app.FOTO.pts;
+    if (!pts) return;
+    PT.forEach((pt, k) => { if (pts[pt.i]) aPantalla(puntos[k], pts[pt.i].x, pts[pt.i].y); });
+  }
+
+  function soltar(d) {
+    const D = datos(); if (!D) return;
+    const { app, g, W, H } = D;
+    const capaR = capa.getBoundingClientRect();
+    const ndcX = ((parseFloat(d.style.left) / 100)) * 2 - 1;
+    const ndcY = 1 - (parseFloat(d.style.top) / 100) * 2;
+    const dist = app.cam.position.z;
+    const halfH = Math.tan(app.cam.fov * Math.PI / 360) * dist;
+    const wxr = ndcX * halfH * app.cam.aspect, wyr = ndcY * halfH;
+    const c = Math.cos(app.molde.rotation.y), sn = Math.sin(app.molde.rotation.y);
+    const wx = wxr * c + wyr * 0 * sn;
+    const wz = -wxr * sn;
+    const x = wx * c - wz * sn;
+    const s = g.scale.x, tx = g.position.x, ty = g.position.y;
+    const nx = (x - tx) / (s * W) + 0.5;
+    const ny = 0.5 - (wyr - ty) / (s * H);
+    const i = +d.dataset.i;
+    const g0 = (app.FOTO.gente && app.FOTO.gente[0]);
+    if (g0 && g0.pts && g0.pts[i]) { g0.pts[i].x = nx; g0.pts[i].y = ny; }
+    if (app.FOTO.pts && app.FOTO.pts[i]) { app.FOTO.pts[i].x = nx; app.FOTO.pts[i].y = ny; }
+    try { app.construirMolde(); app.encuadrar(); } catch (e) { }
+    pintarPuntos();
+  }
+
+  let raf = 0;
+  function bucle() {
+    if (capa) { crear(); pintarPuntos(); }
+    raf = requestAnimationFrame(bucle);
+  }
+  window.addEventListener('load', () => { crear(); bucle(); });
+  setTimeout(() => { crear(); bucle(); }, 800);
+})();
+</script>
+
 </body></html>
