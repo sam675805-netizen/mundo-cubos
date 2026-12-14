@@ -27,7 +27,7 @@
 
   var CLAVE = 'mc_pieles', CLAVE_MINI = 'mc_pieles_mini', BORRADOR = 'borrador';
   var nuevo = null;                    // {piel, nombre} de la piel cargada
-  var panel = null, cv = null, nota = null, lista = null, entrada = null, campo = null;
+  var panel = null, cv = null, nota = null, lista = null, entrada = null, campo = null, avisoVacio = null;
 
   function leer(clave) {
     try { return JSON.parse(localStorage.getItem(clave) || '{}') || {}; } catch (e) { return {}; }
@@ -129,11 +129,51 @@
 
   /* Un cuadro. Devuelve false cuando no se pudo pintar (panel cerrado, lienzo
      sin tamaño todavia, sin cuerpo): quien llama reintenta en el frame siguiente. */
+  /* 14 dic - Sam: en su telefono el recuadro salia NEGRO. Si el dibujo 3D no
+     arranca (WebGL que no da, contexto perdido, o el cuerpo no se puede armar),
+     se pinta el muñeco en 2D con la propia piel de 64x64: siempre se ve algo. */
+  var V2 = { img: null, clave: '', listo: false };
+  function dibujar2D() {
+    if (!cv || !V2.img || !V2.listo) return false;
+    var c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    c.imageSmoothingEnabled = false;
+    var S = 6, W = cv.width, H = cv.height;
+    /* el muñeco con el acomodo clasico de 64x64: cabeza, torso, brazos, piernas */
+    var alto = (8 + 12 + 12) * S, x0 = Math.round((W - 8 * S) / 2), y0 = Math.round((H - alto) / 2);
+    var t = function (sx, sy, sw, sh, dx, dy, dw, dh) {
+      try { c.drawImage(V2.img, sx, sy, sw, sh, dx, dy, dw, dh); } catch (e) {}
+    };
+    t(8, 8, 8, 8, x0, y0, 8 * S, 8 * S);                       /* cabeza, de frente */
+    t(20, 20, 8, 12, x0, y0 + 8 * S, 8 * S, 12 * S);            /* torso */
+    t(44, 20, 4, 12, x0 - 4 * S, y0 + 8 * S, 4 * S, 12 * S);    /* brazo */
+    t(36, 52, 4, 12, x0 + 8 * S, y0 + 8 * S, 4 * S, 12 * S);    /* brazo */
+    t(4, 20, 4, 12, x0, y0 + 20 * S, 4 * S, 12 * S);            /* pierna */
+    t(20, 52, 4, 12, x0 + 4 * S, y0 + 20 * S, 4 * S, 12 * S);   /* pierna */
+    return true;
+  }
+  function pintar2D() {
+    if (!cv || !nuevo || !nuevo.piel) return false;
+    if (!V2.img || V2.clave !== nuevo.piel) {
+      V2.clave = nuevo.piel; V2.listo = false;
+      var im = new Image();
+      im.onload = function () { V2.listo = true; dibujar2D(); };
+      im.onerror = function () { V2.listo = false; };
+      im.src = nuevo.piel;
+      V2.img = im;
+      return false;
+    }
+    if (!V2.listo) return false;
+    return dibujar2D();
+  }
+
   function pintarCuerpo() {
     if (!panel || !panel.classList.contains('on')) return false;
     if (!cv || !cv.clientWidth || !cv.clientHeight) return false;
+    /* el aviso de "no hay nada" solo cuando de verdad no hay piel elegida */
+    if (avisoVacio) avisoVacio.classList.toggle('oculto', !!(nuevo && nuevo.piel));
     if (!nuevo || !nuevo.piel) return false;
-    if (!montarV3() || !cuerpoV3()) return false;
+    if (V3.roto || !montarV3() || !cuerpoV3()) return pintar2D();
     try {
       var t = (Date.now() - V3.t0) / 1000;
       V3.obj.rotation.y = Math.sin(t * 0.6) * 0.35;
@@ -141,8 +181,18 @@
       var c = cv.getContext('2d');
       c.clearRect(0, 0, cv.width, cv.height);
       c.drawImage(V3.cv, 0, 0, cv.width, cv.height);
+      /* el 3D puede "pintar" un cuadro vacio: se mira una vez y, si no hay
+         nada, se pasa al muñeco 2D para que el recuadro nunca quede negro */
+      if (!V3.verificado) {
+        V3.verificado = 1;
+        try {
+          var d = c.getImageData(0, 0, cv.width, cv.height).data, hay = 0;
+          for (var i = 3; i < d.length; i += 4) { if (d[i] > 8) { hay++; if (hay > 300) break; } }
+          if (hay <= 300) { V3.roto = 1; return pintar2D(); }
+        } catch (e) {}
+      }
       return true;
-    } catch (e) { return false; }
+    } catch (e) { V3.roto = 1; return pintar2D(); }
   }
 
   function copiarPreview() { return pintarCuerpo(); }
@@ -458,6 +508,10 @@
     '#spPanel .sp-it img{width:40px;height:40px;image-rendering:pixelated;background:#0a1120;border-radius:8px}' +
     '#spPanel .sp-vacio{color:#8b9ab5;font-size:12px;padding:6px 0}' +
     '#spPanel .sp-movs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}' +
+    '#spPanel #spCvCaja{position:relative;width:170px;height:170px;flex:0 0 auto}' +
+    '#spPanel #spCvVacio{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;' +
+    'text-align:center;padding:10px;font:600 11px system-ui,Segoe UI,Roboto,sans-serif;color:#8b9ab5;pointer-events:none}' +
+    '#spPanel #spCvVacio.oculto{display:none}' +
     '#spPanel #spFotoBloque{display:none;margin-top:10px;padding:10px;border:1px solid #22304a;border-radius:12px;background:#0b1421}' +
     '#spPanel #spFotoBloque.on{display:block}';
 
@@ -471,7 +525,8 @@
       '<div class="sp-fila"><label class="sp-file">Cargar piel 64x64<input type="file" id="spFile" accept="image/png,image/*"></label>' +
       '<input type="text" id="spNombre" placeholder="Nombre del personaje" autocomplete="off"></div>' +
       '<div class="sp-fila" style="align-items:flex-start">' +
-        '<canvas id="spCv" width="256" height="256"></canvas>' +
+        '<div id="spCvCaja"><canvas id="spCv" width="256" height="256"></canvas>' +
+          '<div id="spCvVacio">Elegi una foto o carga una piel 64x64</div></div>' +
         '<div style="flex:1;min-width:200px">' +
           '<div class="sp-movs"><button type="button" class="tap" id="spSaludar">SALUDAR</button><button type="button" class="tap" id="spBailar">BAILAR</button><button type="button" class="tap" id="spParar">PARAR</button></div>' +
           '<div class="sp-fila"><button type="button" class="tap" id="spProbar">Ver</button><button type="button" class="tap" id="spGuardar">Guardar y poner</button>' +
@@ -498,6 +553,7 @@
       '<div id="spLista"></div>';
     document.body.appendChild(panel);
     cv = panel.querySelector('#spCv');
+    avisoVacio = panel.querySelector('#spCvVacio');
     nota = panel.querySelector('#spNota');
     lista = panel.querySelector('#spLista');
     entrada = panel.querySelector('#spFile');
@@ -737,6 +793,16 @@
     } catch (e) {}
     repintarLista();
     decir('');
+    /* 14 dic - al abrir con personajes ya guardados se muestra el ultimo: el
+       recuadro no queda vacio para quien ya tiene uno */
+    if (!nuevo) {
+      var gs = leer(CLAVE), ult = null;
+      for (var ks in gs) if (gs[ks] && gs[ks].piel && ks !== BORRADOR) ult = gs[ks];
+      if (ult) {
+        nuevo = { piel: ult.piel, nombre: ult.nombre || 'Personaje' };
+        if (campo && !campo.value) campo.value = nuevo.nombre;
+      }
+    }
     seguirPreview(true);
     /* el panel es fijo y tapa la pantalla, pero en un telefono el panel del
        selector puede estar desplazado: se lleva la seccion a la vista y se
