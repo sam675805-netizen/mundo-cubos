@@ -503,7 +503,17 @@ function pielDesdeFoto(img, pts) {
     if (pts[0]) { var c1 = cajaP(pts[0].x - ax * 0.7, pts[0].y - 0.035, pts[0].x + ax * 0.7, pts[0].y + 0.035); if (c1) cara = c1; }
     /* el pelo se mide arriba de los ojos, no arriba de la nariz: la franja de
        la frente es piel y salia clara */
-    if (pts[2] && pts[5]) { var h1 = cajaP(Math.min(pts[2].x, pts[5].x) - 0.025, Math.min(pts[2].y, pts[5].y) - 0.075, Math.max(pts[2].x, pts[5].x) + 0.025, Math.min(pts[2].y, pts[5].y) - 0.032); if (h1) pelo = h1; }
+    if (pts[2] && pts[5]) {
+      var hx0 = Math.min(pts[2].x, pts[5].x) - 0.025, hx1 = Math.max(pts[2].x, pts[5].x) + 0.025;
+      var hy0 = Math.min(pts[2].y, pts[5].y) - 0.075, hy1 = Math.min(pts[2].y, pts[5].y) - 0.032;
+      var h1 = cajaP(hx0, hy0, hx1, hy1);
+      if (h1) pelo = h1;
+      /* 14 dic - la franja de arriba incluye el brillo del pelo y algun pixel de
+         frente: el promedio sale claro y la cabeza queda lisa, casi del color de
+         la piel. Se mide la misma franja pero quedandose con la mitad oscura. */
+      var hOsc = mitadOscura(hx0, hy0, hx1, hy1);
+      if (hOsc) pelo = hOsc;
+    }
     else if (pts[0]) { var h2 = cajaP(pts[0].x - ax, pts[0].y - 0.125, pts[0].x + ax, pts[0].y - 0.085); if (h2) pelo = h2; }
     /* el pantalon se mide abajo de la cadera: la camiseta suele tapar la parte
        de arriba y si se mide ahi sale el color de la camiseta */
@@ -538,6 +548,26 @@ function pielDesdeFoto(img, pts) {
     return mejor ? 'rgb(' + mejor[0] + ',' + mejor[1] + ',' + mejor[2] + ')' : null;
   };
   var lumDe = function (t) { var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(t || ''); return m ? (+m[1] * 0.3 + +m[2] * 0.6 + +m[3] * 0.1) : 128; };
+  /* el promedio de una franja se lo come el brillo: para el pelo se toma solo
+     la mitad oscura de la franja, que es el color del pelo de verdad */
+  function mitadOscura(x0, y0, x1, y1) {
+    var w = Math.max(1, Math.round((x1 - x0) * IW)), h = Math.max(1, Math.round((y1 - y0) * IH));
+    var t = document.createElement('canvas'); t.width = Math.max(1, Math.min(24, w)); t.height = Math.max(1, Math.min(24, h));
+    var tx = t.getContext('2d');
+    try { tx.drawImage(img, Math.round(x0 * IW), Math.round(y0 * IH), w, h, 0, 0, t.width, t.height); } catch (e) { return null; }
+    var d = tx.getImageData(0, 0, t.width, t.height).data, lista = [];
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 40) continue;
+      lista.push([d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1, d[i], d[i + 1], d[i + 2]]);
+    }
+    if (lista.length < 4) return null;
+    /* 14 dic - la MEDIANA, no el promedio ni la mitad oscura: el promedio se
+       lo come el brillo (pelo claro) y la mitad oscura se va a la sombra (pelo
+       casi negro). La mediana es el color tipico del pelo. */
+    lista.sort(function (a2, b3) { return a2[0] - b3[0]; });
+    var m = lista[Math.floor(lista.length / 2)];
+    return 'rgb(' + m[1] + ',' + m[2] + ',' + m[3] + ')';
+  }
   /* la banda sobre los ojos puede caer en el fondo: si el tono medido tira a
      verde no es pelo, y se usa uno oscuro sacado de la propia cara */
   var peloUso = pelo;
@@ -562,7 +592,9 @@ function pielDesdeFoto(img, pts) {
       var cerca = (Math.abs(+h2[1] - +c2[1]) < 24 && Math.abs(+h2[2] - +c2[2]) < 24 && Math.abs(+h2[3] - +c2[3]) < 24) ||
                   (lumC > 0 && Math.abs(lumH - lumC) < lumC * 0.12);
       if (cerca) {
-        peloUso = 'rgb(' + Math.round(+c2[1] * 0.70) + ',' + Math.round(+c2[2] * 0.65) + ',' + Math.round(+c2[3] * 0.65) + ')';
+        /* 14 dic - 0,70 de la piel seguia leyendose como piel: la cabeza salia
+           lisa. Un pelo derivado tiene que ser CLARAMENTE mas oscuro. */
+        peloUso = 'rgb(' + Math.round(+c2[1] * 0.42) + ',' + Math.round(+c2[2] * 0.36) + ',' + Math.round(+c2[3] * 0.32) + ')';
       }
     }
   })();
@@ -757,7 +789,10 @@ function pielDesdeFoto(img, pts) {
     try {
       var hp2 = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(peloUso) || [0, 40, 30, 24];
       var cp2 = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(cara) || [0, 220, 180, 140];
-      var partes = [2 / 3, 1 / 3];
+      /* 14 dic - la primera fila va pelo SOLIDO y la segunda es la linea de
+         nacimiento: asi el borde del pelo se ve, en vez de un degradado de dos
+         filas que dejaba la cabeza lisa. */
+      var partes = [1, 0.45];
       for (var k2 = 0; k2 < 2; k2++) {
         var al = partes[k2];
         var rr = Math.round(+hp2[1] * al + +cp2[1] * (1 - al));
