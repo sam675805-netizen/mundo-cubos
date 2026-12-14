@@ -2922,22 +2922,34 @@ document.getElementById('cartaNombre').addEventListener('keydown', e => { if (e.
    juego con el mismo esqueleto que los demas. */
 (function () {
   const HUESOS = [
-    { n: 'Hips',         g: 'torso',  refs: [[23, 0.5], [24, 0.5]] },
-    { n: 'Spine',        g: 'torso',  refs: [[11, 0.25], [12, 0.25], [23, 0.25], [24, 0.25]] },
-    { n: 'Neck',         g: 'torso',  refs: [[11, 0.5], [12, 0.5]] },
-    { n: 'Head',         g: 'torso',  refs: [[0, 1]] },
-    { n: 'LeftArm',      g: 'brazo',  refs: [[11, 1]] },
-    { n: 'LeftForeArm',  g: 'brazo',  refs: [[13, 1]] },
-    { n: 'LeftHand',     g: 'brazo',  refs: [[15, 1]] },
-    { n: 'RightArm',     g: 'brazo',  refs: [[12, 1]] },
-    { n: 'RightForeArm', g: 'brazo',  refs: [[14, 1]] },
-    { n: 'RightHand',    g: 'brazo',  refs: [[16, 1]] },
-    { n: 'LeftUpLeg',    g: 'pierna', refs: [[23, 1]] },
-    { n: 'LeftLeg',      g: 'pierna', refs: [[25, 1]] },
-    { n: 'LeftFoot',     g: 'pierna', refs: [[27, 1]] },
-    { n: 'RightUpLeg',   g: 'pierna', refs: [[24, 1]] },
-    { n: 'RightLeg',     g: 'pierna', refs: [[26, 1]] },
-    { n: 'RightFoot',    g: 'pierna', refs: [[28, 1]] }
+    /* torso y cabeza */
+    { n: 'Hips',          g: 'torso',  refs: [[23, 0.5], [24, 0.5]] },
+    { n: 'Spine',         g: 'torso',  refs: [[11, 0.15], [12, 0.15], [23, 0.35], [24, 0.35]] },
+    { n: 'Chest',         g: 'torso',  refs: [[11, 0.30], [12, 0.30], [23, 0.20], [24, 0.20]] },
+    { n: 'Neck',          g: 'torso',  refs: [[11, 0.5], [12, 0.5]] },
+    { n: 'Head',          g: 'torso',  refs: [[0, 1]] },
+    /* brazo izquierdo */
+    { n: 'LeftShoulder',  g: 'brazo',  refs: [[11, 0.7], [12, 0.3]] },
+    { n: 'LeftArm',       g: 'brazo',  refs: [[11, 1]] },
+    { n: 'LeftForeArm',   g: 'brazo',  refs: [[13, 1]] },
+    { n: 'LeftHand',      g: 'brazo',  refs: [[15, 1]] },
+    { n: 'LeftFingers',   g: 'brazo',  refs: [[17, 0.5], [19, 0.5]] },
+    /* brazo derecho */
+    { n: 'RightShoulder', g: 'brazo',  refs: [[12, 0.7], [11, 0.3]] },
+    { n: 'RightArm',      g: 'brazo',  refs: [[12, 1]] },
+    { n: 'RightForeArm',  g: 'brazo',  refs: [[14, 1]] },
+    { n: 'RightHand',     g: 'brazo',  refs: [[16, 1]] },
+    { n: 'RightFingers',  g: 'brazo',  refs: [[18, 0.5], [20, 0.5]] },
+    /* pierna izquierda */
+    { n: 'LeftUpLeg',     g: 'pierna', refs: [[23, 1]] },
+    { n: 'LeftLeg',       g: 'pierna', refs: [[25, 1]] },
+    { n: 'LeftFoot',      g: 'pierna', refs: [[27, 1]] },
+    { n: 'LeftToe',       g: 'pierna', refs: [[31, 1]] },
+    /* pierna derecha */
+    { n: 'RightUpLeg',    g: 'pierna', refs: [[24, 1]] },
+    { n: 'RightLeg',      g: 'pierna', refs: [[26, 1]] },
+    { n: 'RightFoot',     g: 'pierna', refs: [[28, 1]] },
+    { n: 'RightToe',      g: 'pierna', refs: [[32, 1]] }
   ];
   /* un color por grupo: torso y cabeza, brazos, piernas */
   const COLOR = { torso: '#ffb300', brazo: '#29b6f6', pierna: '#c06bff' };
@@ -2954,7 +2966,9 @@ document.getElementById('cartaNombre').addEventListener('keydown', e => { if (e.
     etiqueta.style.cssText = 'position:absolute;transform:translate(-50%,-150%);padding:3px 9px;border-radius:9px;' +
       'background:rgba(6,18,26,.94);border:1px solid rgba(255,255,255,.4);color:#eafff5;font:600 13px/1.2 system-ui,sans-serif;' +
       'white-space:nowrap;pointer-events:none;display:none;z-index:8';
-    vista.appendChild(etiqueta);
+    /* la etiqueta va adentro de la capa de puntos: ahi los porcentajes son los
+       del panel, los mismos que los del punto */
+    capa.appendChild(etiqueta);
     HUESOS.forEach(h => {
       const d = document.createElement('div');
       /* el area que se toca es grande para poder agarrarla con el dedo; el aro
@@ -2962,8 +2976,13 @@ document.getElementById('cartaNombre').addEventListener('keydown', e => { if (e.
       d.style.cssText = 'position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;' +
         'background:transparent;pointer-events:auto;touch-action:none;cursor:grab;display:flex;align-items:center;justify-content:center';
       const aro = document.createElement('span');
-      aro.style.cssText = 'display:block;width:12px;height:12px;border-radius:50%;background:transparent;border:2px solid ' + COLOR[h.g] +
-        ';box-shadow:0 0 0 1px rgba(0,0,0,.8)';
+      /* las articulaciones que ya existen en el juego se ven mas grandes que las
+         nuevas (clavicula, dedos, punta del pie), asi no se confunden entre ellas */
+      const principal = ['Chest', 'LeftShoulder', 'RightShoulder', 'LeftFingers', 'RightFingers', 'LeftToe', 'RightToe'].indexOf(h.n) < 0;
+      aro.dataset.principal = principal ? '1' : '0';
+      aro.style.cssText = 'display:block;width:' + (principal ? 12 : 8) + 'px;height:' + (principal ? 12 : 8) + 'px;border-radius:50%;' +
+        'background:transparent;border:' + (principal ? 2 : 1.5) + 'px solid ' + COLOR[h.g] + ';box-shadow:0 0 0 1px rgba(0,0,0,.8)' +
+        (principal ? '' : ';opacity:.9');
       d.appendChild(aro);
       d.dataset.n = h.n;
       d.addEventListener('pointerdown', e => {
@@ -3039,8 +3058,9 @@ document.getElementById('cartaNombre').addEventListener('keydown', e => { if (e.
     const alto = capa.getBoundingClientRect().height || 1;
     if (Math.abs(alto - altoVisto) > 4) {
       altoVisto = alto;
-      const tam = Math.round(Math.max(9, Math.min(15, alto * 0.036)));
-      puntos.forEach(p => { p.aro.style.width = tam + 'px'; p.aro.style.height = tam + 'px'; });
+      const tam = Math.round(Math.max(8, Math.min(14, alto * 0.030)));
+      const chi = Math.round(Math.max(6, Math.min(10, alto * 0.021)));
+      puntos.forEach(p => { const t = p.aro.dataset.principal === '1' ? tam : chi; p.aro.style.width = t + 'px'; p.aro.style.height = t + 'px'; });
     }
     puntos.forEach(p => { const q = dondeEsta(p.h, pts); if (q) aPantalla(p.d, q.x, q.y); });
     if (activo && etiqueta && etiqueta.style.display === 'block') { etiqueta.style.left = activo.style.left; etiqueta.style.top = activo.style.top; }
