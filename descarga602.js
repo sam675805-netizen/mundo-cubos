@@ -120,12 +120,18 @@ async function limpiaViejos(man){
  return {n:n,b:b,fuera:fuera};
  }
 
-async function pedirCache(urls){
+async function pedirCache(files){
+  /* 14 dic - antes se mandaba solo la direccion, y el service worker daba por
+     bueno cualquier archivo que ya estuviera guardado: asi el telefono se
+     quedaba con la copia vieja y la descarga decia "al dia". Ahora se manda
+     tambien el sha256 y el tamaño del manifiesto, y el service worker comprueba
+     lo que baja. */
   const reg=await navigator.serviceWorker.ready;
-  if(!reg.active)return {ok:false,guardados:0,fallos:urls.length};
+  if(!reg.active)return {ok:false,guardados:0,fallos:files.length};
   const ch=new MessageChannel();
-  const res=new Promise(function(ok){const t=setTimeout(function(){ok({ok:false,timeout:true,guardados:0,fallos:urls.length});},60000);ch.port1.onmessage=function(ev){clearTimeout(t);ok(ev.data||{});};});
-  reg.active.postMessage({tipo:'cache-lista',ver:575,urls:urls},[ch.port2]);
+  const res=new Promise(function(ok){const t=setTimeout(function(){ok({ok:false,timeout:true,guardados:0,fallos:files.length});},60000);ch.port1.onmessage=function(ev){clearTimeout(t);ok(ev.data||{});};});
+  const lista=files.map(function(f){return (typeof f==='string')?f:{u:abs(f.u),sha:f.sha||'',bytes:f.bytes||0};});
+  reg.active.postMessage({tipo:'cache-lista',ver:576,urls:lista},[ch.port2]);
   return res;
  }
  function pintaLista(man){
@@ -153,7 +159,12 @@ async function progreso(man){
     /* 13 dic - Sam: los archivos de 0 bytes no tienen nada que guardar, se
        palomean igual y se cuentan. No se piden a la red ni a la cache. */
     if(vacio){ok=true;}else{
-     try{ const r=await fetch(abs(f.u),{cache:'force-cache'}); ok=!!(r&&r.ok); if(ok){try{await r.arrayBuffer();}catch(e){}} }catch(e){}
+     /* 14 dic - antes pedia con cache:'force-cache', o sea "dame la copia
+        guardada y no molestes a la red". Por eso una version nueva se
+        "descargaba" con los archivos viejos. Ahora se pide a la red. */
+     try{ const r=await fetch(abs(f.u),{cache:'reload'}); ok=!!(r&&r.ok); if(ok){try{await r.arrayBuffer();}catch(e){}} }catch(e){}
+     if(!ok){ try{ const sep=abs(f.u).indexOf('?')>=0?'&':'?';
+       const r2=await fetch(abs(f.u)+sep+'__cb='+Date.now(),{cache:'no-store'}); ok=!!(r2&&r2.ok); if(ok){try{await r2.arrayBuffer();}catch(e){}} }catch(e){} }
     }
     if(ok){hechos++;bytes+=(f.bytes||0);}
     const fila=document.getElementById('mcDlF'+i);
@@ -185,7 +196,7 @@ async function descargar(){
    if(man.nucleo&&man.nucleo.length)grupos.push({k:'nucleo',lista:man.nucleo});
    Object.keys(man.mundos||{}).forEach(function(k){const m=man.mundos[k];if(m&&m.archivos&&m.archivos.length)grupos.push({k:k,lista:m.archivos});});
    const totalBytes=grupos.reduce(function(a,g){return a+g.lista.reduce(function(x,y){return x+(y.bytes||0);},0);},0);
-   let bajados=0, okGrupos=0, fallos=0;
+   let bajados=0, okGrupos=0, fallos=0, dudosos=0;
    for(let i=0;i<grupos.length;i++){
     const g=grupos[i], ya=hechos[g.k];
     const pendientes=g.lista.filter(function(f){return (f.bytes||0)>1&&(!ya||ya[f.u]!==f.sha);});
@@ -193,14 +204,29 @@ async function descargar(){
     pinta('Descargando '+(g.k==='nucleo'?'lo básico':g.k)+' ('+(i+1)+' de '+grupos.length+')...',0.06+0.9*(i/Math.max(1,grupos.length)),
       pendientes.length?('Bajando '+peso(bytesPend)+' de '+peso(totalBytes)+'. Lleva '+peso(bajados)+'.'):'Ya estaba al día.');
     if(pendientes.length){
-     const r=await pedirCache(pendientes.map(function(f){return abs(f.u);}));
+     const r=await pedirCache(pendientes);
      if(r&&r.ok){
       const reg=hechos[g.k]||{};
       pendientes.forEach(function(f){reg[f.u]=f.sha;});
       g.lista.forEach(function(f){if((f.bytes||0)<=1)reg[f.u]='vacio';});
       hechos[g.k]=reg;guardaHecho(hechos);
       bajados+=bytesPend;okGrupos++;
-     }else{fallos++;}
+     }else if(r&&r.desajustes&&r.desajustes.length&&!r.fallos){
+      /* 14 dic - el archivo se bajo de la red y se guardo, pero no coincide con
+         el manifiesto: el que esta viejo es el manifiesto, no la descarga. Se
+         marca como distinto (para que la proxima lo vuelva a pedir) y se cuenta
+         aparte, sin contarlo como fallo de red. */
+      const malos={};r.desajustes.forEach(function(d){malos[d.u]=1;});
+      const reg=hechos[g.k]||{};
+      pendientes.forEach(function(f){ if(malos[f.u])reg[f.u]='distinto'; else reg[f.u]=f.sha; });
+      g.lista.forEach(function(f){if((f.bytes||0)<=1)reg[f.u]='vacio';});
+      hechos[g.k]=reg;guardaHecho(hechos);
+      bajados+=bytesPend;okGrupos++;
+      try{dudosos+=r.desajustes.length;}catch(e){}
+      try{console.warn('Mundo Cubos: el manifiesto no coincide con lo publicado',r.desajustes);}catch(e){}
+     }else{
+      fallos++;
+     }
     }else{
       okGrupos++;
       const reg2=hechos[g.k]||{};
@@ -216,7 +242,7 @@ async function descargar(){
       publicada con la que se acaba de actualizar, y si no habia nada que bajar
       se dice con palabras en vez de un cero. */
    const cuanto = bajados>0 ? ('Bajado ahora '+peso(bajados)+'.') : 'No hubo que bajar nada: ya estaban descargados.';
-   pinta('Terminado.',1,'Guardados '+okGrupos+' de '+grupos.length+' bloques'+(fallos?(', '+fallos+' fallaron'):'')+'. '+cuanto+(liberado.n?('Se liberaron '+liberado.n+' archivos viejos, '+peso(liberado.b)+'. '):'')+' Ocupa en el teléfono '+peso(us)+'. Versión '+(verAhora||'—')+'.');
+   pinta('Terminado.',1,'Guardados '+okGrupos+' de '+grupos.length+' bloques'+(fallos?(', '+fallos+' fallaron'):'')+'. '+cuanto+(dudosos?('Ojo: '+dudosos+' archivos no coinciden con la lista publicada; se bajó la versión que sirve el servidor. '):'')+(liberado.n?('Se liberaron '+liberado.n+' archivos viejos, '+peso(liberado.b)+'. '):'')+' Ocupa en el teléfono '+peso(us)+'. Versión '+(verAhora||'—')+'.');
    if(!fallos){try{if(window.__mcSelloVersion)window.__mcSelloVersion(verAhora);}catch(e){}}
   }finally{corriendo=false;}
  }
