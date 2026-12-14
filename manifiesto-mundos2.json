@@ -1868,7 +1868,7 @@
   {
    "u": "index.html",
    "bytes": 31587,
-   "sha": "1eac8fa11cabf849f682cdc5086a37295be97da1d344457c171bc47b7b38bf40"
+   "sha": "28db7fc7c4921a3daa46c1f73c760356896834445d48105ee754c1e88a473c61"
   },
   {
    "u": "inicio-directo.js",
@@ -2281,8 +2281,8 @@
   },
   {
    "u": "seccion-personajes.js",
-   "sha": "00450161d86e32a564a40524d2984ace8fae0314ff66b8fde57bc07f04519f5d",
-   "bytes": 47720
+   "sha": "14022300e6114a9203bf34f75ba0dcce3b1d2d6b8312901b14802696c34e1d98",
+   "bytes": 48394
   },
   {
    "u": "sello-juego.js",
