@@ -93,6 +93,41 @@
      piel de 64x64 a partir de ella: la cara se lleva al trozo de la cara, y el
      resto del cuerpo toma los colores de la propia imagen (pelo arriba, ropa al
      centro, piernas abajo). Asi cualquier imagen sirve de entrada. */
+  /* busca la cara en la foto: devuelve el cuadro que hay que llevar a la cara
+     de la piel. Si no encuentra tono de piel, usa el centro de la mitad alta. */
+  function recorteCara(img) {
+    var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    var tw = 64, th = Math.max(8, Math.round(64 * h / Math.max(1, w)));
+    var t = document.createElement('canvas'); t.width = tw; t.height = th;
+    var tx = t.getContext('2d');
+    tx.drawImage(img, 0, 0, tw, th);
+    var d = tx.getImageData(0, 0, tw, th).data;
+    var minx = 1e9, miny = 1e9, maxx = -1, maxy = -1, n = 0;
+    var limite = Math.round(th * 0.75);
+    for (var y = 0; y < limite; y++) {
+      for (var x = 0; x < tw; x++) {
+        var i = (y * tw + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3];
+        if (a < 40) continue;
+        var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        if (r > 95 && g > 40 && b > 20 && mx - mn > 15 && Math.abs(r - g) > 15 && r > g && r > b) {
+          n++;
+          if (x < minx) minx = x; if (x > maxx) maxx = x;
+          if (y < miny) miny = y; if (y > maxy) maxy = y;
+        }
+      }
+    }
+    var esc = w / tw, caja;
+    if (n > tw * th * 0.03 && maxx > minx && maxy > miny) {
+      caja = { cx: (minx + maxx) / 2 * esc, cy: (miny + maxy) / 2 * esc,
+               lado: Math.max(maxx - minx, maxy - miny) * esc * 1.7 };
+    } else {
+      caja = { cx: w / 2, cy: h * 0.35, lado: Math.min(w, h) * 0.6 };
+    }
+    var lado = Math.max(8, Math.min(caja.lado, Math.min(w, h)));
+    return { sx: Math.max(0, Math.min(w - lado, caja.cx - lado / 2)),
+             sy: Math.max(0, Math.min(h - lado, caja.cy - lado / 2)), lado: lado };
+  }
+
   function pielDesdeImagen(img) {
     var W = 64, H = 64;
     if (img.naturalWidth === 64 && img.naturalHeight === 64) return img.src;
@@ -244,6 +279,8 @@
      animaciones de los movimientos aplicados. Sirve fuera del juego. */
   function exportarGLB() {
     if (!nuevo || !nuevo.piel) { decir('Primero carga una imagen.'); return; }
+    /* el nombre se toma al exportar, no al cargar la imagen */
+    if (campo && (campo.value || '').trim()) nuevo.nombre = campo.value.trim();
     if (!window.__glbExportar) { decir('Falta el exportador.'); return; }
     decir('Preparando el GLB...');
     /* la textura tiene que estar cargada antes de empaquetarla */
@@ -463,4 +500,8 @@
     }
     if (intentos > 300) clearInterval(espera);
   }, 400);
+
+  /* ganchos para las pruebas automaticas */
+  window.__pielDeImagen = function (img) { try { return pielDesdeImagen(img); } catch (e) { return null; } };
+  window.__recorteCara = function (img) { try { return recorteCara(img); } catch (e) { return null; } };
 })();
