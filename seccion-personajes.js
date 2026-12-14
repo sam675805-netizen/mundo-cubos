@@ -61,31 +61,104 @@
     return true;
   }
 
-  function copiarPreview() {
-    if (!cv) return false;
-    var lb = document.getElementById('lbAvaCv');
-    if (!lb) return false;
+  /* ---------------- el cuerpo se pinta AQUI, no copiando el lobby ----------------
+     Sam (13 dic): generaba y la pantalla no cambiaba hasta salir de la
+     aplicacion y volver a entrar. La causa: este lienzo copiaba los pixeles del
+     preview del lobby, y el lobby deja de pintar cuando la seccion lo tapa (su
+     lienzo se queda en visibility:hidden o con tamaño cero). Se copiaba un
+     cuadro vacio: el cuerpo existia, pero no se veia.
+     Ahora la seccion arma el cuerpo con avatares-codigo.js y lo dibuja con su
+     propio THREE en un lienzo aparte que se vuelca al visible. No depende de
+     que el lobby este pintando. */
+  var V3 = { ren: null, esc: null, cam: null, cv: null, obj: null, clave: '', t0: 0 };
+
+  function montarV3() {
+    var T = window.THREE;
+    if (V3.ren) return true;
+    if (!T || !T.WebGLRenderer) return false;
     try {
+      V3.cv = document.createElement('canvas');
+      V3.cv.width = 256; V3.cv.height = 256;
+      V3.ren = new T.WebGLRenderer({ canvas: V3.cv, antialias: true, alpha: true });
+      V3.ren.setPixelRatio(1);
+      V3.ren.setSize(256, 256, false);
+      V3.esc = new T.Scene();
+      V3.cam = new T.PerspectiveCamera(30, 1, 0.1, 100);
+      V3.cam.position.set(0, 1.02, 3.15);
+      V3.cam.lookAt(0, 0.98, 0);
+      V3.esc.add(new T.AmbientLight(0xffffff, 0.95));
+      var d1 = new T.DirectionalLight(0xffffff, 0.8); d1.position.set(0.7, 1.6, 1.3); V3.esc.add(d1);
+      var d2 = new T.DirectionalLight(0xffffff, 0.35); d2.position.set(-0.9, 0.7, -0.8); V3.esc.add(d2);
+      return true;
+    } catch (e) { V3.ren = null; return false; }
+  }
+
+  function cuerpoV3() {
+    if (!nuevo || !nuevo.piel) return null;
+    if (V3.obj && V3.clave === nuevo.piel) return V3.obj;
+    var T = window.THREE;
+    if (!T || !window.__avatarCodigo || !window.__avatarCodigo.crearPiel) return null;
+    var o = null;
+    try { o = window.__avatarCodigo.crearPiel(T, nuevo.piel, nuevo.nombre || 'Personaje'); } catch (e) { o = null; }
+    if (!o) return null;
+    if (V3.obj) { try { V3.esc.remove(V3.obj); } catch (e) {} }
+    o.updateMatrixWorld(true);
+    var caja = new T.Box3().setFromObject(o);
+    var alto = Math.max(0.001, caja.max.y - caja.min.y);
+    o.scale.setScalar(1.9 / alto);
+    o.updateMatrixWorld(true);
+    var c2 = new T.Box3().setFromObject(o);
+    o.position.y -= c2.min.y;
+    o.position.x -= (c2.min.x + c2.max.x) / 2;
+    o.position.z -= (c2.min.z + c2.max.z) / 2;
+    o.traverse(function (q) { if (q.isMesh) q.frustumCulled = false; });
+    V3.esc.add(o);
+    V3.obj = o; V3.clave = nuevo.piel; V3.t0 = Date.now();
+    return o;
+  }
+
+  /* Un cuadro. Devuelve false cuando no se pudo pintar (panel cerrado, lienzo
+     sin tamaño todavia, sin cuerpo): quien llama reintenta en el frame siguiente. */
+  function pintarCuerpo() {
+    if (!panel || !panel.classList.contains('on')) return false;
+    if (!cv || !cv.clientWidth || !cv.clientHeight) return false;
+    if (!nuevo || !nuevo.piel) return false;
+    if (!montarV3() || !cuerpoV3()) return false;
+    try {
+      var t = (Date.now() - V3.t0) / 1000;
+      V3.obj.rotation.y = Math.sin(t * 0.6) * 0.35;
+      V3.ren.render(V3.esc, V3.cam);
       var c = cv.getContext('2d');
       c.clearRect(0, 0, cv.width, cv.height);
-      /* el preview del lobby es apaisado y el personaje va centrado: se copia el
-         cuadro central, no todo el lienzo estirado (si no, sale deformado). */
-      var lado = Math.min(lb.width, lb.height);
-      var sx = (lb.width - lado) / 2, sy = (lb.height - lado) / 2;
-      c.drawImage(lb, sx, sy, lado, lado, 0, 0, cv.width, cv.height);
+      c.drawImage(V3.cv, 0, 0, cv.width, cv.height);
       return true;
     } catch (e) { return false; }
   }
 
+  function copiarPreview() { return pintarCuerpo(); }
+
   var copiando = 0;
+
   function seguirPreview(on) {
-    if (copiando) { clearInterval(copiando); copiando = 0; }
+    if (copiando) { cancelAnimationFrame(copiando); copiando = 0; }
     if (!on) return;
-    copiando = setInterval(function () {
-      if (!panel || !panel.classList.contains('on')) return;
-      copiarPreview();
-    }, 120);
+    (function bucle() {
+      if (!panel || !panel.classList.contains('on')) { copiando = 0; return; }
+      pintarCuerpo();
+      copiando = requestAnimationFrame(bucle);
+    })();
   }
+
+  /* El telefono puede dejar de pintar al cambiar de aplicacion, al volver a la
+     pagina o al volver a una ventana. Al volver se repinta varias veces. */
+  function repintarYa() {
+    if (!panel || !panel.classList.contains('on')) return;
+    var n = 0;
+    (function otra() { pintarCuerpo(); if (++n < 10) setTimeout(otra, 60); })();
+  }
+  document.addEventListener('visibilitychange', repintarYa);
+  window.addEventListener('pageshow', repintarYa);
+  window.addEventListener('focus', repintarYa);
 
   /* ---------------- de cualquier imagen a una piel del cuerpo ----------------
      Sam (13 dic): no se rechaza ninguna imagen. Si ya viene en el mapa clasico de
@@ -357,12 +430,18 @@
     'color:#e8eefc;font-family:system-ui,Segoe UI,Roboto,sans-serif;overflow:auto;padding:12px 14px 20px}' +
     '#spPanel.on{display:block;visibility:visible}' +
     '#spPanel h4{margin:2px 0 8px;font-size:14px;letter-spacing:.08em}' +
-    '#spPanel .sp-x{position:absolute;right:12px;top:8px;font-size:20px;cursor:pointer}' +
+    '#spPanel .sp-x{position:fixed;right:14px;bottom:20px;width:56px;height:56px;line-height:54px;text-align:center;' +
+    'font-size:22px;cursor:pointer;z-index:2147483600;background:#1b2740;border:1px solid #3a4c6e;border-radius:12px;' +
+    'color:#e8eefc;-webkit-tap-highlight-color:transparent;touch-action:manipulation}' +
     '#spPanel .sp-fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}' +
     '#spPanel label.sp-file{display:inline-block;padding:8px 11px;border:1px solid #2b3a55;border-radius:10px;background:#121a2a;cursor:pointer}' +
     '#spPanel label.sp-file input{display:none}' +
     '#spPanel input[type=text]{padding:8px 10px;border-radius:10px;border:1px solid #2b3a55;background:#0d1524;color:#e8eefc;min-width:170px}' +
     '#spPanel .tap{padding:8px 11px;border:1px solid #2b3a55;border-radius:10px;background:#16213a;cursor:pointer;font-size:13px}' +
+    '#spPanel button.sp-x,#spPanel button.tap{font-family:inherit;color:#e8eefc;' +
+    '-webkit-appearance:none;appearance:none;margin:0}' +
+    '#spPanel button.sp-x{font-size:22px;padding:0}' +
+    '#spPanel button.tap{font-size:13px}' +
     '#spPanel canvas{background:#0a1120;border:1px solid #22304a;border-radius:12px;display:block;width:170px;height:170px}' +
     '#spPanel .sp-nota{min-height:18px;color:#9fd0ff;font-size:12px;margin-top:4px}' +
     '#spPanel .sp-it{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #1b2438;font-size:13px}' +
@@ -375,16 +454,16 @@
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     panel = document.createElement('div');
     panel.id = 'spPanel';
-    panel.innerHTML = '<div class="sp-x tap">&#10005;</div>' +
+    panel.innerHTML = '<button type="button" class="sp-x" id="spCerrar">&#10005;</button>' +
       '<h4>PERSONAJES ARTICULADOS</h4>' +
       '<div class="sp-fila"><label class="sp-file">Cargar piel 64x64<input type="file" id="spFile" accept="image/png,image/*"></label>' +
       '<input type="text" id="spNombre" placeholder="Nombre del personaje" autocomplete="off"></div>' +
       '<div class="sp-fila" style="align-items:flex-start">' +
         '<canvas id="spCv" width="256" height="256"></canvas>' +
         '<div style="flex:1;min-width:200px">' +
-          '<div class="sp-movs"><div class="tap" id="spSaludar">SALUDAR</div><div class="tap" id="spBailar">BAILAR</div><div class="tap" id="spParar">PARAR</div></div>' +
-          '<div class="sp-fila"><div class="tap" id="spProbar">Ver</div><div class="tap" id="spGuardar">Guardar y poner</div>' +
-          '<div class="tap" id="spExportar">Exportar GLB</div></div>' +
+          '<div class="sp-movs"><button type="button" class="tap" id="spSaludar">SALUDAR</button><button type="button" class="tap" id="spBailar">BAILAR</button><button type="button" class="tap" id="spParar">PARAR</button></div>' +
+          '<div class="sp-fila"><button type="button" class="tap" id="spProbar">Ver</button><button type="button" class="tap" id="spGuardar">Guardar y poner</button>' +
+          '<button type="button" class="tap" id="spExportar">Exportar GLB</button></div>' +
           '<div class="sp-nota" id="spNota"></div>' +
         '</div>' +
       '</div>' +
@@ -397,8 +476,42 @@
     entrada = panel.querySelector('#spFile');
     campo = panel.querySelector('#spNombre');
 
-    panel.querySelector('.sp-x').addEventListener('click', function () {
-      panel.classList.remove('on'); seguirPreview(false); pararMovimiento();
+    /* Sam (13 dic): "no tengo forma de salir, la X no funciona". En el telefono
+       el click no siempre llega (el lobby maneja el toque) y la X era de 20
+       pixeles arriba a la derecha, donde en su telefono puede quedar debajo de
+       la barra de la propia app. Se agranda a 56 pixeles, se pone abajo a la
+       derecha (donde llega el pulgar y no hay barra de app), fija por encima de
+       todo, y se cierra con
+       click, touchend y pointerup, y es un <button> de verdad porque dentro de
+       la app (WebView) el click sobre un div no siempre llega. */
+    var cerrar = function (e) {
+      if (e) { try { e.preventDefault(); e.stopPropagation(); } catch (err) {} }
+      try {
+        panel.classList.remove('on');
+        panel.style.setProperty('display', 'none', 'important');
+        seguirPreview(false);
+        pararMovimiento();
+        window.__spAbierta = 0;
+      } catch (err) {}
+      return false;
+    };
+    window.__spCerrar = cerrar;
+    ['spCerrar'].forEach(function (id) {
+      var b = panel.querySelector('#' + id);
+      if (!b) return;
+      b.addEventListener('click', cerrar);
+      b.addEventListener('touchend', cerrar, { passive: false });
+      b.addEventListener('pointerup', cerrar);
+    });
+    /* red de seguridad: cualquier toque que caiga sobre la X o sobre VOLVER,
+       aunque el evento no llegue al elemento, cierra igual. */
+    ['touchend', 'pointerup', 'click'].forEach(function (tipo) {
+      document.addEventListener(tipo, function (e) {
+        if (!panel || !panel.classList.contains('on')) return;
+        var t = e.target;
+        if (!t || !t.closest) return;
+        if (t.closest('#spCerrar')) cerrar(e);
+      }, true);
     });
     panel.querySelector('#spProbar').addEventListener('click', function () {
       if (!nuevo || !nuevo.piel) { decir('Primero carga una piel de 64x64.'); return; }
@@ -530,7 +643,9 @@
     var abierto = false;
     if (q) {
       var cs = getComputedStyle(q);
-      abierto = cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity || 1) > 0.05;
+      var rr = q.getBoundingClientRect();
+      abierto = cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity || 1) > 0.05 &&
+                rr.width > 8 && rr.height > 8;
     }
     var seccionAbierta = !!(panel && panel.classList.contains('on'));
     boton.style.setProperty('display', (abierto && !seccionAbierta) ? 'block' : 'none', 'important');
