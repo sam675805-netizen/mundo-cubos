@@ -728,15 +728,20 @@ function pielDesdeFoto(img, pts) {
     var mc = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(cCeja) || [0, 58, 42, 28];
     cCeja = 'rgb(' + Math.round(+mc[1] * 0.55) + ',' + Math.round(+mc[2] * 0.50) + ',' + Math.round(+mc[3] * 0.45) + ')';
   }
-  rect(9, 9, 2, 1, cCeja); rect(13, 9, 2, 1, cCeja);
-  rect(10, 10, 1, 1, cOjo); rect(13, 10, 1, 1, cOjo);
-  rect(11, 12, 2, 1, cLabio);
-  if (hayLentes) { rect(9, 9, 6, 2, cOjo); rect(10, 10, 1, 1, '#e8eefc'); rect(13, 10, 1, 1, '#e8eefc'); }
+  /* 14 dic - la cara se centra por los ojos: cejas en la 10, ojos en la 11 y
+     boca en la 14. Antes los ojos caian al 31% de la altura de la cara y
+     quedaban TRES filas de piel vacia bajo la boca: la cara se leia con los
+     ojos pegados al pelo y un menton muerto. Ahora los ojos caen al 43,75% y
+     bajo la boca queda UNA fila. El pelo y la linea de nacimiento no se tocan. */
+  rect(9, 10, 2, 1, cCeja); rect(13, 10, 2, 1, cCeja);
+  rect(10, 11, 1, 1, cOjo); rect(13, 11, 1, 1, cOjo);
+  rect(11, 14, 2, 1, cLabio);
+  if (hayLentes) { rect(9, 10, 6, 2, cOjo); rect(10, 11, 1, 1, '#e8eefc'); rect(13, 11, 1, 1, '#e8eefc'); }
   /* 14 dic - la barba va en UNA fila pegada al borde de abajo, no en dos: dos
      filas tapaban la boca y ensuciaban toda la cara. */
   if (hayBarba) {
     rect(9, 15, 6, 1, cBarba);
-    rect(11, 12, 2, 1, cLabio);
+    rect(11, 14, 2, 1, cLabio);
   }
   /* Cuerpo: la camiseta en las cinco caras de arriba. La de ABAJO (la entrepierna)
      va del color del pantalon: al caminar se ve la cara de abajo del torso y en
@@ -809,10 +814,10 @@ function pielDesdeFoto(img, pts) {
        cuantizados, asi que la fila de mezcla se comia las cejas. */
     x.putImageData(id, 0, 0);
     try {
-      rect(9, 9, 2, 1, cCeja); rect(13, 9, 2, 1, cCeja);
-      rect(10, 10, 1, 1, cOjo); rect(13, 10, 1, 1, cOjo);
-      rect(11, 12, 2, 1, cLabio);
-      if (hayLentes) { rect(9, 9, 6, 2, cOjo); rect(10, 10, 1, 1, '#e8eefc'); rect(13, 10, 1, 1, '#e8eefc'); }
+      rect(9, 10, 2, 1, cCeja); rect(13, 10, 2, 1, cCeja);
+      rect(10, 11, 1, 1, cOjo); rect(13, 11, 1, 1, cOjo);
+      rect(11, 14, 2, 1, cLabio);
+      if (hayLentes) { rect(9, 10, 6, 2, cOjo); rect(10, 11, 1, 1, '#e8eefc'); rect(13, 11, 1, 1, '#e8eefc'); }
     } catch (e4) { }
   } catch (e2) { }
   return c.toDataURL('image/png');
