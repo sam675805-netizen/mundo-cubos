@@ -661,51 +661,73 @@
     setTimeout(function () { if (ultimo) pintar(ultimo, cuadricula); }, 60);
   }
   function cerrar() {
-    if (panel) panel.classList.remove('on');
+    if (!panel) return;
+    arrastrando = false;
+    panel.classList.remove('on');
+    /* al abrir forzamos estilos en linea con !important: hay que sacarlos o el
+       panel no se va nunca */
+    try {
+      panel.style.removeProperty('display');
+      panel.style.removeProperty('visibility');
+      panel.style.removeProperty('opacity');
+      panel.style.removeProperty('z-index');
+    } catch (e) {}
   }
   window.__seccionFotoBloquesAbrir = abrir;
   window.__seccionFotoBloquesCerrar = cerrar;
 
   /* ---------------- boton en el menu ---------------- */
   function crearBoton() {
-    if (boton) return boton;
-    boton = document.createElement('div');
+    if (boton && document.body.contains(boton)) return boton;
+    var sp = document.getElementById('spPanel');
+    if (!sp) return null;
+    var ref = sp.querySelector('#spPielFoto');
+    boton = document.createElement('button');
+    boton.type = 'button';
     boton.id = 'sfbAbrir';
-    boton.textContent = 'FOTO A FIGURA DE BLOQUES';
-    boton.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:64px;z-index:2147483646;' +
-      'display:none;visibility:visible !important;opacity:1 !important;padding:10px 16px;border:1px solid #2f7a4d;' +
-      'border-radius:12px;background:linear-gradient(180deg,#2fa963,#1c7a44);color:#fff;' +
-      'font:700 13px system-ui,Segoe UI,Roboto,sans-serif;text-align:center;cursor:pointer;' +
-      'box-shadow:0 6px 18px #0009;max-width:min(92vw,520px);white-space:nowrap';
+    boton.className = ref ? ref.className : 'tap';
+    boton.textContent = 'Figura de una foto';
+    boton.style.marginLeft = '6px';
     boton.addEventListener('click', function (ev) {
       try { ev.preventDefault(); ev.stopPropagation(); } catch (e) {}
       abrir();
     });
-    document.body.appendChild(boton);
+    if (ref && ref.parentNode) ref.parentNode.insertBefore(boton, ref.nextSibling);
+    else sp.appendChild(boton);
     return boton;
   }
 
-  function sincronizarBoton() {
-    crearBoton();
-    var q = document.getElementById('lbPanel4');
-    var abierto = false;
-    if (q) {
-      var cs = getComputedStyle(q);
-      var rr = q.getBoundingClientRect();
-      abierto = cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity || 1) > 0.05 &&
-                rr.width > 8 && rr.height > 8;
+  /* el panel de PERSONAJES se arma cuando el jugador lo abre: se espera a que exista */
+  function vigilarPanel() {
+    if (typeof MutationObserver === 'undefined') {
+      setInterval(crearBoton, 800);
+      return;
     }
-    var seccionAbierta = !!(panel && panel.classList.contains('on'));
-    boton.style.setProperty('display', (abierto && !seccionAbierta) ? 'block' : 'none', 'important');
+    var obs = new MutationObserver(function () { crearBoton(); });
+    obs.observe(document.body, { childList: true, subtree: true });
+    crearBoton();
   }
-  setInterval(sincronizarBoton, 400);
-  sincronizarBoton();
+
+
+  vigilarPanel();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', vigilarPanel);
+  } else {
+    setTimeout(vigilarPanel, 300);
+  }
+  setTimeout(vigilarPanel, 1200);
+  setTimeout(vigilarPanel, 3000);
 
   /* ---------------- eventos del panel ---------------- */
   function engancharPanel() {
     $('sfbPick').addEventListener('click', function () { $('sfbFile').click(); });
     $('sfbAgain').addEventListener('click', function () { $('sfbFile').click(); });
     $('sfbCerrar').addEventListener('click', cerrar);
+    document.addEventListener('keydown', function (e) {
+      if ((e.key === 'Escape' || e.key === 'Esc') && panel && panel.classList.contains('on')) {
+        cerrar();
+      }
+    });
     $('sfbFile').addEventListener('change', function (e) {
       var f = e.target.files && e.target.files[0];
       if (f) procesar(f);
