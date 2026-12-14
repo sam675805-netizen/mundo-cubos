@@ -68,11 +68,18 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   }catch(e){}
   return false;
  }
+ /* 14 dic - Sam: el panel decia «Los 447 archivos estan guardados» y el
+    manifiesto tiene 453. Faltaban siempre 6, porque aqui se tiraban las
+    entradas de 1 byte (los .keep de las carpetas vacias y un NOTA.md metido en
+    una carpeta que tambien se llama NOTA.md). Ahora se cuentan TODAS las
+    entradas del manifiesto; las de 1 byte se marcan como marcador vacio y no
+    se buscan en la cache, porque no tienen contenido que guardar. */
  function urlsDelManifiesto(man){
   const out=[];
-  (man.nucleo||[]).forEach(function(f){if((f.bytes||0)>1)out.push({u:abs(f.u),b:(f.bytes||0)});});
+  const mete=function(f){const b=(f.bytes||0);out.push({u:abs(f.u),b:b,vacio:b<=1});};
+  (man.nucleo||[]).forEach(mete);
   Object.keys(man.mundos||{}).forEach(function(k){
-   ((man.mundos[k]||{}).archivos||[]).forEach(function(f){if((f.bytes||0)>1)out.push({u:abs(f.u),b:(f.bytes||0)});});
+   ((man.mundos[k]||{}).archivos||[]).forEach(mete);
   });
   return out;
  }
@@ -95,13 +102,15 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
  }
  async function cuentaReal(man){
   const items=urlsDelManifiesto(man);
+  const reales=items.filter(function(it){return !it.vacio;});
   const faltan=[]; let bytes=0;
-  for(let i=0;i<items.length;i+=16){
-   await Promise.all(items.slice(i,i+16).map(async function(it){ if(await enCache(it.u))bytes+=it.b; else faltan.push(it.u); }));
+  for(let i=0;i<reales.length;i+=16){
+   await Promise.all(reales.slice(i,i+16).map(async function(it){ if(await enCache(it.u))bytes+=it.b; else faltan.push(it.u); }));
   }
   const imp=imposibles();
   const impUrls=faltan.filter(function(u){return (imp[u]||0)>=2;});
-  return {total:items.length,faltan:faltan.length,faltanUrls:faltan,bytes:bytes,imposibles:impUrls};
+  return {total:items.length,faltan:faltan.length,faltanUrls:faltan,bytes:bytes,imposibles:impUrls,
+    vacios:items.length-reales.length,guardados:reales.length-faltan.length};
  }
  function panel(){
   let p=document.getElementById(PANEL); if(p)return p;
@@ -224,15 +233,21 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   if(bajar) bajar.textContent = pend?('Descargar lo que falta ('+pend+')'):'Descargar todo otra vez';
   const falta = real ? (' Faltan '+pend+' de '+real.total+' archivos en este teléfono.'
     +(impN?(' '+impN+' no se pueden guardar: '+real.imposibles.slice(0,3).join(', ')+'.'):'')) : '';
+  /* 14 dic - el numero que se muestra es el del manifiesto, no el de los
+     archivos que el panel se dignaba contar. Si de verdad falta algo, lo dice
+     con esas palabras; y si solo son marcadores vacios, lo dice tambien. */
+  const cuantos = real ? (real.vacios
+    ? ('Los '+real.total+' archivos del manifiesto: '+real.guardados+' guardados y '+real.vacios+' marcadores vacíos que no ocupan espacio.')
+    : ('Los '+real.total+' archivos están guardados.')) : '';
   if(!tengo){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: ninguna todavía.'+(hay?(' Hay v'+hay+' disponible.'):'')+falta;return;}
   if(real&&real.faltan===0){
    /* 14 dic - con todo comprobado no puede quedar la tarjeta azul ofreciendo
       una actualizacion que ya esta puesta: las dos leen el mismo libro. */
    try{const av=document.getElementById('mcAvisoActualizar');if(av)av.remove();}catch(e){}
-   if(hay&&String(tengo)===String(hay)){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · al día. Los '+real.total+' archivos están guardados.';return;}
-   if(hay){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · hay v'+hay+' disponible. Los '+real.total+' archivos están guardados.';return;}
+   if(hay&&String(tengo)===String(hay)){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · al día. '+cuantos;return;}
+   if(hay){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · hay v'+hay+' disponible. '+cuantos;return;}
    guardaCuenta(real,impN,hay);
-   e.textContent='Versión descargada: v'+tengo+' · los '+real.total+' archivos están guardados. No se pudo leer la lista publicada para ver si hay una nueva: revisa la conexión y vuelve a intentar.';
+   e.textContent='Versión descargada: v'+tengo+' · '+cuantos+' No se pudo leer la lista publicada para ver si hay una nueva: revisa la conexión y vuelve a intentar.';
    return;
   }
   if(hay&&String(tengo)===String(hay)){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · al día en la cuenta, pero NO están todos los archivos.'+falta;return;}
@@ -539,7 +554,7 @@ async function descargar(){
       real de la cache que usa todo el panel. */
    let rr=null; try{ rr=await cuentaReal(man); }catch(e){}
    let guardadosN=0;
-   if(rr){ guardadosN=Math.max(0,rr.total-rr.faltan); }
+   if(rr){ guardadosN=Math.max(0,rr.guardados); }
    else { Object.keys(hechos).forEach(function(k){if(hechos[k]&&typeof hechos[k]==='object')guardadosN+=Object.keys(hechos[k]).length;}); }
    const totalMan=rr?rr.total:cuentaMan(man);
    if(guardadosN<totalMan){
