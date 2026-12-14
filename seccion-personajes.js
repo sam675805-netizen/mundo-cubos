@@ -457,6 +457,11 @@
           decir(propia
             ? 'Piel de 64x64 cargada. El cuerpo esta armado al lado: si te gusta, "Guardar y poner".'
             : 'Imagen de ' + img.naturalWidth + 'x' + img.naturalHeight + ' convertida en piel de 64x64. El cuerpo esta armado al lado: si te gusta, "Guardar y poner".');
+          /* el cuerpo recien armado y el aviso tienen que verse sin desplazar */
+          try {
+            if (cv && cv.scrollIntoView) cv.scrollIntoView({ block: 'center', inline: 'nearest' });
+            if (nota && nota.scrollIntoView) nota.scrollIntoView({ block: 'nearest' });
+          } catch (e) {}
         };
         img.onerror = function () { decir('Esa imagen no se pudo leer.'); };
         img.src = String(fr.result);
@@ -479,27 +484,61 @@
     repintarLista();
     decir('');
     seguirPreview(true);
+    /* el panel es fijo y tapa la pantalla, pero en un telefono el panel del
+       selector puede estar desplazado: se lleva la seccion a la vista y se
+       vuelve al principio para que se vea el titulo, la carga y el cuerpo. */
+    try {
+      panel.scrollTop = 0;
+      if (panel.scrollIntoView) panel.scrollIntoView({ block: 'start', inline: 'start' });
+      var cab = panel.querySelector('h4');
+      if (cab && cab.scrollIntoView) cab.scrollIntoView({ block: 'start' });
+      window.__spAbierta = Date.now();
+    } catch (e) {}
   }
   window.__seccionPersonajesAbrir = abrir;
 
-  /* ---------------- entrada en el menu ---------------- */
-  var intentos = 0;
-  var espera = setInterval(function () {
-    intentos++;
+  /* ---------------- entrada en el menu ----------------
+     El boton va pegado al cuerpo de la pagina, no dentro del panel del
+     selector: en vertical el juego gira ese panel con una transformacion y
+     cualquier cosa metida dentro acaba fuera de la pantalla. Como elemento
+     fijo se ve en las dos orientaciones. */
+  var boton = null;
+  function crearBoton() {
+    if (boton) return boton;
+    boton = document.createElement('div');
+    boton.id = 'spAbrir';
+    boton.textContent = 'CREAR PERSONAJE CON UNA FOTO';
+    /* el lobby esconde con visibility:hidden todo lo que no es suyo: hay que
+       forzar la visibilidad, igual que hace el panel de la seccion. */
+    boton.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:10px;z-index:2147482995;' +
+      'display:none;visibility:visible !important;opacity:1 !important;padding:12px 18px;border:1px solid #3f6ea8;border-radius:12px;' +
+      'background:linear-gradient(180deg,#2b6fc4,#1b4c8a);color:#fff;font:700 14px system-ui,Segoe UI,Roboto,sans-serif;' +
+      'text-align:center;cursor:pointer;box-shadow:0 6px 18px #0009;max-width:min(92vw,520px)';
+    boton.addEventListener('click', function (ev) {
+      try { ev.preventDefault(); ev.stopPropagation(); } catch (e) {}
+      boton.textContent = 'ABRIENDO...';
+      abrir();
+    });
+    document.body.appendChild(boton);
+    return boton;
+  }
+
+  /* se muestra solo cuando la ventana TU PERSONAJE esta abierta */
+  function sincronizarBoton() {
+    crearBoton();
     var q = document.getElementById('lbPanel4');
-    if (q && !document.getElementById('spAbrir')) {
-      var acc = q.querySelector('.pacc') || q;
-      var b = document.createElement('div');
-      b.className = 'tap';
-      b.id = 'spAbrir';
-      b.textContent = 'CREAR CON PIEL 64x64';
-      b.style.cssText = 'margin:8px 10px;padding:10px;border:1px solid #2b3a55;border-radius:10px;background:#16213a;text-align:center;cursor:pointer';
-      b.addEventListener('click', abrir);
-      acc.parentNode.insertBefore(b, acc.nextSibling);
-      clearInterval(espera);
+    var abierto = false;
+    if (q) {
+      var cs = getComputedStyle(q);
+      abierto = cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity || 1) > 0.05;
     }
-    if (intentos > 300) clearInterval(espera);
-  }, 400);
+    var seccionAbierta = !!(panel && panel.classList.contains('on'));
+    boton.style.setProperty('display', (abierto && !seccionAbierta) ? 'block' : 'none', 'important');
+    if (abierto && !seccionAbierta) boton.style.setProperty('visibility', 'visible', 'important');
+  }
+
+  setInterval(sincronizarBoton, 400);
+  sincronizarBoton();
 
   /* ganchos para las pruebas automaticas */
   window.__pielDeImagen = function (img) { try { return pielDesdeImagen(img); } catch (e) { return null; } };
