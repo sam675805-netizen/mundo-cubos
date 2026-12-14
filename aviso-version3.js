@@ -121,97 +121,118 @@
 })();
 
 /* ============================================================
-   NOVEDADES - 13 dic 2026
+   NOVEDADES - 14 dic 2026 (v799)
    Sam: cuando entra una version nueva quiere ver QUE trae, para ir a
    probarlo. No es un permiso para actualizar (la actualizacion es
-   automatica): es una lista de lo que acaba de entrar.
+   automatica): es la lista de lo que acaba de entrar.
 
-   - Una entrada por version, renglones cortos.
-   - Se compara la version que corre contra la ultima que el jugador ya vio
-     (localStorage mc_ver_vista) y se muestran solo las entradas que le faltan.
-   - Primera carga (no hay version vista) o sin novedades: no muestra nada.
-   - Se cierra y no vuelve a salir hasta la siguiente version.
+   Cambio de fondo (14 dic): ya no hay una lista escrita a mano dentro del
+   archivo, que se quedaba vieja. Ahora la lista sale de CAMBIOS.md, que es
+   el registro que el publicador mantiene al dia.
+   - Junto a la version vista se guarda la fecha del manifiesto de ese dia
+     (mc_ver_vista + mc_fecha_vista).
+   - Si la version que corre es mas nueva que la vista, se leen las lineas
+     de CAMBIOS.md posteriores a esa fecha y se muestran solo dos cosas:
+     el archivo y que cambio. Nada de sha256, ni PROBADO, ni quien lo subio.
+   - Si nunca se guardo fecha (telefono viejo, o primera vez), se muestran
+     los cambios de los ultimos dos dias y el titulo lo dice asi.
+   - Si la version que corre es la misma que ya vio, no sale nada.
+   - Primera carga (no hay version vista): no sale nada.
    ============================================================ */
 (function () {
   'use strict';
   if (window.__mcNovedades) return;
   window.__mcNovedades = 1;
 
-  var CLAVE = 'mc_ver_vista';
-  var NOVEDADES = {
-    697: ['Separación de 80 cm entre jugadores',
-          'La vaca suelta cuero al morir',
-          'Objeto Cuero y objeto Silla, con su receta'],
-    698: ['La mochila muestra todo lo que llevas'],
-    699: ['La mochila se repinta sola al abrirla'],
-    700: ['La mochila tiene su propio espacio, sin la paleta del motor'],
-    701: ['Título Mochila y cantidades sin encimarse'],
-    702: ['Aviso de novedades al entrar una versión nueva'],
-    704: ['Descarga completa: el juego se guarda entero para jugar sin conexión'],
-    705: ['Descarga completa: ya entra también el motor del juego'],
-    706: ['Lo que recoges entra en la barra de abajo si hay hueco libre'],
-    707: ['La barra ya no muestra objetos que no llevas'],
-    708: ['Se descargan todos los mundos, no solo el que estabas jugando'],
-    709: ['Los mundos del motor también quedan listos sin conexión'],
-    710: ['La mochila vuelve a tener las seis secciones del juego, con la textura real de cada bloque',
-          'Sección nueva "Objetos nuevos" para el cuero, la silla, el botiquín, la manzana y los picos'],
-    711: ['La barra rápida ya no borra las herramientas: el pico, el hacha y la pala se quedan en su hueco'],
-    712: ['Arreglado el error que salía al cerrar la mochila'],
-    713: ['La mochila se queda quieta: solo se repinta cuando cambia algo de lo que llevas'],
-    714: ['Los avisos de error en pantalla salen en español'],
-    715: ['El aviso de error también se ve en el lobby'],
-    716: ['El lobby pide el nombre la primera vez y lo guarda'],
-    717: ['El campo del nombre ya no tapa el nombre de arriba'],
-    718: ['El lobby deja de dar por bueno el nombre "Jugador"'],
-    719: ['El lobby vuelve a preguntar el nombre si no hay ninguno guardado'],
-    720: ['La inicial del cuadrito y la línea "bienvenido" usan el nombre guardado'],
-    721: ['El nombre del lobby ya no se pierde cuando el lobby se redibuja'],
-    722: ['Arreglado el error de la variable que faltaba en el lobby'],
-    723: ['El objeto que llevas en la mano muestra su textura real'],
-    724: ['El juego no trae ningún nombre puesto: sin nombre no se entra al mundo'],
-    725: ['El panel de novedades muestra los cambios de las versiones 710 a 724'],
-    726: ['La barra de 9 y el inventario de 27, dentro de la ventana de la mochila'],
-    727: ['Los 9 huecos de la barra se ven siempre dentro de la mochila'],
-    728: ['El objeto de la mano ya no se ve en medio de la pantalla'],
-    733: ['Un solo hueco por objeto en la barra: hasta 64, y lo que sobra va a la mochila'],
-    734: ['La barra de abajo ya no muestra dos números en el mismo hueco'],
-    737: ['Arrastrar como Minecraft: agarras un montón y lo sueltas en otro hueco'],
-    740: ['La ventana de la mochila muestra la cantidad de cada hueco, no la suma'],
-    747: ['La barra de 9 se ve dentro de la ventana: ahí se mueve todo'],
-    753: ['El montón que llevas en la mano dice cuánto sobra al soltarlo'],
-    754: ['En la ventana, la barra de 9 va primero y después la rejilla'],
-    755: ['El montón desaparece de su casilla mientras lo llevas en la mano'],
-    756: ['La página se recarga sola cuando hay una versión más nueva publicada'],
-    758: ['Al actualizarse, el juego vuelve a abrir la pestaña con la versión nueva'],
-    759: ['La copia guardada se refresca al navegar y salta sola a la versión publicada'],
-    760: ['Cuadrícula chica e igual en todas las secciones de la mochila',
-          'Cada sección muestra solo sus objetos',
-          'La ventana de la mochila ya no tapa la barra de abajo'],
-    761: ['Vuelve el panel de novedades: dice la versión que estás viendo y qué trae',
-          'El panel ya no tapa la barra de 9 ni los controles']
-  };
+  var CLAVE = 'mc_ver_vista';          /* ultima version que el jugador ya vio */
+  var CLAVE_FECHA = 'mc_fecha_vista';  /* fecha del manifiesto de esa version */
+  var CLAVE_INST = 'mc_fecha_instalada'; /* {ver, fecha} de lo que corre ahora */
+  var DIAS_SIN_FECHA = 2;
 
-  function lee() { try { return Number(localStorage.getItem(CLAVE) || 0) || 0; } catch (e) { return 0; } }
-  function guarda(v) { try { localStorage.setItem(CLAVE, String(v)); } catch (e) {} }
+  function lee(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function guarda(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function corriendo() { try { return (typeof VER !== 'undefined') ? Number(VER) || 0 : 0; } catch (e) { return 0; } }
 
-  function pinta(ver, lineas) {
+  /* ---------- fechas: todo en AAAA-MM-DD, que compara como texto ---------- */
+  function soloFecha(t) {
+    var m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(t || ''));
+    return m ? (m[1] + '-' + m[2] + '-' + m[3]) : '';
+  }
+  function resta(fecha, dias) {
+    var p = /(\d{4})-(\d{2})-(\d{2})/.exec(fecha || '');
+    if (!p) return '';
+    var d = new Date(Date.UTC(+p[1], +p[2] - 1, +p[3]));
+    d.setUTCDate(d.getUTCDate() - dias);
+    return d.toISOString().slice(0, 10);
+  }
+  var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function enPalabras(fecha) {
+    var p = /(\d{4})-(\d{2})-(\d{2})/.exec(fecha || '');
+    if (!p) return fecha;
+    return (+p[3]) + ' de ' + MESES[+p[2] - 1];
+  }
+
+  /* ---------- CAMBIOS.md: fecha hora | archivo | que cambio | ... ---------- */
+  function lineasDeCambios(texto) {
+    var out = [];
+    String(texto || '').split(/\r?\n/).forEach(function (l) {
+      if (l.charAt(0) !== '2') return;                       /* solo renglones de fecha */
+      var f = l.split('|');
+      if (f.length < 3) return;
+      var fecha = soloFecha(f[0]);
+      if (!fecha) return;
+      var archivo = (f[1] || '').replace(/\s+/g, ' ').trim();
+      var que = (f[2] || '').replace(/\s+/g, ' ').trim();
+      if (!archivo || !que) return;
+      if (que.length > 92) que = que.slice(0, 90).replace(/[ ,;.]+$/,'') + '...';
+      out.push({ fecha: fecha, archivo: archivo, que: que });
+    });
+    return out;
+  }
+
+  function arma(todos, desde, incluirElDia) {
+    var vistas = {}, lineas = [], extra = 0;
+    todos.forEach(function (c) {
+      if (incluirElDia ? (c.fecha < desde) : (c.fecha <= desde)) return;
+      var texto = c.archivo + '|' + c.que;
+      if (vistas[texto]) return;
+      vistas[texto] = 1;
+      if (lineas.length >= 10) { extra++; return; }
+      lineas.push({ archivo: c.archivo, que: c.que });
+    });
+    if (extra) lineas.push({ archivo: '', que: 'y ' + extra + ' cambio' + (extra === 1 ? '' : 's') + ' mas' });
+    return lineas;
+  }
+
+  function pinta(ver, lineas, subtitulo) {
     try {
       if (document.getElementById('mcNovedades')) return;
       var capa = document.createElement('div');
       capa.id = 'mcNovedades';
-      capa.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;visibility:visible !important;opacity:1 !important';  /* el lobby oculta con !important todo lo que no sea #lobby */
+      capa.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;visibility:visible !important;opacity:1 !important';
       var caja = document.createElement('div');
       caja.style.cssText = 'background:linear-gradient(180deg,#16223a,#0a1120);border:3px solid #f5c211;border-radius:10px;' +
         'max-width:min(92vw,460px);max-height:80vh;overflow:auto;padding:14px 16px;color:#dfe7f5;font:700 13px system-ui';
       var h = document.createElement('div');
       h.textContent = 'Novedades de la v' + ver;
-      h.style.cssText = 'font:800 16px system-ui;color:#f5c211;margin:0 0 10px';
+      h.style.cssText = 'font:800 16px system-ui;color:#f5c211;margin:0 0 4px';
       caja.appendChild(h);
+      if (subtitulo) {
+        var sub = document.createElement('div');
+        sub.textContent = subtitulo;
+        sub.style.cssText = 'font:600 12px system-ui;color:#9fb0cc;margin:0 0 10px';
+        caja.appendChild(sub);
+      }
       lineas.forEach(function (l) {
         var d = document.createElement('div');
-        d.textContent = '· ' + l;
-        d.style.cssText = 'margin:0 0 7px;line-height:1.3';
+        d.style.cssText = 'margin:0 0 8px;line-height:1.3';
+        var a = document.createElement('span');
+        a.textContent = '· ' + (l.archivo ? l.archivo + ':' : '');
+        a.style.cssText = 'font:800 12px system-ui;color:#fff';
+        var q = document.createElement('span');
+        q.textContent = (l.archivo ? ' ' : '') + l.que;
+        q.style.cssText = 'font:600 12px system-ui;color:#c3cfe2';
+        d.appendChild(a); d.appendChild(q);
         caja.appendChild(d);
       });
       var b = document.createElement('button');
@@ -225,26 +246,56 @@
          lo que no sea #lobby mientras el lobby esta abierto */
       var destino = document.getElementById('lobby') || document.body;
       destino.appendChild(capa);
-      window.__mcNovedadesUltima = { ver: ver, lineas: lineas };
+      window.__mcNovedadesUltima = { ver: ver, subtitulo: subtitulo, lineas: lineas };
     } catch (e) {}
   }
+
+  var intentos = 0;
+  function jugando() { try { return !!(window.__w && window.__w.me); } catch (e) { return false; } }
 
   function arranca() {
     var v = corriendo();
     if (!v) return;
-    var vista = lee();
-    if (!vista) { guarda(v); return; }
-    if (v <= vista) return;
-    var lineas = [];
-    Object.keys(NOVEDADES).map(Number).filter(function (k) { return k > vista && k <= v; })
-      .sort(function (a, b) { return a - b; })
-      .forEach(function (k) { NOVEDADES[k].forEach(function (l) { lineas.push(l); }); });
-    guarda(v);
-    if (lineas.length) pinta(v, lineas);
+    /* no se tapa el juego: si esta dentro de un mundo, se espera al lobby */
+    if (jugando() && intentos < 5) { intentos++; setTimeout(arranca, 60000); return; }
+    fetch('manifiesto-mundos2.json?v=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (man) {
+        var fechaPublicada = soloFecha(man && man.fecha);
+        guarda(CLAVE_INST, JSON.stringify({ ver: v, fecha: fechaPublicada }));
+        var vista = Number(lee(CLAVE) || 0) || 0;
+        if (!vista) { guarda(CLAVE, String(v)); if (fechaPublicada) guarda(CLAVE_FECHA, fechaPublicada); return; }
+        if (v <= vista) { if (!lee(CLAVE_FECHA) && fechaPublicada) guarda(CLAVE_FECHA, fechaPublicada); return; }
+        var fechaVista = soloFecha(lee(CLAVE_FECHA));
+        guarda(CLAVE, String(v));
+        if (fechaPublicada) guarda(CLAVE_FECHA, fechaPublicada);
+        return fetch('CAMBIOS.md?v=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.text() : ''; })
+          .then(function (texto) {
+            var todos = lineasDeCambios(texto);
+            var desde, subtitulo;
+            if (fechaVista) {
+              desde = fechaVista;
+              subtitulo = 'desde el ' + enPalabras(fechaVista);
+            } else {
+              /* sin fecha guardada: los ultimos dos dias, y el titulo lo dice */
+              var ref = fechaPublicada;
+              if (!ref) todos.forEach(function (c) { if (c.fecha > ref) ref = c.fecha; });
+              desde = resta(ref, DIAS_SIN_FECHA);
+              subtitulo = 'cambios de los últimos dos días';
+            }
+            var lineas = arma(todos, desde, !fechaVista);
+            if (lineas.length) pinta(v, lineas, subtitulo);
+          });
+      })
+      .catch(function () {});
   }
 
   addEventListener('load', function () { setTimeout(arranca, 1500); });
-  window.__mcNovedadesEstado = function () { return { corriendo: corriendo(), vista: lee(), ultima: window.__mcNovedadesUltima || null }; };
+  window.__mcNovedadesEstado = function () {
+    return { corriendo: corriendo(), vista: lee(CLAVE), fechaVista: lee(CLAVE_FECHA), instalada: lee(CLAVE_INST), ultima: window.__mcNovedadesUltima || null };
+  };
 })();
 
 /* ============================================================
