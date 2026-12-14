@@ -253,6 +253,104 @@ function rt(){var e=window.PERSONAJE;return e?e.leer():{piel:"#e0ac69",pelo:"#2a
 var t=i.getContext("2d");t.setTransform(et,0,0,et,0,0);tt(t,__mcW(),__mcH(),e);requestAnimationFrame(ct)}dt();Oe();requestAnimationFrame(ct);window.addEventListener("resize",dt)})();(function(){if(window.__lbTapa)return;window.__lbTapa=true;var e=document.createElement("style");e.id="lbTapadoCss";e.textContent="body.lb-tapado #lobby{display:none!important}"
 ;document.head.appendChild(e);function t(e){if(!e)return false;var t=getComputedStyle(e);if(t.display==="none"||t.visibility==="hidden"||parseFloat(t.opacity||"1")===0)return false;var n=e.getBoundingClientRect();return n.width>40&&n.height>40}function n(){var e=t(document.getElementById("mapov"))||t(document.querySelector(".mcdr-panel"))
 ;if(e!==document.body.classList.contains("lb-tapado"))document.body.classList.toggle("lb-tapado",e)}setInterval(n,250);window.__lbTapaTick=n})();(function e(){if(window.__lbMascotaArranque)return;window.__lbMascotaArranque=true;function t(){try{if(window.PERSONAJE&&typeof window.PERSONAJE.necesitaMascota==="function")return!!window.PERSONAJE.necesitaMascota()
-;if(window.PERSONAJE&&window.PERSONAJE.leer)return!window.PERSONAJE.leer().mascota}catch(e){}return false}function n(){try{var e=window.PERSONAJE;if(!e)return;var t=e.MASCOTAS||[];if(!t.length)return;var n=t[Math.floor(Math.random()*t.length)].id;var a=e.leer();a.mascota=n;e.guardar(a)}catch(e){}}function a(){if(!t())return;var e=false;try{
-if(window.PERSONAJE&&window.PERSONAJE.alCambiar){window.PERSONAJE.alCambiar(function(t){try{if(t&&t.mascota)e=true}catch(e){}})}}catch(e){}abrePersonaje("mascota");var a=setInterval(function(){try{if(!per||per.style.display==="none"){clearInterval(a);if(!e&&t())n()}}catch(e){clearInterval(a);n()}},400);setTimeout(function(){clearInterval(a);if(t())n()},12e4)}
-setTimeout(function(){try{a()}catch(e){}},1500)})();
+;if(window.PERSONAJE&&window.PERSONAJE.leer)return!window.PERSONAJE.leer().mascota}catch(e){}return false}function n(){try{var e=window.PERSONAJE;if(!e)return;var t=e.MASCOTAS||[];if(!t.length)return;var n=t[Math.floor(Math.random()*t.length)].id;var a=e.leer();a.mascota=n;e.guardar(a)}catch(e){}}/* 14 dic, v68 - Sam: la ventana del personaje se abria sola 1.5 s despues de
+   cada carga cuando no habia mascota guardada, y volvia a salir en cada carga
+   aunque se cerrara con la X. Ya no se abre sola: si no hay mascota se le
+   asigna una al azar en silencio (n()), y la ventana se abre solo si el
+   jugador la pide (PRESET o su ficha de arriba). Con la funcion se van el
+   setInterval de 400 ms y el setTimeout de 120 s que cerraban a la fuerza. */
+try{if(t())n()}catch(e){}})();
+
+/* 14 dic, v72 - Sam: en vertical el lobby sale girado 90 grados y no habia nada
+   que se lo dijera al jugador. El bloqueo de orientacion no es de fiar (en
+   iPhone no existe y en Android necesita pantalla completa), asi que el aviso
+   no depende de el: sale siempre que la ventana este mas alta que ancha. Es una
+   franja chica y se puede quitar, no un candado. Va pegado a <html> y con el
+   z-index mas alto porque la tarjeta del nombre vive dentro de un contenedor
+   propio y le pasaba por encima. */
+(function () {
+  if (window.__mcAvisoGirar) return;
+  window.__mcAvisoGirar = true;
+  var caja = null, cerrado = false;
+  function pinta() {
+    try {
+      if (!caja) {
+        caja = document.createElement('div');
+        caja.id = 'mcGira';
+        caja.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:14px;' +
+          'z-index:2147483647;display:none;align-items:center;gap:10px;padding:9px 12px;' +
+          'border-radius:12px;background:#131c2e;border:1px solid #f5c211;color:#fff;' +
+          'font:800 13px system-ui,Segoe UI,Roboto,sans-serif;box-shadow:0 6px 18px #0009;max-width:92vw';
+        var t = document.createElement('span');
+        t.textContent = 'Gira el tel\u00e9fono para jugar';
+        var x = document.createElement('div');
+        x.textContent = '\u2715';
+        x.setAttribute('role', 'button');
+        x.style.cssText = 'flex:0 0 auto;width:30px;height:30px;line-height:30px;text-align:center;' +
+          'border-radius:8px;background:#1b2740;border:1px solid #3a4c6e;font-size:14px;cursor:pointer';
+        var cerrar = function (e) { try { e.preventDefault(); e.stopPropagation(); } catch (err) {} cerrado = true; pinta(); };
+        x.addEventListener('click', cerrar, true);
+        x.addEventListener('touchend', cerrar, true);
+        caja.appendChild(t);
+        caja.appendChild(x);
+        (document.documentElement || document.body).appendChild(caja);
+      }
+      var vertical = window.innerHeight > window.innerWidth + 20;
+      caja.style.display = (vertical && !cerrado) ? 'flex' : 'none';
+    } catch (e) {}
+  }
+  window.addEventListener('resize', pinta);
+  window.addEventListener('orientationchange', pinta);
+  setInterval(pinta, 600);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pinta);
+  else pinta();
+})();
+
+/* 14 dic, v73 - Sam: al abrir son 3 a 6 segundos de negro y al tocar INICIAR
+   otros 33 sin nada. El aviso de la carga inicial lo pinta el CSS (lobby.css,
+   html:not(.mc-listo)); aqui solo se quita cuando el lobby ya esta dibujado.
+   Para el mundo se pinta una capa igual al tocar INICIAR y se quita en cuanto
+   el mundo existe (la misma senal que usa el lobby: #me empieza con "Eres:"). */
+(function () {
+  if (window.__mcAvisoCarga) return;
+  window.__mcAvisoCarga = true;
+  function listo() { try { document.documentElement.classList.add('mc-listo'); } catch (e) {} }
+  var t = setInterval(function () {
+    try {
+      var l = document.getElementById('lobby');
+      if (l) {
+        var b = l.getBoundingClientRect();
+        if (b.width > 40 && b.height > 40) { clearInterval(t); listo(); }
+      }
+    } catch (e) {}
+  }, 150);
+  setTimeout(function () { clearInterval(t); listo(); }, 12000);
+  var capa = null;
+  function capaSi() {
+    if (capa) return capa;
+    capa = document.createElement('div');
+    capa.id = 'mcCargando';
+    capa.textContent = 'Cargando el mundo\u2026';
+    capa.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:none;' +
+      'align-items:center;justify-content:center;background:#0b0f1a;color:#e8eefc;' +
+      'font:800 18px system-ui,Segoe UI,Roboto,sans-serif;letter-spacing:.04em';
+    (document.documentElement || document.body).appendChild(capa);
+    return capa;
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t || !t.closest || !t.closest('#lbStart')) return;
+    try {
+      var c = capaSi();
+      c.style.display = 'flex';
+      var ini = Date.now();
+      var iv = setInterval(function () {
+        try {
+          var me = document.getElementById('me');
+          var dentro = (window.__enMundo === true) || (me && /^Eres:/.test(me.textContent || ''));
+          if (dentro || Date.now() - ini > 120000) { clearInterval(iv); c.style.display = 'none'; }
+        } catch (err) { clearInterval(iv); c.style.display = 'none'; }
+      }, 300);
+    } catch (err) {}
+  }, true);
+})();
