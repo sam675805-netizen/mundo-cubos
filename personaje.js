@@ -49,6 +49,18 @@
     { id: 'nova', nombre: 'Nova', modelo: 'escena-v2/models/avatar-nova.glb', ropa: false },
     { id: 'sky', nombre: 'Sky', modelo: 'biblioteca/models/avatar-sky.glb', ropa: false }
   ];
+  /* Personajes hechos en la seccion de personajes con una piel de 64x64: cuerpo
+     articulado estandar + la piel. Se guardan en el telefono (mc_pieles) y salen
+     aqui solos, asi que aparecen en el selector y se pueden elegir como los demas. */
+  (function () {
+    try {
+      var g = JSON.parse(localStorage.getItem('mc_pieles') || '{}') || {};
+      for (var k in g) {
+        if (!g[k] || !g[k].piel) continue;
+        PERSONAJES.push({ id: k, nombre: g[k].nombre || k, modelo: 'piel:' + k, ropa: false });
+      }
+    } catch (e) {}
+  })();
   PERSONAJES = [PERSONAJES[0]].concat(PERSONAJES.slice(1).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); }));
 
   /* Mascotas: cada una acompaña y da una ventaja de verdad. */
@@ -400,7 +412,8 @@
     var p = PERSONAJES.filter(function (x) { return x.id === id; })[0];
     if (!p || !p.modelo) return;
     var esCodigo = p.modelo.indexOf('codigo:') === 0;
-    if (!esCodigo && !T.GLTFLoader) return;
+    var esPiel = p.modelo.indexOf('piel:') === 0;      /* cuerpo estandar + piel 64x64 */
+    if (!esCodigo && !esPiel && !T.GLTFLoader) return;
     window.__cargandoM = id;   // el lobby muestra "cargando" mientras baja el modelo
     /* el modelo se coloca igual si viene de la biblioteca o si lo dibuja el codigo:
        misma escala, mismos pies en el suelo, misma marca de "es el muneco puesto". */
@@ -426,9 +439,9 @@
         if (leer().personaje === id) firma = '';
       } catch (e) { cargandoId = ''; }
     }
-    if (esCodigo) {
+    if (esCodigo || esPiel) {
       var hecho = null;
-      try { hecho = window.__avatarCodigo ? window.__avatarCodigo.crear(p.modelo, T) : null; } catch (e) { hecho = null; }
+      try { hecho = window.__avatarCodigo ? window.__avatarCodigo.crear(esPiel ? p.modelo.slice(5) : p.modelo, T) : null; } catch (e) { hecho = null; }
       if (hecho) colocar({ scene: hecho });
       else { cargandoId = ''; muñeco = null; muñecoId = ''; window.__cargandoM = ''; }
       return;
