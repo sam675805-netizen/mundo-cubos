@@ -30,10 +30,17 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
     arriba de todo. */
  function yaInstaladaApp(){try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;}catch(e){return false;}}
  function esIphoneApp(){try{return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}catch(e){return false;}}
+ /* 14 dic - Sam: el boton de instalar creaba un atajo que abre en Chrome. Ahora
+   solo se nombra la opcion de verdad, «Instalar aplicacion», y se avisa que
+   «Agregar a la pantalla principal» es justo el atajo que no queremos. */
  function pasosInstalar(){return esIphoneApp()
-   ?'En iPhone: toca el botón Compartir (el cuadrado con la flecha) y elige «Añadir a la pantalla de inicio».'
-   :'En Android con Chrome: toca el menú de tres puntos arriba a la derecha y elige «Instalar aplicación» o «Agregar a la pantalla principal».';}
- function hacerInstalar(){ if(yaInstaladaApp())return 'ya'; if(avisoInstalar){try{avisoInstalar.prompt();}catch(e){} return 'prompt';} return 'pasos'; }
+   ?'En iPhone tiene que ser con Safari: toca el boton Compartir (el cuadrado con la flecha) y elige «Anadir a pantalla de inicio».'
+   :'En Android con Chrome: toca el menu de tres puntos (los tres puntos de arriba a la derecha) y elige «Instalar aplicacion». Si ahi en vez de «Instalar aplicacion» ves «Abrir», es que ya esta instalada: abrela desde el icono. No uses «Agregar a la pantalla principal»: eso solo crea un atajo que abre en Chrome.';}
+ function hacerInstalar(){ if(yaInstaladaApp())return 'ya';
+  if(avisoInstalar){const ev=avisoInstalar;avisoInstalar=null;
+   try{ ev.prompt(); if(ev.userChoice&&ev.userChoice.then)ev.userChoice.then(function(r){try{pintaInstalar();}catch(e){}}); }catch(e){return 'pasos';}
+   return 'prompt';}
+  return 'pasos'; }
  /* 14 dic - Sam: «vuelve a decir que lo descargue completo, no se descarga el
     ultimo bloque». Si un archivo no se puede guardar por una razon legitima,
     el panel no puede volver a pedir la descarga entera para siempre: se apunta
