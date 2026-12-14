@@ -21,6 +21,8 @@
      pesan 5-8 MB y solo se abren cuando se eligen. ropa:false = el modelo va tal cual. */
   var PERSONAJES = [
     { id: 'sam', nombre: 'Sam', modelo: '', ropa: true, nota: 'Se le puede cambiar la ropa' },
+    { id: 'sami', nombre: 'Sami', modelo: 'codigo:sami', ropa: false },
+    { id: 'rubia', nombre: 'Rubia', modelo: 'codigo:rubia', ropa: false },
     { id: 'astronaut', nombre: 'Astronauta', modelo: 'biblioteca/models/av-astronaut.glb', ropa: false },
     { id: 'bao-samurai', nombre: 'Samurái Bao', modelo: 'biblioteca/models/av-bao-samurai.glb', ropa: false },
     { id: 'cactus-boy', nombre: 'Cactus', modelo: 'biblioteca/models/av-cactus-boy.glb', ropa: false },
@@ -396,9 +398,13 @@
     quitar(muñecos);                               // ninguno viejo se queda en la escena
     muñeco = null; muñecoId = id; cargandoId = id;
     var p = PERSONAJES.filter(function (x) { return x.id === id; })[0];
-    if (!p || !p.modelo || !T.GLTFLoader) return;
+    if (!p || !p.modelo) return;
+    var esCodigo = p.modelo.indexOf('codigo:') === 0;
+    if (!esCodigo && !T.GLTFLoader) return;
     window.__cargandoM = id;   // el lobby muestra "cargando" mientras baja el modelo
-    new T.GLTFLoader().load(p.modelo, function (gl) {
+    /* el modelo se coloca igual si viene de la biblioteca o si lo dibuja el codigo:
+       misma escala, mismos pies en el suelo, misma marca de "es el muneco puesto". */
+    function colocar(gl) {
       try {
         var o = gl.scene;
         o.updateMatrixWorld(true);
@@ -419,7 +425,15 @@
         window.__cargandoM = '';
         if (leer().personaje === id) firma = '';
       } catch (e) { cargandoId = ''; }
-    }, undefined, function () { muñeco = null; muñecoId = ''; cargandoId = ''; window.__cargandoM = ''; });
+    }
+    if (esCodigo) {
+      var hecho = null;
+      try { hecho = window.__avatarCodigo ? window.__avatarCodigo.crear(p.modelo, T) : null; } catch (e) { hecho = null; }
+      if (hecho) colocar({ scene: hecho });
+      else { cargandoId = ''; muñeco = null; muñecoId = ''; window.__cargandoM = ''; }
+      return;
+    }
+    new T.GLTFLoader().load(p.modelo, colocar, undefined, function () { muñeco = null; muñecoId = ''; cargandoId = ''; window.__cargandoM = ''; });
   }
 
   /* ---------- mascota ---------- */
@@ -607,6 +621,19 @@
     var a = window.__samAvatar, sc = a && a.escena, hallado = null;
     try {
       if (sc) sc.traverse(function (o) {
+        if (hallado || !o.isGroup || !o.userData) return;
+        if (o.userData.headG && o.userData.legL) hallado = o;
+      });
+    } catch (e) {}
+    if (hallado) return hallado;
+    /* El cuerpo generico del juego vive en la escena del mundo, que no siempre es
+       la de __samAvatar. La camara del juego cuelga de esa escena, asi que se
+       busca desde ella. (13 dic: sin esto no se encontraba y el cuerpo generico
+       se dibujaba encima del elegido en tercera persona.) */
+    try {
+      var w = window.__w, cw = w && w.camera;
+      var esc2 = cw && cw.parent ? cw.parent : null;
+      if (esc2 && esc2 !== sc) esc2.traverse(function (o) {
         if (hallado || !o.isGroup || !o.userData) return;
         if (o.userData.headG && o.userData.legL) hallado = o;
       });
@@ -1172,7 +1199,11 @@
        del juego, y ese caso es justo el del defecto. */
     var cerca = cuerpoTapando();
     var tapando = camaraDentro() || cerca;
-    esconderCuerpo(cerca);
+    /* Sam (13 dic): si el elegido se esta viendo, el cuerpo generico del juego no
+       se dibuja. Antes solo se escondia cuando la camara estaba encima, y en
+       tercera persona salian los dos cuerpos en el mismo sitio: el generico tapaba
+       al elegido y parecia que el personaje no se habia puesto. */
+    esconderCuerpo(cerca || !!(muñeco && muñeco.visible));
     if (muñeco) {
       muñeco.visible = !tapando;               // con la camara dentro no se ve su propio cuerpo
       muñeco.position.x = me.x; muñeco.position.z = me.z;
