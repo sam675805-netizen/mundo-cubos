@@ -702,13 +702,10 @@ function pielDesdeFoto(img, pts) {
      arriba (la 8) y nunca toca las filas de los ojos ni de la boca: la cara
      manda sobre el pelo. */
   rect(8, 8, 8, 1, peloUso);
-  /* 14 dic - orejas: 1x2 al costado de la cara, un paso mas oscuras que la piel
-     medida, para que se vean al mirar la cabeza de lado. */
-  var cOreja = (function () {
-    var q = aRGB(cara) || [220, 180, 140];
-    return 'rgb(' + Math.round(q[0] * 0.82) + ',' + Math.round(q[1] * 0.82) + ',' + Math.round(q[2] * 0.82) + ')';
-  })();
-  rect(7, 11, 1, 2, cOreja); rect(16, 11, 1, 2, cOreja);
+  /* 14 dic - se quitan las orejas: eran 1x2 de piel sobre pelo y en el render se
+     leian como un parche pegado a la mandibula, no como oreja. Un skin de
+     Minecraft no lleva orejas: el costado de la cabeza es pelo y ya. Los dos
+     costados quedan iguales, sin nada que parezca un hueco. */
   /* la cara son bloques limpios, pero con los colores de esta persona: el ojo,
      la ceja y el labio se miden en su sitio y se pintan del color que traen.
      El grosor de la ceja y los lentes salen de lo que se ve en la foto. */
@@ -740,7 +737,11 @@ function pielDesdeFoto(img, pts) {
   /* 14 dic - la barba va en UNA fila pegada al borde de abajo, no en dos: dos
      filas tapaban la boca y ensuciaban toda la cara. */
   if (hayBarba) {
-    rect(9, 15, 6, 1, cBarba);
+    /* 14 dic - con la boca en la fila 14, una barba de 6 columnas pegada al
+       borde queda justo debajo de la boca y se lee como perilla. Va solo en
+       las puntas (columnas 9-10 y 13-14) y el centro queda libre bajo la boca:
+       sigue siendo UNA fila pegada al borde de abajo, pero se lee mandibula. */
+    rect(9, 15, 2, 1, cBarba); rect(13, 15, 2, 1, cBarba);
     rect(11, 14, 2, 1, cLabio);
   }
   /* Cuerpo: la camiseta en las cinco caras de arriba. La de ABAJO (la entrepierna)
@@ -1057,8 +1058,6 @@ function pielDesdeFigura(base) {
   rect(9,9,2,1,cCeja); rect(13,9,2,1,cCeja);
   rect(10,11,1,1,cOjo); rect(13,11,1,1,cOjo);
   rect(11,14,2,1,cLabio);
-  rect(7,11,1,2,(function () { const q = aRGB(cara) || [220,180,140]; return 'rgb(' + Math.round(q[0]*0.82) + ',' + Math.round(q[1]*0.82) + ',' + Math.round(q[2]*0.82) + ')'; })());
-  rect(16,11,1,2,(function () { const q = aRGB(cara) || [220,180,140]; return 'rgb(' + Math.round(q[0]*0.82) + ',' + Math.round(q[1]*0.82) + ',' + Math.round(q[2]*0.82) + ')'; })());
   /* 14 dic - SE PINTAN LAS SEIS CARAS DE CADA CAJA. Antes faltaban la cara de
      adelante de las dos piernas y las seis caras de abajo: como el atlas se
      rellena con alfa 255, esos huecos quedaban NEGROS y el cuerpo salia con
