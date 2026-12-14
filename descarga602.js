@@ -86,6 +86,19 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   /* 14 dic 17:37 - REVERTIDO el filtro. Con el paquete recortado el juego se
      quedaba en «conectando...» y no entraba al mundo (captura de Sam). Regla:
      primero que funcione, despues que sea ligero. Vuelve el paquete completo. */
+  /* 14 dic - Sam: el bloque basico fallaba siempre y no se podia reintentar.
+     Medido: de los 432 archivos de la lista publicada, 5 dan 404 en la pagina
+     y ninguno se puede bajar nunca: son archivos vacios de relleno, con nombre
+     que empieza por punto, y GitHub Pages no los publica
+     (escena-v2/models/.keep, escena-v2/models/Textures/.keep, escena-v2/tex/.keep,
+     escena/models/.keep, escena/tex/.keep). Se descartan al leer la lista. */
+  try{
+   if(m){
+    const sinPunto=function(f){const u=String((f&&f.u)||'');const b=u.split('/').pop();return b.charAt(0)!=='.';};
+    if(Array.isArray(m.nucleo)) m.nucleo=m.nucleo.filter(sinPunto);
+    if(m.mundos) Object.keys(m.mundos).forEach(function(k){const w=m.mundos[k];if(w&&Array.isArray(w.archivos))w.archivos=w.archivos.filter(sinPunto);});
+   }
+  }catch(e){}
   return m||null;
  }
 
@@ -274,7 +287,9 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   if(bajar) bajar.textContent = pend?('Descargar lo que falta ('+pend+')'):'Descargar todo otra vez';
   const falta = real ? (' Faltan '+pend+' de '+real.total+' archivos en este teléfono.'
     +(impN?(' '+impN+' no se pueden guardar: '+real.imposibles.slice(0,3).join(', ')+'.'):'')) : '';
-  if(!tengo){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: ninguna todavía.'+(hay?(' Hay v'+hay+' disponible.'):'')+falta;return;}
+  /* 14 dic - Sam: «Version descargada: ninguna todavia» junto a «Faltan 223 de
+     447» decia dos veces lo mismo. Una sola frase. */
+  if(!tengo){guardaCuenta(real,impN,hay);e.textContent=(real?('Sin descargar todavía. Faltan '+pend+' de '+real.total+' archivos en este teléfono.'):('Sin descargar todavía. Hay v'+(hay||'—')+' para bajar.'));return;}
   if(real&&real.faltan===0){
    /* 14 dic - con todo comprobado no puede quedar la tarjeta azul ofreciendo
       una actualizacion que ya esta puesta: las dos leen el mismo libro. */
@@ -305,7 +320,7 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   const reg=await navigator.serviceWorker.ready;
   if(!reg.active)return {ok:false,guardados:0,fallos:urls.length};
   const ch=new MessageChannel();
-  const res=new Promise(function(ok){const t=setTimeout(function(){ok({ok:false,timeout:true,guardados:0,fallos:urls.length});},60000);ch.port1.onmessage=function(ev){clearTimeout(t);ok(ev.data||{});};});
+  const res=new Promise(function(ok){const t=setTimeout(function(){ok({ok:false,timeout:true,guardados:0,fallos:urls.length});},300000);ch.port1.onmessage=function(ev){clearTimeout(t);ok(ev.data||{});};});
   /* 14 dic - se manda tambien el sha256 y el tamaño del manifiesto: el service
      worker nuevo comprueba lo que baja en vez de dar por buena la copia vieja. */
   const lista=urls.map(function(f){return (typeof f==='string')?f:{u:abs(f.u),sha:f.sha||'',bytes:f.bytes||0};});
@@ -508,7 +523,9 @@ async function descargar(){
     const fresco=await refrescarArmazon();
     if(fresco){ pinta('Terminado.',1,'Los '+realFin.total+' archivos están guardados. La aplicación ya usa la versión nueva: se recarga sola una vez.'); setTimeout(function(){try{location.reload();}catch(e){}},900); return; }
    }
-   pinta('Terminado.',1,resumen+cuanto+
+   /* 14 dic - Sam: decia «Terminado.» mientras arriba decia «Faltan 223 de 447».
+      Solo se dice Terminado cuando de verdad no falta ningun archivo. */
+   pinta((realFin&&faltanFin===0)?'Terminado.':'No se pudo completar.',1,resumen+cuanto+
      ' Versión '+(verFin||'—')+'.'+
      (realFin&&realFin.imposibles&&realFin.imposibles.length?(' No se pueden guardar '+realFin.imposibles.length+' archivos: '+realFin.imposibles.slice(0,4).join(', ')+'.'):''));
    if(!fallos){try{if(window.__mcSelloVersion)window.__mcSelloVersion(verAhora);}catch(e){}}
@@ -524,11 +541,17 @@ async function descargar(){
   const viejo=document.getElementById('mcDlReintentos'); if(viejo)viejo.remove();
   const caja=document.createElement('div');caja.id='mcDlReintentos';
   caja.style.cssText='margin:0 0 8px;padding:7px 9px;border-radius:8px;background:#2a1420;border:1px solid #8b3a4a;color:#ffd9e0;font:700 11px/1.5 system-ui';
-  const t=document.createElement('div');t.textContent='Fallaron '+bloquesMal.length+' bloque'+(bloquesMal.length===1?'':'s')+'. Se puede reintentar solo ese:';
+  /* 14 dic - Sam: que se pueda reintentar SOLO los bloques fallidos, uno por
+     uno, y que diga cuantos archivos quedan en cada uno. */
+  const cuentaFaltan=function(g){let n=0;g.lista.forEach(function(f){if(fallados[abs(f.u)])n++;});return n;};
+  const totalFaltan=bloquesMal.reduce(function(a,g){return a+cuentaFaltan(g);},0);
+  const t=document.createElement('div');
+  t.textContent='Fallaron '+bloquesMal.length+' bloque'+(bloquesMal.length===1?'':'s')+' ('+totalFaltan+' archivo'+(totalFaltan===1?'':'s')+'). Toca solo el que quieras reintentar:';
   caja.appendChild(t);
   bloquesMal.forEach(function(g){
    const b=document.createElement('button');b.type='button';
-   b.textContent='Reintentar '+(g.k==='nucleo'?'lo básico':g.k);
+   const nf=cuentaFaltan(g);
+   b.textContent='Reintentar '+(g.k==='nucleo'?'lo básico':g.k)+' (faltan '+nf+')';
    b.style.cssText='display:block;width:100%;margin:5px 0 0;padding:8px 10px;border-radius:7px;border:1px solid #d98a9a;background:#5a2030;color:#fff;font:800 12px system-ui';
    b.onclick=function(){reintentarBloque(man,g,b);};
    caja.appendChild(b);
@@ -544,15 +567,24 @@ async function descargar(){
   btn.disabled=true;btn.textContent='Reintentando '+nombre+'...';
   try{
    const pend=g.lista.filter(function(f){return (f.bytes||0)>1;});
-   await pedirCache(pend);
+   /* 14 dic - Sam: el boton se quedaba en «Reintentando lo basico...» para
+      siempre. Ahora muestra avance, tiene tope de tiempo y siempre vuelve a
+      dejar el boton vivo: pase lo que pase se puede reintentar otra vez. */
+   try{
+    await conTiempo((async function(){
+      await pedirCache(pend);
+      let n=0;
+      for(let i=0;i<pend.length;i++){ if(await enCache(pend[i].u))n++; if(i%25===0)btn.textContent='Reintentando '+nombre+' '+n+'/'+pend.length; }
+    })(),300000,null);
+   }catch(e){}
    let quedan=0;
    for(let i=0;i<pend.length;i++){
     const f=pend[i];
     if(await enCache(f.u)) marcaOk(f.u); else { marcaFallo(f.u); quedan++; }
    }
-   btn.textContent=quedan?('Sigue fallando '+nombre+' ('+quedan+')'):('Listo: '+nombre);
+   btn.textContent=quedan?('Sigue fallando '+nombre+' ('+quedan+'). Tocar para reintentar'):('Listo: '+nombre);
    btn.style.background=quedan?'#5a2030':'#1f6b3f';
-   btn.disabled=!quedan;
+   btn.disabled=false;
    /* 14 dic - Sam: la caja roja no puede quedarse cuando ya esta todo bien. */
    if(!quedan){
     const caja=document.getElementById('mcDlReintentos');
