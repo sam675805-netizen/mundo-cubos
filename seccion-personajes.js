@@ -86,9 +86,11 @@
       V3.cam = new T.PerspectiveCamera(30, 1, 0.1, 100);
       V3.cam.position.set(0, 1.02, 3.15);
       V3.cam.lookAt(0, 0.98, 0);
-      V3.esc.add(new T.AmbientLight(0xffffff, 0.95));
-      var d1 = new T.DirectionalLight(0xffffff, 0.8); d1.position.set(0.7, 1.6, 1.3); V3.esc.add(d1);
-      var d2 = new T.DirectionalLight(0xffffff, 0.35); d2.position.set(-0.9, 0.7, -0.8); V3.esc.add(d2);
+      /* 14 dic - misma cuenta que el lobby: cara de frente = 1,00
+         (0,72 + 0,47 * 0,593 = 0,999) para que pinte el hex de la piel. */
+      V3.esc.add(new T.AmbientLight(0xffffff, 0.72));
+      var d1 = new T.DirectionalLight(0xffffff, 0.47); d1.position.set(0.7, 1.6, 1.3); V3.esc.add(d1);
+      var d2 = new T.DirectionalLight(0xffffff, 0.18); d2.position.set(-0.9, 0.7, -0.8); V3.esc.add(d2);
       return true;
     } catch (e) { V3.ren = null; return false; }
   }
@@ -881,7 +883,10 @@
     return boton;
   }
 
-  /* se muestra solo cuando la ventana TU PERSONAJE esta abierta */
+  /* Sam (14 dic): el boton azul salia encima de TU PERSONAJE y tapaba el titulo,
+     y dentro de esa ventana ya esta el mismo camino ("Crear desde una foto").
+     Ahora vive en el lobby, debajo de la cabecera, y se esconde en cuanto hay
+     una ventana abierta (TU PERSONAJE o el panel de la seccion). */
   function sincronizarBoton() {
     crearBoton();
     var q = document.getElementById('lbPanel4');
@@ -893,8 +898,33 @@
                 rr.width > 8 && rr.height > 8;
     }
     var seccionAbierta = !!(panel && panel.classList.contains('on'));
-    boton.style.setProperty('display', (abierto && !seccionAbierta) ? 'block' : 'none', 'important');
-    if (abierto && !seccionAbierta) boton.style.setProperty('visibility', 'visible', 'important');
+    /* Sam (14 dic): dentro del mundo este boton no pinta nada; solo existe en el
+       lobby y solo con la ventana TU PERSONAJE abierta. Se mira lo mismo que usa
+       el lobby para saber si ya entramos al mundo (#me empieza con "Eres:"). */
+    var enMundo = false;
+    try {
+      if (window.__enMundo === true) enMundo = true;
+      var me = document.getElementById('me');
+      if (me && /^Eres:/.test(me.textContent || '')) enMundo = true;
+      var lob = document.getElementById('lobby');
+      if (lob) {
+        var cl = getComputedStyle(lob);
+        if (cl.display === 'none' || cl.visibility === 'hidden') enMundo = true;
+      }
+    } catch (e) {}
+    var mostrar = abierto && !seccionAbierta && !enMundo;
+    boton.style.setProperty('display', mostrar ? 'block' : 'none', 'important');
+    if (!mostrar) return;
+    boton.style.setProperty('visibility', 'visible', 'important');
+    /* debajo de la cabecera: se toma el borde de abajo de lo que vive arriba */
+    var y = 0;
+    ['lbProf', 'lbLogo', 'lbTopR'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var r = el.getBoundingClientRect();
+      if (r.height > 4 && r.bottom > y) y = r.bottom;
+    });
+    boton.style.top = Math.round((y || 44) + 8) + 'px';
   }
 
   setInterval(sincronizarBoton, 400);
@@ -904,4 +934,3 @@
   window.__pielDeImagen = function (img) { try { return pielDesdeImagen(img); } catch (e) { return null; } };
   window.__recorteCara = function (img) { try { return recorteCara(img); } catch (e) { return null; } };
 })();
-
