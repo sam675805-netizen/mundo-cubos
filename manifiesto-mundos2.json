@@ -1867,8 +1867,8 @@
   },
   {
    "u": "index.html",
-   "bytes": 31536,
-   "sha": "5e0837bef4c1a4a11e7e37e358debaf93544902eaeaca17e72fe71b920ae30e6"
+   "bytes": 31587,
+   "sha": "10b5a31e93cf2d97e62dd4531c9e622ec90834eb5d412ea49cf60234a878e612"
   },
   {
    "u": "inicio-directo.js",
@@ -2276,8 +2276,8 @@
   },
   {
    "u": "seccion-foto-bloques.js",
-   "bytes": 32200,
-   "sha": "37946689044b5de60040591c5d831d9530037a1326e8c033740a7852c5f295cb"
+   "bytes": 32612,
+   "sha": "20f801065de0ca7795df380515dd9f5caaf1deb16b7dbbeaec08c42e0fadfc66"
   },
   {
    "u": "seccion-personajes.js",
