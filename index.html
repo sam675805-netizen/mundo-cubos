@@ -11,7 +11,7 @@ m();addEventListener('resize',m);addEventListener('orientationchange',function()
 try{if(window.visualViewport){visualViewport.addEventListener('resize',m);visualViewport.addEventListener('scroll',m)}}catch(e){}})();</script>
 
 
-<script src="lista-mundos.js?v=3"></script><script src="three.min.js?v=1"></script><script src="gltfloader.js?v=1"></script><script src="inicio-directo.js?v=7"></script><script src="portadas.js?v=5"></script><script>try{if(new URLSearchParams(location.search).get('w')){sessionStorage.mc_auto='1';setTimeout(function(){try{sessionStorage.removeItem('mc_auto')}catch(e){}},8000)}}catch(e){}</script>
+<script src="lista-mundos.js?v=3" defer></script><script src="three.min.js?v=1" defer></script><script src="gltfloader.js?v=1" defer></script><script src="inicio-directo.js?v=7" defer></script><script src="portadas.js?v=5" defer></script><script>try{if(new URLSearchParams(location.search).get('w')){sessionStorage.mc_auto='1';setTimeout(function(){try{sessionStorage.removeItem('mc_auto')}catch(e){}},8000)}}catch(e){}</script>
 <script>/* 714 - Sam: todos los avisos en pantalla van en ESPANOL, siempre.
    La franja de error traducia nada: escupia el mensaje crudo del navegador en
    ingles ("Uncaught ReferenceError: x is not defined"). Aqui se traduce al
@@ -108,7 +108,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mk);else mk();
  setTimeout(mk,600);setTimeout(mk,2000);
  setInterval(function(){try{var b=document.getElementById('mcSalir2');if(!b){mk;mk();return}if(!document.body.contains(b))document.body.appendChild(b);b.__padOculto=true;b.style.setProperty('display','flex','important');b.style.setProperty('z-index','2147483001','important');}catch(e){}},500);
-})();</script><link rel="stylesheet" href="lobby.css?v=35"><script src="aviso-franja.js?v=1"></script><script>(function(){
+})();</script><link rel="stylesheet" href="lobby.css?v=35"><script src="aviso-franja.js?v=1" defer></script><script>(function(){
 /* 11 dic 20:35 · Sam: los avisos no deben tapar el pad. El pad (pad-final.js)
    pone su aviso en un div sin id, a bottom:14%: cae justo sobre PICAR y
    DISPARAR. Aqui ese texto se manda a la franja de arriba (aviso-franja.js) y
@@ -130,10 +130,10 @@ buscar();setInterval(buscar,300);
 })();</script></head>
 <body>
 <script defer src="thumbs.js?v=101"></script>
-<script src="mundos.js?v=27"></script><script>(function(){try{var M=window.MUNDOS;if(!M||!M.ponerLetreros)return;var o=M.ponerLetreros;M.ponerLetreros=function(){try{var k=new URLSearchParams(location.search).get('w')||'principal';var e=M.escena&&M.escena[k];if(k!=='principal'&&(!e||!e.letreros))return false}catch(x){}return o.apply(this,arguments)}}catch(e){}})();</script>
-<script src="barras.js?v=6"></script>
-<script src="pelicula.js?v=1"></script>
-<script src="pueblo-cine.js?v=19"></script>
+<script src="mundos.js?v=27" defer></script><script>(function(){try{var M=window.MUNDOS;if(!M||!M.ponerLetreros)return;var o=M.ponerLetreros;M.ponerLetreros=function(){try{var k=new URLSearchParams(location.search).get('w')||'principal';var e=M.escena&&M.escena[k];if(k!=='principal'&&(!e||!e.letreros))return false}catch(x){}return o.apply(this,arguments)}}catch(e){}})();</script>
+<script src="barras.js?v=6" defer></script>
+<script src="pelicula.js?v=1" defer></script>
+<script src="pueblo-cine.js?v=19" defer></script>
 
 <canvas id="gl"></canvas>
 <div id="zone"></div>
@@ -190,9 +190,9 @@ buscar();setInterval(buscar,300);
 
 
 
-<script src="personaje-lobby.js?v=3"></script><script src="misiones.js?v=6"></script><script src="mundos-offline570.js?v=1"></script><script src="avatares-codigo.js?v=3"></script><script src="personaje.js?v=20"></script><script src="miniaturas-datos-1.js?v=1"></script><script src="miniaturas-datos-2.js?v=1"></script><script src="miniaturas-datos-3.js?v=1"></script><script src="exportador-glb.js?v=781"></script><script src="motor-foto.js?v=6"></script><script src="seccion-personajes.js?v=793"></script><script src="seccion-foto-bloques.js?v=3"></script><script src="lobby596.js?v=10"></script><script src="pad-final597.js?v=8" defer></script><script src="mochila.js?v=44" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="cuevas.js?v=2" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=44" defer></script><script src="emotes-panel.js?v=8" defer></script><script src="personaje-mundo.js?v=5" defer></script><script src="vitrina-3d.js?v=3" defer></script><script src="monturas.js?v=8" defer></script><script src="mapa.js?v=11" defer></script><script src="modo-creativo.js?v=11" defer></script><script src="fps-contador.js?v=1" defer></script>
+<script src="personaje-lobby.js?v=3" defer></script><script src="misiones.js?v=6" defer></script><script src="mundos-offline570.js?v=1" defer></script><script src="avatares-codigo.js?v=3" defer></script><script src="personaje.js?v=20" defer></script><script src="miniaturas-datos-1.js?v=1" defer></script><script src="miniaturas-datos-2.js?v=1" defer></script><script src="miniaturas-datos-3.js?v=1" defer></script><script src="exportador-glb.js?v=781" defer></script><script src="motor-foto.js?v=6" defer></script><script src="seccion-personajes.js?v=793" defer></script><script src="seccion-foto-bloques.js?v=3" defer></script><script src="lobby596.js?v=10" defer></script><script src="pad-final597.js?v=8" defer></script><script src="mochila.js?v=44" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="cuevas.js?v=2" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=44" defer></script><script src="emotes-panel.js?v=8" defer></script><script src="personaje-mundo.js?v=5" defer></script><script src="vitrina-3d.js?v=3" defer></script><script src="monturas.js?v=8" defer></script><script src="mapa.js?v=11" defer></script><script src="modo-creativo.js?v=11" defer></script><script src="fps-contador.js?v=1" defer></script>
 <div id="selloVersion" style="position:fixed;right:2px;bottom:1px;z-index:2147483000;font:600 9px/1 system-ui,sans-serif;color:#cfe4ff;background:#000000a8;padding:2px 4px;border-radius:4px;pointer-events:none;user-select:none">v0</div>
-<script>const VER=806;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
+<script>const VER=807;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
 <script>/* 13 dic - una sola fuente de la version publicada: este VER. Lo leen el aviso de
    version nueva y el actualizador de la app, para que el numero no se escriba a mano. */
 window.__mcVerPublicada=function(seg){
@@ -205,8 +205,8 @@ window.__mcVerFechaPublicada=function(){
  return fetch('index.html?v='+Date.now(),{cache:'reload'}).then(function(r){var h=r.headers.get('last-modified');return h?new Date(h).toISOString():'';}).catch(function(){return '';});
 };</script>
 
-<script src="sello-juego.js?v=6"></script>
-<script src="sello-personal.js?v=1"></script><script src="push572.js?v=1" defer></script><script src="respaldo573.js?v=1" defer></script><script src="descarga602.js?v=26" defer></script><script src="aviso-version3.js?v=10" defer></script><script src="choques605.js?v=21" defer></script><script src="panel-limpio.js?v=1" defer></script><script src="arranque602.js?v=3" defer></script><script src="registro587.js?v=1" defer></script>
+<script src="sello-juego.js?v=6" defer></script>
+<script src="sello-personal.js?v=1" defer></script><script src="push572.js?v=1" defer></script><script src="respaldo573.js?v=1" defer></script><script src="descarga602.js?v=26" defer></script><script src="aviso-version3.js?v=10" defer></script><script src="choques605.js?v=21" defer></script><script src="panel-limpio.js?v=1" defer></script><script src="arranque602.js?v=3" defer></script><script src="registro587.js?v=1" defer></script>
 <script>/* 12 dic - orden de Sam: al abrir solo el lobby, en horizontal (en vertical el lobby
    va girado 90 grados por CSS) y el primer toque pide pantalla completa y bloqueo en
    horizontal, como estaba. El mundo se carga aqui, al pulsar INICIAR, y no antes. */
@@ -353,7 +353,7 @@ window.__mcVerFechaPublicada=function(){
   document.addEventListener('DOMContentLoaded',pinta);
   addEventListener('load',pinta);
 })();</script>
-<script src="x-cinco.js?v=3"></script>
+<script src="x-cinco.js?v=3" defer></script>
 <script src="lobby-pose-avatar.js?v=17" defer></script>
 </body>
 </html>
