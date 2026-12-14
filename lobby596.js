@@ -290,5 +290,17 @@ try{if(t())n()}catch(e){}})();
   addEventListener('orientationchange', function () { ajusta(); setTimeout(ajusta, 300); setTimeout(ajusta, 900); });
   try { if (window.visualViewport) { visualViewport.addEventListener('resize', ajusta); visualViewport.addEventListener('scroll', ajusta); } } catch (e) {}
   var n = 0, t = setInterval(function () { ajusta(); if (++n > 40) clearInterval(t); }, 250);
+  /* el aviso de "Cargando..." (lobby.css, html:not(.mc-listo)) se quita en cuanto
+     el lobby ya esta dibujado. Sin esto la capa se queda encima para siempre. */
+  function listo() { try { document.documentElement.classList.add('mc-listo'); } catch (e) {} }
+  var m = 0, q = setInterval(function () {
+    try {
+      var el = document.getElementById('lobby');
+      if (el) { var b = el.getBoundingClientRect(); if (b.width > 40 && b.height > 40) { clearInterval(q); listo(); } }
+    } catch (e) {}
+    if (++m > 80) { clearInterval(q); listo(); }
+  }, 150);
+  setTimeout(function () { clearInterval(q); listo(); }, 12000);
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ajusta); else ajusta();
 })();
