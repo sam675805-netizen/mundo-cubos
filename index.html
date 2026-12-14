@@ -129,6 +129,130 @@ function buscar(){if(!document.body)return;var b=document.body.children;
 buscar();setInterval(buscar,300);
 })();</script></head>
 <body>
+<!-- 14 dic, v808 - Sam: en su telefono la pagina se quedaba en negro. Esto se
+     pinta antes de bajar nada: HTML y CSS puros, cero dependencias. Si todo lo
+     demas falla, aqui sigue habiendo un lobby con su INICIAR. Se quita solo en
+     cuanto el lobby de verdad esta dibujado. -->
+<style>
+#mcEsqueleto{position:fixed;inset:0;z-index:24;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:14px;background:#0b0f1a;color:#e8eefc;
+  font:800 16px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#mcEsqueleto .mcEsqTitulo{font-size:26px;letter-spacing:.06em}
+#mcEsqueleto .mcEsqSub{font-weight:600;font-size:13px;color:#9db3d0}
+#mcEsqIniciar{margin-top:6px;padding:14px 34px;border-radius:12px;border:1px solid #f5c211;
+  background:#f5c211;color:#2b1a00;font:800 18px system-ui;letter-spacing:.05em;cursor:pointer}
+#mcEsqDiag{position:absolute;bottom:10px;right:12px;color:#7f97b8;font:600 11px system-ui;text-decoration:underline;cursor:pointer}
+#mcError{position:fixed;left:6px;right:6px;bottom:6px;z-index:2147483647;display:none;
+  max-height:46vh;overflow:auto;padding:9px 11px;border-radius:9px;border:1px solid #ff8a8a;
+  background:#3a1015;color:#ffe3e3;font:600 11px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
+#mcDiag{position:fixed;inset:6px;z-index:2147483647;display:none;overflow:auto;padding:12px;
+  border-radius:10px;border:1px solid #93afd0;background:#0d182a;color:#dfe9f7;
+  font:600 12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
+</style>
+<div id="mcEsqueleto">
+  <div class="mcEsqTitulo">MUNDO CUBOS</div>
+  <div class="mcEsqSub" id="mcEsqEstado">Cargando…</div>
+  <button id="mcEsqIniciar" type="button">INICIAR</button>
+  <a id="mcEsqDiag" href="#">diagnóstico</a>
+</div>
+<div id="mcError"></div>
+<div id="mcDiag"></div>
+<script>
+/* 14 dic, v808 - nada de fallar en silencio: si algo revienta, se ve en pantalla
+   y queda en #mcError para poder leerlo en una captura. */
+(function(){
+  var fallos=[];
+  window.__mcFallos=fallos;
+  function pinta(t){
+    try{
+      var e=document.getElementById('mcError');
+      if(!e)return;
+      e.style.display='block';
+      e.textContent=(e.textContent?e.textContent+'\n':'')+t;
+    }catch(x){}
+  }
+  window.__mcPintaError=pinta;
+  window.addEventListener('error',function(ev){
+    try{
+      var t=ev.target;
+      if(t&&t!==window&&(t.src||t.href)){
+        var u=t.src||t.href; fallos.push(u);
+        pinta('No cargó: '+u);
+        return;
+      }
+      pinta('Error: '+(ev.message||'?')+'\n  '+(ev.filename||'')+':'+(ev.lineno||0)+':'+(ev.colno||0));
+    }catch(x){}
+  },true);
+  window.addEventListener('unhandledrejection',function(ev){
+    try{
+      var r=ev.reason||{};
+      pinta('Promesa rechazada: '+(r.message||r)+'\n  '+(r.stack?String(r.stack).split('\n')[1]||'':''));
+    }catch(x){}
+  });
+  function hayWebGL(){
+    try{
+      var c=document.createElement('canvas');
+      return !!(c.getContext('webgl')||c.getContext('experimental-webgl'));
+    }catch(e){ return false; }
+  }
+  window.__mcHayWebGL=hayWebGL;
+  function estado(t){ try{ var e=document.getElementById('mcEsqEstado'); if(e)e.textContent=t; }catch(x){} }
+  if(!hayWebGL()){ pinta('Este teléfono no tiene WebGL: el mundo 3D no puede dibujarse aquí.'); estado('Sin WebGL en este navegador'); }
+  function quita(){
+    try{
+      var l=document.getElementById('lobby');
+      if(!l)return false;
+      var b=l.getBoundingClientRect();
+      if(b.width>40&&b.height>40){
+        var s=document.getElementById('mcEsqueleto');
+        var a=document.getElementById('mcEsqDiag');
+        if(a&&s){ try{ document.body.appendChild(a); a.style.position='fixed'; a.style.zIndex='2147483000'; a.style.bottom='4px'; a.style.right='6px'; a.style.opacity='.75'; }catch(e){} }
+        if(s&&s.parentNode)s.parentNode.removeChild(s);
+        return true;
+      }
+    }catch(e){}
+    return false;
+  }
+  var n=0,q=setInterval(function(){ if(quita()||++n>240) clearInterval(q); },250);
+  document.getElementById('mcEsqIniciar').addEventListener('click',function(ev){
+    ev.preventDefault();
+    try{
+      var el=document.documentElement;
+      if(el.requestFullscreen)el.requestFullscreen({navigationUI:'hide'}).catch(function(){});
+      if(screen.orientation&&screen.orientation.lock){var p=screen.orientation.lock('landscape');if(p&&p.catch)p.catch(function(){});}
+    }catch(e){}
+    var real=document.getElementById('lbStart');
+    if(real){ try{ real.click(); }catch(e){} estado('Cargando el mundo…'); }
+    else { estado('Todavía cargando. Toca otra vez en un momento.'); }
+  });
+  document.getElementById('mcEsqDiag').addEventListener('click',function(ev){
+    ev.preventDefault();
+    var d=document.getElementById('mcDiag');
+    if(d.style.display==='block'){ d.style.display='none'; return; }
+    var sw='no registrado';
+    try{
+      if(navigator.serviceWorker){
+        sw=navigator.serviceWorker.controller?('activo: '+navigator.serviceWorker.controller.scriptURL):'sin controlador (sin copia guardada)';
+      }
+    }catch(e){}
+    var mem='?';
+    try{ mem=(navigator.deviceMemory||'?')+' GB'; }catch(e){}
+    var txt='Mundo Cubos · diagnóstico\n'+
+      'Versión: '+(window.VERSION_JUEGO||'?')+'\n'+
+      'WebGL: '+(window.__mcHayWebGL&&window.__mcHayWebGL()?'sí':'NO')+'\n'+
+      'Memoria del equipo: '+mem+'\n'+
+      'Pantalla: '+window.innerWidth+'x'+window.innerHeight+' (visual '+((window.visualViewport&&Math.round(window.visualViewport.width)+'x'+Math.round(window.visualViewport.height))||'?')+')\n'+
+      'Service worker: '+sw+'\n'+
+      'Conexión: '+((navigator.connection&&navigator.connection.effectiveType)||'?')+'\n'+
+      'Archivos que fallaron: '+(fallos.length?('\n  '+fallos.join('\n  ')):'ninguno')+'\n'+
+      'Errores en pantalla: '+((document.getElementById('mcError')||{}).textContent||'ninguno')+'\n'+
+      'Toca fuera de este recuadro para cerrarlo.';
+    d.textContent=txt;
+    d.style.display='block';
+  });
+  document.getElementById('mcDiag').addEventListener('click',function(){ this.style.display='none'; });
+})();
+</script>
 <script defer src="thumbs.js?v=101"></script>
 <script src="mundos.js?v=27" defer></script><script>(function(){try{var M=window.MUNDOS;if(!M||!M.ponerLetreros)return;var o=M.ponerLetreros;M.ponerLetreros=function(){try{var k=new URLSearchParams(location.search).get('w')||'principal';var e=M.escena&&M.escena[k];if(k!=='principal'&&(!e||!e.letreros))return false}catch(x){}return o.apply(this,arguments)}}catch(e){}})();</script>
 <script src="barras.js?v=6" defer></script>
@@ -192,7 +316,7 @@ buscar();setInterval(buscar,300);
 
 <script src="personaje-lobby.js?v=3" defer></script><script src="misiones.js?v=6" defer></script><script src="mundos-offline570.js?v=1" defer></script><script src="avatares-codigo.js?v=3" defer></script><script src="personaje.js?v=20" defer></script><script src="miniaturas-datos-1.js?v=1" defer></script><script src="miniaturas-datos-2.js?v=1" defer></script><script src="miniaturas-datos-3.js?v=1" defer></script><script src="exportador-glb.js?v=781" defer></script><script src="motor-foto.js?v=6" defer></script><script src="seccion-personajes.js?v=793" defer></script><script src="seccion-foto-bloques.js?v=3" defer></script><script src="lobby596.js?v=10" defer></script><script src="pad-final597.js?v=8" defer></script><script src="mochila.js?v=44" defer></script><script src="golpe-cerca.js?v=2" defer></script><script src="parche-picar.js?v=1" defer></script><script src="cuevas.js?v=2" defer></script><script src="piedra-bots.js?v=1" defer></script><script src="chat-instinct.js?v=44" defer></script><script src="emotes-panel.js?v=8" defer></script><script src="personaje-mundo.js?v=5" defer></script><script src="vitrina-3d.js?v=3" defer></script><script src="monturas.js?v=8" defer></script><script src="mapa.js?v=11" defer></script><script src="modo-creativo.js?v=11" defer></script><script src="fps-contador.js?v=1" defer></script>
 <div id="selloVersion" style="position:fixed;right:2px;bottom:1px;z-index:2147483000;font:600 9px/1 system-ui,sans-serif;color:#cfe4ff;background:#000000a8;padding:2px 4px;border-radius:4px;pointer-events:none;user-select:none">v0</div>
-<script>const VER=807;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
+<script>const VER=808;window.__VER=416;window.VERSION_JUEGO='v'+VER;</script>
 <script>/* 13 dic - una sola fuente de la version publicada: este VER. Lo leen el aviso de
    version nueva y el actualizador de la app, para que el numero no se escriba a mano. */
 window.__mcVerPublicada=function(seg){
