@@ -24,6 +24,16 @@ function pesoGuardado(man){
 async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate(),3000,{usage:0});return (e&&e.usage)||0;}catch(e){return 0;}}
  function leido(){try{return JSON.parse(localStorage.getItem(CLAVE)||'{}');}catch(e){return {};}}
  function guardaHecho(o){try{localStorage.setItem(CLAVE,JSON.stringify(o));}catch(e){}}
+ /* 14 dic - Sam: borro la app y en la pagina solo veia «Descargar». El boton de
+    instalar vivia dentro del panel, asi que habia que abrir la descarga para
+    verlo. Ahora se ofrece en el lobby antes de descargar, y el panel lo lleva
+    arriba de todo. */
+ function yaInstaladaApp(){try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;}catch(e){return false;}}
+ function esIphoneApp(){try{return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}catch(e){return false;}}
+ function pasosInstalar(){return esIphoneApp()
+   ?'En iPhone: toca el botón Compartir (el cuadrado con la flecha) y elige «Añadir a la pantalla de inicio».'
+   :'En Android con Chrome: toca el menú de tres puntos arriba a la derecha y elige «Instalar aplicación» o «Agregar a la pantalla principal».';}
+ function hacerInstalar(){ if(yaInstaladaApp())return 'ya'; if(avisoInstalar){try{avisoInstalar.prompt();}catch(e){} return 'prompt';} return 'pasos'; }
  /* 14 dic - Sam: «vuelve a decir que lo descargue completo, no se descarga el
     ultimo bloque». Si un archivo no se puede guardar por una razon legitima,
     el panel no puede volver a pedir la descarga entera para siempre: se apunta
@@ -120,26 +130,28 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   instalar.style.cssText='border:1px solid #9ad9b0;border-radius:8px;margin:4px 4px 0 0;padding:9px 12px;background:#1f6b3f;color:#fff;font:800 13px system-ui;flex:0 0 auto';
   const pasos=document.createElement('div');pasos.id='mcDlPasos';
   pasos.style.cssText='display:none;margin:6px 0 0;padding:8px 10px;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#cfe0f5;font:700 12px/1.6 system-ui';
-  function esIphone(){try{return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}catch(e){return false;}}
-  function yaInstalada(){try{return (matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}catch(e){return false;}}
   function pintaInstalar(){
-   if(yaInstalada()){instalar.textContent='Ya está instalada';instalar.style.background='#253957';instalar.style.borderColor='#5a7396';return;}
+   if(yaInstaladaApp()){instalar.textContent='Ya está instalada';instalar.style.background='#253957';instalar.style.borderColor='#5a7396';return;}
    instalar.textContent=avisoInstalar?'Instalar la aplicación':'Cómo instalar la aplicación';
    instalar.style.background='#1f6b3f';instalar.style.borderColor='#9ad9b0';
   }
   instalar.onclick=function(e){
    e.preventDefault();e.stopPropagation();
-   if(yaInstalada()){pasos.style.display='block';const li=document.getElementById('mcDlLista');if(li){if(pasos.parentElement!==li)li.insertBefore(pasos,li.firstChild);li.scrollTop=0;}pasos.textContent='Ya está instalada en este teléfono. Ábrela desde el icono de la pantalla de inicio.';return;}
-   if(avisoInstalar){try{avisoInstalar.prompt();}catch(err){}return;}
+   if(yaInstaladaApp()){pasos.style.display='block';const li=document.getElementById('mcDlLista');if(li){if(pasos.parentElement!==li)li.insertBefore(pasos,li.firstChild);li.scrollTop=0;}pasos.textContent='Ya está instalada en este teléfono. Ábrela desde el icono de la pantalla de inicio.';return;}
+   const r=hacerInstalar();
+   if(r!=='pasos')return;
    pasos.style.display='block';
    const li=document.getElementById('mcDlLista');
    if(li){if(pasos.parentElement!==li)li.insertBefore(pasos,li.firstChild);li.scrollTop=0;}
-   pasos.textContent=esIphone()
-     ? 'En iPhone: toca el botón Compartir (el cuadrado con la flecha) y elige «Añadir a la pantalla de inicio».'
-     : 'En Android con Chrome: toca el menú de tres puntos arriba a la derecha y elige «Instalar aplicación» o «Agregar a la pantalla principal».';
+   pasos.textContent=pasosInstalar();
   };
-  addEventListener('appinstalled',function(){avisoInstalar=null;try{pintaInstalar();}catch(err){}});
-  p.append(h,est,paso,barra,det,lista,bajar,instalar,lib,cerrar);host.appendChild(p);setTimeout(pintaInstalar,60);setTimeout(pintaEstado,50);
+  addEventListener('appinstalled',function(){avisoInstalar=null;try{pintaInstalar();}catch(err){}
+   try{const d=document.getElementById('mcAvisoInstalar');if(d)d.remove();}catch(err){}});
+  const bloqueInst=document.createElement('div');bloqueInst.id='mcDlBloqueInstalar';
+  bloqueInst.style.cssText='margin:2px 0 6px;padding:7px 9px;border-radius:8px;background:#12233a;border:1px solid #2f6b47;color:#dfeee4;font:700 12px/1.4 system-ui';
+  const tInst=document.createElement('div');tInst.textContent='Instala el juego en este teléfono.';
+  bloqueInst.append(tInst,instalar);
+  p.append(h,bloqueInst,est,paso,barra,det,lista,bajar,lib,cerrar);host.appendChild(p);setTimeout(pintaInstalar,60);setTimeout(pintaEstado,50);
   cerrar.onclick=function(){if(!corriendo)p.remove();};
   bajar.onclick=function(){
    if(corriendo){det.textContent='Espera a que termine la descarga.';return;}
@@ -237,6 +249,11 @@ async function progreso(man,marcar){
   const todos=[]; (man.nucleo||[]).forEach(function(f){todos.push(f);});
   Object.keys(man.mundos||{}).forEach(function(k){((man.mundos[k]||{}).archivos||[]).forEach(function(f){todos.push(f);});});
   const cuenta=document.getElementById('mcDlCuenta');
+  /* 14 dic - Sam: el panel decia «Faltan 318 de 445» y «Tienes 0 de 451» en el
+     mismo cuadro. Eran dos denominadores distintos: uno contaba todas las
+     entradas y el otro solo las que se pueden bajar. Ahora manda uno solo: las
+     entradas del manifiesto con bytes. */
+  const totalCuenta=todos.filter(function(f){return (f.bytes||0)>1;}).length;
   let hechos=0,bytes=0;
   for(let i=0;i<todos.length;i++){
     const f=todos[i];
@@ -250,7 +267,7 @@ async function progreso(man,marcar){
         para pintar la lista. */
      try{ ok=await enCache(f.u); }catch(e){ ok=false; }
     }
-    if(ok){hechos++;bytes+=(f.bytes||0);}
+    if(ok){if((f.bytes||0)>1)hechos++;bytes+=(f.bytes||0);}
     const fila=document.getElementById('mcDlF'+i);
     if(fila){
      if(!fila.getAttribute('data-base'))fila.setAttribute('data-base',fila.textContent);
@@ -258,7 +275,7 @@ async function progreso(man,marcar){
      fila.style.color=ok?'#5ee08a':(marcar===false?'#bcd0ea':'#ff8a8a');
      fila.textContent=(ok?'OK ':(marcar===false?'':'FALLA '))+base;
     }
-    if(cuenta)cuenta.textContent='Total: '+hechos+' de '+todos.length+' archivos - '+peso(bytes)+' comprobados';
+    if(cuenta)cuenta.textContent='Total: '+hechos+' de '+totalCuenta+' archivos - '+peso(bytes)+' comprobados';
     if(i%4===0)await new Promise(function(r){setTimeout(r,0);});
   }
   return {hechos:hechos,total:todos.length,bytes:bytes};
@@ -379,6 +396,9 @@ async function descargar(){
  }
  async function pulsar(){
   try{
+   /* 14 dic - si el panel se abre, la franja del lobby sobra: el instalar ya
+      esta dentro del panel y no puede quedar dibujado dos veces. */
+   try{const av=document.getElementById('mcAvisoInstalar');if(av)av.remove();}catch(e){}
    panel();pinta('Comprobando la versión...',0.01,' ');
    /* 14 dic - antes el panel disparaba el aviso de instalacion solo con abrirse
       y lo gastaba una sola vez (avisoInstalar.prompt(); avisoInstalar=null).
@@ -389,9 +409,13 @@ async function descargar(){
    const hechos=leido();
    /* cuenta lo que hay guardado de verdad y compáralo con el manifiesto */
    const cuentaMan=function(m){let n=0;(m.nucleo||[]).forEach(function(){n++;});Object.keys(m.mundos||{}).forEach(function(k){n+=((m.mundos[k]||{}).archivos||[]).length;});return n;};
+   /* 14 dic - aqui salia el otro numero (451). Ahora sale de la misma cuenta
+      real de la cache que usa todo el panel. */
+   let rr=null; try{ rr=await cuentaReal(man); }catch(e){}
    let guardadosN=0;
-   Object.keys(hechos).forEach(function(k){if(hechos[k]&&typeof hechos[k]==='object')guardadosN+=Object.keys(hechos[k]).length;});
-   const totalMan=cuentaMan(man);
+   if(rr){ guardadosN=Math.max(0,rr.total-rr.faltan); }
+   else { Object.keys(hechos).forEach(function(k){if(hechos[k]&&typeof hechos[k]==='object')guardadosN+=Object.keys(hechos[k]).length;}); }
+   const totalMan=rr?rr.total:cuentaMan(man);
    if(guardadosN<totalMan){
     /* falta gente: aunque la version coincida, hay que bajar */
     pinta('Faltan archivos por bajar.',0.02,'Tienes '+guardadosN+' de '+totalMan+' archivos guardados. Se descarga lo que falta.');
@@ -587,6 +611,10 @@ async function descargar(){
  let avisoPendiente=false, avisoHecho=false;
  function pintaAviso(){
   if(!avisoPendiente||document.getElementById('mcAvisoDescarga'))return;
+  if(document.getElementById('mcAvisoInstalar'))return;
+  /* 14 dic - con el panel abierto, el aviso de descarga se dibujaba encima del
+     panel y tapaba el bloque de instalar. Dentro del panel no va nada encima. */
+  if(document.getElementById('mcDescargaPanel'))return;
   const host=document.getElementById('lobby');
   if(!host||!document.getElementById('lbStart'))return;
   const d=document.createElement('div');
@@ -601,6 +629,26 @@ async function descargar(){
   x.onclick=function(){avisoPendiente=false;try{localStorage.setItem('mc_aviso_descarga_576','1');}catch(e){}d.remove();};
   d.append(t,b,x);host.appendChild(d);avisoHecho=true;
  }
+ function ofrecerInstalar(){
+  try{ if(yaInstaladaApp())return; if(sessionStorage.getItem('mc_instalar_visto')==='1')return; }catch(e){return;}
+  const host=document.getElementById('lobby'); if(!host||!document.getElementById('lbStart'))return;
+  if(document.getElementById('mcAvisoInstalar'))return;
+  /* 14 dic - Sam: la tarjeta tapaba el centro del lobby y el boton Guardar, y
+     habia dos «Ahora no» (el otro era el aviso de descarga). Ahora es una
+     franja angosta abajo, una sola vez, y no se dibuja si el panel ya esta. */
+  if(document.getElementById('mcDescargaPanel'))return;
+  const d=document.createElement('div'); d.id='mcAvisoInstalar';
+  d.style.cssText='position:absolute;left:50%;bottom:6px;transform:translateX(-50%);z-index:96;max-width:min(92vw,460px);padding:6px 9px;border-radius:10px;background:#16223a;border:1px solid #9ad9b0;color:#fff;font:700 11px/1.3 system-ui;text-align:center;display:flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(0,0,0,.4)';
+  const t=document.createElement('div');t.textContent='Instala el juego en este teléfono.';t.style.flex='0 1 auto';
+  const b=document.createElement('button');b.type='button';b.id='mcAvisoInstalarBtn';b.textContent='Instalar la aplicación';
+  b.style.cssText='flex:0 0 auto;padding:6px 10px;border-radius:8px;border:1px solid #9ad9b0;background:#1f6b3f;color:#fff;font:800 12px system-ui;cursor:pointer';
+  const x=document.createElement('button');x.type='button';x.textContent='Ahora no';
+  x.style.cssText='flex:0 0 auto;padding:6px 8px;border-radius:8px;border:1px solid #567096;background:transparent;color:#cfe0f5;font:700 11px system-ui;cursor:pointer';
+  b.onclick=function(){const r=hacerInstalar();try{sessionStorage.setItem('mc_instalar_visto','1');}catch(e){}
+   if(r==='pasos'){t.textContent=pasosInstalar();b.style.display='none';return;} d.remove();};
+  x.onclick=function(){try{sessionStorage.setItem('mc_instalar_visto','1');}catch(e){}d.remove();};
+  d.append(t,b,x);host.appendChild(d);
+ }
  function avisoPrimeraVez(){
   try{ if(localStorage.getItem('mc_aviso_descarga_576'))return; }catch(e){return;}
   avisoPendiente=true;
@@ -608,7 +656,7 @@ async function descargar(){
   pintaAviso();
  }
  function intenta(){
-  montar();pintaAviso();vigilar();
+  montar();pintaAviso();vigilar();ofrecerInstalar();
   if(!document.getElementById(ID))setTimeout(montar,1500);
   try{
    const q=new URLSearchParams(location.search);
