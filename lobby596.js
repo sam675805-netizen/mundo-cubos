@@ -261,96 +261,30 @@ var t=i.getContext("2d");t.setTransform(et,0,0,et,0,0);tt(t,__mcW(),__mcH(),e);r
    setInterval de 400 ms y el setTimeout de 120 s que cerraban a la fuerza. */
 try{if(t())n()}catch(e){}})();
 
-/* 14 dic, v72 - Sam: en vertical el lobby sale girado 90 grados y no habia nada
-   que se lo dijera al jugador. El bloqueo de orientacion no es de fiar (en
-   iPhone no existe y en Android necesita pantalla completa), asi que el aviso
-   no depende de el: sale siempre que la ventana este mas alta que ancha. Es una
-   franja chica y se puede quitar, no un candado. Va pegado a <html> y con el
-   z-index mas alto porque la tarjeta del nombre vive dentro de un contenedor
-   propio y le pasaba por encima. */
+/* 14 dic, v804 - Sam: fuera la franja de "Gira el telefono". El lobby se
+   dibuja igual en vertical: se mide el lobby ya dibujado y se encoge para
+   caber en la pantalla visible, centrado (la regla vive en lobby.css). Nada
+   depende de la orientacion ni esconde contenido. */
 (function () {
-  if (window.__mcAvisoGirar) return;
-  window.__mcAvisoGirar = true;
-  var caja = null, cerrado = false;
-  function pinta() {
+  if (window.__mcAjusteVertical) return;
+  window.__mcAjusteVertical = true;
+  function ajusta() {
     try {
-      if (!caja) {
-        caja = document.createElement('div');
-        caja.id = 'mcGira';
-        caja.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:14px;' +
-          'z-index:2147483647;display:none;align-items:center;gap:10px;padding:9px 12px;' +
-          'border-radius:12px;background:#131c2e;border:1px solid #f5c211;color:#fff;' +
-          'font:800 13px system-ui,Segoe UI,Roboto,sans-serif;box-shadow:0 6px 18px #0009;max-width:92vw';
-        var t = document.createElement('span');
-        t.textContent = 'Gira el tel\u00e9fono para jugar';
-        var x = document.createElement('div');
-        x.textContent = '\u2715';
-        x.setAttribute('role', 'button');
-        x.style.cssText = 'flex:0 0 auto;width:30px;height:30px;line-height:30px;text-align:center;' +
-          'border-radius:8px;background:#1b2740;border:1px solid #3a4c6e;font-size:14px;cursor:pointer';
-        var cerrar = function (e) { try { e.preventDefault(); e.stopPropagation(); } catch (err) {} cerrado = true; pinta(); };
-        x.addEventListener('click', cerrar, true);
-        x.addEventListener('touchend', cerrar, true);
-        caja.appendChild(t);
-        caja.appendChild(x);
-        (document.documentElement || document.body).appendChild(caja);
-      }
-      var vertical = window.innerHeight > window.innerWidth + 20;
-      caja.style.display = (vertical && !cerrado) ? 'flex' : 'none';
+      var el = document.getElementById('lobby');
+      if (!el) return;
+      var w = window.innerWidth, h = window.innerHeight;
+      var vv = window.visualViewport;
+      if (vv && vv.width && vv.height) { w = Math.round(vv.width); h = Math.round(vv.height); }
+      var ew = el.offsetWidth || 1, eh = el.offsetHeight || 1;
+      var s = Math.min(w / ew, h / eh);
+      if (!isFinite(s) || s <= 0) s = 1;
+      if (s > 1) s = 1;
+      document.documentElement.style.setProperty('--mcFit', (Math.round(s * 1000) / 1000).toString());
     } catch (e) {}
   }
-  window.addEventListener('resize', pinta);
-  window.addEventListener('orientationchange', pinta);
-  setInterval(pinta, 600);
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pinta);
-  else pinta();
-})();
-
-/* 14 dic, v73 - Sam: al abrir son 3 a 6 segundos de negro y al tocar INICIAR
-   otros 33 sin nada. El aviso de la carga inicial lo pinta el CSS (lobby.css,
-   html:not(.mc-listo)); aqui solo se quita cuando el lobby ya esta dibujado.
-   Para el mundo se pinta una capa igual al tocar INICIAR y se quita en cuanto
-   el mundo existe (la misma senal que usa el lobby: #me empieza con "Eres:"). */
-(function () {
-  if (window.__mcAvisoCarga) return;
-  window.__mcAvisoCarga = true;
-  function listo() { try { document.documentElement.classList.add('mc-listo'); } catch (e) {} }
-  var t = setInterval(function () {
-    try {
-      var l = document.getElementById('lobby');
-      if (l) {
-        var b = l.getBoundingClientRect();
-        if (b.width > 40 && b.height > 40) { clearInterval(t); listo(); }
-      }
-    } catch (e) {}
-  }, 150);
-  setTimeout(function () { clearInterval(t); listo(); }, 12000);
-  var capa = null;
-  function capaSi() {
-    if (capa) return capa;
-    capa = document.createElement('div');
-    capa.id = 'mcCargando';
-    capa.textContent = 'Cargando el mundo\u2026';
-    capa.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:none;' +
-      'align-items:center;justify-content:center;background:#0b0f1a;color:#e8eefc;' +
-      'font:800 18px system-ui,Segoe UI,Roboto,sans-serif;letter-spacing:.04em';
-    (document.documentElement || document.body).appendChild(capa);
-    return capa;
-  }
-  document.addEventListener('click', function (ev) {
-    var t = ev.target;
-    if (!t || !t.closest || !t.closest('#lbStart')) return;
-    try {
-      var c = capaSi();
-      c.style.display = 'flex';
-      var ini = Date.now();
-      var iv = setInterval(function () {
-        try {
-          var me = document.getElementById('me');
-          var dentro = (window.__enMundo === true) || (me && /^Eres:/.test(me.textContent || ''));
-          if (dentro || Date.now() - ini > 120000) { clearInterval(iv); c.style.display = 'none'; }
-        } catch (err) { clearInterval(iv); c.style.display = 'none'; }
-      }, 300);
-    } catch (err) {}
-  }, true);
+  addEventListener('resize', ajusta);
+  addEventListener('orientationchange', function () { ajusta(); setTimeout(ajusta, 300); setTimeout(ajusta, 900); });
+  try { if (window.visualViewport) { visualViewport.addEventListener('resize', ajusta); visualViewport.addEventListener('scroll', ajusta); } } catch (e) {}
+  var n = 0, t = setInterval(function () { ajusta(); if (++n > 40) clearInterval(t); }, 250);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ajusta); else ajusta();
 })();
