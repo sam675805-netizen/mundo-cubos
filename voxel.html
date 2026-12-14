@@ -67,7 +67,7 @@
 <div id="status">Preparando…</div>
 <div class="stage" id="stage"><canvas id="view"></canvas></div>
 <div id="warn"></div>
-<div id="dragHint">Arrastra sobre la figura para girarla</div>
+<div id="dragHint">Arrastrá sobre la figura para girarla</div>
 <div id="pie">
   <div class="tabs" id="tabs">
     <button class="tab on" data-v="iso">3/4</button>
@@ -197,7 +197,7 @@ async function cutout(img, W, H) {
     } else id.data[i * 4 + 3] = 0;
   }
   cx.putImageData(id, 0, 0);
-  if (maxX < 0) throw new Error('No encontré una figura en la foto. Prueba con el objeto más centrado o con más contraste.');
+  if (maxX < 0) throw new Error('No encontré una figura en la foto. Probá con el objeto más centrado o con más contraste.');
 
   // varias islas: quedarse con la más grande y avisar
   let notice = '';
@@ -211,10 +211,10 @@ async function cutout(img, W, H) {
     cx.putImageData(id, 0, 0);
     minX = keep.minX; minY = keep.minY; maxX = keep.maxX; maxY = keep.maxY;
     const otras = comps.slice(1).filter(c => c.area > keep.area * 0.10);
-    if (otras.length) notice = 'Esta foto tiene varias figuras. Tomé la más grande. Para que salga limpia, recorta la foto y deja una sola.';
+    if (otras.length) notice = 'Esta foto tiene varias figuras. Tomé la más grande. Para que salga limpia, recortá la foto y dejá una sola.';
   }
   const wide = (maxX - minX + 1) > 2.2 * (maxY - minY + 1);
-  if (!notice && wide) notice = 'Parece una foto con varias figuras en fila. Así sale todo junto y aplastado. Usa una foto con una sola figura.';
+  if (!notice && wide) notice = 'Parece una foto con varias figuras en fila. Así sale todo junto y aplastado. Usá una foto con una sola figura.';
 
   const res = { cut, id, mask, minX, minY, maxX, maxY, W, H, notice };
   window.__lastCut = res;
@@ -316,61 +316,10 @@ function buildVoxels(c, GRID) {
                   : [Math.round(cell.color[0]), Math.round(cell.color[1]), Math.round(cell.color[2])];
   });
 
-  // volumen medido de la silueta: cabeza, cuerpo y piernas con su propio fondo.
-  // Asi al girar la figura sigue teniendo cuerpo y no se vuelve una lamina.
-  const ocup = new Uint8Array(cols * rows);
-  for (const cell of cells) ocup[cell.r * cols + cell.c] = 1;
-  const filas = [];
-  for (let r = 0; r < rows; r++) {
-    let x0 = 1e9, x1 = -1, tramos = 0, dentro = false;
-    for (let c = 0; c < cols; c++) {
-      const on = ocup[r * cols + c];
-      if (on) { if (c < x0) x0 = c; if (c > x1) x1 = c; if (!dentro) { tramos++; dentro = true; } }
-      else dentro = false;
-    }
-    filas.push({ x0: x0 === 1e9 ? null : x0, x1: x1 < 0 ? null : x1, w: x1 >= x0 ? x1 - x0 + 1 : 0, tramos });
-  }
-  let cuello = Math.round(rows * 0.30), mejor = -1;
-  for (let r = Math.round(rows * 0.12); r <= Math.round(rows * 0.48); r++) {
-    const a = filas[r - 1] ? filas[r - 1].w : 0, b = filas[r] ? filas[r].w : 0;
-    if (a - b > mejor) { mejor = a - b; cuello = r; }
-  }
-  let cadera = Math.round(rows * 0.72);
-  for (let r = Math.round(rows * 0.55); r < Math.round(rows * 0.95); r++) {
-    if (filas[r] && filas[r].tramos >= 2) { cadera = r; break; }
-  }
-  if (cadera <= cuello + 2) cadera = Math.min(rows - 2, cuello + Math.round(rows * 0.35));
-
-  function bandaDe(r) { return r < cuello ? 0 : (r < cadera ? 1 : 2); }
-  const bandas = [
-    { r0: 0, r1: cuello, f: 0.92 },       // cabeza: casi tan honda como ancha
-    { r0: cuello, r1: cadera, f: 0.58 },   // cuerpo: la mitad, como en el juego
-    { r0: cadera, r1: rows, f: 0.62 }      // piernas
-  ];
-  for (const b of bandas) {
-    let wmax = 0, cr = 0, cg = 0, cb = 0, n = 0;
-    for (const cell of cells) {
-      const bi = bandaDe(cell.r);
-      if (bi !== bandas.indexOf(b)) continue;
-      const f = filas[cell.r]; if (f && f.w > wmax) wmax = f.w;
-      cr += cell.q[0]; cg += cell.q[1]; cb += cell.q[2]; n++;
-    }
-    b.d = Math.max(3, Math.min(28, Math.round((wmax || cols) * b.f)));
-    b.color = n ? [Math.round(cr / n), Math.round(cg / n), Math.round(cb / n)] : [130, 130, 130];
-  }
-
+  // grosor uniforme: una caja maciza, como el cuerpo de un muñeco del juego
+  const THICK = Math.max(3, Math.round(cols * 0.55));
   const voxels = [];
-  for (const cell of cells) {
-    const b = bandas[bandaDe(cell.r)];
-    const d = b.d, z0 = -Math.floor(d / 2), z1 = z0 + d - 1;
-    const piernas = bandaDe(cell.r) === 2;
-    for (let z = z0; z <= z1; z++) {
-      // en las piernas se deja un hueco al medio: queda la pierna de adelante y la de atras
-      if (piernas && d >= 6 && Math.abs(z) < 1) continue;
-      const color = (z === z1) ? cell.q : b.color;   // la cara de adelante lleva el detalle de la foto
-      voxels.push({ x: cell.c, y: rows - 1 - cell.r, z, color });
-    }
-  }
+  for (const cell of cells) for (let z = 0; z < THICK; z++) voxels.push({ x: cell.c, y: rows - 1 - cell.r, z, color: cell.q });
   return { voxels, cols, rows };
 }
 

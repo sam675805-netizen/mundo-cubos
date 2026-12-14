@@ -59,10 +59,9 @@
       V.cam = new T.PerspectiveCamera(34, 1, 0.1, 40);
       V.cam.position.set(0, 0.98, 3.35);
       V.cam.lookAt(0, 0.97, 0);
-      /* 14 dic - cara de frente = 1,00 (0,72 + 0,55 * 0,508 = 0,999) */
-      var amb = new T.AmbientLight(0xffffff, 0.72); V.esc.add(amb);
-      var dir = new T.DirectionalLight(0xffffff, 0.55); dir.position.set(0.6, 1.4, 0.9); V.esc.add(dir);
-      var dir2 = new T.DirectionalLight(0xffffff, 0.18); dir2.position.set(-0.8, 0.6, -0.7); V.esc.add(dir2);
+      var amb = new T.AmbientLight(0xffffff, 0.95); V.esc.add(amb);
+      var dir = new T.DirectionalLight(0xffffff, 0.75); dir.position.set(0.6, 1.4, 0.9); V.esc.add(dir);
+      var dir2 = new T.DirectionalLight(0xffffff, 0.35); dir2.position.set(-0.8, 0.6, -0.7); V.esc.add(dir2);
       return true;
     } catch (e) { V.ren = null; return false; }
   }
