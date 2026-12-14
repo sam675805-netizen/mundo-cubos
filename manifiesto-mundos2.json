@@ -1127,8 +1127,8 @@
   },
   {
    "u": "descarga602.js",
-   "bytes": 58073,
-   "sha": "3fc07f55a57f9900ff8474540881157722467ba7ec336f15f25f2b02058b1938"
+   "bytes": 59185,
+   "sha": "fedd3c8c6ca97d521898925c61a36e7437ea4e83e68cbf0dcfa7a163474d90fc"
   },
   {
    "u": "dron/dron.js",
@@ -1868,7 +1868,7 @@
   {
    "u": "index.html",
    "bytes": 31587,
-   "sha": "6daa66bc1d9a0738ed92dfa92aecab6d71206d68b8ef0786b70039e1b25a4987"
+   "sha": "124fd1388e4b063dc68e85f5ba6403aedc9675a9866738ae3b2a7b5e30d32c2f"
   },
   {
    "u": "inicio-directo.js",
@@ -1971,8 +1971,8 @@
   },
   {
    "u": "motor-foto.js",
-   "sha": "279399ea96fcb7fb43d305b52596d25c6fde53ba3e4f42d036f9f4b425076189",
-   "bytes": 62710
+   "sha": "bb150ad78c6dec8cb2cd2fd28c469ba598e15995380df438f7b44344ef348c47",
+   "bytes": 62592
   },
   {
    "u": "mqtt.min.js",
@@ -2046,8 +2046,8 @@
   },
   {
    "u": "piel-foto.html",
-   "sha": "ba777231046796c853e1b129937394ca58e8ab237065e64bbd283313ab14ee2c",
-   "bytes": 166994
+   "sha": "24961bfb808601da3797878b4b429368f2dde754ccd2af3ccaa73d4372caa6b9",
+   "bytes": 190134
   },
   {
    "u": "portadas.js",
