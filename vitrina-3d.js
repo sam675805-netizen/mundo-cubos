@@ -174,7 +174,15 @@
 
     var p = elegido();
     if (!p) { if (V.cv) V.cv.style.display = 'none'; V.raf = requestAnimationFrame(cuadro); return; }
-    if (!p.modelo) {                                        // "sam": no hay glb, se ve el dibujo de siempre
+    /* Solo se pide un GLB cuando el modelo es de verdad un archivo .glb.
+       Sami y Rubia llevan modelo "codigo:sami" / "codigo:rubia", y el personaje
+       que se arma con una piel lleva "piel:borrador": al pedirselos al cargador
+       de GLB el navegador intentaba descargar esas rutas y llenaba la consola de
+       errores CORS. Los cuerpos dibujados por codigo se ven con el preview de
+       siempre, asi que aqui solo se apaga la vitrina 3D. */
+    if (!/\.glb(\?|$)/i.test(String(p.modelo || ''))) {
+      if (V.grupo) { try { V.esc.remove(V.grupo); } catch (e) {} V.grupo = null; }
+      V.listo = false; V.id = p.id; V.cargando = null;
       if (V.cv) V.cv.style.display = 'none';
       V.raf = requestAnimationFrame(cuadro); return;
     }
