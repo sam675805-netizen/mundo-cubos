@@ -253,6 +253,10 @@ function rt(){var e=window.PERSONAJE;return e?e.leer():{piel:"#e0ac69",pelo:"#2a
 var t=i.getContext("2d");t.setTransform(et,0,0,et,0,0);tt(t,__mcW(),__mcH(),e);requestAnimationFrame(ct)}dt();Oe();requestAnimationFrame(ct);window.addEventListener("resize",dt)})();(function(){if(window.__lbTapa)return;window.__lbTapa=true;var e=document.createElement("style");e.id="lbTapadoCss";e.textContent="body.lb-tapado #lobby{display:none!important}"
 ;document.head.appendChild(e);function t(e){if(!e)return false;var t=getComputedStyle(e);if(t.display==="none"||t.visibility==="hidden"||parseFloat(t.opacity||"1")===0)return false;var n=e.getBoundingClientRect();return n.width>40&&n.height>40}function n(){var e=t(document.getElementById("mapov"))||t(document.querySelector(".mcdr-panel"))
 ;if(e!==document.body.classList.contains("lb-tapado"))document.body.classList.toggle("lb-tapado",e)}setInterval(n,250);window.__lbTapaTick=n})();(function e(){if(window.__lbMascotaArranque)return;window.__lbMascotaArranque=true;function t(){try{if(window.PERSONAJE&&typeof window.PERSONAJE.necesitaMascota==="function")return!!window.PERSONAJE.necesitaMascota()
-;if(window.PERSONAJE&&window.PERSONAJE.leer)return!window.PERSONAJE.leer().mascota}catch(e){}return false}function n(){try{var e=window.PERSONAJE;if(!e)return;var t=e.MASCOTAS||[];if(!t.length)return;var n=t[Math.floor(Math.random()*t.length)].id;var a=e.leer();a.mascota=n;e.guardar(a)}catch(e){}}function a(){if(!t())return;var e=false;try{
-if(window.PERSONAJE&&window.PERSONAJE.alCambiar){window.PERSONAJE.alCambiar(function(t){try{if(t&&t.mascota)e=true}catch(e){}})}}catch(e){}abrePersonaje("mascota");var a=setInterval(function(){try{if(!per||per.style.display==="none"){clearInterval(a);if(!e&&t())n()}}catch(e){clearInterval(a);n()}},400);setTimeout(function(){clearInterval(a);if(t())n()},12e4)}
-setTimeout(function(){try{a()}catch(e){}},1500)})();
+;if(window.PERSONAJE&&window.PERSONAJE.leer)return!window.PERSONAJE.leer().mascota}catch(e){}return false}function n(){try{var e=window.PERSONAJE;if(!e)return;var t=e.MASCOTAS||[];if(!t.length)return;var n=t[Math.floor(Math.random()*t.length)].id;var a=e.leer();a.mascota=n;e.guardar(a)}catch(e){}}/* 14 dic, v68 - Sam: la ventana del personaje se abria sola 1.5 s despues de
+   cada carga cuando no habia mascota guardada, y volvia a salir en cada carga
+   aunque se cerrara con la X. Ya no se abre sola: si no hay mascota se le
+   asigna una al azar en silencio (n()), y la ventana se abre solo si el
+   jugador la pide (PRESET o su ficha de arriba). Con la funcion se van el
+   setInterval de 400 ms y el setTimeout de 120 s que cerraban a la fuerza. */
+try{if(t())n()}catch(e){}})();
