@@ -1048,13 +1048,15 @@ function pielDesdeFigura(base) {
   rect(8,0,8,8,pelo); rect(16,0,8,8,pelo); rect(0,8,8,8,pelo); rect(16,8,8,8,pelo); rect(24,8,8,8,pelo);
   rect(8,8,8,8,cara);
   rect(8,8,8,1,pelo);
-  /* 14 dic - sin puntos no hay caja de ojos medida, asi que el reparto va con
-     UNA fila de piel entre cada rasgo: ceja en la 9, piel en la 10, ojo en la
-     11, piel en la 12, boca en la 13. Antes ceja y ojo iban pegados (9 y 10) y
-     se leian como un cejon. */
+  /* 14 dic - la cara de este camino se centra por los ojos igual que la del
+     camino con puntos: ojo en la 11 (43,75% de la altura) y boca en la 14, con
+     UNA sola fila de piel vacia bajo la boca. La ceja se queda en la 9 con su
+     fila de piel en la 10: pegada al ojo (9 y 11 juntos, como en el otro
+     camino) la ceja y el ojo se leen como una mancha en forma de L, porque
+     aqui el ojo va casi negro y la ceja es cafe claro. */
   rect(9,9,2,1,cCeja); rect(13,9,2,1,cCeja);
   rect(10,11,1,1,cOjo); rect(13,11,1,1,cOjo);
-  rect(11,13,2,1,cLabio);
+  rect(11,14,2,1,cLabio);
   rect(7,11,1,2,(function () { const q = aRGB(cara) || [220,180,140]; return 'rgb(' + Math.round(q[0]*0.82) + ',' + Math.round(q[1]*0.82) + ',' + Math.round(q[2]*0.82) + ')'; })());
   rect(16,11,1,2,(function () { const q = aRGB(cara) || [220,180,140]; return 'rgb(' + Math.round(q[0]*0.82) + ',' + Math.round(q[1]*0.82) + ',' + Math.round(q[2]*0.82) + ')'; })());
   /* 14 dic - SE PINTAN LAS SEIS CARAS DE CADA CAJA. Antes faltaban la cara de
