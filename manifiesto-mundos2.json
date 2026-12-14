@@ -1868,7 +1868,7 @@
   {
    "u": "index.html",
    "bytes": 31587,
-   "sha": "023895b2e04718c6240fd190a830654b20474b6fb1af3e00094cd25459c045ad"
+   "sha": "1eac8fa11cabf849f682cdc5086a37295be97da1d344457c171bc47b7b38bf40"
   },
   {
    "u": "inicio-directo.js",
@@ -1912,8 +1912,8 @@
   },
   {
    "u": "lobby596.js",
-   "bytes": 228073,
-   "sha": "8e712a61884fbc4d9acfc8008c89dab52536dc9073803d1e8b7055e7d6968ed7"
+   "bytes": 228103,
+   "sha": "4ff0dc0ec8c7a28ffbc2f9f76191e448dbaeb5fe80c3871c4744bb0b14acbd5f"
   },
   {
    "u": "manifest567.json",
