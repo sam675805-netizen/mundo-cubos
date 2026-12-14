@@ -447,7 +447,9 @@
     '#spPanel .sp-it{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #1b2438;font-size:13px}' +
     '#spPanel .sp-it img{width:40px;height:40px;image-rendering:pixelated;background:#0a1120;border-radius:8px}' +
     '#spPanel .sp-vacio{color:#8b9ab5;font-size:12px;padding:6px 0}' +
-    '#spPanel .sp-movs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}';
+    '#spPanel .sp-movs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}' +
+    '#spPanel #spFotoBloque{display:none;margin-top:10px;padding:10px;border:1px solid #22304a;border-radius:12px;background:#0b1421}' +
+    '#spPanel #spFotoBloque.on{display:block}';
 
   function montarPanel() {
     if (panel) return panel;
@@ -466,6 +468,20 @@
           '<button type="button" class="tap" id="spExportar">Exportar GLB</button>' +
           '<button type="button" class="tap" id="spPielFoto">Crear desde una foto</button></div>' +
           '<div class="sp-nota" id="spNota"></div>' +
+          /* 14 dic - Sam: la foto se convierte en personaje AQUI, en esta misma
+             pantalla. Antes el boton abria otra pagina (piel-foto.html); ahora
+             se abre este bloque y la piel sale al lado, lista para usar. */
+          '<div id="spFotoBloque">' +
+            '<div class="sp-fila"><label class="sp-file" id="spFotoElegir">Elegir una foto<input type="file" id="spFotoFile" accept="image/*"></label>' +
+            '<button type="button" class="tap" id="spFotoUsar" style="display:none">Usar esta piel</button>' +
+            '<button type="button" class="tap" id="spFotoCerrar">Cerrar</button></div>' +
+            '<div class="sp-fila" style="align-items:flex-start">' +
+              '<img id="spFotoVista" alt="" style="display:none;width:96px;height:96px;image-rendering:pixelated;' +
+              'background:#0a1120;border:1px solid #22304a;border-radius:8px">' +
+              '<div id="spFotoTexto" style="flex:1;min-width:160px;font-size:12px;color:#9fd0ff;line-height:1.35">' +
+              'Elegi una foto donde se vea la persona entera: la convierto en la piel del personaje.</div>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
       '</div>' +
       '<h4 style="margin-top:12px">HECHOS CON PIEL</h4>' +
@@ -525,11 +541,85 @@
     });
     panel.querySelector('#spExportar').addEventListener('click', function () { exportarGLB(); });
     /* 13 dic - Sam quiere el generador de piel desde foto alcanzable desde aqui,
-       junto a los demas botones de la seccion, sin menus nuevos. */
+       junto a los demas botones de la seccion, sin menus nuevos.
+       14 dic - y dentro de la misma pantalla: el boton ya no abre otra pagina,
+       abre el bloque de la foto. La conversion la hace motor-foto.js, que es
+       parte del juego (window.__pielDesdeFoto). */
     var bPielFoto = panel.querySelector('#spPielFoto');
+    var bloqueFoto = panel.querySelector('#spFotoBloque');
+    var fotoFile = panel.querySelector('#spFotoFile');
+    var fotoVista = panel.querySelector('#spFotoVista');
+    var fotoTexto = panel.querySelector('#spFotoTexto');
+    var fotoUsar = panel.querySelector('#spFotoUsar');
+    var pielDeFoto = null;
+
+    function fotoDecir(t) { if (fotoTexto) fotoTexto.textContent = t || ''; }
+
     if (bPielFoto) bPielFoto.addEventListener('click', function () {
-      var v=null; try { v = window.open('piel-foto.html', '_blank'); } catch (e) { v = null; }
-      if (!v) { try { location.href = 'piel-foto.html'; } catch (e2) {} }
+      if (!bloqueFoto) return;
+      var abierto = bloqueFoto.classList.contains('on');
+      bloqueFoto.classList.toggle('on', !abierto);
+      if (abierto) return;
+      fotoDecir('Elegi una foto donde se vea la persona entera: la convierto en la piel del personaje.');
+      try { if (bloqueFoto.scrollIntoView) bloqueFoto.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    });
+    var bFotoCerrar = panel.querySelector('#spFotoCerrar');
+    if (bFotoCerrar) bFotoCerrar.addEventListener('click', function () {
+      if (bloqueFoto) bloqueFoto.classList.remove('on');
+    });
+
+    if (fotoFile) fotoFile.addEventListener('change', function () {
+      var f = fotoFile.files && fotoFile.files[0];
+      if (!f) return;
+      var motor = window.__pielDesdeFoto;
+      if (!motor || !motor.desdeFoto) { fotoDecir('Falta el conversor de fotos del juego (motor-foto.js).'); return; }
+      pielDeFoto = null;
+      if (fotoUsar) fotoUsar.style.display = 'none';
+      if (fotoVista) { fotoVista.style.display = 'block'; fotoVista.src = ''; }
+      fotoDecir('Mirando la foto...');
+      var fr = new FileReader();
+      fr.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          if (fotoVista) fotoVista.src = String(fr.result);
+          fotoDecir('Sacando la figura y midiendo los colores...');
+          var t0 = Date.now();
+          motor.desdeFoto(img).then(function (r) {
+            if (!r || !r.piel) {
+              fotoDecir('No encontre una figura en esa foto. Proba con una donde se vea la persona entera, de cuerpo completo.');
+              return;
+            }
+            pielDeFoto = r.piel;
+            if (fotoVista) fotoVista.src = r.piel;
+            if (fotoUsar) fotoUsar.style.display = '';
+            fotoDecir('Listo: esa es la piel de 64x64 que sale de la foto (' +
+              (r.conPuntos ? 'medida en el cuerpo' : 'medida por proporciones') +
+              ', ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s). Toca "Usar esta piel".');
+          }).catch(function (e) {
+            fotoDecir('No se pudo convertir la foto: ' + ((e && e.message) || e));
+          });
+        };
+        img.onerror = function () { fotoDecir('Esa foto no se pudo leer.'); };
+        img.src = String(fr.result);
+      };
+      fr.onerror = function () { fotoDecir('Esa foto no se pudo leer.'); };
+      fr.readAsDataURL(f);
+    });
+
+    /* la piel de la foto entra en el MISMO flujo que una piel cargada a mano:
+       se arma el cuerpo al lado, se ve, y "Guardar y poner" la deja en el juego */
+    if (fotoUsar) fotoUsar.addEventListener('click', function () {
+      if (!pielDeFoto) { fotoDecir('Primero elegi una foto.'); return; }
+      var nombre = (campo.value || '').trim() || 'Personaje de foto';
+      nuevo = { piel: pielDeFoto, nombre: nombre };
+      if (campo && !campo.value) campo.value = nombre;
+      ponerEnLobby(nuevo.piel, nuevo.nombre);
+      try { copiarPreview(); } catch (e) {}
+      decir('La piel de la foto ya esta en el cuerpo de al lado. Toca "Guardar y poner" para tenerlo en TU PERSONAJE.');
+      fotoDecir('Piel lista. Si te gusta como quedo el cuerpo, "Guardar y poner".');
+      try {
+        if (cv && cv.scrollIntoView) cv.scrollIntoView({ block: 'center', inline: 'nearest' });
+      } catch (e) {}
     });
     panel.querySelector('#spSaludar').addEventListener('click', function () { tocarMovimiento('CMU_Wave_A'); });
     panel.querySelector('#spBailar').addEventListener('click', function () { tocarMovimiento('CMU_Dance_A'); });
@@ -671,3 +761,4 @@
   window.__pielDeImagen = function (img) { try { return pielDesdeImagen(img); } catch (e) { return null; } };
   window.__recorteCara = function (img) { try { return recorteCara(img); } catch (e) { return null; } };
 })();
+
