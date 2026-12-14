@@ -21,8 +21,15 @@ html,body{background:#0b0f1a}
      y por eso el lobby rotado salia mas alto que la pantalla y se cortaba. */
   :root{--mcH:var(--mcVW,100vw)}
   html,body{overflow:hidden!important;background:#0b0f1a}
-  #lobby{inset:auto;top:0;left:0;transform-origin:0 0;transform:rotate(90deg) translateY(-100%);
-    width:var(--mcVH,100vh);height:var(--mcVW,100vw)}
+  /* 14 dic, v804 - Sam: nada de franjas ni de girar el telefono, y el lobby no
+     puede salir negro en vertical. Ya no se rota: se dibuja el mismo lobby de
+     siempre (marco horizontal) y se encoge lo justo para caber en la pantalla,
+     centrado. El tamano de dentro no cambia, solo la escala, asi que los toques
+     siguen cayendo donde se ven. --mcFit lo pone lobby596.js midiendo el lobby. */
+  #lobby{inset:auto;top:50%;left:50%;transform-origin:50% 50%;
+    transform:translate(-50%,-50%) scale(var(--mcFit,.45));
+    width:var(--mcVH,100vh);height:var(--mcVW,100vw);
+    max-width:none;max-height:none}
 }
 /* Entrada de Mundo Cubos estilo Free Fire. Todo en fracciones de pantalla,
    medidas de la captura de Sam (1600x720). */
