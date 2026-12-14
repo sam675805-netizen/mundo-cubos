@@ -603,7 +603,18 @@ function pielDesdeFoto(img, pts) {
   /* barba: solo cuando el menton tiene pelo claramente oscuro. Una sombra
      bajo la boca tambien es oscura, y con dos fotos de prueba el corte que
      separa pelo de sombra es estrecho: ante la duda, sin barba. */
-  if (cajaBarba) { var lb = lumDe(cBarba), lm = lumDe(cara); hayBarba = lb < 40 && lb < lm * 0.25; }
+  /* 14 dic - la sombra bajo el menton tambien es oscura y salia como una barra
+     cafe pegada al borde de abajo de la cara (no es barba). La barba rodea la
+     boca: se pide que las DOS PUNTAS del menton esten oscuras. Una sombra queda
+     al centro y deja las puntas en piel. */
+  if (cajaBarba) {
+    var lb = lumDe(cBarba), lm = lumDe(cara);
+    var b0 = cajaBarba[0], b1 = cajaBarba[2], anchoP = (b1 - b0) * 0.18;
+    var puntaIzq = oscuroDe(b0, cajaBarba[1], b0 + anchoP, cajaBarba[3]);
+    var puntaDer = oscuroDe(b1 - anchoP, cajaBarba[1], b1, cajaBarba[3]);
+    var puntasOscuras = !!(puntaIzq && puntaDer && lumDe(puntaIzq) < 48 && lumDe(puntaDer) < 48);
+    hayBarba = puntasOscuras && lb < 40 && lb < lm * 0.25;
+  }
   /* se llena TODO el lienzo con el color de la ropa: nada queda transparente
      y ningun rectangulo del acomodo sale negro */
   rect(0, 0, 64, 64, ropa);
@@ -755,14 +766,17 @@ function pielDesdeFoto(img, pts) {
           px[i3] = rr; px[i3 + 1] = gg; px[i3 + 2] = bb; px[i3 + 3] = 255;
         }
       }
-      /* la fila de mezcla de abajo cae justo donde van las cejas: se vuelven a
-         pintar despues de la mezcla para que el pelo no se las coma. */
+    } catch (e3) { }
+    /* 14 dic - el repintado de los rasgos va DESPUES de putImageData: antes se
+       pintaban sobre el lienzo y putImageData volvia a escribir los pixeles
+       cuantizados, asi que la fila de mezcla se comia las cejas. */
+    x.putImageData(id, 0, 0);
+    try {
       rect(9, 9, 2, 1, cCeja); rect(13, 9, 2, 1, cCeja);
       rect(10, 10, 1, 1, cOjo); rect(13, 10, 1, 1, cOjo);
       rect(11, 12, 2, 1, cLabio);
       if (hayLentes) { rect(9, 9, 6, 2, cOjo); rect(10, 10, 1, 1, '#e8eefc'); rect(13, 10, 1, 1, '#e8eefc'); }
-    } catch (e3) { }
-    x.putImageData(id, 0, 0);
+    } catch (e4) { }
   } catch (e2) { }
   return c.toDataURL('image/png');
 }
@@ -820,28 +834,157 @@ function pielDesdeFigura(base) {
     return 'rgb(' + Math.round(r/n) + ',' + Math.round(g/n) + ',' + Math.round(b/n) + ')';
   };
   const rect = (px,py,pw,ph,col) => { x.fillStyle = col; x.fillRect(px,py,pw,ph); };
-  const pelo = medio(0.25, 0.0, 0.75, 0.06);
-  const ropa = medio(0.3, 0.3, 0.7, 0.45);
-  const piernas = medio(0.3, 0.62, 0.7, 0.9);
-  const calzado = medio(0.3, 0.96, 0.7, 1.0);
-  let mangas = medio(0.0, 0.3, 0.14, 0.5);
-  if (mangas === '#808080') mangas = ropa;
-  /* cabeza */
+  const aRGB = function (t) { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(t || ''); return m ? [+m[1], +m[2], +m[3]] : null; };
+  /* 14 dic - este camino (sin puntos de pose) tomaba los colores de franjas de
+     la FOTO ENTERA y no saltaba el fondo, asi que la ropa salia gris fija. Ahora
+     se mide dentro de la caja de la figura y se descartan los pixeles del fondo,
+     igual que en el camino con puntos. */
+  const datos = (function () { try { return x.getImageData ? null : null; } catch (e) { return null; } })();
+  const imgBase = (function () {
+    const t = document.createElement('canvas'); t.width = W; t.height = H;
+    const tx = t.getContext('2d', { willReadFrequently: true });
+    try { tx.drawImage(base, 0, 0); } catch (e) { return null; }
+    try { return tx.getImageData(0, 0, W, H); } catch (e) { return null; }
+  })();
+  const fondo = (function () {
+    if (!imgBase) return null;
+    const d = imgBase.data;
+    const pts4 = [[2, 2], [W - 3, 2], [2, H - 3], [W - 3, H - 3]];
+    let r = 0, g = 0, b = 0, n = 0;
+    pts4.forEach(function (p2) {
+      const i = (p2[1] * W + p2[0]) * 4;
+      if (d[i + 3] < 40) return;
+      r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
+    });
+    return n ? [r / n, g / n, b / n] : null;
+  })();
+  const cajaFig = (function () {
+    if (!imgBase || !fondo) return { x0: 0, y0: 0, x1: 1, y1: 1 };
+    const d = imgBase.data;
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let yy = 0; yy < H; yy += 2) {
+      for (let xx = 0; xx < W; xx += 2) {
+        const i = (yy * W + xx) * 4;
+        if (d[i + 3] < 40) continue;
+        const dr = d[i] - fondo[0], dg = d[i + 1] - fondo[1], db = d[i + 2] - fondo[2];
+        if (dr * dr + dg * dg + db * db < 40 * 40) continue;
+        if (xx < x0) x0 = xx; if (xx > x1) x1 = xx;
+        if (yy < y0) y0 = yy; if (yy > y1) y1 = yy;
+      }
+    }
+    if (x1 < 0 || y1 < 0 || (x1 - x0) < 8 || (y1 - y0) < 8) return { x0: 0, y0: 0, x1: 1, y1: 1 };
+    return { x0: x0 / W, y0: y0 / H, x1: (x1 + 1) / W, y1: (y1 + 1) / H };
+  })();
+  const medioCaja = (fx0, fy0, fx1, fy1) => {
+    if (!imgBase) return medio(fx0, fy0, fx1, fy1);
+    const d = imgBase.data;
+    const ax0 = Math.max(0, Math.round((cajaFig.x0 + (cajaFig.x1 - cajaFig.x0) * fx0) * W));
+    const ax1 = Math.min(W, Math.round((cajaFig.x0 + (cajaFig.x1 - cajaFig.x0) * fx1) * W));
+    const ay0 = Math.max(0, Math.round((cajaFig.y0 + (cajaFig.y1 - cajaFig.y0) * fy0) * H));
+    const ay1 = Math.min(H, Math.round((cajaFig.y0 + (cajaFig.y1 - cajaFig.y0) * fy1) * H));
+    /* 14 dic - promedio de los pixeles de la franja, salteando el fondo y las
+       sombras casi negras. El color mas frecuente elegia la sombra entre las
+       piernas y el pantalon salia negro; el promedio simple mezclaba el fondo.
+       Con estas dos exclusiones el promedio da el color de la prenda. */
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let yy = ay0; yy < ay1; yy++) {
+      for (let xx = ax0; xx < ax1; xx++) {
+        const i = (yy * W + xx) * 4;
+        if (d[i + 3] < 40) continue;
+        if (fondo) {
+          const dr = d[i] - fondo[0], dg = d[i + 1] - fondo[1], db = d[i + 2] - fondo[2];
+          if (dr * dr + dg * dg + db * db < 40 * 40) continue;
+        }
+        const lum2 = d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1;
+        if (lum2 < 24) continue;
+        r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
+      }
+    }
+    if (!n) return medio(fx0, fy0, fx1, fy1);
+    return 'rgb(' + Math.round(r / n) + ',' + Math.round(g / n) + ',' + Math.round(b / n) + ')';  };
+  /* 14 dic - los trozos de la foto tambien se toman DENTRO de la caja de la
+     figura: antes eran fracciones de la foto entera, asi que en una foto con
+     aire alrededor la cara y las piernas se copiaban del fondo y salian blancas. */
+  const trozoB = (fx0, fy0, fx1, fy1, dx, dy, dw, dh) => {
+    const bx = cajaFig.x0 + (cajaFig.x1 - cajaFig.x0) * fx0;
+    const by = cajaFig.y0 + (cajaFig.y1 - cajaFig.y0) * fy0;
+    const ex = cajaFig.x0 + (cajaFig.x1 - cajaFig.x0) * fx1;
+    const ey = cajaFig.y0 + (cajaFig.y1 - cajaFig.y0) * fy1;
+    trozo(bx, by, ex, ey, dx, dy, dw, dh);
+  };
+  let pelo = medioCaja(0.30, 0.0, 0.70, 0.045);
+  /* 14 dic - si el pelo medido no se distingue de la cara (pasa cuando la
+     franja de arriba cae en la frente), se deriva de la piel: oscurecida y con
+     un poco mas de rojo. Asi el respaldo tampoco deja una cabeza calva. */
+  (function () {
+    const caraRef = medioCaja(0.44, 0.07, 0.56, 0.11);
+    const a1 = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(pelo || '');
+    const a2 = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(caraRef || '');
+    if (!a1 || !a2) return;
+    const lum = function (v) { return +v[1] * 0.3 + +v[2] * 0.6 + +v[3] * 0.1; };
+    if (Math.abs(lum(a1) - lum(a2)) < lum(a2) * 0.18) {
+      pelo = 'rgb(' + Math.round(+a2[1] * 0.70) + ',' + Math.round(+a2[2] * 0.65) + ',' + Math.round(+a2[3] * 0.65) + ')';
+    }
+  })();
+  const ropa = medioCaja(0.3, 0.3, 0.7, 0.45);
+  let piernas = medioCaja(0.38, 0.62, 0.62, 0.9);
+  /* 14 dic - si la franja del pantalon cae en la sombra entre las piernas, el
+     color sale casi negro: se vuelve a medir mas arriba, sobre una sola pierna. */
+  (function () {
+    const lum = function (t) { const q = aRGB(t); return q ? (q[0] * 0.3 + q[1] * 0.6 + q[2] * 0.1) : 255; };
+    if (lum(piernas) >= 22) return;
+    const alt = medioCaja(0.36, 0.52, 0.50, 0.74);
+    if (lum(alt) >= 22) piernas = alt;
+  })();
+  let calzado = medioCaja(0.38, 0.94, 0.62, 1.0);
+  /* 14 dic - si el zapato se midio del fondo (sale casi blanco), se usa el
+     pantalon un poco mas oscuro: mejor un zapato oscuro que uno blanco falso. */
+  (function () {
+    const a1 = aRGB(calzado), a2 = aRGB(piernas);
+    if (!a1 || !a2) return;
+    const lum1 = a1[0] * 0.3 + a1[1] * 0.6 + a1[2] * 0.1;
+    const lum2 = a2[0] * 0.3 + a2[1] * 0.6 + a2[2] * 0.1;
+    if (lum1 > 200 || lum1 > lum2 + 90) {
+      calzado = 'rgb(' + Math.round(a2[0] * 0.55) + ',' + Math.round(a2[1] * 0.55) + ',' + Math.round(a2[2] * 0.55) + ')';
+    }
+  })();
+  let mangas = medioCaja(0.0, 0.3, 0.14, 0.5);
+  /* 14 dic - la manga se mide en el borde de la caja, que muchas veces es fondo:
+     si sale casi blanca o muy distinta de la camiseta, va del color de la
+     camiseta (una sola prenda). */
+  (function () {
+    const a1 = aRGB(mangas), a2 = aRGB(ropa);
+    if (!a1 || !a2) { mangas = ropa; return; }
+    const lum1 = a1[0] * 0.3 + a1[1] * 0.6 + a1[2] * 0.1;
+    const lum2 = a2[0] * 0.3 + a2[1] * 0.6 + a2[2] * 0.1;
+    if (lum1 > 200 || Math.abs(lum1 - lum2) > 90) mangas = ropa;
+  })();
+  /* 14 dic - este camino ya NO pega trozos de la foto: pegaba tambien el fondo
+     y salian parches blancos y una cara partida. Ahora pinta bloques planos con
+     los colores MEDIDOS (pelo, piel, camiseta, pantalon y zapato), con el mismo
+     reparto de cara que el camino principal. */
+  const cara = medioCaja(0.42, 0.08, 0.58, 0.13);
+  const cOjo = (function () { const q = aRGB(cara) || [220, 180, 140]; return 'rgb(' + Math.round(q[0] * 0.30) + ',' + Math.round(q[1] * 0.30) + ',' + Math.round(q[2] * 0.30) + ')'; })();
+  const cCeja = (function () { const q = aRGB(pelo) || [60, 45, 35]; return 'rgb(' + Math.round(q[0] * 0.80) + ',' + Math.round(q[1] * 0.80) + ',' + Math.round(q[2] * 0.80) + ')'; })();
+  const cLabio = (function () { const q = aRGB(cara) || [220, 180, 140]; return 'rgb(' + Math.round(q[0] * 0.72) + ',' + Math.round(q[1] * 0.45) + ',' + Math.round(q[2] * 0.45) + ')'; })();
+  /* cabeza: pelo en las cinco caras, cara al frente con su reparto */
   rect(8,0,8,8,pelo); rect(16,0,8,8,pelo); rect(0,8,8,8,pelo); rect(16,8,8,8,pelo); rect(24,8,8,8,pelo);
-  trozo(0.28, 0.0, 0.72, 0.14, 8, 8, 8, 8);
-  /* cuerpo */
+  rect(8,8,8,8,cara);
+  rect(8,8,8,1,pelo);
+  rect(9,9,2,1,cCeja); rect(13,9,2,1,cCeja);
+  rect(10,10,1,1,cOjo); rect(13,10,1,1,cOjo);
+  rect(11,12,2,1,cLabio);
+  rect(7,11,1,2,(function () { const q = aRGB(cara) || [220,180,140]; return 'rgb(' + Math.round(q[0]*0.82) + ',' + Math.round(q[1]*0.82) + ',' + Math.round(q[2]*0.82) + ')'; })());
+  rect(16,11,1,2,(function () { const q = aRGB(cara) || [220,180,140]; return 'rgb(' + Math.round(q[0]*0.82) + ',' + Math.round(q[1]*0.82) + ',' + Math.round(q[2]*0.82) + ')'; })());
+  /* cuerpo: una sola camiseta */
   rect(20,16,8,4,ropa); rect(16,20,4,12,ropa); rect(28,20,4,12,ropa);
-  trozo(0.28, 0.18, 0.72, 0.5, 20, 20, 8, 12);
-  trozo(0.28, 0.18, 0.72, 0.5, 32, 20, 8, 12);
-  /* brazos: el borde izquierdo de la foto es el brazo derecho del personaje */
-  trozo(0.0, 0.18, 0.14, 0.5, 44, 20, 4, 12);
-  trozo(0.86, 0.18, 1.0, 0.5, 36, 52, 4, 12);
+  rect(20,20,8,12,ropa); rect(32,20,8,12,ropa);
+  /* brazos: manga arriba, mano de piel abajo */
   rect(44,16,4,4,mangas); rect(36,48,4,4,mangas);
   rect(40,20,4,12,mangas); rect(48,20,4,12,mangas); rect(52,20,4,12,mangas);
   rect(32,52,4,12,mangas); rect(40,52,4,12,mangas); rect(44,52,4,12,mangas);
+  rect(44,29,4,3,cara); rect(36,61,4,3,cara);
   /* piernas y calzado */
-  trozo(0.28, 0.5, 0.5, 0.98, 4, 20, 4, 12);
-  trozo(0.5, 0.5, 0.72, 0.98, 20, 52, 4, 12);
   rect(4,16,4,4,piernas); rect(20,48,4,4,piernas);
   rect(0,20,4,12,piernas); rect(8,20,4,12,piernas); rect(12,20,4,12,piernas);
   rect(16,52,4,12,piernas); rect(24,52,4,12,piernas); rect(28,52,4,12,piernas);
@@ -970,6 +1113,7 @@ function pielDesdeFigura(base) {
 
   window.__pielDesdeFoto = {
     desdeFoto: desdeFoto,
+    desdeFigura: function (img) { return pielDesdeFigura(img); },
     recorteDeFigura: recorteDeFigura,
     prepararDetector: function () { return cargarDetector(); },
     hayDetector: function () { return !!detector; }
