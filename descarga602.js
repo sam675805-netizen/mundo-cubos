@@ -480,7 +480,7 @@ async function descargar(){
    /* 14 dic - Sam: «No hubo que bajar nada: ya estaban descargados» con 1.1 MB
       en el telefono. Esa frase solo puede salir si de verdad no falta nada. */
    const cuanto = bajadoReal>0 ? ('Bajado ahora '+peso(bajadoReal)+'.')
-     : ((realFin&&faltanEf===0) ? '' : 'No se pudo bajar lo que falta; abajo dice cuáles.');
+     : ((realFin&&faltanEf===0) ? '' : 'Quedaron archivos sin bajar.');
    /* 14 dic - la version se anota cuando TODOS los archivos estan comprobados
       en la cache, sin mirar el contador de bloques. */
    if(realFin&&faltanEf===0){ hechos.ver=verAhora; }
@@ -503,7 +503,7 @@ async function descargar(){
     if(fresco){ pinta('Terminado.',1,'Los '+realFin.total+' archivos están guardados. La aplicación ya usa la versión nueva: se recarga sola una vez.'); setTimeout(function(){try{location.reload();}catch(e){}},900); return; }
    }
    pinta('Terminado.',1,resumen+cuanto+
-     'Versión '+(verFin||'—')+'.'+
+     ' Versión '+(verFin||'—')+'.'+
      (realFin&&realFin.imposibles&&realFin.imposibles.length?(' No se pueden guardar '+realFin.imposibles.length+' archivos: '+realFin.imposibles.slice(0,4).join(', ')+'.'):''));
    if(!fallos){try{if(window.__mcSelloVersion)window.__mcSelloVersion(verAhora);}catch(e){}}
    /* 14 dic - Sam: los bloques que fallan tienen que poder reintentarse SOLO
@@ -600,7 +600,7 @@ async function descargar(){
    }
    const tengo=hechos.ver||null, hay=await verPublicada(man);
    const fPub=await fechaPublicada(man);
-   const fecha=function(v){try{return new Date(fPub).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});}catch(e){return '';}};
+   const fecha=function(v){try{return new Date(fPub).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'}).replace(/\.+$/,'');}catch(e){return '';}};
    if(tengo&&hay&&String(tengo)===String(hay)){
     /* 14 dic - aqui estaba la otra mitad de la mentira: el encabezado ya decia
        «faltan N» y esta linea seguia diciendo «Al dia». Ahora las dos salen de
