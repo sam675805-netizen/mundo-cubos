@@ -32,7 +32,7 @@
       apunta cada archivo que la red devuelve con un tamaño distinto al que
       declara el manifiesto, para que se vea en el estado.
    ------------------------------------------------------------------------ */
-const RAIZ=self.registration.scope, PREFIJO='mc-mundo-cubos-app-', ACTUAL=PREFIJO+'app';
+const RAIZ=self.registration.scope, PREFIJO='mc-mundo-cubos-app-', ACTUAL=PREFIJO+'app-v799';
 const MIRROR=new URL('./__mc_app_cache__',RAIZ).href;
 let VERSION=0, tarea=null;
 
@@ -54,7 +54,7 @@ async function listaDeLaPagina(txt){
   const r=await fetch(new URL('juego572.js',RAIZ).href,{cache:'reload'});
   if(r.ok){
    const t=await r.text();
-   const re2=/["']([A-Za-z0-9_][A-Za-z0-9_\/.-]*\.js)(?:\?[^"']*)?["']/g; let y;
+   const re2=/["']([A-Za-z0-9_][A-Za-z0-9_\/.-]*\.(?:js|css|svg|json|png|webmanifest))(?:\?[^"']*)?["']/g; let y;
    while((y=re2.exec(t))){ try{ urls.add(new URL(y[1],RAIZ).href); }catch(e){} }
   }
  }catch(e){}
@@ -72,6 +72,11 @@ async function prepara(){
  if(!ver)return;
  VERSION=ver;
  try{ await c.put(MIRROR,new Response(txt,{headers:{'Content-Type':'text/html;charset=utf-8'}})); }catch(e){}
+ /* 14 dic, v812 - Sam: la app instalada sin internet daba pantalla negra porque
+    aqui solo se guardaban los .js. Ahora tambien el index, los .css, los iconos y
+    el manifiesto, que es lo que hace falta para dibujar el lobby sin red. */
+ try{ await c.put(soloRuta(RAIZ+'index.html'),new Response(txt,{headers:{'Content-Type':'text/html;charset=utf-8'}})); }catch(e){}
+ try{ await c.put(soloRuta(RAIZ),new Response(txt,{headers:{'Content-Type':'text/html;charset=utf-8'}})); }catch(e){}
  let ok=0,mal=0;
  self.__desajustes=[];
  async function baja(u){
@@ -217,7 +222,7 @@ self.addEventListener('message',e=>{const d=e.data;if(d?.ver!==570||!['cache-mun
    instala: si espera a que se cierren las pestañas, el telefono sigue usando
    el viejo (que no mostraba los avisos) y Chrome saca su aviso por defecto. */
 self.addEventListener('install',function(){try{self.skipWaiting();}catch(e){}});
-self.addEventListener('activate',function(e){try{e.waitUntil(self.clients.claim());}catch(x){}});
+self.addEventListener('activate',function(e){try{e.waitUntil((async()=>{try{const ks=await caches.keys();for(const k of ks){if(k.indexOf(PREFIJO)===0&&k!==ACTUAL){try{await caches.delete(k);}catch(_){}}}}catch(_){}try{await self.clients.claim();}catch(_){}})());}catch(x){}});
 self.addEventListener('push',event=>{
  event.waitUntil((async()=>{
   let v=null;try{v=event.data?event.data.json():null;}catch(e){}
