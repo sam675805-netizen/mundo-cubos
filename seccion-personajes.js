@@ -528,7 +528,8 @@
        junto a los demas botones de la seccion, sin menus nuevos. */
     var bPielFoto = panel.querySelector('#spPielFoto');
     if (bPielFoto) bPielFoto.addEventListener('click', function () {
-      try { window.open('piel-foto.html', '_blank'); } catch (e) { try { location.href = 'piel-foto.html'; } catch (e2) {} }
+      var v=null; try { v = window.open('piel-foto.html', '_blank'); } catch (e) { v = null; }
+      if (!v) { try { location.href = 'piel-foto.html'; } catch (e2) {} }
     });
     panel.querySelector('#spSaludar').addEventListener('click', function () { tocarMovimiento('CMU_Wave_A'); });
     panel.querySelector('#spBailar').addEventListener('click', function () { tocarMovimiento('CMU_Dance_A'); });
