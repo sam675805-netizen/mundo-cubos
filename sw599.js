@@ -32,7 +32,7 @@
       apunta cada archivo que la red devuelve con un tamaño distinto al que
       declara el manifiesto, para que se vea en el estado.
    ------------------------------------------------------------------------ */
-const RAIZ=self.registration.scope, PREFIJO='mc-mundo-cubos-app-', ACTUAL=PREFIJO+'app-v799';
+const RAIZ=self.registration.scope, PREFIJO='mc-mundo-cubos-app-', ACTUAL=PREFIJO+'app';
 const MIRROR=new URL('./__mc_app_cache__',RAIZ).href;
 let VERSION=0, tarea=null;
 
@@ -217,7 +217,7 @@ self.addEventListener('message',e=>{const d=e.data;if(d?.ver!==570||!['cache-mun
    instala: si espera a que se cierren las pestañas, el telefono sigue usando
    el viejo (que no mostraba los avisos) y Chrome saca su aviso por defecto. */
 self.addEventListener('install',function(){try{self.skipWaiting();}catch(e){}});
-self.addEventListener('activate',function(e){try{e.waitUntil((async()=>{try{const ks=await caches.keys();for(const k of ks){if(k.indexOf(PREFIJO)===0&&k!==ACTUAL){try{await caches.delete(k);}catch(_){}}}}catch(_){}try{await self.clients.claim();}catch(_){}})());}catch(x){}});
+self.addEventListener('activate',function(e){try{e.waitUntil(self.clients.claim());}catch(x){}});
 self.addEventListener('push',event=>{
  event.waitUntil((async()=>{
   let v=null;try{v=event.data?event.data.json():null;}catch(e){}
