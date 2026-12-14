@@ -1890,129 +1890,21 @@ function pielDesdeFoto(img, pts) {
     var tobs = pts[27] && pts[28] ? { x: (pts[27].x + pts[28].x) / 2, y: (pts[27].y + pts[28].y) / 2 } : pts[27];
     if (tobs) { var z1 = cajaP(tobs.x - ax * 0.6, tobs.y + 0.006, tobs.x + ax * 0.6, tobs.y + 0.03); if (z1) calzado = z1; }
   }
-  /* el color de cada rasgo, medido en la foto: se toma el pixel mas oscuro de
-     su zona, que es el del rasgo y no el de la piel de alrededor */
-  var oscuroDe = function (x0, y0, x1, y1) {
-    var w = Math.max(1, Math.round((x1 - x0) * IW)), h = Math.max(1, Math.round((y1 - y0) * IH));
-    var t = document.createElement('canvas'); t.width = Math.max(1, Math.min(20, w)); t.height = Math.max(1, Math.min(20, h));
-    var tx = t.getContext('2d');
-    tx.drawImage(img, Math.round(x0 * IW), Math.round(y0 * IH), w, h, 0, 0, t.width, t.height);
-    var d = tx.getImageData(0, 0, t.width, t.height).data, mejor = null, lum = 1e9;
-    for (var i = 0; i < d.length; i += 4) {
-      if (d[i + 3] < 40) continue;
-      var l = d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1;
-      if (l < lum) { lum = l; mejor = [d[i], d[i + 1], d[i + 2]]; }
-    }
-    return mejor ? 'rgb(' + mejor[0] + ',' + mejor[1] + ',' + mejor[2] + ')' : null;
-  };
-  var lumDe = function (t) { var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(t || ''); return m ? (+m[1] * 0.3 + +m[2] * 0.6 + +m[3] * 0.1) : 128; };
-  /* la banda sobre los ojos puede caer en el fondo: si el tono medido tira a
-     verde no es pelo, y se usa uno oscuro sacado de la propia cara */
-  var peloUso = pelo;
-  (function () {
-    var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(pelo || '');
-    if (!m) return;
-    var lumP = +m[1] * 0.3 + +m[2] * 0.6 + +m[3] * 0.1;
-    var verdoso = (+m[2] >= +m[1]) && (+m[3] < +m[2] * 0.75) && lumP < 135;
-    if (verdoso) {
-      var f = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(cara || '') || [0, 200, 160, 130];
-      peloUso = 'rgb(' + Math.round(+f[1] * 0.42) + ',' + Math.round(+f[2] * 0.36) + ',' + Math.round(+f[3] * 0.30) + ')';
-    }
-  })();
-  var cajaOjos = null, cajaCeja = null, cajaBoca = null, cajaBarba = null;
-  if (hayPts) {
-    var anchoOjo = Math.max(0.012, Math.abs((pts[2] ? pts[2].x : pts[0].x) - (pts[5] ? pts[5].x : pts[0].x)));
-    var oy = (pts[2] && pts[5]) ? Math.min(pts[2].y, pts[5].y) : pts[0].y - 0.02;
-    cajaOjos = [pts[0].x - anchoOjo * 0.62, oy - 0.008, pts[0].x + anchoOjo * 0.62, oy + 0.012];
-    cajaCeja = [pts[0].x - anchoOjo * 0.62, oy - 0.026, pts[0].x + anchoOjo * 0.62, oy - 0.012];
-    var by = (pts[9] && pts[10]) ? (pts[9].y + pts[10].y) / 2 : pts[0].y + 0.03;
-    cajaBoca = [pts[0].x - anchoOjo * 0.30, by - 0.008, pts[0].x + anchoOjo * 0.30, by + 0.010];
-    cajaBarba = [pts[0].x - anchoOjo * 0.5, by + 0.012, pts[0].x + anchoOjo * 0.5, by + 0.045];
-  }
-  var ojoP = cajaOjos ? (oscuroDe.apply(null, cajaOjos) || '#1c1410') : '#1c1410';
-  var cejaP = cajaCeja ? (oscuroDe.apply(null, cajaCeja) || '#3a2a1c') : '#3a2a1c';
-  var rojizoDe = function (x0, y0, x1, y1) {
-    var w = Math.max(1, Math.round((x1 - x0) * IW)), h = Math.max(1, Math.round((y1 - y0) * IH));
-    var t = document.createElement('canvas'); t.width = Math.max(1, Math.min(20, w)); t.height = Math.max(1, Math.min(20, h));
-    var tx = t.getContext('2d');
-    tx.drawImage(img, Math.round(x0 * IW), Math.round(y0 * IH), w, h, 0, 0, t.width, t.height);
-    var d = tx.getImageData(0, 0, t.width, t.height).data, mejor = null, rojo = -1e9;
-    for (var i = 0; i < d.length; i += 4) {
-      if (d[i + 3] < 40) continue;
-      var rr = d[i] - (d[i + 1] + d[i + 2]) / 2;
-      if (rr > rojo) { rojo = rr; mejor = [d[i], d[i + 1], d[i + 2]]; }
-    }
-    return mejor ? 'rgb(' + mejor[0] + ',' + mejor[1] + ',' + mejor[2] + ')' : null;
-  };
-  var labioP = cajaBoca ? (rojizoDe.apply(null, cajaBoca) || '#8a4a3c') : '#8a4a3c';
-  var cBarba = cajaBarba ? (oscuroDe.apply(null, cajaBarba) || '#3a2a1c') : '#3a2a1c';
-  /* lentes: si entre los dos ojos tambien hay oscuro, lo que hay es montura */
-  var hayLentes = false;
-  if (cajaOjos) {
-    var puente = oscuroDe(pts[0].x - anchoOjo * 0.16, cajaOjos[1], pts[0].x + anchoOjo * 0.16, cajaOjos[3]);
-    hayLentes = !!puente && lumDe(puente) < 95;
-  }
-  var hayBarba = false;
-  /* barba: solo cuando el menton tiene pelo claramente oscuro. Una sombra
-     bajo la boca tambien es oscura, y con dos fotos de prueba el corte que
-     separa pelo de sombra es estrecho: ante la duda, sin barba. */
-  if (cajaBarba) { var lb = lumDe(cBarba), lm = lumDe(cara); hayBarba = lb < 40 && lb < lm * 0.25; }
   /* se llena TODO el lienzo con el color de la ropa: nada queda transparente
      y ningun rectangulo del acomodo sale negro */
   rect(0, 0, 64, 64, ropa);
-  /* la prenda se copia de la foto pixel a pixel, pero recortada a la silueta:
-     los pixeles del fondo se descartan y debajo queda el color liso de la ropa */
-  var patron = function (ax2, ay2, aw2, ah2, bx0, by0, bx1, by1, bl) {
-    bl = bl || 2;
-    var cw = Math.max(1, Math.round(aw2 / bl)), ch = Math.max(1, Math.round(ah2 / bl));
-    var t = document.createElement('canvas'); t.width = cw; t.height = ch;
-    var tx = t.getContext('2d');
-    tx.drawImage(img, Math.round(bx0 * IW), Math.round(by0 * IH),
-      Math.max(1, Math.round((bx1 - bx0) * IW)), Math.max(1, Math.round((by1 - by0) * IH)), 0, 0, cw, ch);
-    var d = tx.getImageData(0, 0, cw, ch).data;
-    for (var j = 0; j < ch; j++) {
-      for (var i = 0; i < cw; i++) {
-        var k = (j * cw + i) * 4;
-        if (d[k + 3] < 40) continue;
-        var dr = d[k] - fondo[0], dg = d[k + 1] - fondo[1], db = d[k + 2] - fondo[2];
-        if (dr * dr + dg * dg + db * db < 38 * 38) continue;
-        rect(ax2 + i * bl, ay2 + j * bl, bl, bl, 'rgb(' + d[k] + ',' + d[k + 1] + ',' + d[k + 2] + ')');
-      }
-    }
-  };
   /* Cabeza: cara al frente, pelo en las otras cinco caras */
-  rect(8, 0, 8, 8, peloUso); rect(16, 0, 8, 8, peloUso);
-  rect(0, 8, 8, 8, peloUso); rect(16, 8, 8, 8, peloUso); rect(24, 8, 8, 8, peloUso);
+  rect(8, 0, 8, 8, pelo); rect(16, 0, 8, 8, pelo);
+  rect(0, 8, 8, 8, pelo); rect(16, 8, 8, 8, pelo); rect(24, 8, 8, 8, pelo);
   rect(8, 8, 8, 8, cara);
-  rect(8, 8, 8, 1, peloUso);
-  /* la cara son bloques limpios, pero con los colores de esta persona: el ojo,
-     la ceja y el labio se miden en su sitio y se pintan del color que traen.
-     El grosor de la ceja y los lentes salen de lo que se ve en la foto. */
-  var cOjo = ojoP, cLabio = labioP, cCeja = cejaP;
-  if (lumDe(cCeja) > lumDe(cara) * 0.85) {
-    var mc = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(cCeja) || [0, 58, 42, 28];
-    cCeja = 'rgb(' + Math.round(+mc[1] * 0.55) + ',' + Math.round(+mc[2] * 0.50) + ',' + Math.round(+mc[3] * 0.45) + ')';
-  }
-  rect(9, 9, 2, 1, cCeja); rect(13, 9, 2, 1, cCeja);
-  rect(10, 10, 1, 1, cOjo); rect(13, 10, 1, 1, cOjo);
-  rect(11, 12, 2, 1, cLabio);
-  if (hayLentes) { rect(9, 9, 6, 2, cOjo); rect(10, 10, 1, 1, '#e8eefc'); rect(13, 10, 1, 1, '#e8eefc'); }
-  if (hayBarba) {
-    rect(9, 14, 6, 1, cBarba);
-    rect(9, 13, 2, 1, cBarba); rect(13, 13, 2, 1, cBarba);
-    rect(11, 12, 2, 1, cLabio);
-  }
+  rect(8, 8, 8, 1, pelo);
+  rect(10, 9, 1, 1, '#3a2a1c'); rect(13, 9, 1, 1, '#3a2a1c');
+  rect(10, 10, 1, 1, '#1c1410'); rect(13, 10, 1, 1, '#1c1410');
+  rect(11, 12, 2, 1, '#8a4a3c');
   /* Cuerpo: la camiseta en las seis caras */
   rect(20, 16, 8, 4, ropa); rect(28, 16, 8, 4, ropa);
   rect(16, 20, 4, 12, ropa); rect(28, 20, 4, 12, ropa);
   rect(20, 20, 8, 12, ropa); rect(32, 20, 8, 12, ropa);
-  /* la trama de la prenda, solo si hay puntos del cuerpo para situarla */
-  if (hayPts && cHombro) {
-    var cx0 = cHombro.x - anchoH * 0.15, cx1 = cHombro.x + anchoH * 0.15;
-    var cy0 = pechoY0 + (pechoY1 - pechoY0) * 0.25;
-    patron(20, 20, 8, 12, cx0, cy0, cx1, pechoY1, 2);
-    patron(32, 20, 8, 12, cx0, cy0, cx1, pechoY1, 2);
-  }
   /* Brazos: manga arriba, mano de piel abajo */
   [[40, 16], [32, 48]].forEach(function (b2) {
     rect(b2[0] + 4, b2[1], 4, 4, mangas); rect(b2[0] + 8, b2[1], 4, 4, mangas);
@@ -2032,9 +1924,9 @@ function pielDesdeFoto(img, pts) {
   try {
     var id = x.getImageData(0, 0, W, H), px = id.data;
     for (var p = 0; p < px.length; p += 4) {
-      px[p] = Math.round(px[p] / 17) * 17;
-      px[p + 1] = Math.round(px[p + 1] / 17) * 17;
-      px[p + 2] = Math.round(px[p + 2] / 17) * 17;
+      px[p] = Math.round(px[p] / 34) * 34;
+      px[p + 1] = Math.round(px[p + 1] / 34) * 34;
+      px[p + 2] = Math.round(px[p + 2] / 34) * 34;
       px[p + 3] = 255;
     }
     x.putImageData(id, 0, 0);
