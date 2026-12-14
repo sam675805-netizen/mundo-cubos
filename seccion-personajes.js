@@ -463,7 +463,8 @@
         '<div style="flex:1;min-width:200px">' +
           '<div class="sp-movs"><button type="button" class="tap" id="spSaludar">SALUDAR</button><button type="button" class="tap" id="spBailar">BAILAR</button><button type="button" class="tap" id="spParar">PARAR</button></div>' +
           '<div class="sp-fila"><button type="button" class="tap" id="spProbar">Ver</button><button type="button" class="tap" id="spGuardar">Guardar y poner</button>' +
-          '<button type="button" class="tap" id="spExportar">Exportar GLB</button></div>' +
+          '<button type="button" class="tap" id="spExportar">Exportar GLB</button>' +
+          '<button type="button" class="tap" id="spPielFoto">Crear desde una foto</button></div>' +
           '<div class="sp-nota" id="spNota"></div>' +
         '</div>' +
       '</div>' +
@@ -523,6 +524,12 @@
       decir('Cuerpo armado con los 16 huesos. Se ve de pie y se mueve, igual que en el lobby.');
     });
     panel.querySelector('#spExportar').addEventListener('click', function () { exportarGLB(); });
+    /* 13 dic - Sam quiere el generador de piel desde foto alcanzable desde aqui,
+       junto a los demas botones de la seccion, sin menus nuevos. */
+    var bPielFoto = panel.querySelector('#spPielFoto');
+    if (bPielFoto) bPielFoto.addEventListener('click', function () {
+      try { window.open('piel-foto.html', '_blank'); } catch (e) { try { location.href = 'piel-foto.html'; } catch (e2) {} }
+    });
     panel.querySelector('#spSaludar').addEventListener('click', function () { tocarMovimiento('CMU_Wave_A'); });
     panel.querySelector('#spBailar').addEventListener('click', function () { tocarMovimiento('CMU_Dance_A'); });
     panel.querySelector('#spParar').addEventListener('click', function () { pararMovimiento(); decir('Movimiento parado.'); });
