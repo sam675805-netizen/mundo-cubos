@@ -238,13 +238,3 @@ html,body{background:#0b0f1a}
 #lbPanel4[style*="display: block"] #lbAvaFilas{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important}
 #lbPanel4 .pacc{position:static!important;flex:0 0 auto!important;margin-top:calc(var(--mcH)*2.8/100)!important}
 
-/* 14 dic, v72 - Sam: al abrir el juego hay 3 a 6 segundos de pantalla negra sin
-   nada que diga que esta cargando. Este aviso lo pinta el propio CSS desde el
-   primer segundo (no depende de que el juego arranque) y se quita cuando el
-   lobby ya esta dibujado, con la clase mc-listo en <html>. */
-html:not(.mc-listo) body::before{
-  content:'Cargando\2026';
-  position:fixed;inset:0;z-index:2147483646;
-  display:flex;align-items:center;justify-content:center;
-  background:#0b0f1a;color:#e8eefc;
-  font:800 18px system-ui,Segoe UI,Roboto,sans-serif;letter-spacing:.04em}
