@@ -184,7 +184,22 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   var p=(typeof window.__mcVerPublicada==='function')?window.__mcVerPublicada():Promise.resolve(0);
   return Promise.resolve(p).then(function(v){return Number(v)||Number(man&&man.ver)||null;}).catch(function(){return Number(man&&man.ver)||null;});
  }
+ /* 14 dic - medido: pintaEstado se llamaba dos veces a la vez (al abrir el panel
+    y al terminar la descarga) y la tarjeta quedaba con los numeros de la
+    llamada vieja mientras la linea de abajo mostraba los de la nueva: en la
+    misma pantalla salian 1, 320 y 425. Ahora hay UNA sola a la vez; si llega
+    otra mientras corre, se hace despues, y la ultima manda. */
+ let pintandoEstado=false, estadoPendiente=false;
  async function pintaEstado(){
+  if(pintandoEstado){estadoPendiente=true;return;}
+  pintandoEstado=true;
+  try{ return await pintaEstadoAhora(); }
+  finally{
+   pintandoEstado=false;
+   if(estadoPendiente){estadoPendiente=false;setTimeout(function(){try{pintaEstado();}catch(e){}},40);}
+  }
+ }
+ async function pintaEstadoAhora(){
   const e=document.getElementById('mcDlEstado'); if(!e)return;
   const h=leido();
   const tengo=h.ver||null;
@@ -194,6 +209,14 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
      archivos que de verdad estan guardados, uno por uno. */
   let real=null;
   if(man){ try{real=await conTiempo(cuentaReal(man),15000,null);}catch(err){} }
+  /* 14 dic - esta funcion es la UNICA que escribe numeros en el panel: la
+     tarjeta y la linea de la lista salen de la misma cuenta, tomada una vez. */
+  try{
+   const cu=document.getElementById('mcDlCuenta');
+   /* 14 dic - la lista NO cuenta archivos: solo el peso. El conteo vive en la
+      tarjeta de arriba, que es la unica que dice cuantos hay y cuantos faltan. */
+   if(cu)cu.textContent='Total: '+peso(real?(real.bytes||0):0)+' en el teléfono';
+  }catch(e){}
   const bajar=document.getElementById('mcDlBajar');
   /* los que ya fallaron dos veces no se vuelven a pedir: el resto queda terminado */
   const impN = (real&&real.imposibles)?real.imposibles.length:0;
@@ -201,19 +224,26 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   if(bajar) bajar.textContent = pend?('Descargar lo que falta ('+pend+')'):'Descargar todo otra vez';
   const falta = real ? (' Faltan '+pend+' de '+real.total+' archivos en este teléfono.'
     +(impN?(' '+impN+' no se pueden guardar: '+real.imposibles.slice(0,3).join(', ')+'.'):'')) : '';
-  if(!tengo){e.textContent='Versión descargada: ninguna todavía.'+(hay?(' Hay v'+hay+' disponible.'):'')+falta;return;}
+  if(!tengo){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: ninguna todavía.'+(hay?(' Hay v'+hay+' disponible.'):'')+falta;return;}
   if(real&&real.faltan===0){
    /* 14 dic - con todo comprobado no puede quedar la tarjeta azul ofreciendo
       una actualizacion que ya esta puesta: las dos leen el mismo libro. */
    try{const av=document.getElementById('mcAvisoActualizar');if(av)av.remove();}catch(e){}
-   if(hay&&String(tengo)===String(hay)){e.textContent='Versión descargada: v'+tengo+' · al día. Los '+real.total+' archivos están guardados.';return;}
-   if(hay){e.textContent='Versión descargada: v'+tengo+' · hay v'+hay+' disponible. Los '+real.total+' archivos están guardados.';return;}
+   if(hay&&String(tengo)===String(hay)){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · al día. Los '+real.total+' archivos están guardados.';return;}
+   if(hay){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · hay v'+hay+' disponible. Los '+real.total+' archivos están guardados.';return;}
+   guardaCuenta(real,impN,hay);
    e.textContent='Versión descargada: v'+tengo+' · los '+real.total+' archivos están guardados. No se pudo leer la lista publicada para ver si hay una nueva: revisa la conexión y vuelve a intentar.';
    return;
   }
-  if(hay&&String(tengo)===String(hay)){e.textContent='Versión descargada: v'+tengo+' · al día en la cuenta, pero NO están todos los archivos.'+falta;return;}
-  if(hay){e.textContent='Versión descargada: v'+tengo+' · hay v'+hay+' disponible.'+falta;return;}
+  if(hay&&String(tengo)===String(hay)){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · al día en la cuenta, pero NO están todos los archivos.'+falta;return;}
+  if(hay){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · hay v'+hay+' disponible.'+falta;return;}
+  guardaCuenta(real,impN,hay);
   e.textContent='Versión descargada: v'+tengo+' · no se pudo comprobar si hay una nueva (sin conexión).'+falta;
+ }
+ /* 14 dic - la tarjeta y la linea de abajo tienen que decir EL MISMO numero.
+    pintaEstado deja aca lo que mostro, y el resumen de la descarga lee esto. */
+ function guardaCuenta(real,impN,hay){
+  try{ window.__mcCuenta={ faltan:(real?Math.max(0,real.faltan-impN):0), total:(real?real.total:0), bytes:(real?real.bytes:0), ver:(hay||null) }; }catch(e){}
  }
  function pinta(txt,frac,texto){
   const paso=document.getElementById('mcDlPaso'),barra=document.getElementById('mcDlBarra'),d=document.getElementById('mcDlDetalle');
@@ -242,7 +272,7 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
     html+='<div style="margin:6px 0 2px;color:#f5c211">'+g.k+' - '+g.lista.length+' archivos, '+peso(b)+'</div>';
     g.lista.forEach(function(f){html+='<div id="mcDlF'+n+'" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(n+1)+'. '+f.u+' <span style="color:#7f97b8">('+((f.bytes||0)<=1?'vacío, ':'')+peso(f.bytes)+')</span></div>';n++;});
   });
-  el.innerHTML='<div id="mcDlCuenta" style="color:#fff;margin-bottom:4px">0 de '+n+' archivos - 0 KB descargados</div>'+html;
+  el.innerHTML='<div id="mcDlCuenta" style="color:#fff;margin-bottom:4px">Comprobando...</div>'+html;
 }
 
 async function progreso(man,marcar){
@@ -275,7 +305,7 @@ async function progreso(man,marcar){
      fila.style.color=ok?'#5ee08a':(marcar===false?'#bcd0ea':'#ff8a8a');
      fila.textContent=(ok?'OK ':(marcar===false?'':'FALLA '))+base;
     }
-    if(cuenta)cuenta.textContent='Total: '+hechos+' de '+totalCuenta+' archivos - '+peso(bytes)+' comprobados';
+    if(cuenta)cuenta.textContent='Comprobando... '+peso(bytes);
     if(i%4===0)await new Promise(function(r){setTimeout(r,0);});
   }
   return {hechos:hechos,total:todos.length,bytes:bytes};
@@ -317,6 +347,10 @@ async function descargar(){
    try{ const real=await cuentaReal(man); real.faltanUrls.forEach(function(u){presencia[u]=0;}); bytesAntes=real.bytes||0; }catch(e){}
    const totalBytes=grupos.reduce(function(a,g){return a+g.lista.reduce(function(x,y){return x+(y.bytes||0);},0);},0);
    let bajados=0, okGrupos=0, fallos=0;
+   /* 14 dic - Sam: el panel decia «faltan 0» y a la vez listaba bloques FALLA.
+      Ahora se apunta QUE archivo fallo, para contarlo como faltante aunque su
+      copia vieja siga en la cache. */
+   const fallados={};
    for(let i=0;i<grupos.length;i++){
     const g=grupos[i], ya=hechos[g.k];
     const pendientes=g.lista.filter(function(f){
@@ -337,13 +371,13 @@ async function descargar(){
       for(let q=0;q<pendientes.length;q++){
        const f=pendientes[q];
        if(await enCache(f.u)){reg[f.u]=f.sha;guardados++;marcaOk(f.u);pintaFila(f.u,true);}
-       else{marcaFallo(f.u);pintaFila(f.u,false);}
+       else{marcaFallo(f.u);fallados[abs(f.u)]=1;pintaFila(f.u,false);}
       }
       g.lista.forEach(function(f){if((f.bytes||0)<=1)reg[f.u]='vacio';});
       hechos[g.k]=reg;guardaHecho(hechos);
       bajados+=bytesPend;okGrupos++;
       if(guardados<pendientes.length)fallos++;
-     }else{fallos++;}
+     }else{fallos++;pendientes.forEach(function(f){fallados[abs(f.u)]=1;});}
     }else{
       okGrupos++;
       const reg2=hechos[g.k]||{};
@@ -365,33 +399,125 @@ async function descargar(){
       0 KB» despues de bajar 95 MB. */
    let realFin=null;
    try{realFin=await cuentaReal(man);}catch(e){}
+   /* 14 dic - medido en la prueba con un archivo que falla: la cache termina de
+      asentar un instante despues de que el service worker contesta, y la cuenta
+      de ese instante dio «21 de 446» mientras la tarjeta de arriba ya decia
+      «445». Dos numeros distintos en la misma pantalla es justo lo que Sam no
+      quiere. Se vuelve a contar hasta que dos cuentas seguidas coinciden. */
+   try{
+    /* mientras la cuenta se asienta no se muestra ningun numero: «Comprobando...» */
+    const cu0=document.getElementById('mcDlCuenta');
+    if(cu0)cu0.textContent='Comprobando...';
+    pinta(null,null,'Comprobando...');
+    let prev=-1, iguales=0, t0=Date.now();
+    for(let k=0;k<20;k++){
+     if(realFin&&prev===realFin.faltan){iguales++;if(iguales>=2)break;}else{iguales=0;}
+     prev=realFin?realFin.faltan:-1;
+     await new Promise(function(r){setTimeout(r,1200);});
+     realFin=await cuentaReal(man);
+     if(Date.now()-t0>20000)break;
+    }
+   }catch(e){}
+   /* 14 dic - lo que fallo cuenta como faltante, aunque su copia vieja siga
+      guardada: es justo el caso que veia Sam (faltan 0 + cuatro FALLA). */
+   const bytesDe={};
+   grupos.forEach(function(g){g.lista.forEach(function(f){bytesDe[abs(f.u)]=(f.bytes||0);});});
+   let falladosEnCache=0, bytesFallados=0;
+   for(const u in fallados){ if(await enCache(u)){ falladosEnCache++; bytesFallados+=(bytesDe[u]||0); } }
+   const faltanEf=(realFin?realFin.faltan:0)+falladosEnCache;
+   const bytesEf=Math.max(0,(realFin?realFin.bytes:0)-bytesFallados);
    const bajadoReal = realFin ? Math.max(0,(realFin.bytes||0)-bytesAntes) : bajados;
    /* 14 dic - el contador de la lista decia «444 de 444» (lo que contesto el
       service worker) mientras arriba ponia «faltan 8». Ahora la lista muestra
       lo comprobado en la cache, que es lo que de verdad hay en el telefono. */
-   if(realFin){ const cu=document.getElementById('mcDlCuenta');
-    if(cu)cu.textContent='Total en el teléfono: '+(realFin.total-realFin.faltan)+' de '+realFin.total+' archivos - '+peso(realFin.bytes||0)+(realFin.faltan?(' (faltan '+realFin.faltan+')'):''); }
+   /* 14 dic - esta linea ya NO se pinta aca: la pinta pintaEstado, que es la
+      unica que cuenta. Antes la escribian los dos con cuentas distintas y en la
+      misma pantalla salian 21 de 446, 320 de 446 y 1 de 446. */
    /* 14 dic - Sam: «No hubo que bajar nada: ya estaban descargados» con 1.1 MB
       en el telefono. Esa frase solo puede salir si de verdad no falta nada. */
    const cuanto = bajadoReal>0 ? ('Bajado ahora '+peso(bajadoReal)+'.')
-     : ((realFin&&realFin.faltan===0) ? '' : 'No se pudo bajar lo que falta; abajo dice cuáles.');
+     : ((realFin&&faltanEf===0) ? '' : 'No se pudo bajar lo que falta; abajo dice cuáles.');
    /* 14 dic - la version se anota cuando TODOS los archivos estan comprobados
       en la cache, sin mirar el contador de bloques. */
-   if(realFin&&realFin.faltan===0){ hechos.ver=verAhora; }
+   if(realFin&&faltanEf===0){ hechos.ver=verAhora; }
    hechos.fecha=(await fechaPublicada(man))||null;guardaHecho(hechos);pintaEstado();
    /* 14 dic - el resumen no puede decir «1 fallaron» cuando faltan 0. Manda lo
       comprobado en la cache: si estan los 438, esta terminado y punto. */
-   const resumen = (realFin&&realFin.faltan===0)
-     ? ('Los '+realFin.total+' archivos están guardados. ')
-     : (realFin?('Faltan '+realFin.faltan+' de '+realFin.total+' archivos. '):('Guardados '+okGrupos+' de '+grupos.length+' bloques. '));
-   if(realFin&&realFin.faltan===0){
+   const cc=(window.__mcCuenta||null);
+   const faltanFin=cc?cc.faltan:(realFin?faltanEf:0);
+   const totalFin=cc?cc.total:(realFin?realFin.total:0);
+   const bytesFin=cc?cc.bytes:bytesEf;
+   const verFin=cc?(cc.ver||verAhora||null):verAhora;
+   /* 14 dic - sin numeros aca: los archivos y el peso los dice la tarjeta de
+      arriba, que es la unica que cuenta. Antes esta linea decia «Faltan 320 de
+      446» mientras la tarjeta decia «Faltan 1» y la lista «21 de 446». */
+   const resumen = (faltanFin===0)
+     ? ('Los archivos están guardados. ')
+     : (realFin?('No se pudo guardar todo; abajo dice cuáles. '):('Guardados '+okGrupos+' de '+grupos.length+' bloques. '));
+   if(realFin&&faltanFin===0){
     const fresco=await refrescarArmazon();
     if(fresco){ pinta('Terminado.',1,'Los '+realFin.total+' archivos están guardados. La aplicación ya usa la versión nueva: se recarga sola una vez.'); setTimeout(function(){try{location.reload();}catch(e){}},900); return; }
    }
    pinta('Terminado.',1,resumen+cuanto+
-     'Ocupa en el teléfono '+peso(realFin?(realFin.bytes||0):us)+'. Versión '+((realFin&&realFin.faltan===0)?(verAhora||'—'):((hechos.ver)||'—'))+'.'+
+     'Versión '+(verFin||'—')+'.'+
      (realFin&&realFin.imposibles&&realFin.imposibles.length?(' No se pueden guardar '+realFin.imposibles.length+' archivos: '+realFin.imposibles.slice(0,4).join(', ')+'.'):''));
    if(!fallos){try{if(window.__mcSelloVersion)window.__mcSelloVersion(verAhora);}catch(e){}}
+   /* 14 dic - Sam: los bloques que fallan tienen que poder reintentarse SOLO
+      esos, sin volver a bajar los 95 MB. Un boton por bloque fallado. */
+   const bloquesMal=grupos.filter(function(g){return g.lista.some(function(f){return fallados[abs(f.u)];});});
+   if(bloquesMal.length) pintarReintentos(man,bloquesMal);
+  }finally{corriendo=false;}
+ }
+
+ function pintarReintentos(man,bloquesMal){
+  const el=document.getElementById('mcDlLista'); if(!el)return;
+  const viejo=document.getElementById('mcDlReintentos'); if(viejo)viejo.remove();
+  const caja=document.createElement('div');caja.id='mcDlReintentos';
+  caja.style.cssText='margin:0 0 8px;padding:7px 9px;border-radius:8px;background:#2a1420;border:1px solid #8b3a4a;color:#ffd9e0;font:700 11px/1.5 system-ui';
+  const t=document.createElement('div');t.textContent='Fallaron '+bloquesMal.length+' bloque'+(bloquesMal.length===1?'':'s')+'. Se puede reintentar solo ese:';
+  caja.appendChild(t);
+  bloquesMal.forEach(function(g){
+   const b=document.createElement('button');b.type='button';
+   b.textContent='Reintentar '+(g.k==='nucleo'?'lo básico':g.k);
+   b.style.cssText='display:block;width:100%;margin:5px 0 0;padding:8px 10px;border-radius:7px;border:1px solid #d98a9a;background:#5a2030;color:#fff;font:800 12px system-ui';
+   b.onclick=function(){reintentarBloque(man,g,b);};
+   caja.appendChild(b);
+  });
+  el.insertBefore(caja,el.firstChild);
+  el.scrollTop=0;
+ }
+
+ async function reintentarBloque(man,g,btn){
+  if(corriendo){try{document.getElementById('mcDlDetalle').textContent='Espera a que termine la descarga.';}catch(e){} return;}
+  corriendo=true;
+  const nombre=(g.k==='nucleo'?'lo básico':g.k);
+  btn.disabled=true;btn.textContent='Reintentando '+nombre+'...';
+  try{
+   const pend=g.lista.filter(function(f){return (f.bytes||0)>1;});
+   await pedirCache(pend);
+   let quedan=0;
+   for(let i=0;i<pend.length;i++){
+    const f=pend[i];
+    if(await enCache(f.u)) marcaOk(f.u); else { marcaFallo(f.u); quedan++; }
+   }
+   btn.textContent=quedan?('Sigue fallando '+nombre+' ('+quedan+')'):('Listo: '+nombre);
+   btn.style.background=quedan?'#5a2030':'#1f6b3f';
+   btn.disabled=!quedan;
+   /* 14 dic - Sam: la caja roja no puede quedarse cuando ya esta todo bien. */
+   if(!quedan){
+    const caja=document.getElementById('mcDlReintentos');
+    if(caja){
+     caja.style.background='#12301f';caja.style.borderColor='#2f6b47';caja.style.color='#cfe9d8';
+     caja.innerHTML='';
+     const ok=document.createElement('div');ok.textContent='Todo guardado.';
+     ok.style.cssText='font:800 12px system-ui';caja.appendChild(ok);
+    }
+   }
+   try{ await progreso(man,false); }catch(e){}
+   await pintaEstado();
+   if(!quedan){ try{ pinta('Bloque '+nombre+' guardado.',null,'Se guardó '+nombre+' completo. Si no falta nada más, la aplicación se recarga sola.'); }catch(e){} }
+  }catch(e){
+   btn.textContent='No se pudo reintentar '+nombre;
   }finally{corriendo=false;}
  }
  async function pulsar(){
@@ -744,4 +870,40 @@ async function descargar(){
   addEventListener('load', function () { setTimeout(function () { try { corre(); } catch (e) {} }, 4000); });
   window.__mcDescargaTodoAhora = corre;
   window.__mcDescargaTodoEstado = window.__mcDescargaTodoEstado || null;
+})();
+
+/* ============================================================
+   14 dic 2026 (sw600) - LA PAGINA SE PONE AL DIA UNA SOLA VEZ
+   Cuando entra un service worker nuevo (sw600), su activate borra las caches
+   viejas y avisa a las pestañas abiertas con {tipo:'mc-sw-nuevo'}. Aqui se
+   decide que hacer con ese aviso:
+   - Si el jugador esta dentro de un mundo, NO se recarga: se espera a que
+     vuelva al lobby (se mira cada 5 segundos, hasta 10 minutos).
+   - Si esta en el lobby, se recarga UNA sola vez (queda anotado en
+     sessionStorage, asi que no entra en un bucle).
+   Los datos del jugador no se tocan: viven en localStorage.
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__mcSwNuevo) return;
+  window.__mcSwNuevo = 1;
+  var esperas = 0;
+  function jugando() { try { return !!(window.__w && window.__w.me); } catch (e) { return false; } }
+  function recarga() {
+    if (jugando() && esperas < 120) { esperas++; setTimeout(recarga, 5000); return; }
+    var marca = '';
+    try { marca = sessionStorage.getItem('mc_recarga_sw') || ''; } catch (e) {}
+    if (marca === 'sw600') return;
+    try { sessionStorage.setItem('mc_recarga_sw', 'sw600'); } catch (e) {}
+    try { location.replace('./?v=' + Date.now()); } catch (e) { try { location.reload(); } catch (e2) {} }
+  }
+  try {
+    if (navigator.serviceWorker) {
+      navigator.serviceWorker.addEventListener('message', function (ev) {
+        var d = ev && ev.data;
+        if (d && d.tipo === 'mc-sw-nuevo') recarga();
+      });
+    }
+  } catch (e) {}
+  window.__mcSwNuevoRecarga = recarga;
 })();
