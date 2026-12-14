@@ -277,8 +277,8 @@
   },
   {
    "u": "aviso-version3.js",
-   "bytes": 15194,
-   "sha": "2315a4633b1a68d12678b9b06b3c77b31894b062f5f2c7ff7d28aa17bbfaf38c"
+   "bytes": 16403,
+   "sha": "5ca01c02a8420b28fbd43b5ee8134b749b7d79ab83716c4e17d7f857036c61f4"
   },
   {
    "u": "barras.js",
@@ -1922,7 +1922,7 @@
   },
   {
    "u": "manifiesto-mundos2.json",
-   "bytes": 65862
+   "bytes": 65994
   },
   {
    "u": "mapa.js",
@@ -2043,6 +2043,11 @@
    "u": "piedra-recoge.js",
    "bytes": 1608,
    "sha": "f251ccdb14a2642e1942bb60a65ccce41550fe312b728f58096fb5b3662bdf5c"
+  },
+  {
+   "u": "piel-foto.html",
+   "sha": "ba777231046796c853e1b129937394ca58e8ab237065e64bbd283313ab14ee2c",
+   "bytes": 166994
   },
   {
    "u": "portadas.js",
@@ -2271,8 +2276,8 @@
   },
   {
    "u": "seccion-personajes.js",
-   "sha": "758261f48e78c050caef375165d0c8f1167cb05359c63f49b8d4d943e4ff449e",
-   "bytes": 44678
+   "sha": "8bcf2e401d68250da02dffeb7ad8e39c52d2cfde78bc45f71079eeaa8049d144",
+   "bytes": 46933
   },
   {
    "u": "sello-juego.js",
@@ -2346,8 +2351,8 @@
   }
  ],
  "totales": {
-  "archivos": 451,
-  "bytes": 100640747
+  "archivos": 452,
+  "bytes": 100814104
  },
  "nota": "manifiesto completo: todo lo que tiene la aplicacion, sin excluir nada"
 }
