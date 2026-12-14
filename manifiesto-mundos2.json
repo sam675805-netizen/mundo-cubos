@@ -1127,8 +1127,8 @@
   },
   {
    "u": "descarga602.js",
-   "bytes": 59185,
-   "sha": "fedd3c8c6ca97d521898925c61a36e7437ea4e83e68cbf0dcfa7a163474d90fc"
+   "bytes": 59897,
+   "sha": "594a2fc293f7c8fb5978c4751a8ff9060894980bb8a896c5b8a1104e15b90948"
   },
   {
    "u": "dron/dron.js",
@@ -1868,7 +1868,7 @@
   {
    "u": "index.html",
    "bytes": 31587,
-   "sha": "124fd1388e4b063dc68e85f5ba6403aedc9675a9866738ae3b2a7b5e30d32c2f"
+   "sha": "c8b87ffea254a890286f617897ba328e0b5364e6bcbb194f070e01b51ec3c50d"
   },
   {
    "u": "inicio-directo.js",
@@ -1902,8 +1902,8 @@
   },
   {
    "u": "lobby.css",
-   "bytes": 22184,
-   "sha": "e29158046cd5233bb5c669760545822e1eaa9d7fbafede1bcfd2b51994612388"
+   "bytes": 22929,
+   "sha": "641c5f3e8a263b0f8c465467831cb4f741b4f9cf6d9394bee2e24b1c04d456d7"
   },
   {
    "u": "lobby.js",
