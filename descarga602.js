@@ -111,9 +111,14 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
  }
  function panel(){
   let p=document.getElementById(PANEL); if(p)return p;
-  const host=document.getElementById('lobby')||document.body;
+  /* 14 dic - Sam: el boton amarillo salia cortado por la mitad abajo. La causa
+     es que el panel vivia DENTRO del lobby, y el lobby se escala para caber:
+     el panel heredaba esa escala y su alto se medía sobre la caja escalada.
+     Ahora se dibuja fijo sobre el documento, con cabecera fija, cuerpo que se
+     desliza y barra de botones fija al pie, dentro del area segura. */
+  const host=document.body;
   p=document.createElement('section');p.id=PANEL;p.setAttribute('role','dialog');p.setAttribute('aria-label','Descargar e instalar');
-  p.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:87;width:min(92vw,460px);max-height:min(88vh,88vw);display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;color:#fff;background:#111c31;border:1px solid #93afd0;border-radius:13px;padding:10px;font:700 13px system-ui';
+  p.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483600;width:min(92vw,460px);max-height:calc(100dvh - 16px);display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;color:#fff;background:#111c31;border:1px solid #93afd0;border-radius:13px;padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));font:700 13px system-ui';
   const h=document.createElement('h3');h.textContent='Descargar e instalar aplicación';h.style.cssText='margin:0 26px 6px 0;font:800 15px system-ui';
   const paso=document.createElement('p');paso.id='mcDlPaso';paso.setAttribute('aria-live','polite');paso.textContent='Listo para empezar.';
   const barra=document.createElement('div');barra.style.cssText='height:10px;background:#0d182a;border:1px solid #567096;border-radius:6px;overflow:hidden';
@@ -128,7 +133,7 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   const bajar=document.createElement('button');bajar.id='mcDlBajar';bajar.type='button';bajar.textContent='Descargar todo otra vez';
   bajar.style.cssText='border:1px solid #fff2b8;border-radius:8px;margin:4px 4px 0 0;padding:9px 12px;background:#f5c211;color:#2b1a00;font:800 13px system-ui;flex:0 0 auto';
   [lib,cerrar].forEach(function(b){b.style.cssText='border:1px solid #91a7c7;border-radius:8px;margin:4px 4px 0 0;padding:8px 10px;background:#253957;color:#fff;flex:0 0 auto'});
-  const lista=document.createElement('div');lista.id='mcDlLista';lista.style.cssText='margin:8px 0;padding:7px 9px;flex:1 1 auto;min-height:64px;overflow:auto;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#bcd0ea;font:600 11px/1.5 system-ui';
+  const lista=document.createElement('div');lista.id='mcDlLista';lista.style.cssText='margin:8px 0 0;padding:7px 9px;flex:1 1 auto;min-height:48px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#bcd0ea;font:600 11px/1.5 system-ui';
   /* 14 dic - Sam: «el icono de instalacion se borro y ahora solo descarga
      archivos, no instala». El boton de instalar va SIEMPRE en el panel, no se
      consume, y el aviso del navegador solo se dispara si el jugador lo pulsa. */
@@ -157,7 +162,13 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   bloqueInst.style.cssText='margin:2px 0 6px;padding:7px 9px;border-radius:8px;background:#12233a;border:1px solid #2f6b47;color:#dfeee4;font:700 12px/1.4 system-ui';
   const tInst=document.createElement('div');tInst.textContent='Instala el juego en este teléfono.';
   bloqueInst.append(tInst,instalar);
-  p.append(h,bloqueInst,est,paso,barra,det,lista,bajar,lib,cerrar);host.appendChild(p);setTimeout(pintaInstalar,60);setTimeout(pintaEstado,50);
+  /* cabecera fija arriba, cuerpo que se desliza, barra de botones fija abajo */
+  const cab=document.createElement('div');cab.style.cssText='flex:0 0 auto';
+  const pie=document.createElement('div');pie.id='mcDlPie';
+  pie.style.cssText='flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid #3d5478;background:#111c31';
+  [bajar,instalar,lib,cerrar].forEach(function(b){b.style.margin='0';pie.appendChild(b);});
+  cab.append(h,bloqueInst,est,paso,barra,det);
+  p.append(cab,lista,pie);host.appendChild(p);setTimeout(pintaInstalar,60);setTimeout(pintaEstado,50);
   cerrar.onclick=function(){if(!corriendo)p.remove();};
   bajar.onclick=function(){
    if(corriendo){det.textContent='Espera a que termine la descarga.';return;}
