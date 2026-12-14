@@ -455,7 +455,7 @@
         '<div class="tap sp-uso" data-id="' + k + '">Usar</div>' +
         '<div class="tap sp-borrar" data-id="' + k + '">Quitar</div></div>';
     }
-    lista.innerHTML = h || '<div class="sp-vacio">Todavia no hay ninguno. Carga una piel de 64x64.</div>';
+    lista.innerHTML = h || '<div class="sp-vacio">Todavía no hay ninguno. Carga una piel de 64x64.</div>';
   }
 
   function idNuevo(nombre) {
@@ -526,7 +526,7 @@
       '<input type="text" id="spNombre" placeholder="Nombre del personaje" autocomplete="off"></div>' +
       '<div class="sp-fila" style="align-items:flex-start">' +
         '<div id="spCvCaja"><canvas id="spCv" width="256" height="256"></canvas>' +
-          '<div id="spCvVacio">Elegi una foto o carga una piel 64x64</div></div>' +
+          '<div id="spCvVacio">Elige una foto o carga una piel 64x64</div></div>' +
         '<div style="flex:1;min-width:200px">' +
           '<div class="sp-movs"><button type="button" class="tap" id="spSaludar">SALUDAR</button><button type="button" class="tap" id="spBailar">BAILAR</button><button type="button" class="tap" id="spParar">PARAR</button></div>' +
           '<div class="sp-fila"><button type="button" class="tap" id="spProbar">Ver</button><button type="button" class="tap" id="spGuardar">Guardar y poner</button>' +
@@ -544,7 +544,7 @@
               '<img id="spFotoVista" alt="" style="display:none;width:96px;height:96px;image-rendering:pixelated;' +
               'background:#0a1120;border:1px solid #22304a;border-radius:8px">' +
               '<div id="spFotoTexto" style="flex:1;min-width:160px;font-size:12px;color:#9fd0ff;line-height:1.35">' +
-              'Elegi una foto donde se vea la persona entera: la convierto en la piel del personaje.</div>' +
+              'Elige una foto donde se vea la persona entera: la convierto en la piel del personaje.</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -621,13 +621,51 @@
 
     function fotoDecir(t) { if (fotoTexto) fotoTexto.textContent = t || ''; }
 
+    /* 14 dic - Sam: «esa ventana que está afuera, métela en el juego y elimina
+       la otra». La ventana buena es piel-foto.html (HUMANO / MINECRAFT). Se
+       muestra adentro, a pantalla completa, con el MISMO archivo: no se
+       reescribe nada. El bloque de conversion de aqui adentro deja de usarse. */
     if (bPielFoto) bPielFoto.addEventListener('click', function () {
-      if (!bloqueFoto) return;
-      var abierto = bloqueFoto.classList.contains('on');
-      bloqueFoto.classList.toggle('on', !abierto);
-      if (abierto) return;
-      fotoDecir('Elegi una foto donde se vea la persona entera: la convierto en la piel del personaje.');
-      try { if (bloqueFoto.scrollIntoView) bloqueFoto.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+      var vieja = document.getElementById('spPielFotoCapa');
+      if (vieja) vieja.remove();
+      if (bloqueFoto) bloqueFoto.classList.remove('on');
+      var capa = document.createElement('div');
+      capa.id = 'spPielFotoCapa';
+      /* 14 dic - el juego deja transformaciones en body, asi que un fixed dentro
+         de body se ancla a body y queda detras del panel. Se cuelga del html y se
+         ancla a la ventana con vw/vh. */
+      capa.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:2147483647;background:#0b0f1a;display:flex;flex-direction:column';
+      var barra = document.createElement('div');
+      barra.style.cssText = 'flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:#16223a;color:#fff;font:800 13px system-ui;border-bottom:1px solid #2a3d5c';
+      var tit = document.createElement('div');
+      tit.textContent = 'Crear personaje desde una foto';
+      var cerrarCapa = document.createElement('button');
+      cerrarCapa.type = 'button';
+      cerrarCapa.id = 'spPielFotoCerrar';
+      cerrarCapa.textContent = '✕ Volver';
+      cerrarCapa.style.cssText = 'padding:6px 12px;border-radius:8px;border:1px solid #91a7c7;background:#253957;color:#fff;font:800 13px system-ui;cursor:pointer';
+      cerrarCapa.addEventListener('click', function () {
+        capa.remove();
+        try { repintarLista(); } catch (e) {}
+      });
+      var marco = document.createElement('iframe');
+      marco.id = 'spPielFotoMarco';
+      marco.src = 'piel-foto.html';
+      marco.style.cssText = 'flex:1 1 auto;width:100%;height:100%;border:0;background:#0b0f1a';
+      barra.append(tit, cerrarCapa);
+      capa.append(barra, marco);
+      (document.documentElement||document.body).appendChild(capa);
+      /* piel-foto.html ya sabe que esta adentro: cuando pulsa su propio
+         «Volver» manda este mensaje al padre en vez de navegar a index.html. */
+      var alRecibir = function (ev) {
+        try {
+          if (!ev || !ev.data || ev.data.tipo !== 'mundo-cubos:volver') return;
+          if (capa.parentNode) capa.remove();
+          try { repintarLista(); } catch (e) {}
+          removeEventListener('message', alRecibir);
+        } catch (e) {}
+      };
+      addEventListener('message', alRecibir);
     });
     var bFotoCerrar = panel.querySelector('#spFotoCerrar');
     if (bFotoCerrar) bFotoCerrar.addEventListener('click', function () {
