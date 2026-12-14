@@ -9,6 +9,26 @@
    archivos, ~5.5 MB. Los mundos se bajan aparte, cuando se elige el mundo. */
 const LOBBY_MIN=(function(){const s={};JSON.parse('["ambiente.js", "ao.js", "app-cubo-192.svg", "arranque602.js", "avatares-codigo.js", "aviso-franja.js", "aviso-version3.js", "barras.js", "biblioteca.js", "biblioteca/avatares.js", "biblioteca/biblioteca.js", "biblioteca/conducir.js", "biblioteca/controles.js", "biblioteca/entrar.js", "biblioteca/menu-biblioteca.js", "biblioteca/pintar.js", "bloques-extra.js", "brazos.js", "camara.js", "capa-comun.js", "chat-instinct.js", "choques605.js", "combate-hud.js", "combate.js", "creditos.js", "cuevas.js", "descarga602.js", "dron/dron.js", "drones.js", "edificios.js", "elevador.js", "emotes-panel.js", "equipo.js", "exportador-glb.js", "fps-contador.js", "gltf-adaptador.js", "gltfloader.js", "golpe-cerca.js", "golpeBots.js", "guardado-sitio.js", "hud.css", "iconos/ff/01-mochila.svg", "iconos/ff/02-chat.svg", "iconos/ff/05-correr.svg", "iconos/ff/07-carita.svg", "iconos/ff/08-mira.svg", "iconos/ff/10-saltar.svg", "iconos/ff/12-recargar.svg", "iconos/ff/13-curar.svg", "iconos/ff/14-cuerpo-a-tierra.svg", "iconos/ff/15-evolucion.svg", "iconos/ff/17-puno.svg", "inicio-directo.js", "juego572.js", "lista-mundos.js", "lobby-pose-avatar.js", "lobby.css", "lobby596.js", "manifest567.json", "manifiesto-mundos2.json", "mapa.js", "miniaturas-datos-1.js", "miniaturas-datos-2.js", "miniaturas-datos-3.js", "misiones.js", "mochila.js", "modo-creativo.js", "monturas.js", "motor-foto.js", "mqtt.min.js", "mundos-offline570.js", "mundos.js", "pad-final.js", "pad-final597.js", "panel-limpio.js", "parche-picar.js", "pelicula.js", "personaje-lobby.js", "personaje-mundo.js", "personaje.js", "piedra-bots.js", "portadas.js", "precarga572.js", "pueblo-cine.js", "push572.js", "registro587.js", "respaldo573.js", "sam-avatar/control/conectar.js", "sam-avatar/movimientos.js", "sam-avatar/sam-avatar.js", "seccion-foto-bloques.js", "seccion-personajes.js", "sello-juego.js", "sello-personal.js", "texturas-biblioteca.js", "texturas-panel.js", "texturas-selector.js", "three.min.js", "thumbs.js", "vigilancia.js", "vitrina-3d.js", "x-cinco.js"]').forEach(function(x){s[x]=1;});return s;})();
 
+/* 14 dic - Sam: nada de carteles. El aviso «Hay una version nueva - tocar para
+   guardar y recargar» lo pinta juego572.js:596 dentro del mundo (y juego570.js),
+   encima del HUD. La app se actualiza sola al abrir (skipWaiting + clients.claim
+   y el recargado propio de refrescarArmazon), asi que ese aviso sobra: se quita
+   del documento en cuanto aparece. */
+(function(){
+ function barre(){
+  try{
+   const hijos=document.body.children;
+   for(let i=hijos.length-1;i>=0;i--){
+    const el=hijos[i]; if(!el||el.nodeType!==1)continue;
+    const t=(el.textContent||'').trim();
+    if(/^Hay (una )?versi[oó]n nueva/i.test(t)&&t.length<90){el.remove();}
+   }
+  }catch(e){}
+ }
+ barre();setInterval(barre,1200);
+ try{new MutationObserver(barre).observe(document.body,{childList:true,subtree:false});}catch(e){}
+})();
+
 (function(){
  const ID='mcDescargaBoton', PANEL='mcDescargaPanel', CLAVE='mc_descarga_hecha_575';
  let avisoInstalar=null, corriendo=false;
