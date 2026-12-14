@@ -109,58 +109,84 @@
     function caja(e) { var q = e.getBoundingClientRect(); return { x: q.x, y: q.y, w: q.width, h: q.height }; }
     /* la mira del centro no se toca nunca: 120x120 */
     var mira = { x: W / 2 - 60, y: H / 2 - 60, w: 120, h: 120 };
-    var otros = [];
-    document.querySelectorAll('button,[role=button],#stick,#hearts,#bar,#mm,#plist,#vozDock,#padF .pf,#padIzq,#padDer,#hotbar,.pbtn').forEach(function (e) {
-      if (e.id === 'camBtn' || e.closest('#camMenu') || e.closest('#camGal')) return;
-      if (!visible(e)) return;
-      var q = caja(e);
-      if (q.w * q.h > 0.22 * W * H) return;
-      otros.push(q);
-    });
-    function choque(x, y) {
-      var r = { x: x, y: y, w: B, h: B };
+    /* Todo lo que puede taparlo, medido de verdad en la pagina. La X de salir
+       (#mcSalir2) entra en la lista: antes no se medía y el boton de camara
+       acababa justo debajo de ella y no se podía tocar. */
+    function obstaculos(salte) {
+      var out = [];
+      var sel = 'button,[role=button],#stick,#hearts,#bar,#mm,#plist,#vozDock,#padF .pf,#padIzq,#padDer,#hotbar,.pbtn,#mcSalir2,#recBtn,#camRec';
+      var nodos = document.querySelectorAll(sel);
+      for (var i = 0; i < nodos.length; i++) {
+        var e = nodos[i];
+        if (salte && salte.indexOf(e.id) >= 0) continue;
+        if (!visible(e)) continue;
+        var q = caja(e);
+        if (q.w * q.h > 0.22 * W * H) continue;
+        out.push(q);
+      }
+      return out;
+    }
+    function choca(x, y, tam, lista) {
+      var r = { x: x, y: y, w: tam, h: tam };
+      if (r.x < 0 || r.y < 0 || r.x + r.w > W + 0.5 || r.y + r.h > H + 0.5) return 'fuera';
       if (r.x < mira.x + mira.w && r.x + r.w > mira.x && r.y < mira.y + mira.h && r.y + r.h > mira.y) return 'mira';
-      for (var i = 0; i < otros.length; i++) {
-        var q = otros[i];
+      for (var i = 0; i < lista.length; i++) {
+        var q = lista[i];
         if (r.x < q.x + q.w + 6 && r.x + r.w + 6 > q.x && r.y < q.y + q.h + 6 && r.y + r.h + 6 > q.y) return 'boton';
       }
       return '';
     }
-    /* 616 · Sam: "El boton de camara cambia de lugar, corrigelo. Regresa a su
-       lugar al abrirlo, pero no debe cambiar de lugar". Antes se anclaba ENCIMA
-       DE DISPARAR y, cuando ahi no cabia, subia por la columna derecha: de ahi
-       que apareciera unas veces arriba y otras abajo, montado sobre DISPARAR.
-       Ahora tiene un sitio fijo: arriba a la derecha, en su propia fila junto al
-       canto, bajando solo lo justo si la fila de armas o la X estorban. */
-    /* 635 · Sam: «se anda moviendo, no tiene por qué moverse para nada, debe
-       estar estático». Se acabo la busqueda de hueco: sitio fijo arriba a la
-       derecha, siempre el mismo, abra o no el menu. Solo se recoloca si la
-       pantalla entera cambia de tamano, y aun asi mantiene la esquina. */
-    var fx = Math.max(M, W - B - M), fy = M + 24;
-    b.style.left = fx + 'px';
-    b.style.top = fy + 'px';
-    b.style.right = 'auto';
-    b.style.bottom = 'auto';
-    b.__coloc = -1;
-    b.__choca = 'fijo';
-    return;
-    var cands = [];
-    for (var k = 0; k < 18; k++) cands.push([W - B - M, M + k * 8]);
-    /* si de verdad no cabe arriba (pantallas muy bajas), la misma columna mas abajo */
-    for (var k2 = 0; k2 < 26; k2++) cands.push([W - B - M, Math.round(H * 0.62) - k2 * 8]);
-    var elegido = null;
-    for (var i2 = 0; i2 < cands.length && !elegido; i2++) {
-      var cx = Math.max(M, Math.min(W - B - M, cands[i2][0]));
-      var cy = Math.max(M, Math.min(H - B - M, cands[i2][1]));
-      if (!choque(cx, cy)) elegido = { x: cx, y: cy };
+    /* Sitios en orden de preferencia: primero en la misma fila a la izquierda de
+       la X, luego bajando por el borde derecho y despues el izquierdo. Se elige
+       UNA vez y se queda; solo se vuelve a elegir si la pantalla cambia de
+       tamano (Sam: "debe estar estatico"). */
+    function sitio(tam, lista) {
+      var salir = document.getElementById('mcSalir2');
+      var s = (salir && visible(salir)) ? caja(salir) : null;
+      var c = [];
+      if (s) {
+        c.push([s.x - tam - 8, s.y]);
+        c.push([s.x + s.w - tam, s.y + s.h + 8]);
+        c.push([s.x - tam - 8, s.y + s.h + 8]);
+      }
+      c.push([W - tam - M, Math.round(H * 0.62)]);
+      c.push([W - tam - M, Math.round(H * 0.40)]);
+      c.push([M, Math.round(H * 0.34)]);
+      c.push([M, M + 24]);
+      c.push([W - tam - M, M + 24]);
+      for (var i = 0; i < c.length; i++) {
+        var x = Math.round(Math.max(0, Math.min(W - tam, c[i][0])));
+        var y = Math.round(Math.max(0, Math.min(H - tam, c[i][1])));
+        if (!choca(x, y, tam, lista)) return { x: x, y: y, i: i };
+      }
+      return { x: Math.max(0, W - tam - M), y: M + 24, i: -1 };
     }
-    if (!elegido) elegido = { x: Math.max(M, W - B - M), y: M };
-    b.style.left = elegido.x + 'px';
-    b.style.top = elegido.y + 'px';
+    var otros = obstaculos(['camBtn']);
+    var guardado = (b.__sitioW === W && b.__sitioH === H) ? b.__sitio : null;
+    var puesto = (guardado && !choca(guardado.x, guardado.y, B, otros)) ? guardado : sitio(B, otros);
+    b.__sitioW = W; b.__sitioH = H; b.__sitio = puesto;
+    b.style.left = puesto.x + 'px';
+    b.style.top = puesto.y + 'px';
     b.style.right = 'auto';
     b.style.bottom = 'auto';
     b.__coloc = otros.length;
-    b.__choca = choque(elegido.x, elegido.y) || 'libre';
+    b.__choca = choca(puesto.x, puesto.y, B, otros) || 'libre';
+    /* La grabadora de juego (#recBtn) se coloca con el mismo criterio: en un
+       hueco libre y sin encimarse con la camara. Su tamano y su dibujo se quedan
+       como estan; aqui solo se le da un sitio. */
+    var r = document.getElementById('recBtn');
+    if (r) {
+      var tam = 44;
+      var otros2 = obstaculos(['recBtn']).concat([{ x: puesto.x, y: puesto.y, w: B, h: B }]);
+      var guardado2 = (r.__sitioW === W && r.__sitioH === H) ? r.__sitio : null;
+      var puesto2 = (guardado2 && !choca(guardado2.x, guardado2.y, tam, otros2)) ? guardado2 : sitio(tam, otros2);
+      r.__sitioW = W; r.__sitioH = H; r.__sitio = puesto2;
+      r.style.left = puesto2.x + 'px';
+      r.style.top = puesto2.y + 'px';
+      r.style.right = 'auto';
+      r.style.bottom = 'auto';
+      r.__choca = choca(puesto2.x, puesto2.y, tam, otros2) || 'libre';
+    }
   }
 
   /* ---------- captura ---------- */
@@ -348,6 +374,24 @@
     clearTimeout(a.__t); a.__t = setTimeout(function () { a.style.opacity = '0'; }, 1800);
   }
 
+  /* ---------- la grabadora de juego no puede estar escondida ----------
+     El index trae una regla (#oculta-pad-viejo) que esconde los botones del pad
+     viejo con display:none !important, y #recBtn quedo dentro de esa lista
+     cuando el pad nuevo paso a dibujarlo otro archivo. Resultado: el boton de
+     grabar existia pero no se podia ni ver. Se quita SOLO ese nombre de la
+     regla; el resto de la lista se queda igual, y si el pad viejo fuera el que
+     manda, esa regla se borra entera como antes. */
+  function liberaRec() {
+    try {
+      var st = document.getElementById('oculta-pad-viejo');
+      if (!st) return false;
+      var t = st.textContent || '';
+      if (t.indexOf('#recBtn') < 0) return false;
+      st.textContent = t.replace('#recBtn,', '').replace(',#recBtn', '').replace('#recBtn', '');
+      return true;
+    } catch (e) { return false; }
+  }
+
   /* ---------- montaje ---------- */
   function monta() {
     if (document.getElementById('camBtn')) return;
@@ -365,8 +409,9 @@
       coloca();
     }, true);
     document.body.appendChild(b);
+    liberaRec();
     coloca();
-    setTimeout(coloca, 1200);
+    setTimeout(function () { liberaRec(); coloca(); }, 1200);
     addEventListener('resize', function () { setTimeout(coloca, 120); });
     lista().then(function (items) {
       var pt = document.getElementById('camBtnPt');
@@ -375,7 +420,7 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', monta);
   else monta();
-  setInterval(monta, 1500);
+  setInterval(function () { liberaRec(); monta(); coloca(); }, 1500);
 
-  window.__camara = { foto: foto, empiezaVideo: empiezaVideo, paraVideo: paraVideo, lista: lista, tipoVideo: tipoVideo, coloca: coloca };
+  window.__camara = { foto: foto, empiezaVideo: empiezaVideo, paraVideo: paraVideo, lista: lista, tipoVideo: tipoVideo, coloca: coloca, liberaRec: liberaRec };
 })();
