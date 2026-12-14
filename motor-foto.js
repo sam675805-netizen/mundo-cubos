@@ -550,6 +550,21 @@ function pielDesdeFoto(img, pts) {
       var f = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(cara || '') || [0, 200, 160, 130];
       peloUso = 'rgb(' + Math.round(+f[1] * 0.42) + ',' + Math.round(+f[2] * 0.36) + ',' + Math.round(+f[3] * 0.30) + ')';
     }
+    /* 14 dic - si el pelo medido no se distingue de la piel (menos de 24 por
+       canal, o menos del 12% de luminancia), no se usa piel ni negro puro: se
+       deriva de la piel, oscurecida un 35% y con un poco mas de rojo. Asi la
+       cabeza nunca queda lisa. */
+    var h2 = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(peloUso || '');
+    var c2 = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(cara || '');
+    if (h2 && c2) {
+      var lumH = +h2[1] * 0.3 + +h2[2] * 0.6 + +h2[3] * 0.1;
+      var lumC = +c2[1] * 0.3 + +c2[2] * 0.6 + +c2[3] * 0.1;
+      var cerca = (Math.abs(+h2[1] - +c2[1]) < 24 && Math.abs(+h2[2] - +c2[2]) < 24 && Math.abs(+h2[3] - +c2[3]) < 24) ||
+                  (lumC > 0 && Math.abs(lumH - lumC) < lumC * 0.12);
+      if (cerca) {
+        peloUso = 'rgb(' + Math.round(+c2[1] * 0.70) + ',' + Math.round(+c2[2] * 0.65) + ',' + Math.round(+c2[3] * 0.65) + ')';
+      }
+    }
   })();
   var cajaOjos = null, cajaCeja = null, cajaBoca = null, cajaBarba = null;
   if (hayPts) {
@@ -614,7 +629,11 @@ function pielDesdeFoto(img, pts) {
   };
   /* Cabeza: cara al frente, pelo en las otras cinco caras */
   rect(8, 0, 8, 8, peloUso); rect(16, 0, 8, 8, peloUso);
-  rect(0, 8, 8, 8, peloUso); rect(16, 8, 8, 8, peloUso); rect(24, 8, 8, 8, peloUso);
+  /* 14 dic - los lados bajan con pelo hasta la altura de la oreja y dejan la
+     mandibula en piel; la cara de atras va entera de pelo. Es donde el pelo se
+     ve de verdad al girar la cabeza. */
+  rect(0, 8, 8, 6, peloUso); rect(16, 8, 8, 6, peloUso); rect(24, 8, 8, 8, peloUso);
+  rect(0, 14, 8, 2, cara); rect(16, 14, 8, 2, cara);
   /* el pelo largo baja por los lados de la cabeza; el corto deja ver la
      mejilla y la oreja. Se mira si al lado de la mandibula hay pelo o piel */
   var peloLargo = false;
@@ -633,15 +652,31 @@ function pielDesdeFoto(img, pts) {
   }
   /* los lados de la cabeza van con pelo: con piel abajo la espalda salia rota */
   rect(8, 8, 8, 8, cara);
+  /* 14 dic - EL REPARTO DE LA CARA NO SE MUEVE: cejas en la 9, ojos en la 10,
+     boca en la 12, que es el que se lee bien. El pelo del frente ocupa UNA fila
+     arriba (la 8) y nunca toca las filas de los ojos ni de la boca: la cara
+     manda sobre el pelo. */
   rect(8, 8, 8, 1, peloUso);
+  /* 14 dic - orejas: 1x2 al costado de la cara, un paso mas oscuras que la piel
+     medida, para que se vean al mirar la cabeza de lado. */
+  var cOreja = (function () {
+    var q = aRGB(cara) || [220, 180, 140];
+    return 'rgb(' + Math.round(q[0] * 0.82) + ',' + Math.round(q[1] * 0.82) + ',' + Math.round(q[2] * 0.82) + ')';
+  })();
+  rect(7, 11, 1, 2, cOreja); rect(16, 11, 1, 2, cOreja);
   /* la cara son bloques limpios, pero con los colores de esta persona: el ojo,
      la ceja y el labio se miden en su sitio y se pintan del color que traen.
      El grosor de la ceja y los lentes salen de lo que se ve en la foto. */
   /* la manga se separa del torso por tono: del mismo color, brazo y torso se
      leian como un solo bloque ancho */
   (function () {
+    /* la manga solo se separa de la camiseta si de verdad es otro color; si no
+       se distingue, va del mismo color que la camiseta (una sola prenda). */
     var q = aRGB(mangas), q2 = aRGB(ropa);
-    if (q && q2) mangas = 'rgb(' + Math.round(q[0] * 0.78) + ',' + Math.round(q[1] * 0.78) + ',' + Math.round(q[2] * 0.78) + ')';
+    if (!q || !q2) { mangas = ropa; return; }
+    var d = Math.abs(q[0]-q2[0]) + Math.abs(q[1]-q2[1]) + Math.abs(q[2]-q2[2]);
+    if (d < 60) { mangas = ropa; return; }
+    mangas = 'rgb(' + Math.round(q[0] * 0.86) + ',' + Math.round(q[1] * 0.86) + ',' + Math.round(q[2] * 0.86) + ')';
   })();
   var cOjo = ojoP, cLabio = labioP, cCeja = cejaP;
   if (lumDe(cCeja) > lumDe(cara) * 0.85) {
@@ -652,9 +687,10 @@ function pielDesdeFoto(img, pts) {
   rect(10, 10, 1, 1, cOjo); rect(13, 10, 1, 1, cOjo);
   rect(11, 12, 2, 1, cLabio);
   if (hayLentes) { rect(9, 9, 6, 2, cOjo); rect(10, 10, 1, 1, '#e8eefc'); rect(13, 10, 1, 1, '#e8eefc'); }
+  /* 14 dic - la barba va en UNA fila pegada al borde de abajo, no en dos: dos
+     filas tapaban la boca y ensuciaban toda la cara. */
   if (hayBarba) {
-    rect(9, 14, 6, 1, cBarba);
-    rect(9, 13, 2, 1, cBarba); rect(13, 13, 2, 1, cBarba);
+    rect(9, 15, 6, 1, cBarba);
     rect(11, 12, 2, 1, cLabio);
   }
   /* Cuerpo: la camiseta en las seis caras */
@@ -662,11 +698,10 @@ function pielDesdeFoto(img, pts) {
   rect(16, 20, 4, 12, ropa); rect(28, 20, 4, 12, ropa);
   rect(20, 20, 8, 12, ropa); rect(32, 20, 8, 12, ropa);
   /* la trama de la prenda, solo si hay puntos del cuerpo para situarla */
-  if (hayPts && cHombro) {
-    var cx0 = cHombro.x - anchoH * 0.15, cx1 = cHombro.x + anchoH * 0.15;
-    var cy0 = pechoY0 + (pechoY1 - pechoY0) * 0.25;
-    patron(20, 20, 8, 12, cx0, cy0, cx1, pechoY1, 2);
-  }
+  /* 14 dic - se quita la trama de la camiseta: metia bloques de otro color en
+     medio del pecho y el torso salia partido en dos tonos. La camiseta va de un
+     solo color medido. */
+
   /* Brazos: manga arriba, mano de piel abajo */
   [[40, 16], [32, 48]].forEach(function (b2) {
     rect(b2[0] + 4, b2[1], 4, 4, mangas); rect(b2[0] + 8, b2[1], 4, 4, mangas);
@@ -701,6 +736,30 @@ function pielDesdeFoto(img, pts) {
       px[p + 2] = Math.round(px[p + 2] / 17) * 17;
       px[p + 3] = 255;
     }
+    /* 14 dic - union pelo-frente: DOS filas de mezcla y DESPUES de la
+       cuantizacion. Si se hace antes, el redondeo a multiplos de 17 se come la
+       transicion. Fila de arriba 2/3 pelo, la de abajo 1/3. */
+    try {
+      var hp2 = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(peloUso) || [0, 40, 30, 24];
+      var cp2 = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(cara) || [0, 220, 180, 140];
+      var partes = [2 / 3, 1 / 3];
+      for (var k2 = 0; k2 < 2; k2++) {
+        var al = partes[k2];
+        var rr = Math.round(+hp2[1] * al + +cp2[1] * (1 - al));
+        var gg = Math.round(+hp2[2] * al + +cp2[2] * (1 - al));
+        var bb = Math.round(+hp2[3] * al + +cp2[3] * (1 - al));
+        for (var xx2 = 8; xx2 < 16; xx2++) {
+          var i3 = ((8 + k2) * W + xx2) * 4;
+          px[i3] = rr; px[i3 + 1] = gg; px[i3 + 2] = bb; px[i3 + 3] = 255;
+        }
+      }
+      /* la fila de mezcla de abajo cae justo donde van las cejas: se vuelven a
+         pintar despues de la mezcla para que el pelo no se las coma. */
+      rect(9, 9, 2, 1, cCeja); rect(13, 9, 2, 1, cCeja);
+      rect(10, 10, 1, 1, cOjo); rect(13, 10, 1, 1, cOjo);
+      rect(11, 12, 2, 1, cLabio);
+      if (hayLentes) { rect(9, 9, 6, 2, cOjo); rect(10, 10, 1, 1, '#e8eefc'); rect(13, 10, 1, 1, '#e8eefc'); }
+    } catch (e3) { }
     x.putImageData(id, 0, 0);
   } catch (e2) { }
   return c.toDataURL('image/png');
