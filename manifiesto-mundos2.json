@@ -1868,7 +1868,7 @@
   {
    "u": "index.html",
    "bytes": 31536,
-   "sha": "28cfb49190488465d3f7283f80e131748779d88cdf1a53d95be8dd4152b7ecfa"
+   "sha": "5e0837bef4c1a4a11e7e37e358debaf93544902eaeaca17e72fe71b920ae30e6"
   },
   {
    "u": "inicio-directo.js",
@@ -1887,8 +1887,8 @@
   },
   {
    "u": "juego572.js",
-   "bytes": 242986,
-   "sha": "6c0356e67b6df07d038a9371c56df01bc0b92397f766147879cfc691ee844bf8"
+   "bytes": 244409,
+   "sha": "a8c0c3e57b56150bd6b6cae4d161bb7185976f75085f9dee68e2b39bd3cc49c0"
   },
   {
    "u": "lista-mundos.js",
