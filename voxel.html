@@ -3,69 +3,85 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111">
+<meta name="theme-color" content="#101010">
 <title>Foto a figura de bloques</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; background: #101010; color: #eee;
-    font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  body { min-height: 100dvh; display: flex; flex-direction: column;
-    padding: max(10px, env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom)); }
-  h1 { font-size: 19px; margin: 2px 0 2px; font-weight: 650; letter-spacing: .2px; }
-  .sub { color: #9a9a9a; font-size: 13px; margin-bottom: 12px; }
-  .btn { display: block; width: 100%; padding: 16px; border: 0; border-radius: 14px;
-    background: #2ecc71; color: #06210f; font-size: 17px; font-weight: 700; text-align: center; }
+  html, body { height: 100%; }
+  body { margin: 0; background: #101010; color: #eee; overflow: hidden;
+    font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; gap: 8px;
+    padding: max(8px, env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom)); }
+  #cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 0 0 auto; }
+  h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  .btn { border: 0; border-radius: 12px; background: #2ecc71; color: #06210f;
+    font-size: 15px; font-weight: 700; text-align: center; padding: 11px 16px; flex: 0 0 auto; }
   .btn:active { transform: scale(.99); }
-  .btn.ghost { background: #242424; color: #ddd; font-weight: 600; font-size: 15px; padding: 13px; }
-  .btn[disabled] { opacity: .45; }
+  .btn.ghost { background: #242424; color: #ddd; font-weight: 600; font-size: 14px; padding: 11px 12px; }
   #file { display: none; }
-  #status { color: #9a9a9a; font-size: 13px; min-height: 20px; margin: 10px 2px 0; }
+  #status { color: #9a9a9a; font-size: 13px; min-height: 18px; flex: 0 0 auto; }
   #status.err { color: #ff8080; }
-  .stage { position: relative; margin: 10px 0 0; border-radius: 16px; overflow: hidden;
-    background: #f2f2f2; display: none; }
-  .stage.on { display: block; }
-  #view { display: block; width: 100%; height: auto; }
-  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; display: none; }
+  .stage { flex: 1 1 auto; min-height: 0; display: none; align-items: center; justify-content: center;
+    background: #f2f2f2; border-radius: 14px; overflow: hidden; }
+  .stage.on { display: flex; }
+  #view { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; touch-action: none; }
+  #warn { display: none; flex: 0 0 auto; padding: 9px 12px; border-radius: 11px; background: #3a2f12;
+    color: #ffd479; font-size: 12.5px; line-height: 1.3; border: 1px solid #5a4a1c; }
+  #warn.on { display: block; }
+  #dragHint { display: none; flex: 0 0 auto; text-align: center; color: #7a7a7a; font-size: 12px; }
+  #dragHint.on { display: block; }
+  #pie { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; }
+  .tabs { display: none; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .tabs.on { display: grid; }
   .tab { padding: 9px 0; border-radius: 10px; background: #242424; color: #bbb;
     font-size: 13px; font-weight: 600; text-align: center; border: 0; }
   .tab.on { background: #3a3a3a; color: #fff; }
-  .row { display: flex; gap: 8px; margin-top: 10px; }
-  .row > * { flex: 1; }
-  .ctl { display: none; align-items: center; gap: 10px; margin-top: 14px; color: #aaa; font-size: 13px; }
+  .ctl { display: none; align-items: center; gap: 10px; color: #aaa; font-size: 13px; }
   .ctl.on { display: flex; }
-  input[type=range] { flex: 1; accent-color: #2ecc71; }
-  .out { display: none; margin-top: 12px; }
-  .out.on { display: block; }
-  .hint { color: #777; font-size: 12px; margin-top: 10px; }
+  input[type=range] { flex: 1; min-width: 60px; accent-color: #2ecc71; }
+  .out { display: none; gap: 8px; }
+  .out.on { display: flex; }
+  .out > * { flex: 1; }
+  .hint { color: #777; font-size: 12px; flex: 0 0 auto; }
+  /* telefono acostado: todo el pie en una sola fila para que la figura tenga alto */
+  @media (orientation: landscape) and (max-height: 560px) {
+    body { gap: 6px; padding: max(6px, env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom)); }
+    h1 { font-size: 14px; }
+    #pie { flex-direction: row; align-items: center; gap: 8px; }
+    .tabs { flex: 1 1 40%; }
+    .ctl { flex: 1 1 30%; }
+    .out { flex: 0 0 auto; }
+    .out > * { flex: 0 0 auto; }
+    #dragHint { display: none !important; }
+    #warn { padding: 6px 10px; font-size: 11.5px; }
+  }
 </style>
 </head>
 <body>
-<h1>Foto a figura de bloques</h1>
-<div class="sub">Elige una foto. Se recorta sola y sale en bloques con los colores de la foto.</div>
-
-<button class="btn" id="pick">Elegir foto</button>
+<div id="cab">
+  <h1>Foto a figura de bloques</h1>
+  <button class="btn" id="pick">Elegir foto</button>
+</div>
 <input type="file" id="file" accept="image/*">
-
 <div id="status">Preparando…</div>
-
-<div class="stage" id="stage"><img id="view" alt="figura"></div>
-<div class="tabs" id="tabs">
-  <button class="tab on" data-v="iso">3/4</button>
-  <button class="tab" data-v="front">Frente</button>
-  <button class="tab" data-v="side">Lado</button>
-  <button class="tab" data-v="back">Espalda</button>
+<div class="stage" id="stage"><canvas id="view"></canvas></div>
+<div id="warn"></div>
+<div id="dragHint">Arrastrá sobre la figura para girarla</div>
+<div id="pie">
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-v="iso">3/4</button>
+    <button class="tab" data-v="front">Frente</button>
+    <button class="tab" data-v="side">Lado</button>
+    <button class="tab" data-v="back">Espalda</button>
+  </div>
+  <div class="ctl" id="ctl"><span>Bloques</span><input type="range" id="blocks" min="20" max="56" step="2" value="40"><span id="blocksVal">40</span></div>
+  <div class="out" id="out">
+    <button class="btn ghost" id="save">Guardar PNG</button>
+    <button class="btn ghost" id="again">Otra foto</button>
+  </div>
 </div>
-
-<div class="ctl" id="ctl"><span>Bloques</span><input type="range" id="blocks" min="20" max="56" step="2" value="40"><span id="blocksVal">40</span></div>
-
-<div class="row out" id="out">
-  <button class="btn ghost" id="save">Guardar PNG</button>
-  <button class="btn ghost" id="again">Otra foto</button>
-</div>
-
-<div class="hint" id="intro">Funciona con cualquier figura: criaturas, animales u objetos, no solo personas.<br>La primera vez el navegador baja 4.5 MB del modelo de recorte; después queda guardado.</div>
+<div class="hint" id="intro">Funciona con cualquier figura: criaturas, animales u objetos, no solo personas.</div>
 <div class="hint" id="hint" style="display:none">Bajando el modelo de recorte…</div>
 
 <script type="module">
@@ -87,7 +103,7 @@ const ctl = $('ctl'), blocks = $('blocks'), blocksVal = $('blocksVal'), out = $(
 
 let session = null, sessionPromise = null;
 let currentImage = null;       // ImageBitmap / Image
-let lastGrid = 40;
+let lastGrid = 40, userGrid = false;
 let views = {};
 
 function setStatus(t, err) { statusEl.textContent = t; statusEl.className = err ? 'err' : ''; }
@@ -181,13 +197,81 @@ async function cutout(img, W, H) {
     } else id.data[i * 4 + 3] = 0;
   }
   cx.putImageData(id, 0, 0);
-  if (maxX < 0) throw new Error('No encontré una figura en la foto. Prueba con el objeto más centrado o con más contraste.');
-  const res = { cut, id, mask, minX, minY, maxX, maxY, W, H };
+  if (maxX < 0) throw new Error('No encontré una figura en la foto. Probá con el objeto más centrado o con más contraste.');
+
+  // varias islas: quedarse con la más grande y avisar
+  let notice = '';
+  const { label, comps } = components(mask, W, H);
+  if (comps.length > 1) {
+    comps.sort((a, b) => b.area - a.area);
+    const keep = comps[0];
+    for (let i = 0; i < W * H; i++) {
+      if (mask[i] && label[i] !== keep.id) { mask[i] = 0; id.data[i * 4 + 3] = 0; }
+    }
+    cx.putImageData(id, 0, 0);
+    minX = keep.minX; minY = keep.minY; maxX = keep.maxX; maxY = keep.maxY;
+    const otras = comps.slice(1).filter(c => c.area > keep.area * 0.10);
+    if (otras.length) notice = 'Esta foto tiene varias figuras. Tomé la más grande. Para que salga limpia, recortá la foto y dejá una sola.';
+  }
+  const wide = (maxX - minX + 1) > 2.2 * (maxY - minY + 1);
+  if (!notice && wide) notice = 'Parece una foto con varias figuras en fila. Así sale todo junto y aplastado. Usá una foto con una sola figura.';
+
+  const res = { cut, id, mask, minX, minY, maxX, maxY, W, H, notice };
   window.__lastCut = res;
   return res;
 }
 
+// ---------- islas del recorte ----------
+function components(mask, W, H) {
+  const label = new Int32Array(W * H).fill(-1);
+  const stack = new Int32Array(W * H);
+  const comps = [];
+  for (let i = 0; i < W * H; i++) {
+    if (!mask[i] || label[i] !== -1) continue;
+    const id = comps.length;
+    let sp = 0, area = 0;
+    let minX = W, minY = H, maxX = -1, maxY = -1;
+    stack[sp++] = i; label[i] = id;
+    while (sp) {
+      const p = stack[--sp]; area++;
+      const x = p % W, y = (p / W) | 0;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (x > 0) { const q = p - 1; if (mask[q] && label[q] === -1) { label[q] = id; stack[sp++] = q; } }
+      if (x < W - 1) { const q = p + 1; if (mask[q] && label[q] === -1) { label[q] = id; stack[sp++] = q; } }
+      if (y > 0) { const q = p - W; if (mask[q] && label[q] === -1) { label[q] = id; stack[sp++] = q; } }
+      if (y < H - 1) { const q = p + W; if (mask[q] && label[q] === -1) { label[q] = id; stack[sp++] = q; } }
+    }
+    comps.push({ id, area, minX, minY, maxX, maxY });
+  }
+  return { label, comps };
+}
+
 // ---------- vóxeles ----------
+
+// tamaño del bloque de la foto: autocorrelacion del borde de los bloques
+function blockSize(id, mask, W, H, minX, minY, maxX, maxY) {
+  const bw = maxX - minX + 1, bh = maxY - minY + 1;
+  const e = new Float32Array(W);
+  for (let x = minX + 1; x <= maxX; x++) {
+    let s2 = 0, n = 0;
+    for (let y = minY; y <= maxY; y += 2) {
+      const i = y * W + x; if (!mask[i] || !mask[i - 1]) continue;
+      s2 += Math.abs(id.data[i * 4] - id.data[(i - 1) * 4]) + Math.abs(id.data[i * 4 + 1] - id.data[(i - 1) * 4 + 1]);
+      n++;
+    }
+    e[x] = n ? s2 / n : 0;
+  }
+  let mejor = 0, mejorL = 0;
+  for (let L = 7; L <= Math.min(40, Math.round(bw / 3)); L++) {
+    let sc = 0, n = 0;
+    for (let x = minX + L; x <= maxX; x++) { sc += e[x] * e[x - L]; n++; }
+    sc = n ? sc / n : 0;
+    if (sc > mejor) { mejor = sc; mejorL = L; }
+  }
+  return mejorL || 0;
+}
+
 function buildVoxels(c, GRID) {
   const { id, mask, minX, minY, maxX, maxY, W, H } = c;
   const bw = maxX - minX + 1, bh = maxY - minY + 1;
@@ -206,59 +290,58 @@ function buildVoxels(c, GRID) {
     if (n === 0 || n / Math.max(1, tot) < 0.35) continue;
     cells.push({ c: cc, r, color: [sr / n, sg / n, sb / n] });
   }
-  const pal = kmeans(cells.map(k => k.color), KCOL);
+  // color dominante por celda, sin promediar colores distintos:
+  // se cuentan los pixeles por color cuantizado y gana el que mas aparece
+  const at = new Int32Array(cols * rows).fill(-1);
+  cells.forEach((cell, i) => { at[cell.r * cols + cell.c] = i; });
+  const votos = cells.map(() => new Map());
+  for (let r = 0; r < rows; r++) for (let cc = 0; cc < cols; cc++) {
+    const ci = at[r * cols + cc]; if (ci < 0) continue;
+    const m = votos[ci];
+    const xa = Math.floor(minX + cc * cw), xb = Math.min(W, Math.floor(minX + (cc + 1) * cw));
+    const ya = Math.floor(minY + r * chh), yb = Math.min(H, Math.floor(minY + (r + 1) * chh));
+    for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) {
+      const i = y * W + x; if (!mask[i]) continue;
+      const R = id.data[i * 4], G = id.data[i * 4 + 1], B = id.data[i * 4 + 2];
+      const key = ((R >> 4) << 8) | ((G >> 4) << 4) | (B >> 4);
+      let v = m.get(key);
+      if (!v) { v = { n: 0, r: 0, g: 0, b: 0 }; m.set(key, v); }
+      v.n++; v.r += R; v.g += G; v.b += B;
+    }
+  }
   cells.forEach((cell, i) => {
-    const q = pal.cent[pal.assign[i]];
-    cell.q = [Math.round(q[0]), Math.round(q[1]), Math.round(q[2])];
+    let best = null;
+    for (const v of votos[i].values()) if (!best || v.n > best.n) best = v;
+    cell.q = best ? [Math.round(best.r / best.n), Math.round(best.g / best.n), Math.round(best.b / best.n)]
+                  : [Math.round(cell.color[0]), Math.round(cell.color[1]), Math.round(cell.color[2])];
   });
 
-  // grosor: distancia al borde de la silueta, en 3 niveles (más de caja)
-  const INF = 1e9, d = new Float32Array(cols * rows).fill(INF), occ = new Uint8Array(cols * rows);
-  for (const cell of cells) occ[cell.r * cols + cell.c] = 1;
-  for (let i = 0; i < cols * rows; i++) if (!occ[i]) d[i] = 0;
-  const dg = Math.SQRT2;
-  for (let r = 0; r < rows; r++) for (let cc = 0; cc < cols; cc++) {
-    const i = r * cols + cc; let v = d[i];
-    if (r > 0) v = Math.min(v, d[i - cols] + 1);
-    if (cc > 0) v = Math.min(v, d[i - 1] + 1);
-    if (r > 0 && cc > 0) v = Math.min(v, d[i - cols - 1] + dg);
-    if (r > 0 && cc < cols - 1) v = Math.min(v, d[i - cols + 1] + dg);
-    d[i] = v;
-  }
-  for (let r = rows - 1; r >= 0; r--) for (let cc = cols - 1; cc >= 0; cc--) {
-    const i = r * cols + cc; let v = d[i];
-    if (r < rows - 1) v = Math.min(v, d[i + cols] + 1);
-    if (cc < cols - 1) v = Math.min(v, d[i + 1] + 1);
-    if (r < rows - 1 && cc < cols - 1) v = Math.min(v, d[i + cols + 1] + dg);
-    if (r < rows - 1 && cc > 0) v = Math.min(v, d[i + cols - 1] + dg);
-    d[i] = v;
-  }
-  let dmax = 1;
-  for (const cell of cells) { const v = d[cell.r * cols + cell.c]; if (v > dmax) dmax = v; }
-  const THICK = Math.max(3, Math.round(Math.max(cols, rows) * 0.13));
-
+  // grosor uniforme: una caja maciza, como el cuerpo de un muñeco del juego
+  const THICK = Math.max(3, Math.round(cols * 0.55));
   const voxels = [];
-  for (const cell of cells) {
-    const v = d[cell.r * cols + cell.c] / dmax;
-    const half = v < 0.40 ? 1 : (v < 0.75 ? Math.max(2, Math.round(THICK * 0.6)) : THICK);
-    for (let z = -half; z <= half; z++) voxels.push({ x: cell.c, y: rows - 1 - cell.r, z, color: cell.q });
-  }
+  for (const cell of cells) for (let z = 0; z < THICK; z++) voxels.push({ x: cell.c, y: rows - 1 - cell.r, z, color: cell.q });
   return { voxels, cols, rows };
 }
 
-// ---------- render ----------
-const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, alpha: false });
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-renderer.setClearColor(0xf2f2f2, 1);
+// ---------- render vivo ----------
+const glCanvas = $('view');
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: false, preserveDrawingBuffer: true, alpha: false });
+} catch (e) {
+  renderer = null;
+}
 const scene = new THREE.Scene();
 const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const matLit = new THREE.MeshLambertMaterial({ color: 0xffffff });
 scene.add(new THREE.HemisphereLight(0xffffff, 0x999999, 1.7));
 const dl = new THREE.DirectionalLight(0xffffff, 1.3); dl.position.set(-1, 2, 3); scene.add(dl);
 const dl2 = new THREE.DirectionalLight(0xffffff, 0.6); dl2.position.set(2, 1, -3); scene.add(dl2);
-let mesh = null;
+let mesh = null, cam = null;
+let yaw = 34, pitch = 24;
+let modelW = 1, modelH = 1, modelD = 1;
 
-function renderViews(vox, cols, rows) {
+function makeMesh(vox, cols, rows) {
   if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; }
   const geo = new THREE.BoxGeometry(1, 1, 1);
   mesh = new THREE.InstancedMesh(geo, mat, vox.length);
@@ -274,41 +357,78 @@ function renderViews(vox, cols, rows) {
   });
   mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
   scene.add(mesh);
+  modelW = cols; modelH = rows; modelD = maxZ - minZ + 1;
+}
 
-  // lienzo vertical, la figura entera con margen
-  const RW = 660, RH = 760;
-  renderer.setPixelRatio(2);
-  renderer.setSize(RW, RH, false);
-  const aspect = RW / RH;
-  const modelW = cols, modelH = rows;
-  const halfH = Math.max(modelH / 2, (modelW / 2) / aspect) * 1.14;
-  const cam = new THREE.OrthographicCamera(-halfH * aspect, halfH * aspect, halfH, -halfH, 0.1, 1000);
-  const R = Math.max(cols, rows) * 3 + 30;
-  const angles = { front: [0, 0], side: [90, 0], back: [180, 0], iso: [34, 24] };
-  const result = {};
-  for (const name of ['front', 'side', 'back', 'iso']) {
-    const [yaw, pitch] = angles[name];
-    const yr = yaw * Math.PI / 180, pr = pitch * Math.PI / 180;
-    cam.position.set(R * Math.sin(yr) * Math.cos(pr), R * Math.sin(pr), R * Math.cos(yr) * Math.cos(pr));
-    cam.lookAt(0, 0, 0);
-    const h = name === 'iso' ? halfH * 1.16 : halfH;
-    cam.top = h; cam.bottom = -h; cam.left = -h * aspect; cam.right = h * aspect;
-    cam.updateProjectionMatrix();
-    mesh.material = (name === 'iso') ? matLit : mat;
-    renderer.render(scene, cam);
-    const c2 = mkCanvas(RW, RH);
-    const g = c2.getContext('2d');
-    g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, RW, RH);
-    g.drawImage(renderer.domElement, 0, 0, RW, RH);
-    result[name] = c2;
+function frustumHalfH(aspect) {
+  const projH = Math.sqrt(modelH * modelH + modelD * modelD) / 2;
+  const projW = Math.sqrt(modelW * modelW + modelD * modelD) / 2;
+  return Math.max(projH, projW / aspect) * 1.06;
+}
+
+function renderNow() {
+  if (!renderer || !mesh) return;
+  const w = glCanvas.clientWidth || 330;
+  const h = Math.round(w * 760 / 660);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (glCanvas.width !== Math.round(w * dpr) || glCanvas.height !== Math.round(h * dpr)) {
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(w, h, false);
   }
-  return result;
+  const aspect = w / h;
+  const halfH = frustumHalfH(aspect);
+  cam = new THREE.OrthographicCamera(-halfH * aspect, halfH * aspect, halfH, -halfH, 0.1, 2000);
+  const R = Math.max(modelW, modelH, modelD) * 3 + 30;
+  const yr = yaw * Math.PI / 180, pr = pitch * Math.PI / 180;
+  cam.position.set(R * Math.sin(yr) * Math.cos(pr), R * Math.sin(pr), R * Math.cos(yr) * Math.cos(pr));
+  cam.lookAt(0, 0, 0);
+  mesh.material = (Math.abs(yaw) < 8 && Math.abs(pitch) < 8) ? mat : matLit;
+  renderer.setClearColor(0xf2f2f2, 1);
+  renderer.render(scene, cam);
+}
+
+// arrastrar para girar
+let dragging = false, lastX = 0, lastY = 0;
+glCanvas.addEventListener('pointerdown', (e) => {
+  dragging = true; lastX = e.clientX; lastY = e.clientY;
+  glCanvas.setPointerCapture(e.pointerId);
+});
+glCanvas.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  yaw -= dx * 0.7;
+  pitch = Math.max(-70, Math.min(70, pitch + dy * 0.5));
+  renderNow();
+});
+glCanvas.addEventListener('pointerup', (e) => { dragging = false; });
+glCanvas.addEventListener('pointercancel', () => { dragging = false; });
+window.addEventListener('resize', () => renderNow());
+
+function snapshot() {
+  const w = 1320, h = 1520;
+  const prev = renderer.getSize(new THREE.Vector2());
+  renderer.setPixelRatio(1);
+  renderer.setSize(w, h, false);
+  const aspect = w / h;
+  const halfH = frustumHalfH(aspect);
+  cam.left = -halfH * aspect; cam.right = halfH * aspect; cam.top = halfH; cam.bottom = -halfH;
+  cam.updateProjectionMatrix();
+  renderer.render(scene, cam);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(renderer.domElement, 0, 0);
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setSize(prev.x, prev.y, false);
+  renderNow();
+  return c;
 }
 
 // ---------- flujo ----------
 async function processFile(file) {
   if (!file) return;
   stage.classList.remove('on'); tabs.classList.remove('on'); out.classList.remove('on'); ctl.classList.remove('on');
+  $('dragHint').classList.remove('on');
+  $('warn').classList.remove('on');
   $('hint').style.display = 'none';
   $('intro').style.display = 'none';
   setStatus('Leyendo la foto…');
@@ -327,6 +447,7 @@ async function processFile(file) {
     const W = Math.max(32, Math.round(bmp.width * scale)), H = Math.max(32, Math.round(bmp.height * scale));
     const base = mkCanvas(W, H);
     base.getContext('2d').drawImage(bmp, 0, 0, W, H);
+    if (bmp.close) bmp.close();
     currentImage = base;
 
     setStatus('Recortando la figura…');
@@ -334,9 +455,21 @@ async function processFile(file) {
 
     setStatus('Armando los bloques…');
     await new Promise(r => setTimeout(r, 16));
+    if (!userGrid) {
+      const L = blockSize(c.id, c.mask, c.W, c.H, c.minX, c.minY, c.maxX, c.maxY);
+      const bh2 = c.maxY - c.minY + 1;
+      if (L >= 6) {
+        const g = Math.max(28, Math.min(40, Math.round(bh2 / L / 2) * 2));
+        lastGrid = g; blocks.value = String(g); blocksVal.textContent = String(g);
+      }
+    }
     draw(c, lastGrid);
 
     ctl.classList.add('on'); out.classList.add('on'); stage.classList.add('on'); tabs.classList.add('on');
+    const w = $('warn');
+    if (c.notice) { w.textContent = c.notice; w.classList.add('on'); } else { w.classList.remove('on'); }
+    $('dragHint').classList.add('on');
+    requestAnimationFrame(() => renderNow());
     setStatus('');
   } catch (e) {
     console.error(e);
@@ -347,16 +480,18 @@ async function processFile(file) {
 function draw(c, grid) {
   lastGrid = grid;
   const { voxels, cols, rows } = buildVoxels(c, grid);
-  views = renderViews(voxels, cols, rows);
-  showView(activeView);
+  makeMesh(voxels, cols, rows);
+  renderNow();
   blocksVal.textContent = String(grid);
 }
 
+const ANGLES = { iso: [34, 24], front: [0, 0], side: [90, 0], back: [180, 0] };
 let activeView = 'iso';
 function showView(name) {
   activeView = name;
-  if (!views[name]) return;
-  viewImg.src = views[name].toDataURL('image/png');
+  const a = ANGLES[name] || ANGLES.iso;
+  yaw = a[0]; pitch = a[1];
+  renderNow();
   [...tabs.querySelectorAll('.tab')].forEach(b => b.classList.toggle('on', b.dataset.v === name));
 }
 
@@ -375,6 +510,7 @@ tabs.addEventListener('click', (e) => {
 let sliderTimer = null;
 blocks.addEventListener('input', () => {
   blocksVal.textContent = blocks.value;
+  userGrid = true;
   if (!currentImage) return;
   clearTimeout(sliderTimer);
   sliderTimer = setTimeout(async () => {
@@ -387,10 +523,10 @@ blocks.addEventListener('input', () => {
   }, 160);
 });
 $('save').addEventListener('click', () => {
-  const cv = views[activeView]; if (!cv) return;
+  if (!mesh) return;
   const a = document.createElement('a');
-  a.href = cv.toDataURL('image/png');
-  a.download = 'figura-' + activeView + '.png';
+  a.href = snapshot().toDataURL('image/png');
+  a.download = 'figura.png';
   a.click();
 });
 
@@ -407,8 +543,11 @@ $('save').addEventListener('click', () => {
   }
 })();
 
+window.addEventListener('error', (e) => setStatus('Error: ' + (e.message || 'desconocido'), true));
+window.addEventListener('unhandledrejection', (e) => setStatus('Error: ' + (e.reason && e.reason.message || e.reason), true));
+
 window.__ready = false;
-window.__app = { processFile, showView };
+window.__app = { processFile, showView, snapshot };
 </script>
 </body>
 </html>
