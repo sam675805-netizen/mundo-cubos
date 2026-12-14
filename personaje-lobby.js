@@ -54,9 +54,10 @@
         P.ren.setClearColor(0x000000, 0);
       } catch (e) { P.ren = null; P.fallo = true; return; }
       P.esc = new T.Scene();
-      var amb = new T.AmbientLight(0xffffff, 0.95); P.esc.add(amb);
-      var d1 = new T.DirectionalLight(0xffffff, 0.85); d1.position.set(2, 5, 4); P.esc.add(d1);
-      var d2 = new T.DirectionalLight(0xffffff, 0.35); d2.position.set(-3, 2, -2); P.esc.add(d2);
+      /* 14 dic - cara de frente = 1,00 (0,72 + 0,47 * 0,597 = 1,00) */
+      var amb = new T.AmbientLight(0xffffff, 0.72); P.esc.add(amb);
+      var d1 = new T.DirectionalLight(0xffffff, 0.47); d1.position.set(2, 5, 4); P.esc.add(d1);
+      var d2 = new T.DirectionalLight(0xffffff, 0.18); d2.position.set(-3, 2, -2); P.esc.add(d2);
     }
     new T.GLTFLoader().load(url, function (gl) {
       try {
