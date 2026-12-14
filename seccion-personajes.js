@@ -492,6 +492,10 @@
         seguirPreview(false);
         pararMovimiento();
         window.__spAbierta = 0;
+        /* Sam (13 dic): al cerrar, la etiqueta del boton se quedaba en
+           'ABRIENDO...'. Se restablece aqui, que es el unico camino de cierre. */
+        var bb = document.getElementById('spAbrir');
+        if (bb) bb.textContent = 'CREAR PERSONAJE CON UNA FOTO';
       } catch (err) {}
       return false;
     };
