@@ -29,7 +29,7 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   let p=document.getElementById(PANEL); if(p)return p;
   const host=document.getElementById('lobby')||document.body;
   p=document.createElement('section');p.id=PANEL;p.setAttribute('role','dialog');p.setAttribute('aria-label','Descargar e instalar');
-  p.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:87;width:min(92vw,460px);max-height:min(88vh,88vw);display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;color:#fff;background:#111c31;border:1px solid #93afd0;border-radius:13px;padding:10px;font:700 13px system-ui';
+  p.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:87;width:min(92vw,460px);max-height:min(88vh,88vw);display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;color:#fff;background:#111c31;border:1px solid #93afd0;border-radius:13px;padding:10px;font:700 13px system-ui';
   const h=document.createElement('h3');h.textContent='Descargar e instalar aplicación';h.style.cssText='margin:0 26px 6px 0;font:800 15px system-ui';
   const paso=document.createElement('p');paso.id='mcDlPaso';paso.setAttribute('aria-live','polite');paso.textContent='Listo para empezar.';
   const barra=document.createElement('div');barra.style.cssText='height:10px;background:#0d182a;border:1px solid #567096;border-radius:6px;overflow:hidden';
@@ -239,7 +239,8 @@ async function descargar(){
      const b2=document.createElement('button');b2.id='mcDlCompletar';b2.type='button';b2.textContent='Completar la descarga';
      b2.style.cssText='border:1px solid #91a7c7;border-radius:8px;margin:4px 4px 0 0;padding:8px 10px;background:#253957;color:#fff';
      b2.onclick=function(){try{b2.remove();descargar();}catch(e){}};
-     p2.appendChild(b2);
+     const listaB2=document.getElementById('mcDlLista');
+     if(listaB2&&listaB2.parentNode===p2){p2.insertBefore(b2,listaB2);}else{p2.appendChild(b2);}
     }
     return;
    }
@@ -257,7 +258,11 @@ async function descargar(){
      const b=document.createElement('button');b.id='mcDlActualizar';b.type='button';b.textContent='Actualizar ahora';
      b.style.cssText='border:1px solid #91a7c7;border-radius:8px;margin:8px 4px 0 0;padding:9px 12px;background:#2f6bd8;color:#fff;font:800 13px system-ui;cursor:pointer';
      b.onclick=function(){b.remove();descargar();};
-     p.appendChild(b);
+     /* 13 dic - Sam: en su telefono el boton no se veia. Se agrega al final del
+        panel y con pantallas de menos de ~360 px de alto queda debajo del borde
+        (el panel recorta). Va arriba, antes de la lista, para que siempre se vea. */
+     const listaBtn=document.getElementById('mcDlLista');
+     if(listaBtn&&listaBtn.parentNode===p){p.insertBefore(b,listaBtn);}else{p.appendChild(b);}
     }
     return;
    }
