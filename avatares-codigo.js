@@ -392,9 +392,11 @@
        piernas 4x12x4 en x = +-2 (0..12) */
     pieza('Head', 8, 8, 8, 0, 28, 0, PIEL_CARAS.head);
     pieza('Spine', 8, 12, 4, 0, 18, 0, PIEL_CARAS.body);
-    /* brazos 3,8 de ancho (no 4): asi no se meten en el torso ni dejan rendija */
-    pieza('LeftArm', 3.8, 12, 4, 5.9, 17.6, 0, PIEL_CARAS.armL);
-    pieza('RightArm', 3.8, 12, 4, -5.9, 17.6, 0, PIEL_CARAS.armR);
+    /* 14 dic - los brazos van 4 de ancho y metidos 0,4 dentro del torso: el
+       hombro gira con la pose y quedaba una ranura entre manga y cuerpo. Con el
+       traslape la costura no se abre. */
+    pieza('LeftArm', 4, 12, 4, 5.6, 17.6, 0, PIEL_CARAS.armL);
+    pieza('RightArm', 4, 12, 4, -5.6, 17.6, 0, PIEL_CARAS.armR);
     /* piernas 3,7 con 0,6 de hueco entre ellas: se ven dos piernas, no un bloque */
     pieza('LeftUpLeg', 3.7, 12, 4, 2.15, 6, 0, PIEL_CARAS.legL);
     pieza('RightUpLeg', 3.7, 12, 4, -2.15, 6, 0, PIEL_CARAS.legR);
