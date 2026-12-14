@@ -318,12 +318,126 @@
   }
 
 
+  /* ---------------- CUERPO ESTANDAR CON PIEL DE 64x64 ----------------
+     Sam (13 dic): el personaje ya no se dibuja como figura; se le pone una piel de
+     64x64, el formato de siempre, a un cuerpo estandar. Aqui esta ese cuerpo: los
+     mismos huesos que los demas personajes y cajas con las medidas de siempre, y
+     cada cara de cada caja puesta en su trozo de la piel.
+     Cambiar la piel es cambiar la imagen (piel-datos.js); el cuerpo no se toca. */
+
+  /* trozos de la piel, en pixeles sobre 64x64: [x, y, ancho, alto] */
+  var PIEL_CARAS = {
+    head: { top: [8, 0, 8, 8], bottom: [16, 0, 8, 8], right: [0, 8, 8, 8], front: [8, 8, 8, 8], left: [16, 8, 8, 8], back: [24, 8, 8, 8] },
+    body: { top: [20, 16, 8, 4], bottom: [28, 16, 8, 4], right: [16, 20, 4, 12], front: [20, 20, 8, 12], left: [28, 20, 4, 12], back: [32, 20, 8, 12] },
+    armR: { top: [44, 16, 4, 4], bottom: [48, 16, 4, 4], right: [40, 20, 4, 12], front: [44, 20, 4, 12], left: [48, 20, 4, 12], back: [52, 20, 4, 12] },
+    armL: { top: [36, 48, 4, 4], bottom: [40, 48, 4, 4], right: [32, 52, 4, 12], front: [36, 52, 4, 12], left: [40, 52, 4, 12], back: [44, 52, 4, 12] },
+    legR: { top: [4, 16, 4, 4], bottom: [8, 16, 4, 4], right: [0, 20, 4, 12], front: [4, 20, 4, 12], left: [8, 20, 4, 12], back: [12, 20, 4, 12] },
+    legL: { top: [20, 48, 4, 4], bottom: [24, 48, 4, 4], right: [16, 52, 4, 12], front: [20, 52, 4, 12], left: [24, 52, 4, 12], back: [28, 52, 4, 12] }
+  };
+  /* anclas del cuerpo estandar, en unidades del modelo (pies en y = 0) */
+  var ANCLA_PIEL = {
+    Hips: [0, 12, 0], Spine: [0, 12, 0], Neck: [0, 24, 0], Head: [0, 24, 0],
+    /* el hombro va DENTRO del torso (x = 5,2) para que al girar el brazo no se
+       abra un hueco en la axila: el hueso es el eje, no el borde de la caja. */
+    LeftArm: [5.2, 23.6, 0], LeftForeArm: [5.8, 18, 0], LeftHand: [6.0, 14, 0],
+    RightArm: [-5.2, 23.6, 0], RightForeArm: [-5.8, 18, 0], RightHand: [-6.0, 14, 0],
+    LeftUpLeg: [2.15, 12, 0], LeftLeg: [2.15, 6, 0], LeftFoot: [2.15, 2, 0],
+    RightUpLeg: [-2.15, 12, 0], RightLeg: [-2.15, 6, 0], RightFoot: [-2.15, 2, 0]
+  };
+
+  /* pone las cuatro esquinas de una cara de la caja en su trozo de piel */
+  function uvCara(THREE, geo, cara, r) {
+    var uv = geo.attributes && geo.attributes.uv;
+    if (!uv) return;
+    var u0 = r[0] / 64, u1 = (r[0] + r[2]) / 64;
+    var v1 = 1 - r[1] / 64, v0 = 1 - (r[1] + r[3]) / 64;
+    var b = cara * 4;
+    uv.setXY(b + 0, u0, v1);
+    uv.setXY(b + 1, u1, v1);
+    uv.setXY(b + 2, u0, v0);
+    uv.setXY(b + 3, u1, v0);
+    uv.needsUpdate = true;
+  }
+  /* caras de BoxGeometry: 0 +x, 1 -x, 2 +y, 3 -y, 4 +z (frente), 5 -z */
+  function pielCaja(THREE, w, h, d, trozos) {
+    var g = new THREE.BoxGeometry(w, h, d);
+    uvCara(THREE, g, 0, trozos.right);
+    uvCara(THREE, g, 1, trozos.left);
+    uvCara(THREE, g, 2, trozos.top);
+    uvCara(THREE, g, 3, trozos.bottom);
+    uvCara(THREE, g, 4, trozos.front);
+    uvCara(THREE, g, 5, trozos.back);
+    return g;
+  }
+
+  function armarPiel(THREE, nombre, textura) {
+    var g = new THREE.Group(); g.name = nombre;
+    var B = {};
+    for (var i = 0; i < ORDEN.length; i++) {
+      var k = ORDEN[i], a = ANCLA_PIEL[k], p = PADRE[k], pa = p ? ANCLA_PIEL[p] : [0, 0, 0];
+      var o = new THREE.Bone(); o.name = k;
+      o.position.set((a[0] - pa[0]) * U, (a[1] - pa[1]) * U, (a[2] - pa[2]) * U);
+      (p ? B[p] : g).add(o);
+      B[k] = o;
+    }
+    var mat = new THREE.MeshLambertMaterial({ map: textura });
+    function pieza(hueso, w, h, d, cx, cy, cz, trozos) {
+      var an = ANCLA_PIEL[hueso];
+      var m = new THREE.Mesh(pielCaja(THREE, w * U, h * U, d * U, trozos), mat);
+      m.position.set((cx - an[0]) * U, (cy - an[1]) * U, (cz - an[2]) * U);
+      B[hueso].add(m);
+      return m;
+    }
+    /* cabeza 8x8x8 centrada en y = 28; torso 8x12x4 (12..24); brazos 4x12x4 en x = +-6;
+       piernas 4x12x4 en x = +-2 (0..12) */
+    pieza('Head', 8, 8, 8, 0, 28, 0, PIEL_CARAS.head);
+    pieza('Spine', 8, 12, 4, 0, 18, 0, PIEL_CARAS.body);
+    /* brazos 3,8 de ancho (no 4): asi no se meten en el torso ni dejan rendija */
+    pieza('LeftArm', 3.8, 12, 4, 5.9, 17.6, 0, PIEL_CARAS.armL);
+    pieza('RightArm', 3.8, 12, 4, -5.9, 17.6, 0, PIEL_CARAS.armR);
+    /* piernas 3,7 con 0,6 de hueco entre ellas: se ven dos piernas, no un bloque */
+    pieza('LeftUpLeg', 3.7, 12, 4, 2.15, 6, 0, PIEL_CARAS.legL);
+    pieza('RightUpLeg', 3.7, 12, 4, -2.15, 6, 0, PIEL_CARAS.legR);
+    g.userData.__codigo = nombre;
+    return g;
+  }
+
+  /* la piel llega como imagen en texto (data URI); se usa tal cual, sin filtro */
+  function texturaPiel(THREE, uri) {
+    if (!uri) return null;
+    var t = new THREE.TextureLoader().load(uri);
+    t.magFilter = THREE.NearestFilter;
+    t.minFilter = THREE.NearestFilter;
+    t.generateMipmaps = false;
+    return t;
+  }
+
   var HECHORES = { sami: sami, rubia: rubia };
+  /* pieles guardadas desde la seccion de personajes: {id: {nombre, piel}} */
+  function pielesGuardadas() {
+    try { return JSON.parse(localStorage.getItem('mc_pieles') || '{}') || {}; } catch (e) { return {}; }
+  }
+
   window.__avatarCodigo = {
-    tiene: function (id) { return !!HECHORES[String(id || '').replace(/^codigo:/, '')]; },
+    /* cuerpo articulado con una piel de 64x64; lo usa la seccion y el juego */
+    crearPiel: function (THREE, uri, nombre) {
+      var t = texturaPiel(THREE, uri);
+      if (!t) return null;
+      return armarPiel(THREE, nombre || 'Piel', t);
+    },
+    pielDe: function (id) {
+      var g = pielesGuardadas()[String(id || '')];
+      return g && g.piel ? g : null;
+    },
+    tiene: function (id) {
+      var k = String(id || '').replace(/^codigo:/, '');
+      return !!HECHORES[k] || !!window.__avatarCodigo.pielDe(k);
+    },
     crear: function (id, THREE) {
       var k = String(id || '').replace(/^codigo:/, '');
-      return HECHORES[k] ? HECHORES[k](THREE) : null;
+      if (HECHORES[k]) return HECHORES[k](THREE);
+      var g = window.__avatarCodigo.pielDe(k);
+      return g ? window.__avatarCodigo.crearPiel(THREE, g.piel, g.nombre || k) : null;
     }
   };
 })();
