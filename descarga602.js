@@ -39,7 +39,7 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   const lib=document.createElement('button');lib.textContent='Liberar espacio';lib.type='button';
   const cerrar=document.createElement('button');cerrar.textContent='Cerrar';cerrar.type='button';
   [lib,cerrar].forEach(function(b){b.style.cssText='border:1px solid #91a7c7;border-radius:8px;margin:4px 4px 0 0;padding:8px 10px;background:#253957;color:#fff;flex:0 0 auto'});
-  const lista=document.createElement('div');lista.id='mcDlLista';lista.style.cssText='margin:8px 0;padding:7px 9px;max-height:150px;overflow:auto;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#bcd0ea;font:600 11px/1.5 system-ui';
+  const lista=document.createElement('div');lista.id='mcDlLista';lista.style.cssText='display:none;margin:8px 0;padding:7px 9px;max-height:150px;overflow:auto;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#bcd0ea;font:600 11px/1.5 system-ui';
   p.append(h,est,paso,barra,det,lista,lib,cerrar);host.appendChild(p);setTimeout(pintaEstado,50);
   cerrar.onclick=function(){if(!corriendo)p.remove();};
   lib.onclick=async function(){
@@ -138,6 +138,7 @@ async function pedirCache(urls){
     html+='<div style="margin:6px 0 2px;color:#f5c211">'+g.k+' - '+g.lista.length+' archivos, '+peso(b)+'</div>';
     g.lista.forEach(function(f){html+='<div id="mcDlF'+n+'" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(n+1)+'. '+f.u+' <span style="color:#7f97b8">('+((f.bytes||0)<=1?'vacío, ':'')+peso(f.bytes)+')</span></div>';n++;});
   });
+  el.style.display='block';
   el.innerHTML='<div id="mcDlCuenta" style="color:#fff;margin-bottom:4px">0 de '+n+' archivos - 0 KB descargados</div>'+html;
 }
 
