@@ -122,7 +122,7 @@ var J="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAqAAAAGACAYAAAByeNBuAAEAAEl
 ;return{px:t,size:Math.round(j.cols*j.cell*a)+"px "+Math.round(j.rows*j.cell*a)+"px",pos:Math.round(-n.x*a)+"px "+Math.round(-n.y*a)+"px"}}catch(e){return null}}/* Miniaturas nuevas: una imagen por personaje, sacada del mismo render que el
    lobby (pose natural, mismo encuadre y tamano). Antes se recortaba de un atlas
    estatico en T, y Nova no tenia celda. */
-var DATOS_MINI=Object.assign({},window.__MINI_A||{},window.__MINI_B||{});;
+var DATOS_MINI=Object.assign({},window.__MINI_A||{},window.__MINI_B||{},window.__MINI_C||{});;
 function Bp(e,t){var d=DATOS_MINI[e];if(!d)return"";return"width:"+t+"px;height:"+t+"px;background-image:url("+d+");background-size:contain;background-position:center;background-repeat:no-repeat"}
 function B(e,t){var n=I(e,t);if(!n)return"";return"width:"+n.px+"px;height:"+n.px+"px;background-image:url('"+J+"');"+"background-size:"+n.size+";background-position:"+n.pos+";background-repeat:no-repeat"}function M(e){
 try{var t=document.getElementById("lbAvaMascota");if(!t)return;var n=Math.round(Math.min(__mcW(),__mcH())*.075);var a=I(e,n);if(!a){t.style.display="none";return}t.style.width=a.px+"px";t.style.height=a.px+"px";t.style.backgroundImage="url('"+J+"')";t.style.backgroundSize=a.size;t.style.backgroundPosition=a.pos;t.style.backgroundRepeat="no-repeat";t.style.display="block"
