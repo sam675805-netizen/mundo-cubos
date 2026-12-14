@@ -632,8 +632,10 @@ function pielDesdeFoto(img, pts) {
   /* 14 dic - los lados bajan con pelo hasta la altura de la oreja y dejan la
      mandibula en piel; la cara de atras va entera de pelo. Es donde el pelo se
      ve de verdad al girar la cabeza. */
-  rect(0, 8, 8, 6, peloUso); rect(16, 8, 8, 6, peloUso); rect(24, 8, 8, 8, peloUso);
-  rect(0, 14, 8, 2, cara); rect(16, 14, 8, 2, cara);
+  rect(0, 8, 8, 8, peloUso); rect(16, 8, 8, 8, peloUso); rect(24, 8, 8, 8, peloUso);
+  /* 14 dic - los lados van enteros de pelo: las dos filas de piel abajo daban
+     una banda beige alrededor de la cabeza que parecia un barbijo. La oreja se
+     dibuja encima del pelo. */
   /* el pelo largo baja por los lados de la cabeza; el corto deja ver la
      mejilla y la oreja. Se mira si al lado de la mandibula hay pelo o piel */
   var peloLargo = false;
