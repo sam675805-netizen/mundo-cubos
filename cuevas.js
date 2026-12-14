@@ -24,6 +24,7 @@
   var K = 320, S = 320, C = 48, R = 16, ST = 20;   // medidas del mundo principal
   var SEMILLA = 20261213;
   var ALT = null;          // altura de cada columna (la de arriba de todo)
+  var TOPE = null;         // terreno real: hasta donde llega la pila solida del fondo
   var HECHO = false;
 
   function juego() { try { return window.__w || null; } catch (e) { return null; } }
@@ -37,14 +38,22 @@
 
     // altura de cada columna: el bloque mas alto que hay
     var V = new Int16Array(K * S);
+    // y el terreno de verdad: hasta donde llega la pila solida que arranca en el
+    // fondo del mundo. La copa de un arbol no cuenta como techo; si el techo se
+    // mide con V, donde hay arboles la cueva queda a 1-2 bloques de la superficie.
+    var T2 = new Int16Array(K * S);
     for (var z = 0; z < S; z++) {
       for (var x = 0; x < K; x++) {
         var h = 0;
         for (var y = C - 1; y >= 0; y--) { if (P[idx(x, y, z)] !== 0) { h = y; break; } }
         V[z * K + x] = h;
+        var tt = -1;
+        for (var yt = 0; yt < C; yt++) { if (P[idx(x, yt, z)] === 0) break; tt = yt; }
+        T2[z * K + x] = tt;
       }
     }
     ALT = V;
+    TOPE = T2;
 
     // no se cava debajo de edificios ni de las maravillas (aldea, castillo...)
     var prot = [];
@@ -58,14 +67,21 @@
       return false;
     }
 
-    var sucios = {};
+    // ni debajo del punto de aparicion: ahi el jugador se cae al entrar
+    var ax0 = 0, az0 = 0;
+    try { ax0 = Math.floor(g.me.x); az0 = Math.floor(g.me.z); } catch (e) {}
+    function cercaAparicion(x, z) { return Math.abs(x - ax0) <= 6 && Math.abs(z - az0) <= 6; }
+
+    var sucios = {}, tocadas = {};
     function p0(x, y, z) {
       if (x < 2 || z < 2 || x >= K - 2 || z >= S - 2 || y < 3 || y >= C - 3) return;
       var i = idx(x, y, z), b = P[i];
       if (b !== 3 && b !== 41 && b !== 42 && b !== 56) return;   // solo piedra y menas
-      if (y > V[z * K + x] - 4) return;                          // 4 bloques de techo
+      if (y > T2[z * K + x] - 4) return;                         // 4 bloques de techo sobre el terreno real
       if (protegido(x, z)) return;
+      if (cercaAparicion(x, z)) return;
       P[i] = 0;
+      tocadas[z * K + x] = 1;
       sucios[((z >> 4) * ST) + (x >> 4)] = 1;
     }
 
@@ -108,12 +124,47 @@
               p0(Math.floor(cx) + ax2, Math.floor(cy) + ay2, Math.floor(cz) + az2);
     }
 
+    // sellar: en cada columna que se toco, si quedo menos de 4 bloques de techo
+    // (porque otro modulo movio el terreno despues), se rellena de piedra hasta la
+    // altura original de esa columna. Asi la cueva no abre a la superficie.
+    function sellar() {
+      var P2 = juego() && juego().world;
+      if (!P2 || !ALT) return 0;
+      var puestas = 0;
+      for (var kk in tocadas) {
+        if (!tocadas.hasOwnProperty(kk)) continue;
+        var cc = +kk, x3 = cc % K, z3 = (cc - x3) / K;
+        var alto = ALT[cc];
+        if (alto < 4) continue;
+        var yc = -1, y3;
+        for (y3 = alto; y3 >= 3; y3--) { if (P2[idx(x3, y3, z3)] === 0) { yc = y3; break; } }
+        if (yc < 0) continue;
+        for (y3 = yc + 1; y3 <= alto; y3++) {
+          if (P2[idx(x3, y3, z3)] === 0) { P2[idx(x3, y3, z3)] = 3; puestas++; }
+        }
+        if (puestas) sucios[((z3 >> 4) * ST) + (x3 >> 4)] = 1;
+      }
+      return puestas;
+    }
+    sellar();
+
     // que el motor vuelva a dibujar los trozos tocados
     try {
       var d = g.MI && g.MI.dirty;
       if (d) { for (var kk in sucios) if (sucios.hasOwnProperty(kk)) d.add(+kk); }
     } catch (e) {}
-    window.__mcCuevas = { listo: 1, columnas: V.length };
+    window.__mcCuevas = { listo: 1, columnas: V.length, tocadas: Object.keys(tocadas).length };
+    // revisa el techo un rato mas, por si el terreno cambia despues de cavar
+    var vueltas = 0;
+    var reloj = setInterval(function () {
+      vueltas++;
+      var p2 = sellar();
+      try {
+        var dd = g.MI && g.MI.dirty;
+        if (p2 && dd) { for (var k3 in sucios) if (sucios.hasOwnProperty(k3)) dd.add(+k3); }
+      } catch (e) {}
+      if (vueltas >= 10) clearInterval(reloj);
+    }, 2000);
     return true;
   }
 
@@ -153,7 +204,8 @@
           var h = ALT[z * K + x];
           if (h && h > y + 2 && g.get(x, y + 2, z) !== 0) {
             var d = Math.min(1, (h - y - 2) / 8);
-            f = 1 - 0.45 * d;
+            f = 1 - 0.28 * d;
+            if (f < 0.72) f = 0.72;   // con 45% la cueva quedaba en negro absoluto
           }
         }
       } catch (e) {}
@@ -166,6 +218,12 @@
   }
 
   // ---------- 3. arranque ----------
+  function firma(P) {
+    var s = 0;
+    for (var i = 0; i < P.length; i += 997) s = (s * 31 + P[i]) | 0;
+    return s;
+  }
+  var firmaPrev = 0, estable = 0, esperando = 0;
   var intentos = 0;
   function intentar() {
     var g = juego();
@@ -174,6 +232,15 @@
       return;
     }
     if (!HECHO) {
+      // esperar a que el terreno deje de cambiar: otros modulos lo tocan despues
+      // de que exista el mundo, y cavar antes deja la cueva con menos techo
+      if (g.WORLD === 'principal') {
+        esperando += 250;
+        var fs = firma(g.world);
+        if (fs === firmaPrev) estable += 250; else estable = 0;
+        firmaPrev = fs;
+        if (estable < 750 && esperando < 12000) { setTimeout(intentar, 250); return; }
+      }
       HECHO = true;
       if (g.WORLD === 'principal') {
         try { cavar(g); } catch (e) { try { console.warn('cuevas:', e); } catch (x) {} }
