@@ -30,14 +30,16 @@ body.embebido #barra{height:40px;flex-basis:40px;background:transparent;border-b
 #estado{font-size:12px;color:#8fb0c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:0}
 #vista{position:relative;flex:1 1 auto;min-height:0}
 #rotulos{position:absolute;inset:0;pointer-events:none;z-index:3}
-#rotulos b{position:absolute;left:10px;font:600 11px system-ui,Segoe UI,Roboto,sans-serif;letter-spacing:.08em;color:#9fd0ff}
-#rotulos b.arriba{top:4px}
-#rotulos b.abajo{bottom:4px}
+#rotulos b{position:absolute;left:8px;font:700 10px system-ui,Segoe UI,Roboto,sans-serif;letter-spacing:.1em;color:#cfe6ff;
+  background:rgba(12,18,26,.72);border:1px solid #22303c;border-radius:5px;padding:2px 6px}
+#rotulos b.arriba{top:6px}
+#rotulos b.abajo{top:calc(50% + 6px)}
 #rotulos i{position:absolute;left:0;right:0;top:50%;height:1px;background:#22303c}
 #vista canvas:not(#mini){display:block;width:100%;height:100%;touch-action:none}
 #previa{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:52%;max-height:94%;border-radius:8px;display:none;z-index:1}
 #mini{position:absolute;right:8px;top:8px;width:84px;height:auto;border:1px solid #2a3a4a;border-radius:6px;background:#0b0f14;z-index:2}
-#pies{flex:0 0 58px;display:flex;gap:14px;align-items:center;padding:0 10px 6px}
+#barra .seg{display:flex;gap:4px;flex:0 0 auto}
+#barra .seg button{flex:0 0 auto;min-width:0;padding:6px 9px;font-size:11px;border-radius:7px}
 .bloque{display:flex;flex-direction:column;gap:4px;flex:1 1 0;min-width:0}
 .bloque span{font-size:11px;color:#7fa0b4;text-transform:uppercase;letter-spacing:.6px}
 .botones{display:flex;gap:6px}
@@ -52,17 +54,11 @@ button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
     </button>
     <label id="btnFoto">Elegir foto<input id="file" type="file" accept="image/*"></label>
     <button id="usar" type="button">Usar<span class="largo"> este personaje</span></button>
+    <div class="seg" id="modosVol"><button data-v="plano">plano</button><button data-v="grosor" class="on">grosor</button><button data-v="bulto">bulto</button></div>
     <span id="estado">cargando el detector...</span>
   </div>
   <div id="vista"><img id="previa" alt=""><canvas id="mini" width="84" height="112"></canvas>
     <div id="rotulos"><b class="arriba">HUMANO</b><i></i><b class="abajo">MINECRAFT</b></div></div>
-  <div id="pies">
-    <div class="bloque"><span>volumen de las piezas</span><div class="botones" id="modosVol">
-      <button data-v="plano">plano</button>
-      <button data-v="grosor" class="on">grosor</button>
-      <button data-v="bulto">bulto</button>
-    </div></div>
-  </div>
 </div>
 <div id="carta">
   <div id="cartaCaja">
@@ -462,6 +458,15 @@ ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 cont.appendChild(ren.domElement);
 const escena = new THREE.Scene();
 escena.background = new THREE.Color(0x0e1116);
+/* luz de estudio: el cuerpo humano es redondo y necesita sombra para verse
+   redondo; el panel de Minecraft usa material sin luz y no cambia */
+const luzClave = new THREE.DirectionalLight(0xffffff, 1.9);
+luzClave.position.set(-0.9, 1.6, 2.2);
+escena.add(luzClave);
+const luzRelleno = new THREE.DirectionalLight(0xffffff, 1.1);
+luzRelleno.position.set(1.6, 0.6, 1.2);
+escena.add(luzRelleno);
+escena.add(new THREE.AmbientLight(0xffffff, 1.5));
 const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 200);
 /* dos paneles en la misma pantalla: arriba el humano, abajo el de Minecraft.
    Es el mismo lienzo: se pinta dos veces, una en cada mitad. */
@@ -1317,6 +1322,98 @@ function distanciaAlBorde(alfa, w, h) {
 /* pared del canto: un muro macizo del color de la pieza que sigue la silueta
    de la pieza por todo su borde. Es lo que se ve al poner la figura de lado;
    sin el, el costado es la foto estirada y parece una hoja rayada */
+
+/* ---------- cuerpo humano con volumen continuo ---------- */
+/* Cada renglon de la pieza se convierte en un anillo: un anillo al lado del
+   otro y cosidos forman un cuerpo liso, sin placas ni caras planas. La foto va
+   encima como piel: la cara de adelante lleva los pixeles de la pieza y el
+   resto se envuelve por los lados y la espalda. */
+function volumenRedondo(pieza, prof, factor) {
+  const { cv, cvB, w, h, alfa, medio } = pieza;
+  /* el borde de la foto es el filo de la silueta: si se estira por los costados
+     sale una raya oscura en la costura. Se pinta ese filo con el color de la
+     pieza y asi el lado del cuerpo tiene el color de la ropa, no una sombra. */
+  const cvLado = document.createElement('canvas'); cvLado.width = w; cvLado.height = h;
+  const gl = cvLado.getContext('2d');
+  const m0 = medio || [150,150,150];
+  const col = 'rgb(' + Math.round(m0[0]*0.94) + ',' + Math.round(m0[1]*0.94) + ',' + Math.round(m0[2]*0.94) + ')';
+  /* el lienzo va lleno del color de la pieza y la foto encima: si quedara
+     transparente, la cara del costado saldria negra */
+  gl.fillStyle = col; gl.fillRect(0, 0, w, h);
+  gl.drawImage(cv, 0, 0);
+  const anchoBanda = 2;
+  gl.globalCompositeOperation = 'source-atop';
+  gl.fillStyle = col;
+  for (let y = 0; y < h; y++) {
+    let x0 = -1, x1 = -1;
+    for (let x = 0; x < w; x++) if (alfa[y*w+x]) { if (x0 < 0) x0 = x; x1 = x; }
+    if (x0 < 0) continue;
+    gl.fillRect(x0, y, anchoBanda, 1);
+    gl.fillRect(x1 - anchoBanda + 1, y, anchoBanda, 1);
+  }
+  gl.globalCompositeOperation = 'source-over';
+  const tex = new THREE.CanvasTexture(cvLado);
+  tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter;
+  const NS = 24;
+  const pos = [], uvs = [], idx = [];
+  const filas = [];
+  for (let y = 0; y < h; y++) {
+    let x0 = -1, x1 = -1;
+    for (let x = 0; x < w; x++) if (alfa[y*w+x]) { if (x0 < 0) x0 = x; x1 = x; }
+    if (x0 < 0) filas.push(null);
+    else filas.push({ cx: (x0 + x1) / 2, rx: Math.max(0.6, (x1 - x0 + 1) / 2) });
+  }
+  /* la profundidad sale del ancho de la pieza, no del tamaño de la foto: el
+     tronco queda con el fondo de una persona y los brazos, las piernas y la
+     cabeza quedan redondos porque son estrechos */
+  const k = factor || 0.7;
+  const anillo = (f, y) => {
+    const rz = Math.max(1.2, f.rx * k);
+    const base = pos.length / 3;
+    for (let k = 0; k < NS; k++) {
+      /* la costura de la textura queda en la espalda, no en el pecho */
+      const a = (k / NS) * Math.PI * 2 + Math.PI;
+      const sn = Math.sin(a), cs = Math.cos(a);
+      const xl = f.cx + f.rx * sn;
+      pos.push(xl - w / 2, -(y - h / 2), rz * cs);
+      uvs.push(Math.min(1, Math.max(0, xl / w)), 1 - y / h);
+    }
+    return base;
+  };
+  const tapa = (base, f, y) => {
+    const c = pos.length / 3;
+    pos.push(f.cx - w / 2, -(y - h / 2), 0);
+    uvs.push(Math.min(1, Math.max(0, f.cx / w)), 1 - y / h);
+    for (let k = 0; k < NS; k++) { const k2 = (k + 1) % NS; idx.push(c, base + k2, base + k); }
+  };
+  let ultimo = -1, ultimaFila = -1, ultimoY = -1;
+  for (let y = 0; y < h; y++) {
+    const f = filas[y];
+    if (!f) {
+      if (ultimo >= 0) { tapa(ultimo, filas[ultimaFila], ultimoY); ultimo = -1; }
+      continue;
+    }
+    const base = anillo(f, y);
+    if (ultimo >= 0) {
+      for (let k = 0; k < NS; k++) {
+        const k2 = (k + 1) % NS;
+        idx.push(ultimo + k, base + k, base + k2, ultimo + k, base + k2, ultimo + k2);
+      }
+    } else {
+      tapa(base, f, y);
+    }
+    ultimo = base; ultimaFila = y; ultimoY = y;
+  }
+  if (ultimo >= 0) tapa(ultimo, filas[ultimaFila], ultimoY);
+  if (!idx.length) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
+}
+
 function paredDeCanto(pieza, prof, color, campo) {
   const { alfa, w, h } = pieza;
   const pos = [], idx = [];
@@ -1348,7 +1445,7 @@ function paredDeCanto(pieza, prof, color, campo) {
 }
 
 /* una pieza con cuerpo: plano, grosor de carton o colchon inflado */
-function pieza3D(pieza, modo, prof) {
+function pieza3D(pieza, modo, prof, factor) {
   const { cv, cvB, w, h, alfa, medio } = pieza;
   /* el canto se redondea contra la silueta de la FIGURA, no contra la de la
      pieza: en los cortes entre piezas el canto se queda entero y las piezas
@@ -1478,6 +1575,10 @@ function armarFigura(base, pts) {
   /* cada pieza con su hondura: un torso no es tan hondo como un brazo */
   const HONDO = { cabeza: 0.85, tronco: 1.0, brazoI: 0.52, brazoD: 0.52,
                   piernaI: 0.62, piernaD: 0.62, pieI: 0.42, pieD: 0.42 };
+  /* cuanto fondo tiene cada parte respecto de su ancho: la cabeza y los brazos
+     son casi redondos, el tronco es mas plano de adelante atras */
+  const PERFIL = { cabeza: 0.98, tronco: 0.62, brazoI: 0.92, brazoD: 0.92,
+                   piernaI: 0.86, piernaD: 0.86, pieI: 0.9, pieD: 0.9 };
   for (let k = 0; k < nombres.length; k++) {
     let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, n = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -1579,7 +1680,7 @@ function armarFigura(base, pts) {
     const imgB = gB.getImageData(0, 0, w, h);
     pintarCanto(imgB); gB.putImageData(imgB, 0, 0);
     const nombre = nombres[k];
-    const cuadro = pieza3D({ cv, cvB, w, h, alfa, alfaFig, medio }, modoVol, prof * (HONDO[nombres[k]] || 1));
+    const cuadro = pieza3D({ cv, cvB, w, h, alfa, alfaFig, medio }, modoVol, prof * (HONDO[nombres[k]] || 1), PERFIL[nombre] || 0.8);
     const cx = minx + w/2, cy = miny + h/2;
     const d = DE[nombre];
     const baseP = d ? px(pxPorArticulacion[d]) : { x: W/2, y: H/2 };
@@ -1600,7 +1701,7 @@ function construirMolde() {
   const SEP = 1.15;
   gente.forEach((g, i) => {
     let r = null;
-    try { r = armarFigura(g.base, g.pts); } catch (e) { r = null; }
+    try { r = armarFigura(g.base, g.pts); } catch (e) { log('figura: ' + (e && e.message)); r = null; }
     if (!r) return;
     r.raizM.updateMatrixWorld(true);
     const c0 = new THREE.Box3().setFromObject(r.raizM);
@@ -1653,17 +1754,18 @@ function construirMolde() {
    piernas 4x12x4, en pixeles de piel) y cada cara toma su rectangulo exacto
    del acomodo de 64x64. La textura va sin suavizado, para que se vean los
    bloques de color como en las skins del juego. */
-function pielDesdeFoto(img) {
+function pielDesdeFoto(img, pts) {
   var W = 64, H = 64;
-  if (img.naturalWidth === 64 && img.naturalHeight === 64) return img.src;
+  var IW = IW || img.width, IH = IH || img.height;
+  if (IW === 64 && IH === 64) return img.src || '';
   var c = document.createElement('canvas'); c.width = W; c.height = H;
   var x = c.getContext('2d', { willReadFrequently: true });
   function rect(px, py, pw, ph, color) { x.fillStyle = color; x.fillRect(px, py, pw, ph); }
   function medio(x0, y0, x1, y1) {
-    var w = Math.max(1, Math.round((x1 - x0) * img.naturalWidth)), h = Math.max(1, Math.round((y1 - y0) * img.naturalHeight));
+    var w = Math.max(1, Math.round((x1 - x0) * IW)), h = Math.max(1, Math.round((y1 - y0) * IH));
     var t = document.createElement('canvas'); t.width = Math.max(1, Math.min(24, w)); t.height = Math.max(1, Math.min(24, h));
     var tx = t.getContext('2d');
-    tx.drawImage(img, Math.round(x0 * img.naturalWidth), Math.round(y0 * img.naturalHeight), w, h, 0, 0, t.width, t.height);
+    tx.drawImage(img, Math.round(x0 * IW), Math.round(y0 * IH), w, h, 0, 0, t.width, t.height);
     var d = tx.getImageData(0, 0, t.width, t.height).data, r = 0, g = 0, b = 0, n = 0;
     for (var i = 0; i < d.length; i += 4) { if (d[i + 3] < 8) continue; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
     if (!n) return '#808080';
@@ -1671,8 +1773,8 @@ function pielDesdeFoto(img) {
   }
   /* un trozo de la foto estirado en un rectangulo exacto de la piel */
   function trozo(fx0, fy0, fx1, fy1, dx, dy, dw, dh) {
-    var sx = Math.round(fx0 * img.naturalWidth), sy = Math.round(fy0 * img.naturalHeight);
-    var sw = Math.max(1, Math.round((fx1 - fx0) * img.naturalWidth)), sh = Math.max(1, Math.round((fy1 - fy0) * img.naturalHeight));
+    var sx = Math.round(fx0 * IW), sy = Math.round(fy0 * IH);
+    var sw = Math.max(1, Math.round((fx1 - fx0) * IW)), sh = Math.max(1, Math.round((fy1 - fy0) * IH));
     try { x.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh); } catch (e) {}
   }
   /* La foto trae fondo. Las zonas se miden sobre la caja de la persona, no
@@ -1680,10 +1782,23 @@ function pielDesdeFoto(img) {
      blanca. La caja sale de lo que no es del color de las esquinas. */
   var fondo = [0, 0, 0];
   var caja = (function () {
-    var w = 96, h = Math.max(8, Math.round(96 * img.naturalHeight / Math.max(1, img.naturalWidth)));
+    var w = 96, h = Math.max(8, Math.round(96 * IH / Math.max(1, IW)));
     var t = document.createElement('canvas'); t.width = w; t.height = h;
     var tx = t.getContext('2d'); tx.drawImage(img, 0, 0, w, h);
     var d = tx.getImageData(0, 0, w, h).data;
+    /* si la figura ya viene sin fondo (alfa), la caja sale de lo que no es
+       transparente: asi no se cuela el fondo de la foto ni los bordes */
+    var opacos = 0;
+    for (var q2 = 3; q2 < d.length; q2 += 4) if (d[q2] > 40) opacos++;
+    if (opacos > w * h * 0.05) {
+      var aX0 = w, aY0 = h, aX1 = -1, aY1 = -1;
+      for (var ay = 0; ay < h; ay++) for (var ax = 0; ax < w; ax++) {
+        if (d[(ay * w + ax) * 4 + 3] <= 40) continue;
+        if (ax < aX0) aX0 = ax; if (ax > aX1) aX1 = ax;
+        if (ay < aY0) aY0 = ay; if (ay > aY1) aY1 = ay;
+      }
+      if (aX1 > aX0 && aY1 > aY0) return { x0: aX0 / w, y0: aY0 / h, x1: (aX1 + 1) / w, y1: (aY1 + 1) / h };
+    }
     var r0 = 0, g0 = 0, b0 = 0;
     [[0,0],[w-1,0],[0,h-1],[w-1,h-1]].forEach(function (q) {
       var i = (q[1]*w+q[0])*4; r0 += d[i]; g0 += d[i+1]; b0 += d[i+2];
@@ -1704,10 +1819,10 @@ function pielDesdeFoto(img) {
   /* color medio de una zona SIN contar el fondo: si se cuenta, el fondo claro
      diluye todo y el pelo sale blanco */
   function medioLimpio(x0, y0, x1, y1) {
-    var w = Math.max(1, Math.round((x1 - x0) * img.naturalWidth)), h = Math.max(1, Math.round((y1 - y0) * img.naturalHeight));
+    var w = Math.max(1, Math.round((x1 - x0) * IW)), h = Math.max(1, Math.round((y1 - y0) * IH));
     var t = document.createElement('canvas'); t.width = Math.max(1, Math.min(28, w)); t.height = Math.max(1, Math.min(28, h));
     var tx = t.getContext('2d');
-    tx.drawImage(img, Math.round(x0 * img.naturalWidth), Math.round(y0 * img.naturalHeight), w, h, 0, 0, t.width, t.height);
+    tx.drawImage(img, Math.round(x0 * IW), Math.round(y0 * IH), w, h, 0, 0, t.width, t.height);
     var d = tx.getImageData(0, 0, t.width, t.height).data, r = 0, g = 0, b = 0, n = 0;
     for (var i = 0; i < d.length; i += 4) {
       if (d[i + 3] < 8) continue;
@@ -1720,47 +1835,69 @@ function pielDesdeFoto(img) {
   }
   function fx(f) { return caja.x0 + (caja.x1 - caja.x0) * f; }
   function fy(f) { return caja.y0 + (caja.y1 - caja.y0) * f; }
-  /* se llena TODO el lienzo con un color base: nada queda transparente y
-     ningun rectangulo del acomodo sale negro */
-  rect(0, 0, 64, 64, medioLimpio(fx(0.3), fy(0.3), fx(0.7), fy(0.6)));
-  var pelo = medioLimpio(fx(0.26), fy(0.0), fx(0.74), fy(0.10));
-  var ropa = medioLimpio(fx(0.32), fy(0.32), fx(0.68), fy(0.55));
-  var piernas = medioLimpio(fx(0.32), fy(0.64), fx(0.68), fy(0.90));
-  var mangas = medioLimpio(fx(0.0), fy(0.32), fx(0.13), fy(0.55));
-  var calzado = medioLimpio(fx(0.30), fy(0.96), fx(0.70), fy(1.0));
-  /* Cabeza: la cara de la foto en la cara de la piel (recortada y centrada,
-     no la foto entera estirada), y el pelo en las otras cinco caras */
+  /* los colores se toman en el cuerpo, no en franjas de la foto: con los puntos
+     del detector el pecho, la manga, el pantalon y el zapato caen donde toca en
+     cualquier foto, de pie o sentada, cerca o lejos */
+  var cajaP = function (x0, y0, x1, y1) { return medioLimpio(Math.max(0, x0), Math.max(0, y0), Math.min(1, x1), Math.min(1, y1)); };
+  var hayPts = pts && pts.length > 24 && pts[11] && pts[12] && pts[23] && pts[24];
+  var cHombro = hayPts ? { x: (pts[11].x + pts[12].x) / 2, y: (pts[11].y + pts[12].y) / 2 } : null;
+  var cCadera = hayPts ? { x: (pts[23].x + pts[24].x) / 2, y: (pts[23].y + pts[24].y) / 2 } : null;
+  var anchoH = hayPts ? Math.abs(pts[11].x - pts[12].x) : 0;
+  /* colores de la persona, medidos en su caja y sin el fondo */
+  var cara = medioLimpio(fx(0.42), fy(0.05), fx(0.58), fy(0.11));
+  var pelo = medioLimpio(fx(0.30), fy(0.0), fx(0.70), fy(0.06));
+  var ropa = medioLimpio(fx(0.36), fy(0.30), fx(0.64), fy(0.50));
+  var mangas = medioLimpio(fx(0.34), fy(0.32), fx(0.44), fy(0.48));
+  var piernas = medioLimpio(fx(0.38), fy(0.66), fx(0.62), fy(0.88));
+  var calzado = medioLimpio(fx(0.34), fy(0.95), fx(0.66), fy(1.0));
+  if (hayPts) {
+    var pechoY0 = cHombro.y + (cCadera.y - cHombro.y) * 0.15;
+    var pechoY1 = cHombro.y + (cCadera.y - cHombro.y) * 0.55;
+    var ax = Math.max(0.012, anchoH * 0.22);
+    var t1 = cajaP(cHombro.x - ax, pechoY0, cHombro.x + ax, pechoY1);
+    if (t1) ropa = t1;
+    var m1 = cajaP(pts[12].x - ax * 0.6, pechoY0, pts[12].x + ax * 0.6, pechoY1);
+    if (m1) mangas = m1;
+    if (pts[0]) { var c1 = cajaP(pts[0].x - ax * 0.7, pts[0].y - 0.035, pts[0].x + ax * 0.7, pts[0].y + 0.035); if (c1) cara = c1; }
+    /* el pelo se mide arriba de los ojos, no arriba de la nariz: la franja de
+       la frente es piel y salia clara */
+    if (pts[2] && pts[5]) { var h1 = cajaP(Math.min(pts[2].x, pts[5].x) - 0.025, Math.min(pts[2].y, pts[5].y) - 0.075, Math.max(pts[2].x, pts[5].x) + 0.025, Math.min(pts[2].y, pts[5].y) - 0.032); if (h1) pelo = h1; }
+    else if (pts[0]) { var h2 = cajaP(pts[0].x - ax, pts[0].y - 0.125, pts[0].x + ax, pts[0].y - 0.085); if (h2) pelo = h2; }
+    /* el pantalon se mide abajo de la cadera: la camiseta suele tapar la parte
+       de arriba y si se mide ahi sale el color de la camiseta */
+    var rodY = pts[25] ? (pts[23].y + pts[25].y) / 2 : cCadera.y + 0.15;
+    var p1 = cajaP(cCadera.x - ax * 0.8, cCadera.y + (rodY - cCadera.y) * 0.35, cCadera.x + ax * 0.8, rodY);
+    if (p1) piernas = p1;
+    if (pts[27]) { var z1 = cajaP(pts[27].x - ax * 0.5, pts[27].y - 0.012, pts[27].x + ax * 0.5, pts[27].y + 0.012); if (z1) calzado = z1; }
+  }
+  /* se llena TODO el lienzo con el color de la ropa: nada queda transparente
+     y ningun rectangulo del acomodo sale negro */
+  rect(0, 0, 64, 64, ropa);
+  /* Cabeza: cara al frente, pelo en las otras cinco caras */
   rect(8, 0, 8, 8, pelo); rect(16, 0, 8, 8, pelo);
   rect(0, 8, 8, 8, pelo); rect(16, 8, 8, 8, pelo); rect(24, 8, 8, 8, pelo);
-  /* La cabeza va en la parte de arriba de la caja de la persona. Se corta de
-     ahi y se lleva al cuadro de la cara: asi entra la cara sola, centrada y
-     sin fondo alrededor. El pelo es la franja de arriba y los costados. */
-  pelo = medioLimpio(fx(0.26), fy(0.0), fx(0.74), fy(0.09));
-  rect(8, 0, 8, 8, pelo); rect(16, 0, 8, 8, pelo);
-  rect(0, 8, 8, 8, pelo); rect(16, 8, 8, 8, pelo); rect(24, 8, 8, 8, pelo);
-  var cara = medioLimpio(fx(0.40), fy(0.05), fx(0.60), fy(0.12));
   rect(8, 8, 8, 8, cara);
-  rect(10, 10, 1, 1, '#2a2018'); rect(13, 10, 1, 1, '#2a2018');
-  rect(11, 13, 2, 1, '#8a5a4a');
-  /* el pelo de arriba, otra vez, por si el trozo de la cara lo piso */
-  rect(8, 0, 8, 2, pelo);
-  /* Cuerpo: la camiseta en la cara de adelante, su color en las otras */
+  rect(8, 8, 8, 1, pelo);
+  rect(10, 9, 1, 1, '#3a2a1c'); rect(13, 9, 1, 1, '#3a2a1c');
+  rect(10, 10, 1, 1, '#1c1410'); rect(13, 10, 1, 1, '#1c1410');
+  rect(11, 12, 2, 1, '#8a4a3c');
+  /* Cuerpo: la camiseta en las seis caras */
   rect(20, 16, 8, 4, ropa); rect(28, 16, 8, 4, ropa);
-  rect(20, 20, 8, 12, ropa);
-  rect(16, 20, 4, 12, ropa); rect(28, 20, 4, 12, ropa); rect(32, 20, 8, 12, ropa);
-  /* Brazos: la manga en la cara de adelante */
-  [[40, 16], [32, 48]].forEach(function (b, ia) {
-    rect(b[0] + 4, b[1], 4, 4, mangas); rect(b[0] + 8, b[1], 4, 4, mangas);
-    rect(b[0] + 4, b[1] + 4, 4, 12, mangas);
-    rect(b[0], b[1] + 4, 4, 12, mangas); rect(b[0] + 8, b[1] + 4, 4, 12, mangas); rect(b[0] + 12, b[1] + 4, 4, 12, mangas);
+  rect(16, 20, 4, 12, ropa); rect(28, 20, 4, 12, ropa);
+  rect(20, 20, 8, 12, ropa); rect(32, 20, 8, 12, ropa);
+  /* Brazos: manga arriba, mano de piel abajo */
+  [[40, 16], [32, 48]].forEach(function (b2) {
+    rect(b2[0] + 4, b2[1], 4, 4, mangas); rect(b2[0] + 8, b2[1], 4, 4, mangas);
+    rect(b2[0], b2[1] + 4, 4, 12, mangas); rect(b2[0] + 8, b2[1] + 4, 4, 12, mangas);
+    rect(b2[0] + 4, b2[1] + 4, 4, 12, mangas); rect(b2[0] + 12, b2[1] + 4, 4, 12, mangas);
+    rect(b2[0] + 4, b2[1] + 13, 4, 3, cara); rect(b2[0] + 12, b2[1] + 13, 4, 3, cara);
   });
-  /* Piernas: el pantalon en la cara de adelante y el calzado abajo */
-  [[0, 16], [16, 48]].forEach(function (b, il) {
-    rect(b[0] + 4, b[1], 4, 4, piernas); rect(b[0] + 8, b[1], 4, 4, piernas);
-    rect(b[0] + 4, b[1] + 4, 4, 12, piernas);
-    rect(b[0], b[1] + 4, 4, 12, piernas); rect(b[0] + 8, b[1] + 4, 4, 12, piernas); rect(b[0] + 12, b[1] + 4, 4, 12, piernas);
-    rect(b[0], b[1] + 13, 4, 3, calzado); rect(b[0] + 4, b[1] + 13, 4, 3, calzado);
-    rect(b[0] + 8, b[1] + 13, 4, 3, calzado); rect(b[0] + 12, b[1] + 13, 4, 3, calzado);
+  /* Piernas: pantalon y calzado abajo */
+  [[0, 16], [16, 48]].forEach(function (b2) {
+    rect(b2[0] + 4, b2[1], 4, 4, piernas); rect(b2[0] + 8, b2[1], 4, 4, calzado);
+    rect(b2[0], b2[1] + 4, 4, 12, piernas); rect(b2[0] + 8, b2[1] + 4, 4, 12, piernas);
+    rect(b2[0] + 4, b2[1] + 4, 4, 12, piernas); rect(b2[0] + 12, b2[1] + 4, 4, 12, piernas);
+    rect(b2[0] + 4, b2[1] + 13, 4, 3, calzado); rect(b2[0] + 12, b2[1] + 13, 4, 3, calzado);
   });
   /* Bloques de color planos: se baja la paleta y se quita la transparencia.
      Asi la piel se ve como las del juego y no como una foto pegada. */
@@ -1781,7 +1918,8 @@ function pielDesdeFoto(img) {
 function ponerMinecraft(figura) {
   if (!figura) return null;
   let piel = null;
-  try { piel = FOTO.img ? pielDesdeFoto(FOTO.img) : pielDesdeFigura(figura); } catch (e) { try { piel = pielDesdeFigura(figura); } catch (e2) { piel = null; } }
+  try { const g0 = (FOTO.gente && FOTO.gente[0]) || {};
+    piel = pielDesdeFoto(aCanvas(g0.base || FOTO.base) || FOTO.img, g0.pts || FOTO.pts); } catch (e) { try { piel = pielDesdeFigura(figura); } catch (e2) { piel = null; } }
   if (!piel) return null;
   const img = new Image();
   const tex = new THREE.Texture();
@@ -1831,7 +1969,8 @@ function encuadrar() {
   const w = cont.clientWidth, h = cont.clientHeight;
   ren.setSize(w, h, false);
   const mitad = Math.max(1, Math.floor(h / 2));
-  const poner = (esc, camera, altoMin) => {
+  const poner = (esc, camera, altoMin, margen) => {
+    const k = margen || 1.08;
     camera.aspect = w / mitad; camera.updateProjectionMatrix();
     const caja = new THREE.Box3();
     const obj = esc === escena ? molde : moldeMC;
@@ -1839,12 +1978,12 @@ function encuadrar() {
     if (caja.isEmpty()) caja.set(new THREE.Vector3(-1,0,-1), new THREE.Vector3(1, altoMin, 1));
     const cen = caja.getCenter(new THREE.Vector3());
     const tam = caja.getSize(new THREE.Vector3());
-    const alto = Math.max(tam.y * 1.08, tam.x / Math.max(0.3, camera.aspect) * 1.08);
+    const alto = Math.max(tam.y * k, tam.x / Math.max(0.3, camera.aspect) * k);
     const dist = (alto / 2) / Math.tan((camera.fov * Math.PI / 180) / 2);
     camera.position.set(cen.x, cen.y, cen.z + dist); camera.lookAt(cen.x, cen.y, cen.z);
   };
   poner(escena, cam, 1.8);
-  poner(escenaMC, camMC, 2.0);
+  poner(escenaMC, camMC, 2.0, 1.22);
   pintar();
 }
 /* una sola pasada de pintado: humano arriba, Minecraft abajo */
@@ -1855,7 +1994,8 @@ function pintar() {
   if (moldeMC) { moldeMC.rotation.y = giroMC; ren.setViewport(0, 0, w, mitad); ren.setScissor(0, 0, w, mitad); ren.render(escenaMC, camMC); }
 }
 window.addEventListener('resize', encuadrar);
-window.__dbgPiel = () => { const f=(FOTO.gente&&FOTO.gente[0]&&FOTO.gente[0].base)||FOTO.base; if(!f) return 'sin figura'; const u=FOTO.img?pielDesdeFoto(FOTO.img):pielDesdeFigura(f); const im=new Image(); const cv=document.createElement('canvas'); cv.width=640; cv.height=640; const cx=cv.getContext('2d'); cx.imageSmoothingEnabled=false; return new Promise(r=>{ im.onload=()=>{ cx.drawImage(im,0,0,640,640); r(cv.toDataURL('image/png')); }; im.onerror=()=>r('error'); im.src=u; }); };
+window.__mcInfo = () => escenaMC.children.map(c => { const b = new THREE.Box3().setFromObject(c); const sz = b.getSize(new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)); return {t:c.type, hijos:c.children?c.children.length:0, tam:sz}; });
+window.__dbgPiel = () => { const f=(FOTO.gente&&FOTO.gente[0]&&FOTO.gente[0].base)||FOTO.base; if(!f) return 'sin figura'; const u=pielDesdeFoto(aCanvas((FOTO.gente&&FOTO.gente[0]&&FOTO.gente[0].base)||FOTO.base)||FOTO.img); const im=new Image(); const cv=document.createElement('canvas'); cv.width=640; cv.height=640; const cx=cv.getContext('2d'); cx.imageSmoothingEnabled=false; return new Promise(r=>{ im.onload=()=>{ cx.drawImage(im,0,0,640,640); r(cv.toDataURL('image/png')); }; im.onerror=()=>r('error'); im.src=u; }); };
 
 /* arrastrar para girar */
 const cv0 = () => ren.domElement;
