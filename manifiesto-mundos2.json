@@ -1,6 +1,6 @@
 {
  "version": 1,
- "ver": 799,
+ "ver": 803,
  "fecha": "2026-12-14",
  "base": "./",
  "mundos": {
@@ -257,8 +257,8 @@
   },
   {
    "u": "avatares-codigo.js",
-   "sha": "57a2ef280138009b6ed05d70122ec2af2446d6115e77e5224c57648b737a23dd",
-   "bytes": 22555
+   "sha": "2d16582b72795875a4b2ef235d5696e3c40edacb4f82fefc255ea474cb414929",
+   "bytes": 22668
   },
   {
    "u": "aviones/index.html",
@@ -1122,13 +1122,13 @@
   },
   {
    "u": "cuevas.js",
-   "bytes": 7397,
-   "sha": "a0b931a6a34af2b170fef0d0f71f997b925935d99fdc14ddfb57c3c251880a4a"
+   "bytes": 10397,
+   "sha": "27663848380e6befb4ececf145caa346a53f5a44a8944ee7037f24a6f5447cdb"
   },
   {
    "u": "descarga602.js",
-   "bytes": 57165,
-   "sha": "d5ac0a9d1b75134ac7a07758b4cfe6e8b505698b1e7ff973797114d06addc4db"
+   "bytes": 59897,
+   "sha": "594a2fc293f7c8fb5978c4751a8ff9060894980bb8a896c5b8a1104e15b90948"
   },
   {
    "u": "dron/dron.js",
@@ -1867,8 +1867,8 @@
   },
   {
    "u": "index.html",
-   "bytes": 31536,
-   "sha": "796da1fe656cd778d484b3b8d5cb4b1208f0851e4aa33a6b83c9e2974ab62e11"
+   "bytes": 31587,
+   "sha": "c002a49572cf8aa5c0dd7377d1f3ed63ae48143394604180ee3c0e52be15cd0a"
   },
   {
    "u": "inicio-directo.js",
@@ -1887,8 +1887,8 @@
   },
   {
    "u": "juego572.js",
-   "bytes": 242986,
-   "sha": "6c0356e67b6df07d038a9371c56df01bc0b92397f766147879cfc691ee844bf8"
+   "bytes": 244409,
+   "sha": "a8c0c3e57b56150bd6b6cae4d161bb7185976f75085f9dee68e2b39bd3cc49c0"
   },
   {
    "u": "lista-mundos.js",
@@ -1897,13 +1897,13 @@
   },
   {
    "u": "lobby-pose-avatar.js",
-   "bytes": 34241,
-   "sha": "f5b2665b437b1acac9cb1a9763300bd8c5c2cd692fb6f72334b9f93dd112a8fc"
+   "bytes": 34708,
+   "sha": "aecf68a774289342f5a9595a876bea01c75b515429304c150954d534a08cb458"
   },
   {
    "u": "lobby.css",
-   "bytes": 22184,
-   "sha": "e29158046cd5233bb5c669760545822e1eaa9d7fbafede1bcfd2b51994612388"
+   "bytes": 23970,
+   "sha": "353de55026598e61c470265041b78c0465644bad70d5c5557fa685b3117eabb1"
   },
   {
    "u": "lobby.js",
@@ -1912,8 +1912,8 @@
   },
   {
    "u": "lobby596.js",
-   "bytes": 228073,
-   "sha": "8e712a61884fbc4d9acfc8008c89dab52536dc9073803d1e8b7055e7d6968ed7"
+   "bytes": 232546,
+   "sha": "3d207190465c91b3ca1557b2d5c6a9df9c850fa3a23b75923388882153ec24ce"
   },
   {
    "u": "manifest567.json",
@@ -1922,7 +1922,8 @@
   },
   {
    "u": "manifiesto-mundos2.json",
-   "bytes": 65994
+   "bytes": 66136,
+   "sha": "e25ebf1854ed1a4c8d8191ea5b848b279c76b53e594f56a12b353d84e4ebe6bf"
   },
   {
    "u": "mapa.js",
@@ -1971,8 +1972,8 @@
   },
   {
    "u": "motor-foto.js",
-   "sha": "4fc80e0ce9f1bdca031e5b8e80e277028ae509ba8c8ebc9569d79d97e1bd8fc7",
-   "bytes": 45210
+   "sha": "bb150ad78c6dec8cb2cd2fd28c469ba598e15995380df438f7b44344ef348c47",
+   "bytes": 62592
   },
   {
    "u": "mqtt.min.js",
@@ -2021,8 +2022,8 @@
   },
   {
    "u": "personaje-lobby.js",
-   "bytes": 7068,
-   "sha": "7c7c18db68912842f7ae0e5cfed6728cbcc4bc7d524d7f3fdd5e8671f8dd30e0"
+   "bytes": 7140,
+   "sha": "84a05bba3d3a1d64768cdf6b3f11f75de9797a2cb40d4352b6663de6b0f87da6"
   },
   {
    "u": "personaje-mundo.js",
@@ -2046,8 +2047,8 @@
   },
   {
    "u": "piel-foto.html",
-   "sha": "ba777231046796c853e1b129937394ca58e8ab237065e64bbd283313ab14ee2c",
-   "bytes": 166994
+   "sha": "4607f3403ee56be5b296ded9820d533eb1bd6fa75fc1264497e028dcfe1f75ef",
+   "bytes": 190728
   },
   {
    "u": "portadas.js",
@@ -2061,8 +2062,8 @@
   },
   {
    "u": "precarga572.js",
-   "bytes": 3347,
-   "sha": "8f0347eff4ecd4b304c2d90aaf06a5355fc7b8d1d1a7a38df7caebce7566a61a"
+   "bytes": 3348,
+   "sha": "3e01c09badce77f1cec98164d81a5ec05a6baf9f0766cf2c08c9f8cb16292b46"
   },
   {
    "u": "pueblo-cine.js",
@@ -2275,9 +2276,14 @@
    "sha": "5e156c9cf93a67904168d49b9451d37d4a52ea010599aa0b047cd2d02b691cc2"
   },
   {
+   "u": "seccion-foto-bloques.js",
+   "bytes": 32612,
+   "sha": "20f801065de0ca7795df380515dd9f5caaf1deb16b7dbbeaec08c42e0fadfc66"
+  },
+  {
    "u": "seccion-personajes.js",
-   "sha": "8bcf2e401d68250da02dffeb7ad8e39c52d2cfde78bc45f71079eeaa8049d144",
-   "bytes": 46933
+   "sha": "14022300e6114a9203bf34f75ba0dcce3b1d2d6b8312901b14802696c34e1d98",
+   "bytes": 48394
   },
   {
    "u": "sello-juego.js",
@@ -2341,8 +2347,8 @@
   },
   {
    "u": "vitrina-3d.js",
-   "bytes": 11076,
-   "sha": "8fa6ad67a11dd3619df2af0ace4cd2751f7f294e94c7fd00fb3d2f237d0c64b8"
+   "bytes": 11149,
+   "sha": "001e1c8ea2fea4962295c763b9f38a097201cb179a401d2dd7ba6c0fd8889654"
   },
   {
    "u": "x-cinco.js",
@@ -2351,8 +2357,8 @@
   }
  ],
  "totales": {
-  "archivos": 452,
-  "bytes": 100814104
+  "archivos": 453,
+  "bytes": 100913658
  },
  "nota": "manifiesto completo: todo lo que tiene la aplicacion, sin excluir nada"
 }
