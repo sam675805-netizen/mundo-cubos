@@ -1868,7 +1868,7 @@
   {
    "u": "index.html",
    "bytes": 31587,
-   "sha": "c8b87ffea254a890286f617897ba328e0b5364e6bcbb194f070e01b51ec3c50d"
+   "sha": "96adc83fedb31ba405ac848350a36bd83e73d748f20aa38b09330007bd132383"
   },
   {
    "u": "inicio-directo.js",
@@ -1902,8 +1902,8 @@
   },
   {
    "u": "lobby.css",
-   "bytes": 22929,
-   "sha": "641c5f3e8a263b0f8c465467831cb4f741b4f9cf6d9394bee2e24b1c04d456d7"
+   "bytes": 23394,
+   "sha": "e8edc7747b5bccc6a6b8c50e09fe6de15185d8439da62629ccaa24e1aa5fe906"
   },
   {
    "u": "lobby.js",
