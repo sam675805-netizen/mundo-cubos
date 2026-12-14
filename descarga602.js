@@ -30,17 +30,16 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
     arriba de todo. */
  function yaInstaladaApp(){try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;}catch(e){return false;}}
  function esIphoneApp(){try{return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}catch(e){return false;}}
- /* 14 dic - Sam: el boton de instalar creaba un atajo que abre en Chrome. Ahora
-   solo se nombra la opcion de verdad, «Instalar aplicacion», y se avisa que
-   «Agregar a la pantalla principal» es justo el atajo que no queremos. */
- function pasosInstalar(){return esIphoneApp()
-   ?'En iPhone tiene que ser con Safari: toca el boton Compartir (el cuadrado con la flecha) y elige «Anadir a pantalla de inicio».'
-   :'En Android con Chrome: toca el menu de tres puntos (los tres puntos de arriba a la derecha) y elige «Instalar aplicacion». Si ahi en vez de «Instalar aplicacion» ves «Abrir», es que ya esta instalada: abrela desde el icono. No uses «Agregar a la pantalla principal»: eso solo crea un atajo que abre en Chrome.';}
+ /* 14 dic - Sam: el boton instala la aplicacion de verdad con el aviso del
+   navegador y nada mas. No manda al menu, no crea atajos, no abre la pagina
+   en otra ventana. Si el navegador no ofrece el aviso, el boton queda inactivo
+   con una linea, sin instrucciones de menu. */
+ function sinAviso(){return 'El navegador no ofrece instalar ahora.';}
  function hacerInstalar(){ if(yaInstaladaApp())return 'ya';
   if(avisoInstalar){const ev=avisoInstalar;avisoInstalar=null;
-   try{ ev.prompt(); if(ev.userChoice&&ev.userChoice.then)ev.userChoice.then(function(r){try{pintaInstalar();}catch(e){}}); }catch(e){return 'pasos';}
+   try{ ev.prompt(); if(ev.userChoice&&ev.userChoice.then)ev.userChoice.then(function(){try{pintaInstalar();}catch(e){}}); }catch(e){return 'sin';}
    return 'prompt';}
-  return 'pasos'; }
+  return 'sin'; }
  /* 14 dic - Sam: «vuelve a decir que lo descargue completo, no se descarga el
     ultimo bloque». Si un archivo no se puede guardar por una razon legitima,
     el panel no puede volver a pedir la descarga entera para siempre: se apunta
@@ -112,9 +111,9 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
  }
  function panel(){
   let p=document.getElementById(PANEL); if(p)return p;
-  const host=document.body; /* 14 dic, v811 - el panel vivia dentro del lobby, que se encoge; fuera, fijo a la pantalla */
+  const host=document.getElementById('lobby')||document.body;
   p=document.createElement('section');p.id=PANEL;p.setAttribute('role','dialog');p.setAttribute('aria-label','Descargar e instalar');
-  p.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483003;width:min(94vw,460px);max-height:calc(100dvh - 16px);height:auto;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;color:#fff;background:#111c31;border:1px solid #93afd0;border-radius:13px;padding:10px;font:700 13px system-ui';
+  p.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:87;width:min(92vw,460px);max-height:min(88vh,88vw);display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;color:#fff;background:#111c31;border:1px solid #93afd0;border-radius:13px;padding:10px;font:700 13px system-ui';
   const h=document.createElement('h3');h.textContent='Descargar e instalar aplicación';h.style.cssText='margin:0 26px 6px 0;font:800 15px system-ui';
   const paso=document.createElement('p');paso.id='mcDlPaso';paso.setAttribute('aria-live','polite');paso.textContent='Listo para empezar.';
   const barra=document.createElement('div');barra.style.cssText='height:10px;background:#0d182a;border:1px solid #567096;border-radius:6px;overflow:hidden';
@@ -129,7 +128,7 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   const bajar=document.createElement('button');bajar.id='mcDlBajar';bajar.type='button';bajar.textContent='Descargar todo otra vez';
   bajar.style.cssText='border:1px solid #fff2b8;border-radius:8px;margin:4px 4px 0 0;padding:9px 12px;background:#f5c211;color:#2b1a00;font:800 13px system-ui;flex:0 0 auto';
   [lib,cerrar].forEach(function(b){b.style.cssText='border:1px solid #91a7c7;border-radius:8px;margin:4px 4px 0 0;padding:8px 10px;background:#253957;color:#fff;flex:0 0 auto'});
-  const lista=document.createElement('div');lista.id='mcDlLista';lista.style.cssText='margin:8px 0;padding:7px 9px;flex:1 1 auto;min-height:64px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#bcd0ea;font:600 11px/1.5 system-ui';
+  const lista=document.createElement('div');lista.id='mcDlLista';lista.style.cssText='margin:8px 0;padding:7px 9px;flex:1 1 auto;min-height:64px;overflow:auto;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#bcd0ea;font:600 11px/1.5 system-ui';
   /* 14 dic - Sam: «el icono de instalacion se borro y ahora solo descarga
      archivos, no instala». El boton de instalar va SIEMPRE en el panel, no se
      consume, y el aviso del navegador solo se dispara si el jugador lo pulsa. */
@@ -146,11 +145,11 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
    e.preventDefault();e.stopPropagation();
    if(yaInstaladaApp()){pasos.style.display='block';const li=document.getElementById('mcDlLista');if(li){if(pasos.parentElement!==li)li.insertBefore(pasos,li.firstChild);li.scrollTop=0;}pasos.textContent='Ya está instalada en este teléfono. Ábrela desde el icono de la pantalla de inicio.';return;}
    const r=hacerInstalar();
-   if(r!=='pasos')return;
+   if(r!=='sin')return;
    pasos.style.display='block';
    const li=document.getElementById('mcDlLista');
    if(li){if(pasos.parentElement!==li)li.insertBefore(pasos,li.firstChild);li.scrollTop=0;}
-   pasos.textContent=pasosInstalar();
+   pasos.textContent=sinAviso();
   };
   addEventListener('appinstalled',function(){avisoInstalar=null;try{pintaInstalar();}catch(err){}
    try{const d=document.getElementById('mcAvisoInstalar');if(d)d.remove();}catch(err){}});
@@ -778,7 +777,7 @@ async function descargar(){
   const x=document.createElement('button');x.type='button';x.textContent='Ahora no';
   x.style.cssText='flex:0 0 auto;padding:6px 8px;border-radius:8px;border:1px solid #567096;background:transparent;color:#cfe0f5;font:700 11px system-ui;cursor:pointer';
   b.onclick=function(){const r=hacerInstalar();try{sessionStorage.setItem('mc_instalar_visto','1');}catch(e){}
-   if(r==='pasos'){t.textContent=pasosInstalar();b.style.display='none';return;} d.remove();};
+   if(r==='sin'){t.textContent=sinAviso();b.style.display='none';return;} d.remove();};
   x.onclick=function(){try{sessionStorage.setItem('mc_instalar_visto','1');}catch(e){}d.remove();};
   d.append(t,b,x);host.appendChild(d);
  }
