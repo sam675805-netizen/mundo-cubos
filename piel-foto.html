@@ -2808,7 +2808,7 @@ async function procesar(img) {
   mg.fillStyle = '#ffea00';
   for (const p of pts) { mg.beginPath(); mg.arc(p.x*mini.width, p.y*mini.height, 1.3, 0, Math.PI*2); mg.fill(); }
   if (!rescatarBase(img)) {
-    avisar('no pude sacar el cuerpo de esta foto: elegi otra');
+    avisar('no pude sacar el cuerpo de esta foto: elige otra');
     return;
   }
   log('separando las piezas');
@@ -2882,7 +2882,7 @@ async function crearSegmentador() {
 (async () => {
   decir('cargando el detector...');
   try { detector = await crearDetector(); } catch (e) { detector = null; }
-  if (detector) decir('listo. Elegi una foto');
+  if (detector) decir('listo. Elige una foto');
   else decir('sin detector: se recorta la silueta de la foto');
   window.__app = { procesar, FOTO, construirMolde, encuadrar, cam, cont, get detector() { return detector; }, get segmentador() { return segmentador; }, get molde() { return molde; }, girar: a => { giroY = a; },
     dbg: { cajaDeSilueta, puntosPorProporcion, mapaDePiezas, recortar, quitarFondoPorColor,
