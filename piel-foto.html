@@ -2311,11 +2311,465 @@ function ponerMinecraft(figura) {
   tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
   img.onload = () => { tex.image = img; tex.needsUpdate = true; };
   img.src = piel;
+  /* La cara no vive en los 8x8 de la piel: el frente del cubo de la cabeza
+     lleva el recorte de la foto a su propio tamaño, y los otros cinco lados
+     siguen con pelo y piel de la piel de 64x64. Asi la cara se reconoce. */
+  /* La cara no vive en los 8x8 de la piel: la cabeza entera lleva sus seis
+     caras sacadas de la foto a 128x128. El frente es el recorte de la cabeza
+     completa, de pelo a menton, y cubre la cara frontal del cubo de lado a
+     lado. Atras va el pelo con la nuca, arriba el pelo, a los lados el pelo con
+     la oreja, y abajo el cuello. Asi no queda una placa pegada ni se ve la piel
+     de 64x64 por detras. */
+  const L = 128;
+  const lienzo = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  let matsCabeza = null, caraFoto = null;
+  try {
+    const g0 = (FOTO.gente && FOTO.gente[0]) || {};
+    const fuente = FOTO.img;
+    const pts0 = g0.pts || FOTO.pts;
+    const ancho = Math.max(0.03, Math.abs(pts0[7].x - pts0[8].x));   /* oreja a oreja */
+    const cx = (pts0[7].x + pts0[8].x) / 2;
+    const ojoY = (pts0[2].y + pts0[5].y) / 2;
+    /* cuadrado del tamaño de la cabeza; los ojos caen al 45% desde arriba */
+    /* ---- frente ----
+       se busca la cabeza en la figura ya recortada del fondo: la fila mas ancha
+       de arriba da el ancho, y el cuello es donde el ancho baja. Ese recorte
+       (pelo arriba, menton abajo, oreja a oreja) se estira a toda la cara del
+       cubo, asi no queda borde ni pared ni ropa en las esquinas. */
+    const corte = aCanvas(((FOTO.gente && FOTO.gente[0] && FOTO.gente[0].base) || FOTO.base)) || fuente;
+    const CWD = corte.width, CHD = corte.height;
+    const cvF = lienzo(L, L), gF = cvF.getContext('2d');
+    gF.imageSmoothingQuality = 'high';
+    let cajaCabeza = null;
+    try {
+      const gS = corte.getContext('2d', { willReadFrequently: true });
+      const dS = gS.getImageData(0, 0, CWD, CHD).data;
+      const fila = function (y) {
+        let a = -1, b = -1;
+        for (let x = 0; x < CWD; x++) if (dS[(y*CWD+x)*4+3] > 128) { if (a < 0) a = x; b = x; }
+        return a < 0 ? null : [a, b, b - a + 1];
+      };
+      let y0 = -1;
+      for (let y = 0; y < CHD; y++) { const f = fila(y); if (f && f[2] > 3) { y0 = y; break; } }
+      if (y0 >= 0) {
+        /* el cuello es la primera fila que baja bastante respecto de la mas
+           ancha vista hasta ahi: lo de arriba es la cabeza y lo de abajo el
+           cuerpo, que es mucho mas ancho */
+        let anchoMax = 0, yFin = -1;
+        const tope = Math.min(CHD - 1, y0 + Math.round(CHD * 0.40));
+        for (let y = y0; y <= tope; y++) {
+          const f = fila(y);
+          if (!f) continue;
+          if (f[2] > anchoMax) { anchoMax = f[2]; continue; }
+          if (anchoMax > 10 && y > y0 + 12 && f[2] < anchoMax * 0.70) { yFin = y; break; }
+        }
+        if (yFin < 0) yFin = Math.min(CHD - 1, y0 + Math.round(anchoMax * 1.5));
+        let x0 = CWD, x1 = 0;
+        for (let y = y0; y <= yFin; y++) { const f = fila(y); if (f) { if (f[0] < x0) x0 = f[0]; if (f[1] > x1) x1 = f[1]; } }
+        if (x1 > x0 && yFin > y0 + 8) cajaCabeza = { x: x0, y: y0, w: x1 - x0 + 1, h: yFin - y0 + 1 };
+      }
+    } catch (e) { cajaCabeza = null; }
+    if (!cajaCabeza) {
+      /* si no se pudo medir, se cae al recorte por articulaciones */
+      const wPx = Math.max(8, ancho * 1.26 * CWD), hPx = Math.max(8, ancho * 1.55 * CWD);
+      cajaCabeza = { x: Math.max(0, Math.min(CWD - wPx, cx * CWD - wPx / 2)),
+                     y: Math.max(0, Math.min(CHD - hPx, ojoY * CHD - hPx * 0.49)),
+                     w: wPx, h: hPx };
+    }
+    const sxF = cajaCabeza.x, syF = cajaCabeza.y, swF = cajaCabeza.w, shF = cajaCabeza.h;
+    /* la cara sola, con el fondo transparente */
+    const cvT = lienzo(L, L), gT = cvT.getContext('2d', { willReadFrequently: true });
+    gT.imageSmoothingQuality = 'high';
+    gT.drawImage(corte, sxF, syF, swF, shF, 0, 0, L, L);
+    const idT = gT.getImageData(0, 0, L, L), dT = idT.data;
+    for (let i = 0; i < dT.length; i += 4) for (let k = 0; k < 3; k++) dT[i+k] = Math.max(0, Math.min(255, (dT[i+k]-128)*1.10+128));
+    /* el recorte del fondo deja el contorno mezclado con el blanco: los pixeles
+       a medio transparente toman el color del pixel macizo mas cercano, asi el
+       borde no arrastra blanco ni puntitos palidos */
+    (function () {
+      const copia = new Uint8ClampedArray(dT);
+      /* el contorno original, antes de taparlo: marca donde terminaba la figura */
+      const f0 = new Uint8Array(L*L);
+      for (let p = 0; p < L*L; p++) if (copia[p*4+3] < 10) f0[p] = 1;
+      cvT.__fuera0 = f0;
+      for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
+        const p = y*L+x, i = p*4;
+        const a = copia[i+3];
+        if (a < 10 || a >= 250) continue;
+        let hecho = false;
+        for (let r = 1; r <= 5 && !hecho; r++) {
+          const c = [0,0,0]; let n = 0;
+          for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const xx = x+dx, yy = y+dy;
+            if (xx < 0 || yy < 0 || xx >= L || yy >= L) continue;
+            const q = (yy*L+xx)*4;
+            if (copia[q+3] < 250) continue;
+            c[0]+=copia[q]; c[1]+=copia[q+1]; c[2]+=copia[q+2]; n++;
+          }
+          if (n) { for (let k = 0; k < 3; k++) dT[i+k] = c[k]/n; dT[i+3] = 255; hecho = true; }
+        }
+        if (!hecho) dT[i+3] = 0;
+      }
+      /* el borde de la mascara viene punteado: se come un pixel hacia adentro
+         para que el contorno quede parejo y no se vea el fondo entre medio */
+      for (let paso = 0; paso < 2; paso++) {
+        const antes = new Uint8Array(L*L);
+        for (let p = 0; p < L*L; p++) antes[p] = dT[p*4+3] > 0 ? 1 : 0;
+        for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
+          const p = y*L+x;
+          if (!antes[p]) continue;
+          let todo = true;
+          for (let dy = -1; dy <= 1 && todo; dy++) for (let dx = -1; dx <= 1 && todo; dx++) {
+            const xx = x+dx, yy = y+dy;
+            if (xx < 0 || yy < 0 || xx >= L || yy >= L) { todo = false; break; }
+            if (!antes[yy*L+xx]) todo = false;
+          }
+          if (!todo) dT[p*4+3] = 0;
+        }
+      }
+    })();
+    gT.putImageData(idT, 0, 0);
+    /* colores de pelo y de piel, sacados de la propia cabeza */
+    const promedio = function (y0, y1) {
+      const c = [0,0,0]; let n = 0;
+      for (let y = Math.round(y0*L); y < Math.round(y1*L); y++)
+        for (let x = Math.round(0.25*L); x < Math.round(0.75*L); x++) {
+          const i = (y*L+x)*4;
+          if (dT[i+3] < 160) continue;
+          c[0]+=dT[i]; c[1]+=dT[i+1]; c[2]+=dT[i+2]; n++;
+        }
+      return n ? [c[0]/n, c[1]/n, c[2]/n] : [90,62,44];
+    };
+    const pelo = (function () {
+      /* el pelo es lo oscuro de arriba: se ignora lo claro, que es halo */
+      const c = [0,0,0]; let n = 0;
+      for (let y = 0; y < Math.round(L*0.10); y++)
+        for (let x = Math.round(0.20*L); x < Math.round(0.80*L); x++) {
+          const i = (y*L+x)*4;
+          if (dT[i+3] < 160) continue;
+          if (0.299*dT[i] + 0.587*dT[i+1] + 0.114*dT[i+2] > 105) continue;
+          c[0]+=dT[i]; c[1]+=dT[i+1]; c[2]+=dT[i+2]; n++;
+        }
+      return n > 12 ? [c[0]/n, c[1]/n, c[2]/n] : promedio(0.00, 0.07);
+    })();
+    const piel = promedio(0.66, 0.82);
+    /* el pelo arriba y la piel abajo, detras de las esquinas que deja la cabeza
+       redonda, asi no asoma blanco */
+    const grad = gF.createLinearGradient(0, 0, 0, L);
+    const r0 = 'rgb(' + Math.round(pelo[0]) + ',' + Math.round(pelo[1]) + ',' + Math.round(pelo[2]) + ')';
+    const r1 = 'rgb(' + Math.round(piel[0]) + ',' + Math.round(piel[1]) + ',' + Math.round(piel[2]) + ')';
+    grad.addColorStop(0.00, r0); grad.addColorStop(0.58, r0);
+    grad.addColorStop(0.86, r1); grad.addColorStop(1.00, r1);
+    gF.fillStyle = grad; gF.fillRect(0, 0, L, L);
+    gF.imageSmoothingQuality = 'high';
+    gF.drawImage(cvT, 0, 0);
+    /* algun borde del recorte del fondo quedo blanco: esos pixeles toman el
+       color de los vecinos */
+    (function () {
+      const idF = gF.getImageData(0, 0, L, L), d = idF.data;
+      const lum = function (i) { return 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]; };
+      const tope = (0.299*piel[0] + 0.587*piel[1] + 0.114*piel[2]) * 1.22 + 12;
+      const copia = new Uint8ClampedArray(d);
+      /* el color de la pared de la foto, para reconocer lo que quedo de fondo */
+      const pared = (function () {
+        const c = document.createElement('canvas'); c.width = 8; c.height = 8;
+        const x2 = c.getContext('2d');
+        x2.drawImage(fuente, 0, 0, 8, 8, 0, 0, 8, 8);
+        const q = x2.getImageData(0, 0, 8, 8).data;
+        const m = [0,0,0]; let n = 0;
+        for (const p2 of [0, 7, 56, 63]) { m[0]+=q[p2*4]; m[1]+=q[p2*4+1]; m[2]+=q[p2*4+2]; n++; }
+        return [m[0]/n, m[1]/n, m[2]/n];
+      })();
+      const esPared = function (i) {
+        const dr = d[i]-pared[0], dg = d[i+1]-pared[1], db = d[i+2]-pared[2];
+        return dr*dr+dg*dg+db*db < 46*46;
+      };
+      for (let y = 1; y < L-1; y++) for (let x = 1; x < L-1; x++) {
+        const i = (y*L+x)*4;
+        const borde = Math.min(x, L-1-x);
+        const mx = Math.max(d[i], d[i+1], d[i+2]), mn = Math.min(d[i], d[i+1], d[i+2]);
+        const blanco = (mx - mn) < 26 && lum(i) > 196;   /* blanco o gris: no es piel ni pelo */
+        if (lum(i) <= tope && !(borde < L*0.30 && (esPared(i) || blanco))) continue;
+        const c = [0,0,0]; let n = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const j = ((y+dy)*L + (x+dx))*4;
+          if (lum(j) > tope) continue;
+          c[0]+=copia[j]; c[1]+=copia[j+1]; c[2]+=copia[j+2]; n++;
+        }
+        if (!n) {
+          /* rodeado de blanco: si esta cerca del borde, va el color de fondo */
+          if (borde < L*0.30) {
+            const t = Math.max(0, Math.min(1, (y/L - 0.58) / 0.28));
+            for (let k = 0; k < 3; k++) d[i+k] = pelo[k]*(1-t) + piel[k]*t;
+          }
+          continue;
+        }
+        for (let k = 0; k < 3; k++) d[i+k] = c[k]/n;
+      }
+      gF.putImageData(idF, 0, 0);
+    })();
+    /* los puntitos casi blancos que deja el recorte del fondo se tapan con el
+       color del pixel limpio mas cercano: se va rellenando desde afuera hacia
+       adentro hasta que no queda ninguno */
+    (function () {
+      const idF = gF.getImageData(0, 0, L, L), d = idF.data;
+      const N = L*L;
+      const lum = function (i) { return 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]; };
+      const queda = new Uint8Array(N);
+      for (let p = 0; p < N; p++) {
+        const i = p*4, x = p % L, y = (p - x) / L;
+        /* los dientes y el brillo de los ojos estan en el medio de la cara */
+        if (Math.abs(x/L - 0.5) < 0.26 && y/L > 0.40 && y/L < 0.80) continue;
+        const mx = Math.max(d[i], d[i+1], d[i+2]), mn = Math.min(d[i], d[i+1], d[i+2]);
+        /* gris: poca diferencia entre los tres canales. La piel y el pelo
+           tienen color, el halo del recorte queda gris o casi blanco */
+        if ((mx - mn) < 30 && lum(i) > 78) queda[p] = 1;
+      }
+      let marcaHalo = 0;
+      for (let p = 0; p < N; p++) if (queda[p] === 1) marcaHalo++;
+      for (let paso = 0; paso < 14; paso++) {
+        let algo = false;
+        const copia = new Uint8ClampedArray(d);
+        for (let y = 1; y < L-1; y++) for (let x = 1; x < L-1; x++) {
+          const p = y*L+x;
+          if (queda[p] !== 1) continue;
+          const c = [0,0,0]; let n = 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const q = p + dy*L + dx;
+            if (queda[q] === 1) continue;
+            c[0]+=copia[q*4]; c[1]+=copia[q*4+1]; c[2]+=copia[q*4+2]; n++;
+          }
+          if (!n) continue;
+          const i = p*4;
+          for (let k = 0; k < 3; k++) d[i+k] = c[k]/n;
+          queda[p] = 2; algo = true;
+        }
+        for (let p = 0; p < N; p++) if (queda[p] === 2) queda[p] = 0;
+        if (!algo) break;
+      }
+      for (let p = 0; p < N; p++) {
+        if (!queda[p]) continue;
+        const y0 = Math.floor(p / L), x0 = p % L;
+        let hecho = false;
+        for (let r = 2; r <= 10 && !hecho; r++) {
+          const c = [0,0,0]; let n = 0;
+          for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+            const x = x0+dx, y = y0+dy;
+            if (x < 0 || y < 0 || x >= L || y >= L) continue;
+            const q = y*L+x;
+            if (queda[q]) continue;
+            c[0]+=d[q*4]; c[1]+=d[q*4+1]; c[2]+=d[q*4+2]; n++;
+          }
+          if (n) { const i = p*4; for (let k = 0; k < 3; k++) d[i+k] = c[k]/n; hecho = true; }
+        }
+        if (!hecho) {
+          const t = Math.max(0, Math.min(1, (y0/L - 0.58) / 0.28));
+          const i = p*4;
+          for (let k = 0; k < 3; k++) d[i+k] = pelo[k]*(1-t) + piel[k]*t;
+        }
+      }
+      /* el relleno por promedio puede dejar grises nuevos (pelo claro + piel):
+         se repite la limpieza tomando el color limpio mas cercano, y si no hay,
+         el degradado de pelo a piel, hasta que no quede ningun pixel palido */
+      const palido = function (q) {
+        const i = q*4, x = q % L, y = (q - x) / L;
+        if (Math.abs(x/L - 0.5) < 0.26 && y/L > 0.40 && y/L < 0.80) return false;
+        const mx = Math.max(d[i], d[i+1], d[i+2]), mn = Math.min(d[i], d[i+1], d[i+2]);
+        return (mx - mn) < 30 && lum(i) > 108;
+      };
+      for (let vuelta = 0; vuelta < 6; vuelta++) {
+        let quedan = 0;
+        for (let p = 0; p < N; p++) {
+          if (!palido(p)) continue;
+          const y0 = Math.floor(p / L), x0 = p % L;
+          let hecho = false;
+          for (let r = 1; r <= 12 && !hecho; r++) {
+            const c = [0,0,0]; let n = 0;
+            for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+              const x = x0+dx, y = y0+dy;
+              if (x < 0 || y < 0 || x >= L || y >= L) continue;
+              const q = y*L+x;
+              if (palido(q)) continue;
+              c[0]+=d[q*4]; c[1]+=d[q*4+1]; c[2]+=d[q*4+2]; n++;
+            }
+            if (n >= 3) { const i = p*4; for (let k = 0; k < 3; k++) d[i+k] = c[k]/n; hecho = true; }
+          }
+          if (!hecho) {
+            const t = Math.max(0, Math.min(1, (y0/L - 0.58) / 0.28));
+            const i = p*4;
+            for (let k = 0; k < 3; k++) d[i+k] = pelo[k]*(1-t) + piel[k]*t;
+          }
+          quedan++;
+        }
+        if (!quedan) break;
+      }
+      /* el borde del recorte mezcla la figura con el fondo blanco y queda un
+         contorno palido: si un pixel claro tiene, hacia adentro de la cabeza, un
+         vecino bastante mas oscuro, es halo y toma el color de ese vecino */
+      const cx = L*0.5, cy = L*0.45;
+      const fuera = cvT.__fuera0 || new Uint8Array(N);
+      const cerca = new Uint8Array(N);
+      for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
+        let f = false;
+        for (let dy = -4; dy <= 4 && !f; dy++) for (let dx = -4; dx <= 4 && !f; dx++) {
+          const xx = x+dx, yy = y+dy;
+          if (xx < 0 || yy < 0 || xx >= L || yy >= L) continue;
+          if (fuera[yy*L+xx]) f = true;
+        }
+        if (f) cerca[y*L+x] = 1;
+      }
+      let haloLimpiado = 0;
+      for (let vuelta = 0; vuelta < 8; vuelta++) {
+        let cambios = 0;
+        for (let p = 0; p < N; p++) {
+          const i = p*4, x = p % L, y = (p - x) / L;
+          if (Math.abs(x/L - 0.5) < 0.26 && y/L > 0.40 && y/L < 0.80) continue;
+          const mx = Math.max(d[i], d[i+1], d[i+2]), mn = Math.min(d[i], d[i+1], d[i+2]);
+          const lumP = lum(i);
+          if (!((mx - mn) < 56 && lumP > 140) && !((mx - mn) < 30 && lumP > 78)) continue;
+          let dx = cx - x, dy = cy - y;
+          const m = Math.sqrt(dx*dx + dy*dy) || 1;
+          dx /= m; dy /= m;
+          /* solo es halo si hacia afuera de la cabeza todavia hay mas blanco */
+          let esHalo = false;
+          for (let s = 1; s <= 4 && !esHalo; s++) {
+            const xi = Math.round(x - dx*s), yi = Math.round(y - dy*s);
+            if (xi < 0 || yi < 0 || xi >= L || yi >= L) { esHalo = true; break; }
+            const q = (yi*L + xi)*4;
+            if (lum(q) > lumP + 12) esHalo = true;
+            else if (fuera[yi*L+xi]) esHalo = true;
+          }
+          if (!esHalo && !cerca[p]) continue;
+          let j = -1;
+          for (let s = 1; s <= 8 && j < 0; s++) {
+            const xi = Math.round(x + dx*s), yi = Math.round(y + dy*s);
+            if (xi < 0 || yi < 0 || xi >= L || yi >= L) break;
+            const q = yi*L + xi, jj = q*4;
+            const mxq = Math.max(d[jj], d[jj+1], d[jj+2]), mnq = Math.min(d[jj], d[jj+1], d[jj+2]);
+            if (lum(jj) < lumP - 14 && (mxq - mnq) >= 30) j = jj;
+          }
+          if (j < 0) {
+            const t = Math.max(0, Math.min(1, (y/L - 0.58) / 0.28));
+            for (let k = 0; k < 3; k++) d[i+k] = pelo[k]*(1-t) + piel[k]*t;
+          } else {
+            for (let k = 0; k < 3; k++) d[i+k] = d[j+k];
+          }
+          cambios++; haloLimpiado++;
+        }
+        if (!cambios) break;
+      }
+      /* ultimo barrido: un pixel muy claro rodeado de figura mas oscura es un
+         resto del fondo (la mascara viene punteada) y toma el color de la figura */
+      for (let vuelta = 0; vuelta < 3; vuelta++) {
+        let cambios = 0;
+        for (let p = 0; p < N; p++) {
+          const i = p*4, x = p % L, y = (p - x) / L;
+          if (Math.abs(x/L - 0.5) < 0.26 && y/L > 0.40 && y/L < 0.80) continue;
+          const mx = Math.max(d[i], d[i+1], d[i+2]), mn = Math.min(d[i], d[i+1], d[i+2]);
+          const lumP = lum(i);
+          if (!((mx - mn) < 60 && lumP > 165)) continue;
+          const c = [0,0,0]; let n = 0;
+          for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+            const xx = x+dx, yy = y+dy;
+            if (xx < 0 || yy < 0 || xx >= L || yy >= L) continue;
+            const j = (yy*L+xx)*4;
+            const mxq = Math.max(d[j], d[j+1], d[j+2]), mnq = Math.min(d[j], d[j+1], d[j+2]);
+            if ((mxq - mnq) >= 45 && lum(j) < lumP - 30) { c[0]+=d[j]; c[1]+=d[j+1]; c[2]+=d[j+2]; n++; }
+          }
+          if (n < 6) continue;
+          for (let k = 0; k < 3; k++) d[i+k] = c[k]/n;
+          cambios++; haloLimpiado++;
+        }
+        if (!cambios) break;
+      }
+      gF.putImageData(idF, 0, 0);
+      let restanHalo = 0;
+      for (let p = 0; p < N; p++) if (queda[p]) restanHalo++;
+      try { window.__haloInfo = { marca: marcaHalo, restan: restanHalo, halo: haloLimpiado, cv: cvF.width + 'x' + cvF.height }; } catch (e) {}
+    })();
+    cvF.cajaFoto = { sx: sxF, sy: syF, sw: swF, sh: shF, iw: CWD, ih: CHD, lado: L };
+    caraFoto = cvF;
+
+    /* ---- las otras cinco caras: pelo, oreja y nuca con el color de la foto ---- */
+    const rnd = function (v, k) { return Math.max(0, Math.min(255, v + (Math.random()-0.5)*k)); };
+    const mezcla = function (a, b, t) { return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; };
+    const suave2 = function (t) { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
+    /* pelo: mas claro arriba, con mechones suaves para que no sea un color liso */
+    const caraPelo = function (nuca) {
+      const cv = lienzo(L, L), g = cv.getContext('2d');
+      const id = g.createImageData(L, L), d = id.data;
+      for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
+        const i = (y*L+x)*4, ty = y/L;
+        let c = [pelo[0], pelo[1], pelo[2]];
+        const br = 1.10 - 0.34*ty + 0.022*Math.sin(x*1.9 + y*0.8);
+        c = [c[0]*br, c[1]*br, c[2]*br];
+        if (nuca) {
+          /* la nuca: el pelo se corta y abajo asoma la piel del cuello */
+          const t = suave2((ty - 0.74) / 0.22);
+          c = mezcla(c, [piel[0]*0.94, piel[1]*0.92, piel[2]*0.90], t);
+        }
+        for (let k = 0; k < 3; k++) d[i+k] = rnd(c[k], 11);
+        d[i+3] = 255;
+      }
+      g.putImageData(id, 0, 0);
+      return cv;
+    };
+    /* lado: pelo arriba hasta la mitad, con el mismo color y la misma luz que
+       el techo, y piel lisa abajo. La oreja no se dibuja: si la foto no la da,
+       un ovalo inventado se lee peor que la piel lisa. */
+    const caraLado = function () {
+      const cv = lienzo(L, L), g = cv.getContext('2d');
+      const id = g.createImageData(L, L), d = id.data;
+      for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
+        const i = (y*L+x)*4, ty = y/L;
+        const br = 1.10 - 0.34*ty + 0.022*Math.sin(x*1.9 + y*0.8);
+        const peloC = [pelo[0]*br, pelo[1]*br, pelo[2]*br];
+        const t = suave2((ty - 0.50) / 0.12);
+        const c = mezcla(peloC, piel, t);
+        for (let k = 0; k < 3; k++) d[i+k] = rnd(c[k], 11);
+        d[i+3] = 255;
+      }
+      g.putImageData(id, 0, 0);
+      return cv;
+    };
+    /* abajo: el cuello, piel un poco mas oscura */
+    const caraCuello = function () {
+      const cv = lienzo(L, L), g = cv.getContext('2d');
+      const id = g.createImageData(L, L), d = id.data;
+      for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
+        const i = (y*L+x)*4;
+        for (let k = 0; k < 3; k++) d[i+k] = rnd(piel[k]*0.86, 10);
+        d[i+3] = 255;
+      }
+      g.putImageData(id, 0, 0);
+      return cv;
+    };
+    const cvAtras = caraPelo(true), cvArriba = caraPelo(false), cvLado = caraLado(), cvAbajo = caraCuello();
+    const texDe = function (cv) {
+      const t = new THREE.Texture();
+      t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter;
+      const im = new Image();
+      im.onload = function () { t.image = im; t.needsUpdate = true; };
+      im.src = cv.toDataURL('image/png');
+      return t;
+    };
+    const mFrente = new THREE.MeshBasicMaterial({ map: texDe(cvF) });
+    const mLado = new THREE.MeshBasicMaterial({ map: texDe(cvLado) });
+    const mPelo = new THREE.MeshBasicMaterial({ map: texDe(cvArriba) });
+    const mCuello = new THREE.MeshBasicMaterial({ map: texDe(cvAbajo) });
+    const mAtras = new THREE.MeshBasicMaterial({ map: texDe(cvAtras) });
+    /* orden de caras del cubo: derecha, izquierda, arriba, abajo, frente, atras */
+    matsCabeza = [mLado, mLado, mPelo, mCuello, mFrente, mAtras];
+    window.__carasCabeza = { frente: cvF, lado: cvLado, atras: cvAtras, arriba: cvArriba, abajo: cvAbajo };
+  } catch (e) { matsCabeza = null; caraFoto = null; }
+  try { window.__caraFoto = caraFoto; } catch (e) {}
+
   const grupo = new THREE.Group();
   const PX = 1 / 16;                       /* 16 pixeles de piel = 1 bloque */
   /* cara: derecha, izquierda, arriba, abajo, frente, atras (x, y, ancho, alto) */
   const cajas = [
-    { w: 8, h: 8, d: 8, pos: [0, 28, 0], caras: [[0,8],[16,8],[8,0],[16,0],[8,8],[24,8]] },
+    { w: 8, h: 8, d: 8, pos: [0, 28, 0], cabeza: true, caras: [[0,8],[16,8],[8,0],[16,0],[8,8],[24,8]] },
     { w: 8, h: 12, d: 4, pos: [0, 18, 0], caras: [[16,20],[28,20],[20,16],[28,16],[20,20],[32,20]] },
     { w: 4, h: 12, d: 4, pos: [-6, 18, 0], caras: [[40,20],[48,20],[44,16],[48,16],[44,20],[52,20]] },
     { w: 4, h: 12, d: 4, pos: [6, 18, 0], caras: [[32,52],[40,52],[36,48],[40,48],[36,52],[44,52]] },
@@ -2332,11 +2786,19 @@ function ponerMinecraft(figura) {
       const u0 = r[0] / 64, u1 = (r[0] + rw) / 64;
       const v0 = 1 - r[1] / 64, v1 = 1 - (r[1] + rh) / 64;
       const i = f * 4;
-      uv.setXY(i, u0, v0); uv.setXY(i + 1, u1, v0);
-      uv.setXY(i + 2, u0, v1); uv.setXY(i + 3, u1, v1);
+      if (c.cabeza && matsCabeza) {
+        /* cada cara de la cabeza lleva su propia textura, de 0 a 1 */
+        uv.setXY(i, 0, 1); uv.setXY(i + 1, 1, 1);
+        uv.setXY(i + 2, 0, 0); uv.setXY(i + 3, 1, 0);
+      } else {
+        uv.setXY(i, u0, v0); uv.setXY(i + 1, u1, v0);
+        uv.setXY(i + 2, u0, v1); uv.setXY(i + 3, u1, v1);
+      }
     });
     uv.needsUpdate = true;
-    const m = new THREE.Mesh(geo, mat);
+    const m = (c.cabeza && matsCabeza)
+      ? new THREE.Mesh(geo, matsCabeza)
+      : new THREE.Mesh(geo, mat);
     m.position.set(c.pos[0] * PX, c.pos[1] * PX - 1.0, c.pos[2] * PX);
     grupo.add(m);
   }
@@ -2377,7 +2839,7 @@ function encuadrar() {
   const P = paneles();
   /* zoomH y panH* son el zoom y el desplazamiento del panel HUMANO: la figura
      entra completa en el panel y desde ahi se acerca con dos dedos */
-  const poner = (esc, camera, altoMin, margen, zoom, panx, pany, panel) => {
+  const poner = (esc, camera, altoMin, margen, zoom, panx, pany, panel, subir) => {
     const k = margen || 1.04;
     camera.aspect = panel.w / panel.h; camera.updateProjectionMatrix();
     const caja = new THREE.Box3();
@@ -2392,11 +2854,15 @@ function encuadrar() {
     const visH = 2 * dist * Math.tan((camera.fov * Math.PI / 180) / 2);
     const visW = visH * camera.aspect;
     const tx = cen.x + (panx || 0) * visW, ty = cen.y + (pany || 0) * visH;
-    camera.position.set(tx, ty, cen.z + dist);
+    /* la camara del panel de Minecraft se sube un poco y mira al centro del
+       cuerpo: si mira a la misma altura, se ve el fondo del cubo de la cabeza y
+       el personaje parece descabezado. No cambia la cabeza ni el cuerpo. */
+    const cy = ty + (subir || 0) * Math.max(0.001, tam.y);
+    camera.position.set(tx, cy, cen.z + dist);
     camera.lookAt(tx, ty, cen.z);
   };
   poner(escena, cam, 1.8, 1.10, zoomH, panHx, panHy, P.humano);
-  poner(escenaMC, camMC, 2.0, 1.35, 1, 0, 0, P.mc);
+  poner(escenaMC, camMC, 2.0, 1.35, 1, 0, 0, P.mc, 0.30);
   pintar();
   try { revisarVerTodo(); } catch (e) { }
 }
