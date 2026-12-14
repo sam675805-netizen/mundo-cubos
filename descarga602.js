@@ -33,6 +33,18 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
  function marcaOk(u){const d=imposibles();if(d[u]){delete d[u];guardaImposibles(d);}}
  function marcaFallo(u){const d=imposibles();d[u]=(d[u]||0)+1;guardaImposibles(d);}
  function abs(u){try{return new URL(u,location.href).href;}catch(e){return u;}}
+ /* 14 dic - Sam: el panel mostraba «Error: Expected ',' or '}' ...» cuando el
+    manifiesto llegaba cortado (pasa a mitad de un despliegue). Ahora se
+    reintenta una vez con una URL nueva y, si igual falla, se dice en palabras. */
+ async function leerManifiesto(){
+  const uno=async function(url,modo){
+   try{ const r=await fetch(url,{cache:modo}); if(!r||!r.ok)return null; const t=await r.text(); return JSON.parse(t); }catch(e){ return null; }
+  };
+  let m=await uno('manifiesto-mundos2.json','no-store');
+  if(m)return m;
+  m=await uno('manifiesto-mundos2.json?cb='+Date.now(),'reload');
+  return m||null;
+ }
 
  /* 14 dic - Sam: el panel decia "al dia" con la cache vacia. La verdad no esta
     en el libro de cuentas (localStorage), esta en Cache Storage: aqui se mira
@@ -53,6 +65,23 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
    ((man.mundos[k]||{}).archivos||[]).forEach(function(f){if((f.bytes||0)>1)out.push({u:abs(f.u),b:(f.bytes||0)});});
   });
   return out;
+ }
+ /* 14 dic - Sam: el panel decia «al dia» y la app seguia vieja. Al terminar de
+    bajar todo, el armazon (index.html y los scripts que corren) pasa al cajon
+    de la app y la pagina se recarga una sola vez. */
+ async function refrescarArmazon(){
+  try{
+   if(!navigator.serviceWorker)return false;
+   if(sessionStorage.getItem('mc_armazon_fresco')==='1')return false;
+   const reg=await navigator.serviceWorker.ready;
+   if(!reg||!reg.active)return false;
+   const ch=new MessageChannel();
+   const r=await new Promise(function(ok){const t=setTimeout(function(){ok({ok:false});},90000);ch.port1.onmessage=function(ev){clearTimeout(t);ok(ev.data||{});};});
+   reg.active.postMessage({tipo:'refrescar-armazon'},[ch.port2]);
+   const res=await r;
+   if(res&&res.ok){ try{sessionStorage.setItem('mc_armazon_fresco','1');}catch(e){} return true; }
+  }catch(e){}
+  return false;
  }
  async function cuentaReal(man){
   const items=urlsDelManifiesto(man);
@@ -84,7 +113,33 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   bajar.style.cssText='border:1px solid #fff2b8;border-radius:8px;margin:4px 4px 0 0;padding:9px 12px;background:#f5c211;color:#2b1a00;font:800 13px system-ui;flex:0 0 auto';
   [lib,cerrar].forEach(function(b){b.style.cssText='border:1px solid #91a7c7;border-radius:8px;margin:4px 4px 0 0;padding:8px 10px;background:#253957;color:#fff;flex:0 0 auto'});
   const lista=document.createElement('div');lista.id='mcDlLista';lista.style.cssText='margin:8px 0;padding:7px 9px;flex:1 1 auto;min-height:64px;overflow:auto;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#bcd0ea;font:600 11px/1.5 system-ui';
-  p.append(h,est,paso,barra,det,lista,bajar,lib,cerrar);host.appendChild(p);setTimeout(pintaEstado,50);
+  /* 14 dic - Sam: «el icono de instalacion se borro y ahora solo descarga
+     archivos, no instala». El boton de instalar va SIEMPRE en el panel, no se
+     consume, y el aviso del navegador solo se dispara si el jugador lo pulsa. */
+  const instalar=document.createElement('button');instalar.id='mcDlInstalar';instalar.type='button';
+  instalar.style.cssText='border:1px solid #9ad9b0;border-radius:8px;margin:4px 4px 0 0;padding:9px 12px;background:#1f6b3f;color:#fff;font:800 13px system-ui;flex:0 0 auto';
+  const pasos=document.createElement('div');pasos.id='mcDlPasos';
+  pasos.style.cssText='display:none;margin:6px 0 0;padding:8px 10px;border-radius:8px;background:#0d182a;border:1px solid #3d5478;color:#cfe0f5;font:700 12px/1.6 system-ui';
+  function esIphone(){try{return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}catch(e){return false;}}
+  function yaInstalada(){try{return (matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}catch(e){return false;}}
+  function pintaInstalar(){
+   if(yaInstalada()){instalar.textContent='Ya está instalada';instalar.style.background='#253957';instalar.style.borderColor='#5a7396';return;}
+   instalar.textContent=avisoInstalar?'Instalar la aplicación':'Cómo instalar la aplicación';
+   instalar.style.background='#1f6b3f';instalar.style.borderColor='#9ad9b0';
+  }
+  instalar.onclick=function(e){
+   e.preventDefault();e.stopPropagation();
+   if(yaInstalada()){pasos.style.display='block';const li=document.getElementById('mcDlLista');if(li){if(pasos.parentElement!==li)li.insertBefore(pasos,li.firstChild);li.scrollTop=0;}pasos.textContent='Ya está instalada en este teléfono. Ábrela desde el icono de la pantalla de inicio.';return;}
+   if(avisoInstalar){try{avisoInstalar.prompt();}catch(err){}return;}
+   pasos.style.display='block';
+   const li=document.getElementById('mcDlLista');
+   if(li){if(pasos.parentElement!==li)li.insertBefore(pasos,li.firstChild);li.scrollTop=0;}
+   pasos.textContent=esIphone()
+     ? 'En iPhone: toca el botón Compartir (el cuadrado con la flecha) y elige «Añadir a la pantalla de inicio».'
+     : 'En Android con Chrome: toca el menú de tres puntos arriba a la derecha y elige «Instalar aplicación» o «Agregar a la pantalla principal».';
+  };
+  addEventListener('appinstalled',function(){avisoInstalar=null;try{pintaInstalar();}catch(err){}});
+  p.append(h,est,paso,barra,det,lista,bajar,instalar,lib,cerrar);host.appendChild(p);setTimeout(pintaInstalar,60);setTimeout(pintaEstado,50);
   cerrar.onclick=function(){if(!corriendo)p.remove();};
   bajar.onclick=function(){
    if(corriendo){det.textContent='Espera a que termine la descarga.';return;}
@@ -122,7 +177,7 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   const h=leido();
   const tengo=h.ver||null;
   let man=null,hay=null;
-  try{man=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),8000,null);hay=await verPublicada(man);}catch(err){}
+  try{man=await conTiempo(leerManifiesto(),8000,null);hay=await verPublicada(man);}catch(err){}
   /* 14 dic - Sam: decia "al dia" con la cache vacia. Ahora se cuentan los
      archivos que de verdad estan guardados, uno por uno. */
   let real=null;
@@ -136,9 +191,12 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
     +(impN?(' '+impN+' no se pueden guardar: '+real.imposibles.slice(0,3).join(', ')+'.'):'')) : '';
   if(!tengo){e.textContent='Versión descargada: ninguna todavía.'+(hay?(' Hay v'+hay+' disponible.'):'')+falta;return;}
   if(real&&real.faltan===0){
+   /* 14 dic - con todo comprobado no puede quedar la tarjeta azul ofreciendo
+      una actualizacion que ya esta puesta: las dos leen el mismo libro. */
+   try{const av=document.getElementById('mcAvisoActualizar');if(av)av.remove();}catch(e){}
    if(hay&&String(tengo)===String(hay)){e.textContent='Versión descargada: v'+tengo+' · al día. Los '+real.total+' archivos están guardados.';return;}
    if(hay){e.textContent='Versión descargada: v'+tengo+' · hay v'+hay+' disponible. Los '+real.total+' archivos están guardados.';return;}
-   e.textContent='Versión descargada: v'+tengo+' · los '+real.total+' archivos están guardados (sin conexión no se pudo comprobar si hay una nueva).';
+   e.textContent='Versión descargada: v'+tengo+' · los '+real.total+' archivos están guardados. No se pudo leer la lista publicada para ver si hay una nueva: revisa la conexión y vuelve a intentar.';
    return;
   }
   if(hay&&String(tengo)===String(hay)){e.textContent='Versión descargada: v'+tengo+' · al día en la cuenta, pero NO están todos los archivos.'+falta;return;}
@@ -175,7 +233,7 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   el.innerHTML='<div id="mcDlCuenta" style="color:#fff;margin-bottom:4px">0 de '+n+' archivos - 0 KB descargados</div>'+html;
 }
 
-async function progreso(man){
+async function progreso(man,marcar){
   const todos=[]; (man.nucleo||[]).forEach(function(f){todos.push(f);});
   Object.keys(man.mundos||{}).forEach(function(k){((man.mundos[k]||{}).archivos||[]).forEach(function(f){todos.push(f);});});
   const cuenta=document.getElementById('mcDlCuenta');
@@ -194,8 +252,13 @@ async function progreso(man){
     }
     if(ok){hechos++;bytes+=(f.bytes||0);}
     const fila=document.getElementById('mcDlF'+i);
-    if(fila){fila.style.color=ok?'#5ee08a':'#ff8a8a';fila.textContent=(ok?'OK ':'FALLA ')+fila.textContent;}
-    if(cuenta)cuenta.textContent=hechos+' de '+todos.length+' archivos - '+peso(bytes)+' descargados';
+    if(fila){
+     if(!fila.getAttribute('data-base'))fila.setAttribute('data-base',fila.textContent);
+     const base=fila.getAttribute('data-base');
+     fila.style.color=ok?'#5ee08a':(marcar===false?'#bcd0ea':'#ff8a8a');
+     fila.textContent=(ok?'OK ':(marcar===false?'':'FALLA '))+base;
+    }
+    if(cuenta)cuenta.textContent='Total: '+hechos+' de '+todos.length+' archivos - '+peso(bytes)+' comprobados';
     if(i%4===0)await new Promise(function(r){setTimeout(r,0);});
   }
   return {hechos:hechos,total:todos.length,bytes:bytes};
@@ -206,10 +269,10 @@ async function descargar(){
   corriendo=true;
   try{
    pinta('Leyendo la lista publicada...',0.02,' ');
-   const man=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),10000,null);
-   if(!man){pinta('No se pudo leer la lista. Comprueba la conexión.',0.02,' ');return;}
+   const man=await conTiempo(leerManifiesto(),10000,null);
+   if(!man){pinta('No se pudo leer la lista de archivos.',0.02,'Toca «Descargar todo otra vez» para reintentar.');return;}
     try{pintaLista(man);}catch(e){}
-    try{ await progreso(man); }catch(e){}
+    try{ await progreso(man,false); }catch(e){}
    const antes=await usoBytes();
    pinta('Pidiendo almacenamiento permanente...',0.04,' ');
    let persistente=false;
@@ -223,8 +286,9 @@ async function descargar(){
    Object.keys(man.mundos||{}).forEach(function(k){((man.mundos[k]||{}).archivos||[]).forEach(function(f){filas[f.u]=nf++;});});
    function pintaFila(u,ok){
     const el=document.getElementById('mcDlF'+filas[u]); if(!el)return;
+    if(!el.getAttribute('data-base'))el.setAttribute('data-base',el.textContent);
     el.style.color=ok?'#5ee08a':'#ff8a8a';
-    if(!/^(OK|FALLA) /.test(el.textContent))el.textContent=(ok?'OK ':'FALLA ')+el.textContent;
+    el.textContent=(ok?'OK ':'FALLA ')+el.getAttribute('data-base');
    }
    const grupos=[];
    if(man.nucleo&&man.nucleo.length)grupos.push({k:'nucleo',lista:man.nucleo});
@@ -245,7 +309,7 @@ async function descargar(){
     });
     const bytesPend=pendientes.reduce(function(a,f){return a+(f.bytes||0);},0);
     pinta('Descargando '+(g.k==='nucleo'?'lo básico':g.k)+' ('+(i+1)+' de '+grupos.length+')...',0.06+0.9*(i/Math.max(1,grupos.length)),
-      pendientes.length?('Bajando '+peso(bytesPend)+' de '+peso(totalBytes)+'. Lleva '+peso(bajados)+'.'):'Ya estaba al día.');
+      pendientes.length?('Bajando '+peso(bytesPend)+' de '+peso(totalBytes)+'.'):'Ya estaba al día.');
     if(pendientes.length){
      const r=await pedirCache(pendientes);
      if(r&&r.ok){
@@ -272,7 +336,9 @@ async function descargar(){
    }
    const us=pesoGuardado(man);
    const verAhora=await verPublicada(man)||man.ver||null;
-   hechos.ver=verAhora;hechos.fecha=(await fechaPublicada(man))||null;guardaHecho(hechos);pintaEstado();
+   /* 14 dic - Sam: la descarga completaba los 438 pero el libro se quedaba en
+      la version vieja y el panel volvia a ofrecer la actualizacion en bucle.
+      La version se anota al final, y solo si de verdad no falta ningun archivo. */
    /* 13 dic - el resumen decia «Version 660» (el numero del manifiesto) y «Bajado
       ahora 0 KB» aunque hubiera guardado los 18 bloques. Ahora la version es la
       publicada con la que se acaba de actualizar, y si no habia nada que bajar
@@ -287,14 +353,26 @@ async function descargar(){
       service worker) mientras arriba ponia «faltan 8». Ahora la lista muestra
       lo comprobado en la cache, que es lo que de verdad hay en el telefono. */
    if(realFin){ const cu=document.getElementById('mcDlCuenta');
-    if(cu)cu.textContent=(realFin.total-realFin.faltan)+' de '+realFin.total+' archivos comprobados en el teléfono - '+peso(realFin.bytes||0)+(realFin.faltan?(' (faltan '+realFin.faltan+')'):''); }
+    if(cu)cu.textContent='Total en el teléfono: '+(realFin.total-realFin.faltan)+' de '+realFin.total+' archivos - '+peso(realFin.bytes||0)+(realFin.faltan?(' (faltan '+realFin.faltan+')'):''); }
    /* 14 dic - Sam: «No hubo que bajar nada: ya estaban descargados» con 1.1 MB
       en el telefono. Esa frase solo puede salir si de verdad no falta nada. */
    const cuanto = bajadoReal>0 ? ('Bajado ahora '+peso(bajadoReal)+'.')
-     : ((realFin&&realFin.faltan===0) ? 'No hubo que bajar nada: ya estaban descargados.' : 'No se pudo bajar lo que falta; abajo dice cuáles.');
-   pinta('Terminado.',1,'Guardados '+okGrupos+' de '+grupos.length+' bloques'+(fallos?(', '+fallos+' fallaron'):'')+'. '+cuanto+
-     (realFin?('En el teléfono quedan '+realFin.total+' archivos comprobados, faltan '+realFin.faltan+'. '):'')+
-     'Ocupa en el teléfono '+peso(realFin?(realFin.bytes||0):us)+'. Versión '+(verAhora||'—')+'.'+
+     : ((realFin&&realFin.faltan===0) ? '' : 'No se pudo bajar lo que falta; abajo dice cuáles.');
+   /* 14 dic - la version se anota cuando TODOS los archivos estan comprobados
+      en la cache, sin mirar el contador de bloques. */
+   if(realFin&&realFin.faltan===0){ hechos.ver=verAhora; }
+   hechos.fecha=(await fechaPublicada(man))||null;guardaHecho(hechos);pintaEstado();
+   /* 14 dic - el resumen no puede decir «1 fallaron» cuando faltan 0. Manda lo
+      comprobado en la cache: si estan los 438, esta terminado y punto. */
+   const resumen = (realFin&&realFin.faltan===0)
+     ? ('Los '+realFin.total+' archivos están guardados. ')
+     : (realFin?('Faltan '+realFin.faltan+' de '+realFin.total+' archivos. '):('Guardados '+okGrupos+' de '+grupos.length+' bloques. '));
+   if(realFin&&realFin.faltan===0){
+    const fresco=await refrescarArmazon();
+    if(fresco){ pinta('Terminado.',1,'Los '+realFin.total+' archivos están guardados. La aplicación ya usa la versión nueva: se recarga sola una vez.'); setTimeout(function(){try{location.reload();}catch(e){}},900); return; }
+   }
+   pinta('Terminado.',1,resumen+cuanto+
+     'Ocupa en el teléfono '+peso(realFin?(realFin.bytes||0):us)+'. Versión '+((realFin&&realFin.faltan===0)?(verAhora||'—'):((hechos.ver)||'—'))+'.'+
      (realFin&&realFin.imposibles&&realFin.imposibles.length?(' No se pueden guardar '+realFin.imposibles.length+' archivos: '+realFin.imposibles.slice(0,4).join(', ')+'.'):''));
    if(!fallos){try{if(window.__mcSelloVersion)window.__mcSelloVersion(verAhora);}catch(e){}}
   }finally{corriendo=false;}
@@ -302,9 +380,12 @@ async function descargar(){
  async function pulsar(){
   try{
    panel();pinta('Comprobando la versión...',0.01,' ');
-   if(avisoInstalar){try{avisoInstalar.prompt();avisoInstalar=null;}catch(e){}}
-   const man=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),10000,null);
-   if(!man){pinta('No se pudo leer la lista. Comprueba la conexión.',0.02,' ');return;}
+   /* 14 dic - antes el panel disparaba el aviso de instalacion solo con abrirse
+      y lo gastaba una sola vez (avisoInstalar.prompt(); avisoInstalar=null).
+      Ahora el aviso se guarda y solo se dispara si el jugador pulsa
+      «Instalar la aplicación» en el panel. */
+   const man=await conTiempo(leerManifiesto(),10000,null);
+   if(!man){pinta('No se pudo leer la lista de archivos.',0.02,'Toca «Descargar todo otra vez» para reintentar.');return;}
    const hechos=leido();
    /* cuenta lo que hay guardado de verdad y compáralo con el manifiesto */
    const cuentaMan=function(m){let n=0;(m.nucleo||[]).forEach(function(){n++;});Object.keys(m.mundos||{}).forEach(function(k){n+=((m.mundos[k]||{}).archivos||[]).length;});return n;};
@@ -351,7 +432,7 @@ async function descargar(){
    }
    if(avisoInstalar===null){pinta('Descargando para jugar sin conexión...',0.02,' ');}
    await descargar();
-  }catch(err){pinta('Error: '+((err&&err.message)||err),0.02,' ');}
+  }catch(err){pinta('No se pudo leer la lista de archivos.',0.02,'Toca «Descargar todo otra vez» para reintentar.');}
  }
  function montar(){
   if(document.getElementById(ID))return;
@@ -454,7 +535,7 @@ async function descargar(){
  async function actualizaSolo(){
   if(window.__triedLobby) return;
   try{
-   const man=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),10000,null);
+   const man=await conTiempo(leerManifiesto(),10000,null);
    const hechos=leido();
    const tengo=hechos.ver||null;
    const hay=await verPublicada(man);
@@ -480,12 +561,16 @@ async function descargar(){
     }
     else fallos++;
    }
-   if(!fallos){hechos.ver=hay;hechos.fecha=(await fechaPublicada(man))||null;guardaHecho(hechos);try{if(window.__mcSelloVersion)window.__mcSelloVersion(hay);}catch(e){}const d=document.getElementById('mcAvisoActualizar');if(d)d.remove();return;}
+   /* 14 dic - antes la version se anotaba solo si no habia fallos de bloque, y
+      el bloque del nucleo siempre daba uno: por eso el libro se quedaba viejo.
+      Ahora manda la comprobacion real de la cache. */
+   let realFin=null;try{realFin=await cuentaReal(man);}catch(e){}
+   if(realFin&&realFin.faltan===0){hechos.ver=hay;hechos.fecha=(await fechaPublicada(man))||null;guardaHecho(hechos);try{if(window.__mcSelloVersion)window.__mcSelloVersion(hay);}catch(e){}const d=document.getElementById('mcAvisoActualizar');if(d)d.remove();return;}
    miraVersion();
   }catch(e){miraVersion();}
  }
  async function miraVersion(){
-  let hay=null; try{const m=await conTiempo(fetch('manifiesto-mundos2.json',{cache:'no-store'}).then(function(r){return r.json();}),8000,null);hay=await verPublicada(m);}catch(e){}
+  let hay=null; try{const m=await conTiempo(leerManifiesto(),8000,null);hay=await verPublicada(m);}catch(e){}
   const tengo=leido().ver||null;
   const d=document.getElementById('mcAvisoActualizar');
   const hayNueva=!!(tengo&&hay&&String(hay)!==String(tengo));
