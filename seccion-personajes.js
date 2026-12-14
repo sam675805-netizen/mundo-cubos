@@ -111,6 +111,16 @@
     o.position.y -= c2.min.y;
     o.position.x -= (c2.min.x + c2.max.x) / 2;
     o.position.z -= (c2.min.z + c2.max.z) / 2;
+    /* 14 dic - Sam: el cuerpo salia cortado por abajo (los pies no entraban).
+       La camara estaba clavada en una posicion y no sabia cuanto mide la figura.
+       Ahora se encuadra con la altura real y un margen: la figura entera, con
+       aire arriba y abajo, sea cual sea el personaje. */
+    var altoF = 1.9;
+    var fov = V3.cam.fov * Math.PI / 180;
+    var dist = (altoF * 1.24 / 2) / Math.tan(fov / 2);
+    V3.cam.position.set(0, altoF / 2, dist);
+    V3.cam.lookAt(0, altoF / 2, 0);
+    V3.cam.updateProjectionMatrix();
     o.traverse(function (q) { if (q.isMesh) q.frustumCulled = false; });
     V3.esc.add(o);
     V3.obj = o; V3.clave = nuevo.piel; V3.t0 = Date.now();
@@ -591,10 +601,26 @@
             }
             pielDeFoto = r.piel;
             if (fotoVista) fotoVista.src = r.piel;
-            if (fotoUsar) fotoUsar.style.display = '';
-            fotoDecir('Listo: esa es la piel de 64x64 que sale de la foto (' +
-              (r.conPuntos ? 'medida en el cuerpo' : 'medida por proporciones') +
-              ', ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s). Toca "Usar esta piel".');
+            /* 14 dic - Sam: el panel decia "la piel ya esta" y HECHOS CON PIEL
+               quedaba vacio. Ahora la foto deja el personaje guardado y puesto
+               en el acto: la lista y el cuerpo se llenan juntos. */
+            var nombre = (campo.value || '').trim() || 'Personaje de foto';
+            nuevo = { piel: r.piel, nombre: nombre };
+            if (campo && !campo.value) campo.value = nombre;
+            ponerEnLobby(nuevo.piel, nuevo.nombre);
+            try { pintarCuerpo(); } catch (e) {}
+            var idNuevoHecho = guardarPiel(nombre);
+            if (idNuevoHecho) {
+              if (fotoUsar) fotoUsar.style.display = 'none';
+              fotoDecir('Listo: "' + nombre + '" guardado y puesto (' +
+                (r.conPuntos ? 'medido en el cuerpo' : 'medido por proporciones') +
+                ', ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s).');
+              decir('Personaje creado desde la foto: "' + nombre + '". Ya sale en HECHOS CON PIEL y en TU PERSONAJE.');
+              try { if (cv && cv.scrollIntoView) cv.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {}
+            } else {
+              if (fotoUsar) fotoUsar.style.display = '';
+              fotoDecir('La piel salio bien pero no se pudo guardar en el telefono. Toca "Usar esta piel" para reintentar.');
+            }
           }).catch(function (e) {
             fotoDecir('No se pudo convertir la foto: ' + ((e && e.message) || e));
           });
@@ -608,35 +634,48 @@
 
     /* la piel de la foto entra en el MISMO flujo que una piel cargada a mano:
        se arma el cuerpo al lado, se ve, y "Guardar y poner" la deja en el juego */
+    /* este boton solo se ve si el guardado automatico fallo: reintenta y deja
+       el personaje puesto, igual que el camino normal */
     if (fotoUsar) fotoUsar.addEventListener('click', function () {
       if (!pielDeFoto) { fotoDecir('Primero elegi una foto.'); return; }
       var nombre = (campo.value || '').trim() || 'Personaje de foto';
       nuevo = { piel: pielDeFoto, nombre: nombre };
       if (campo && !campo.value) campo.value = nombre;
       ponerEnLobby(nuevo.piel, nuevo.nombre);
-      try { copiarPreview(); } catch (e) {}
-      decir('La piel de la foto ya esta en el cuerpo de al lado. Toca "Guardar y poner" para tenerlo en TU PERSONAJE.');
-      fotoDecir('Piel lista. Si te gusta como quedo el cuerpo, "Guardar y poner".');
-      try {
-        if (cv && cv.scrollIntoView) cv.scrollIntoView({ block: 'center', inline: 'nearest' });
-      } catch (e) {}
+      try { pintarCuerpo(); } catch (e) {}
+      if (guardarPiel(nombre)) {
+        fotoUsar.style.display = 'none';
+        fotoDecir('Guardado: "' + nombre + '". Ya sale en HECHOS CON PIEL y en TU PERSONAJE.');
+        decir('Personaje creado desde la foto: "' + nombre + '". Ya sale en HECHOS CON PIEL y en TU PERSONAJE.');
+      } else {
+        fotoDecir('No se pudo guardar en el telefono.');
+      }
     });
     panel.querySelector('#spSaludar').addEventListener('click', function () { tocarMovimiento('CMU_Wave_A'); });
     panel.querySelector('#spBailar').addEventListener('click', function () { tocarMovimiento('CMU_Dance_A'); });
     panel.querySelector('#spParar').addEventListener('click', function () { pararMovimiento(); decir('Movimiento parado.'); });
-    panel.querySelector('#spGuardar').addEventListener('click', function () {
-      if (!nuevo || !nuevo.piel) { decir('Primero carga una piel de 64x64.'); return; }
-      var nombre = (campo.value || '').trim() || 'Personaje con piel';
+    /* 14 dic - una sola forma de guardar, para que el boton y la foto hagan
+       exactamente lo mismo: mc_pieles + miniatura + poner en TU PERSONAJE. */
+    function guardarPiel(nombre) {
+      if (!nuevo || !nuevo.piel) return null;
+      nombre = String(nombre || '').trim() || 'Personaje con piel';
+      nuevo.nombre = nombre;
       var id = idNuevo(nombre);
       var g = leer(CLAVE); g[id] = { nombre: nombre, piel: nuevo.piel };
-      if (!escribir(CLAVE, g)) { decir('No se pudo guardar en el telefono.'); return; }
-      copiarPreview();
+      if (!escribir(CLAVE, g)) { decir('No se pudo guardar en el telefono.'); return null; }
+      /* la miniatura sale del cuerpo YA pintado: si se copia antes, queda vacia */
+      try { pintarCuerpo(); } catch (e) {}
       var miniUri = null;
       try { miniUri = cv ? cv.toDataURL('image/png') : null; } catch (e) { miniUri = null; }
       if (miniUri) { var mini = leer(CLAVE_MINI); mini[id] = miniUri; escribir(CLAVE_MINI, mini); window.__MINI_C[id] = miniUri; }
       repintarLista();
       poner(id);
-      decir('Guardado como "' + nombre + '". Ya sale en TU PERSONAJE.');
+      return id;
+    }
+    panel.querySelector('#spGuardar').addEventListener('click', function () {
+      if (!nuevo || !nuevo.piel) { decir('Primero carga una piel de 64x64.'); return; }
+      var nombre = (campo.value || '').trim() || 'Personaje con piel';
+      if (guardarPiel(nombre)) decir('Guardado como "' + nombre + '". Ya sale en TU PERSONAJE.');
     });
     panel.querySelector('#spLista').addEventListener('click', function (e) {
       var t = e.target.closest('[data-id]');
