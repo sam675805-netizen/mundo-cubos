@@ -706,8 +706,10 @@ function pielDesdeFoto(img, pts) {
     rect(9, 15, 6, 1, cBarba);
     rect(11, 12, 2, 1, cLabio);
   }
-  /* Cuerpo: la camiseta en las seis caras */
-  rect(20, 16, 8, 4, ropa); rect(28, 16, 8, 4, ropa);
+  /* Cuerpo: la camiseta en las cinco caras de arriba. La de ABAJO (la entrepierna)
+     va del color del pantalon: al caminar se ve la cara de abajo del torso y en
+     gris parecia ropa interior. */
+  rect(20, 16, 8, 4, ropa); rect(28, 16, 8, 4, piernas);
   rect(16, 20, 4, 12, ropa); rect(28, 20, 4, 12, ropa);
   rect(20, 20, 8, 12, ropa); rect(32, 20, 8, 12, ropa);
   /* la trama de la prenda, solo si hay puntos del cuerpo para situarla */
@@ -913,6 +915,35 @@ function pielDesdeFigura(base) {
     trozo(bx, by, ex, ey, dx, dy, dw, dh);
   };
   let pelo = medioCaja(0.30, 0.0, 0.70, 0.045);
+  /* 14 dic - la franja de arriba incluye el brillo del pelo, y el promedio sale
+     mucho mas claro que el pelo de verdad (Sam: 132,98,79 contra 85,68,51 del
+     camino con puntos). Se mide la misma franja pero quedandose con la mitad
+     oscura: el brillo no es el color del pelo. */
+  (function () {
+    try {
+      const bx = cajaFig.x0 + (cajaFig.x1 - cajaFig.x0) * 0.30;
+      const ex = cajaFig.x0 + (cajaFig.x1 - cajaFig.x0) * 0.70;
+      const by = cajaFig.y0;
+      const ey = cajaFig.y0 + (cajaFig.y1 - cajaFig.y0) * 0.05;
+      const w = Math.max(1, Math.round((ex - bx) * W)), h = Math.max(1, Math.round((ey - by) * H));
+      const t = document.createElement('canvas'); t.width = Math.max(1, Math.min(24, w)); t.height = Math.max(1, Math.min(24, h));
+      const tx = t.getContext('2d');
+      tx.drawImage(base, Math.round(bx * W), Math.round(by * H), w, h, 0, 0, t.width, t.height);
+      const d = tx.getImageData(0, 0, t.width, t.height).data;
+      const lums = [];
+      for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 40) continue; lums.push(d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1); }
+      if (lums.length < 4) return;
+      const medio2 = lums.reduce(function (a2, b2) { return a2 + b2; }, 0) / lums.length;
+      let r = 0, g = 0, b2 = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 40) continue;
+        const lum = d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1;
+        if (lum > medio2) continue;
+        r += d[i]; g += d[i + 1]; b2 += d[i + 2]; n++;
+      }
+      if (n >= 4) pelo = 'rgb(' + Math.round(r / n) + ',' + Math.round(g / n) + ',' + Math.round(b2 / n) + ')';
+    } catch (e) {}
+  })();
   /* 14 dic - si el pelo medido no se distingue de la cara (pasa cuando la
      franja de arriba cae en la frente), se deriva de la piel: oscurecida y con
      un poco mas de rojo. Asi el respaldo tampoco deja una cabeza calva. */
@@ -964,30 +995,47 @@ function pielDesdeFigura(base) {
      los colores MEDIDOS (pelo, piel, camiseta, pantalon y zapato), con el mismo
      reparto de cara que el camino principal. */
   const cara = medioCaja(0.42, 0.08, 0.58, 0.13);
-  const cOjo = (function () { const q = aRGB(cara) || [220, 180, 140]; return 'rgb(' + Math.round(q[0] * 0.30) + ',' + Math.round(q[1] * 0.30) + ',' + Math.round(q[2] * 0.30) + ')'; })();
+  /* 14 dic - el ojo va casi negro (no un cafe mas oscuro que la ceja: asi la
+     ceja y el ojo se leian como una sola mancha en forma de L) y el labio va
+     salmon, del mismo tono que el camino con puntos, no vino. */
+  const cOjo = (function () { const q = aRGB(cara) || [220, 180, 140]; return 'rgb(' + Math.round(q[0] * 0.14) + ',' + Math.round(q[1] * 0.14) + ',' + Math.round(q[2] * 0.14) + ')'; })();
   const cCeja = (function () { const q = aRGB(pelo) || [60, 45, 35]; return 'rgb(' + Math.round(q[0] * 0.80) + ',' + Math.round(q[1] * 0.80) + ',' + Math.round(q[2] * 0.80) + ')'; })();
-  const cLabio = (function () { const q = aRGB(cara) || [220, 180, 140]; return 'rgb(' + Math.round(q[0] * 0.72) + ',' + Math.round(q[1] * 0.45) + ',' + Math.round(q[2] * 0.45) + ')'; })();
+  const cLabio = (function () {
+    const q = aRGB(cara) || [220, 180, 140];
+    return 'rgb(' + Math.min(255, Math.round(q[0] * 1.15)) + ',' + Math.round(q[1] * 1.03) + ',' + Math.round(q[2] * 1.10) + ')';
+  })();
   /* cabeza: pelo en las cinco caras, cara al frente con su reparto */
   rect(8,0,8,8,pelo); rect(16,0,8,8,pelo); rect(0,8,8,8,pelo); rect(16,8,8,8,pelo); rect(24,8,8,8,pelo);
   rect(8,8,8,8,cara);
   rect(8,8,8,1,pelo);
+  /* 14 dic - sin puntos no hay caja de ojos medida, asi que el reparto va con
+     UNA fila de piel entre cada rasgo: ceja en la 9, piel en la 10, ojo en la
+     11, piel en la 12, boca en la 13. Antes ceja y ojo iban pegados (9 y 10) y
+     se leian como un cejon. */
   rect(9,9,2,1,cCeja); rect(13,9,2,1,cCeja);
-  rect(10,10,1,1,cOjo); rect(13,10,1,1,cOjo);
-  rect(11,12,2,1,cLabio);
+  rect(10,11,1,1,cOjo); rect(13,11,1,1,cOjo);
+  rect(11,13,2,1,cLabio);
   rect(7,11,1,2,(function () { const q = aRGB(cara) || [220,180,140]; return 'rgb(' + Math.round(q[0]*0.82) + ',' + Math.round(q[1]*0.82) + ',' + Math.round(q[2]*0.82) + ')'; })());
   rect(16,11,1,2,(function () { const q = aRGB(cara) || [220,180,140]; return 'rgb(' + Math.round(q[0]*0.82) + ',' + Math.round(q[1]*0.82) + ',' + Math.round(q[2]*0.82) + ')'; })());
-  /* cuerpo: una sola camiseta */
-  rect(20,16,8,4,ropa); rect(16,20,4,12,ropa); rect(28,20,4,12,ropa);
+  /* 14 dic - SE PINTAN LAS SEIS CARAS DE CADA CAJA. Antes faltaban la cara de
+     adelante de las dos piernas y las seis caras de abajo: como el atlas se
+     rellena con alfa 255, esos huecos quedaban NEGROS y el cuerpo salia con
+     agujeros. */
+  /* cuerpo: camiseta arriba y a los lados, pantalon en la cara de abajo */
+  rect(20,16,8,4,ropa); rect(28,16,8,4,piernas);
+  rect(16,20,4,12,ropa); rect(28,20,4,12,ropa);
   rect(20,20,8,12,ropa); rect(32,20,8,12,ropa);
-  /* brazos: manga arriba, mano de piel abajo */
-  rect(44,16,4,4,mangas); rect(36,48,4,4,mangas);
-  rect(40,20,4,12,mangas); rect(48,20,4,12,mangas); rect(52,20,4,12,mangas);
-  rect(32,52,4,12,mangas); rect(40,52,4,12,mangas); rect(44,52,4,12,mangas);
+  /* brazos: manga en las seis caras, mano de piel abajo */
+  rect(44,16,4,4,mangas); rect(48,16,4,4,mangas);
+  rect(36,48,4,4,mangas); rect(40,48,4,4,mangas);
+  rect(40,20,4,12,mangas); rect(44,20,4,12,mangas); rect(48,20,4,12,mangas); rect(52,20,4,12,mangas);
+  rect(32,52,4,12,mangas); rect(36,52,4,12,mangas); rect(40,52,4,12,mangas); rect(44,52,4,12,mangas);
   rect(44,29,4,3,cara); rect(36,61,4,3,cara);
-  /* piernas y calzado */
-  rect(4,16,4,4,piernas); rect(20,48,4,4,piernas);
-  rect(0,20,4,12,piernas); rect(8,20,4,12,piernas); rect(12,20,4,12,piernas);
-  rect(16,52,4,12,piernas); rect(24,52,4,12,piernas); rect(28,52,4,12,piernas);
+  /* piernas: pantalon en las seis caras, calzado en la planta y en la bota */
+  rect(4,16,4,4,piernas); rect(8,16,4,4,calzado);
+  rect(20,48,4,4,piernas); rect(24,48,4,4,calzado);
+  rect(0,20,4,12,piernas); rect(4,20,4,12,piernas); rect(8,20,4,12,piernas); rect(12,20,4,12,piernas);
+  rect(16,52,4,12,piernas); rect(20,52,4,12,piernas); rect(24,52,4,12,piernas); rect(28,52,4,12,piernas);
   rect(4,29,4,3,calzado); rect(0,29,4,3,calzado); rect(8,29,4,3,calzado); rect(12,29,4,3,calzado);
   rect(20,61,4,3,calzado); rect(16,61,4,3,calzado); rect(24,61,4,3,calzado); rect(28,61,4,3,calzado);
   /* la piel va siempre opaca: un hueco transparente deja brazos y piernas con agujeros */
