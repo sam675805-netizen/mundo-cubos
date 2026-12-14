@@ -1122,8 +1122,8 @@
   },
   {
    "u": "descarga602.js",
-   "bytes": 30553,
-   "sha": "7b929cda5b3c5d735a214415f25dc88d11dcf76806cb99117f4d64aa269448b6"
+   "bytes": 39011,
+   "sha": "e73f0eba433f5a35e1467979b2b888653ee2215df93f45c18e2a4c09a700f3c2"
   },
   {
    "u": "dron/dron.js",
@@ -1857,8 +1857,8 @@
   },
   {
    "u": "index.html",
-   "bytes": 31199,
-   "sha": "89ce7f1f31080eb1875f59eb700c10432030c9a6b4cbf025d5f9abc8d2f30ce6"
+   "bytes": 31536,
+   "sha": "e46bdb7be24e71eaf557ab0138bafe47a5879f3ef76f38b641ddbc3b347f328d"
   },
   {
    "u": "inicio-directo.js",
@@ -1887,8 +1887,8 @@
   },
   {
    "u": "lobby-pose-avatar.js",
-   "bytes": 29161,
-   "sha": "389c4fbaa41ab9ba88e71236048ea8fd8120817168d38317cf0884dfb870d908"
+   "bytes": 34241,
+   "sha": "f5b2665b437b1acac9cb1a9763300bd8c5c2cd692fb6f72334b9f93dd112a8fc"
   },
   {
    "u": "lobby.css",
@@ -1902,8 +1902,8 @@
   },
   {
    "u": "lobby596.js",
-   "bytes": 227591,
-   "sha": "f3efb61037c7499b1eda53c3ec3de0d7ebee56f9de2867333ae84a6c151c5d5f"
+   "bytes": 228073,
+   "sha": "8e712a61884fbc4d9acfc8008c89dab52536dc9073803d1e8b7055e7d6968ed7"
   },
   {
    "u": "manifest567.json",
@@ -1912,8 +1912,7 @@
   },
   {
    "u": "manifiesto-mundos2.json",
-   "bytes": 64987,
-   "sha": "2ce0ce0b05915d8d427eefcac7938719eba80a6b30da22168aabe75d75500703"
+   "bytes": 64909
   },
   {
    "u": "mapa.js",
@@ -2002,8 +2001,8 @@
   },
   {
    "u": "personaje.js",
-   "bytes": 59217,
-   "sha": "b23072c3bcdc6db6e9aee88d9a7bdfdf183005c21fcee0657615c867e07cbb4b"
+   "bytes": 61650,
+   "sha": "f1bd0e40901b7d14c9f851f7ee4d779f11267fe2955452fe8006d244f31e18c1"
   },
   {
    "u": "piedra-bots.js",
@@ -2302,8 +2301,8 @@
   },
   {
    "u": "vitrina-3d.js",
-   "bytes": 10533,
-   "sha": "9b65dc4be80a28e2fc45a5e345bddae93aced5f88ff687703ed2fb042f9fe1b5"
+   "bytes": 11076,
+   "sha": "8fa6ad67a11dd3619df2af0ace4cd2751f7f294e94c7fd00fb3d2f237d0c64b8"
   },
   {
    "u": "x-cinco.js",
