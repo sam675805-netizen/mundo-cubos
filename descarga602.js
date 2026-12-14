@@ -63,23 +63,9 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   };
   let m=await uno('manifiesto-mundos2.json','no-store');
   if(!m) m=await uno('manifiesto-mundos2.json?cb='+Date.now(),'reload');
-  /* 14 dic - Sam: el paquete tiene que ser el minimo para jugar. De la lista
-     publicada solo se queda lo que el lobby pide de verdad (medido, ver
-     LOBBY_MIN arriba); el resto de lo comun no se baja aqui. */
-  try{ if(m&&m.nucleo){ m.nucleo=m.nucleo.filter(function(f){const u=String(f.u||'').replace(/^\.\//,'').replace(/^\//,'');return LOBBY_MIN[u]===1;}); } }catch(e){}
-  /* 14 dic - Sam: no bajar los 20 mundos. Se queda solo el mundo que el
-     jugador tiene elegido: el que esta cargado (window.__mundoActual, lo pone
-     juego572.js al entrar) o el ultimo en el que jugo, que se apunta aqui. Los
-     demas se bajan cuando se elijan. */
-  try{
-   if(m&&m.mundos){
-    let ult=null;
-    try{ if(window.__mundoActual){ult=String(window.__mundoActual);localStorage.setItem('mc_ultimo_mundo',ult);} else {ult=localStorage.getItem('mc_ultimo_mundo');} }catch(e){}
-    const queda={};
-    if(ult&&m.mundos[ult])queda[ult]=m.mundos[ult];
-    m.mundos=queda;
-   }
-  }catch(e){}
+  /* 14 dic 17:37 - REVERTIDO el filtro. Con el paquete recortado el juego se
+     quedaba en «conectando...» y no entraba al mundo (captura de Sam). Regla:
+     primero que funcione, despues que sea ligero. Vuelve el paquete completo. */
   return m||null;
  }
 
