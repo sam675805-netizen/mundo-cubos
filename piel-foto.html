@@ -1,0 +1,758 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>molde desde una foto</title>
+<style>
+html,body{margin:0;height:100%;background:#0e1116;color:#d7ecf7;font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+#app{position:absolute;inset:0;display:flex;flex-direction:column}
+#barra{height:44px;flex:0 0 44px;display:flex;align-items:center;gap:10px;padding:0 10px;background:#141a22;border-bottom:1px solid #22303c}
+#barra b{font-weight:600;font-size:14px}
+#btnFoto{display:inline-block;padding:7px 12px;border-radius:8px;background:#1f6feb;color:#fff;font-weight:600;cursor:pointer}
+#btnFoto input{display:none}
+#estado{font-size:12px;color:#8fb0c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vista{position:relative;flex:1 1 auto;min-height:0}
+#vista canvas:not(#mini){display:block;width:100%;height:100%;touch-action:none}
+#mini{position:absolute;right:8px;top:8px;width:84px;height:auto;border:1px solid #2a3a4a;border-radius:6px;background:#0b0f14;z-index:2}
+#pies{flex:0 0 58px;display:flex;gap:14px;align-items:center;padding:0 10px 6px}
+.bloque{display:flex;flex-direction:column;gap:4px;flex:1 1 0;min-width:0}
+.bloque span{font-size:11px;color:#7fa0b4;text-transform:uppercase;letter-spacing:.6px}
+.botones{display:flex;gap:6px}
+button{flex:1 1 0;min-width:0;padding:9px 4px;border-radius:8px;border:1px solid #2a3a4a;background:#161d26;color:#bcd4e2;font:600 12px/1 system-ui;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+</style></head><body>
+<div id="app">
+  <div id="barra">
+    <b>molde desde una foto</b>
+    <label id="btnFoto">Elegir foto<input id="file" type="file" accept="image/*"></label>
+    <span id="estado">cargando el detector...</span>
+  </div>
+  <div id="vista"><canvas id="mini" width="84" height="112"></canvas></div>
+  <div id="pies">
+    <div class="bloque"><span>volumen de las piezas</span><div class="botones" id="modosVol">
+      <button data-v="plano">plano</button>
+      <button data-v="grosor" class="on">grosor</button>
+      <button data-v="bulto">bulto</button>
+    </div></div>
+  </div>
+</div>
+<script src="three.min.js"></script>
+<script type="module">
+import { PoseLandmarker, FilesetResolver } from './pruebas/mp/vision_bundle.mjs';
+const q = new URLSearchParams(location.search);
+const estadoEl = document.getElementById('estado');
+const decir = t => { estadoEl.textContent = t; };
+let estadoLog = [];
+const log = t => { estadoLog.push(t); decir(estadoLog.slice(-3).join(' · ')); };
+
+/* ================= codigo comun con las paginas de prueba ================= */
+const E = [[0,1],[1,2],[2,3],[3,7],[0,4],[4,5],[5,6],[6,8],[9,10],[11,12],[11,13],[13,15],[15,17],[15,19],[15,21],[17,19],[12,14],[14,16],[16,18],[16,20],[16,22],[18,20],[11,23],[12,24],[23,24],[23,25],[24,26],[25,27],[26,28],[27,29],[28,30],[29,31],[30,32],[27,31],[28,32]];
+const MAPA = { LeftArm:[11,13], LeftForeArm:[13,15], LeftHand:[15,19], RightArm:[12,14], RightForeArm:[14,16], RightHand:[16,20],
+  LeftUpLeg:[23,25], LeftLeg:[25,27], LeftFoot:[27,31], RightUpLeg:[24,26], RightLeg:[26,28], RightFoot:[28,32],
+  LeftShoulder:[0,11], RightShoulder:[0,12] };
+const ORDEN = ['Hips','Spine','Spine1','Spine2','Neck','Neck1','Neck2','Head','LeftShoulder','LeftArm','LeftForeArm','LeftHand',
+  'RightShoulder','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot'];
+
+function proporciones(pts) {
+  const P = i => pts[i] || { x:0, y:0 };
+  const d = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+  const hI=P(11),hD=P(12),cI=P(23),cD=P(24),rI=P(25),tI=P(27),coI=P(13),muI=P(15);
+  const cm={x:(cI.x+cD.x)/2,y:(cI.y+cD.y)/2}, hm={x:(hI.x+hD.x)/2,y:(hI.y+hD.y)/2};
+  const alto = Math.abs(tI.y - P(0).y) || 1;
+  return { hombros:d(hI,hD)/alto, caderas:d(cI,cD)/alto, brazo:(d(hI,coI)+d(coI,muI))/alto,
+           pierna:(d(cI,rI)+d(rI,tI))/alto, muslo:d(cI,rI)/alto, tronco:d(hm,cm)/alto, cabeza:d(P(0),hm)/alto };
+}
+
+function aplicarPose(raiz, mundo) {
+  const T = THREE;
+  const limpia = n => { let t=String(n||'').toLowerCase().replace(/[^a-z0-9]/gi,''); const i=t.lastIndexOf('mixamorig'); return i>=0?t.slice(i+9):t; };
+  const huesos = {}; raiz.traverse(o => { if (o.isBone && !huesos[limpia(o.name)]) huesos[limpia(o.name)] = o; });
+  raiz.updateMatrixWorld(true);
+  let n = 0;
+  const vA=new T.Vector3(), vB=new T.Vector3(), vC=new T.Vector3();
+  for (const nombre of ORDEN) {
+    const b = huesos[limpia(nombre)]; if (!b) continue;
+    const par = MAPA[nombre]; if (!par) continue;
+    const p0 = mundo[par[0]], p1 = mundo[par[1]]; if (!p0 || !p1) continue;
+    const obj = new T.Vector3(p1.x-p0.x, -(p1.y-p0.y), -(p1.z-p0.z));
+    if (obj.lengthSq() < 1e-9) continue; obj.normalize();
+    const hijo = b.children.find(c => c.isBone && c.position.lengthSq() > 1e-9) || b.children.find(c => c.isBone);
+    if (!hijo) continue;
+    b.getWorldPosition(vA); hijo.getWorldPosition(vB);
+    const act = vC.copy(vB).sub(vA); if (act.lengthSq() < 1e-9) continue; act.normalize();
+    const giro = new T.Quaternion().setFromUnitVectors(act, obj);
+    const pq = new T.Quaternion(); if (b.parent) b.parent.getWorldQuaternion(pq);
+    b.quaternion.premultiply(pq.clone().invert().multiply(giro).multiply(pq)).normalize();
+    b.updateMatrixWorld(true);
+    n++;
+  }
+  return n;
+}
+
+
+/* ---------------- colores de la foto y piel 64x64 ---------------- */
+function colorEn(img, cx, cy, r) {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  const x = Math.max(0, Math.round(cx * img.width - r)), y = Math.max(0, Math.round(cy * img.height - r));
+  const w = Math.min(img.width - x, r * 2), h = Math.min(img.height - y, r * 2);
+  if (w < 1 || h < 1) return [128, 128, 128];
+  g.drawImage(img, x, y, w, h, 0, 0, 64, 64);
+  const d = g.getImageData(0, 0, 64, 64).data;
+  let r0 = 0, g0 = 0, b0 = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) { r0 += d[i]; g0 += d[i+1]; b0 += d[i+2]; n++; }
+  n = n || 1;
+  return [Math.round(r0/n), Math.round(g0/n), Math.round(b0/n)];
+}
+function pielDeFoto(pts, img) {
+  const P = i => pts[i] || { x: 0.5, y: 0.5 };
+  const medio = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const ancho = Math.max(0.02, Math.abs(P(11).x - P(12).x));
+  const r = Math.max(3, Math.round(img.width * ancho * 0.16));
+  const piel = colorEn(img, P(0).x, P(0).y + 0.02, Math.max(3, Math.round(r * 0.7)));   /* cara */
+  const antebrazo = colorEn(img, medio(P(13), P(15)).x, medio(P(13), P(15)).y, r);        /* antebrazo */
+  const camisa = colorEn(img, medio(P(11), P(12)).x, medio(P(11), P(12)).y + 0.04, r * 1.4);
+  const pantalon = colorEn(img, medio(P(23), P(25)).x, medio(P(23), P(25)).y, r * 1.2);
+  let zapato = colorEn(img, P(31).x, P(31).y, r * 0.8);
+  /* si el pie cae fuera de la foto el muestreo devuelve el gris de relleno:
+     se usa el pantalon oscurecido en vez de un gris que no es de nadie */
+  if (zapato[0] === 128 && zapato[1] === 128 && zapato[2] === 128)
+    zapato = [Math.round(pantalon[0]*0.55), Math.round(pantalon[1]*0.55), Math.round(pantalon[2]*0.55)];
+  const rgb = c => 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+  const g = cv.getContext('2d');
+  g.fillStyle = rgb(camisa); g.fillRect(0, 0, 64, 64);
+  /* cabeza */
+  g.fillStyle = rgb(piel); g.fillRect(8, 0, 24, 16);
+  /* pelo: la parte de arriba y la nuca, un poco mas oscura que la piel */
+  const pelo = [Math.round(piel[0]*0.45), Math.round(piel[1]*0.42), Math.round(piel[2]*0.40)];
+  g.fillStyle = rgb(pelo); g.fillRect(8, 0, 24, 3); g.fillRect(24, 8, 8, 8);
+  /* cara: ojos y boca, simple */
+  g.fillStyle = 'rgb(40,34,32)'; g.fillRect(10, 11, 2, 2); g.fillRect(14, 11, 2, 2);
+  g.fillStyle = 'rgb(150,90,86)'; g.fillRect(11, 14, 4, 1);
+  /* cuerpo: camisa en las seis caras */
+  g.fillStyle = rgb(camisa); g.fillRect(16, 16, 24, 16);
+  /* brazos: manga arriba, piel en las manos (ultimas 3 filas) */
+  g.fillStyle = rgb(camisa); g.fillRect(40, 16, 16, 16); g.fillRect(32, 48, 16, 16);
+  g.fillStyle = rgb(antebrazo); g.fillRect(40, 29, 16, 3); g.fillRect(32, 61, 16, 3);
+  /* piernas: pantalon, y calzado en las ultimas filas */
+  g.fillStyle = rgb(pantalon); g.fillRect(0, 16, 16, 16); g.fillRect(0, 48, 16, 16);
+  g.fillStyle = rgb(zapato); g.fillRect(0, 29, 16, 3); g.fillRect(0, 61, 16, 3);
+  return { textura: new THREE.CanvasTexture(cv), colores: { piel: piel, antebrazo: antebrazo, camisa: camisa, pantalon: pantalon, zapato: zapato } };
+}
+
+
+
+/* ---------------- atlas 64x64 con la MISMA tabla que usa el juego ---------------- */
+const LAYOUT = {
+  cabeza:  { der:[0,8,8,8], izq:[16,8,8,8], arriba:[8,0,8,8], abajo:[16,0,8,8], frente:[8,8,8,8], atras:[24,8,8,8] },
+  torso:   { der:[16,20,4,12], izq:[28,20,4,12], arriba:[20,16,8,4], abajo:[28,16,8,4], frente:[20,20,8,12], atras:[32,20,8,12] },
+  brazoD:  { der:[40,20,4,12], izq:[48,20,4,12], arriba:[44,16,4,4], abajo:[48,16,4,4], frente:[44,20,4,12], atras:[52,20,4,12] },
+  brazoI:  { der:[32,52,4,12], izq:[40,52,4,12], arriba:[36,48,4,4], abajo:[40,48,4,4], frente:[36,52,4,12], atras:[44,52,4,12] },
+  piernaD: { der:[0,20,4,12], izq:[8,20,4,12], arriba:[4,16,4,4], abajo:[8,16,4,4], frente:[4,20,4,12], atras:[12,20,4,12] },
+  piernaI: { der:[16,52,4,12], izq:[24,52,4,12], arriba:[20,48,4,4], abajo:[24,48,4,4], frente:[20,52,4,12], atras:[28,52,4,12] }
+};
+function atlasDeFoto(c) {
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const g = cv.getContext('2d');
+  const R = x => 'rgb(' + x[0] + ',' + x[1] + ',' + x[2] + ')';
+  const pelo = [Math.round(c.piel[0]*0.34), Math.round(c.piel[1]*0.30), Math.round(c.piel[2]*0.28)];
+  const zona = (z, color) => { const t = LAYOUT[z]; g.fillStyle = R(color);
+    for (const k in t) { const r = t[k]; g.fillRect(r[0], r[1], r[2], r[3]); } };
+  zona('cabeza', c.piel);
+  const tc = LAYOUT.cabeza; g.fillStyle = R(pelo);
+  g.fillRect(tc.arriba[0], tc.arriba[1], tc.arriba[2], tc.arriba[3]);
+  for (const k of ['der','izq','atras']) { const r = tc[k]; g.fillRect(r[0], r[1], r[2], 2); }
+  /* la cara se dibuja en el cuadro de 8x8 del frente: ojos y boca, como el
+     personaje de bloques. Nada de proyectar la foto sobre la malla. */
+  const fr = tc.frente;
+  g.fillStyle = 'rgb(38,32,30)';
+  g.fillRect(fr[0] + 1, fr[1] + 3, 2, 2); g.fillRect(fr[0] + 5, fr[1] + 3, 2, 2);
+  g.fillStyle = 'rgb(150,88,84)'; g.fillRect(fr[0] + 3, fr[1] + 6, 2, 1);
+  zona('torso', c.camisa);
+  for (const z of ['brazoD','brazoI']) { zona(z, c.piel); const t = LAYOUT[z];
+    for (const k of ['der','izq','frente','atras']) { const r = t[k]; g.fillStyle = R(c.camisa); g.fillRect(r[0], r[1], r[2], Math.round(r[3]*0.35)); } }
+  for (const z of ['piernaD','piernaI']) { zona(z, c.pantalon); }
+  /* el calzado del juego lee un pixel fijo del atlas: (2.5, 35.5)/64. Se pinta
+     ahi un bloque con el color del zapato de la foto; si no, sale negro. */
+  g.fillStyle = R(c.zapato); g.fillRect(0, 33, 6, 6);
+  return cv;
+}
+/* la cara sale de la FOTO: recorte alrededor de la nariz, del tamano de las
+   orejas. Es lo que espera componerPiel para pintar ojos y boca */
+function caraRecorte(pts, img) {
+  const P = i => pts[i] || { x: 0.5, y: 0.45 };
+  const ancho = Math.max(0.03, Math.abs(P(7).x - P(8).x));
+  const cx = P(0).x, cy = P(0).y - ancho * 0.15;
+  const lado = ancho * 1.75;
+  const S = 460, cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+  const g = cv.getContext('2d');
+  const sx = Math.max(0, (cx - lado / 2) * img.width), sy = Math.max(0, (cy - lado / 2) * img.height);
+  const sw = Math.min(img.width - sx, lado * img.width), sh = Math.min(img.height - sy, lado * img.height);
+  g.fillStyle = '#c8b8a8'; g.fillRect(0, 0, S, S);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, sx, sy, sw, sh, 0, 0, S, S);
+  /* la cabeza mide ~60 px en una foto de cuerpo entero: se le da un poco de
+     contraste y foco para que la cara no salga lavada */
+  const id = g.getImageData(0, 0, S, S);
+  const d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    for (let k = 0; k < 3; k++) { d[i+k] = Math.max(0, Math.min(255, (d[i+k] - 128) * 1.18 + 128)); }
+  }
+  g.putImageData(id, 0, 0);
+  return cv;
+}
+function caraDeFoto(c) {
+  const S = 200, cv = document.createElement('canvas'); cv.width = S; cv.height = S; const g = cv.getContext('2d');
+  const R = x => 'rgb(' + x[0] + ',' + x[1] + ',' + x[2] + ')';
+  const pelo = [Math.round(c.piel[0]*0.34), Math.round(c.piel[1]*0.30), Math.round(c.piel[2]*0.28)];
+  g.fillStyle = R(c.piel); g.fillRect(0, 0, S, S);
+  g.fillStyle = R(pelo); g.fillRect(0, 0, S, S*0.24);
+  g.fillStyle = 'rgb(38,32,30)';
+  g.fillRect(S*0.24, S*0.46, S*0.15, S*0.09); g.fillRect(S*0.61, S*0.46, S*0.15, S*0.09);
+  g.fillStyle = R(pelo);
+  g.fillRect(S*0.22, S*0.38, S*0.19, S*0.03); g.fillRect(S*0.59, S*0.38, S*0.19, S*0.03);
+  g.fillStyle = 'rgb(150,88,84)'; g.fillRect(S*0.38, S*0.72, S*0.24, S*0.045);
+  return cv;
+}
+
+/* ---------------- pedazos REALES de la foto para el atlas ---------------- */
+const SEG_PARTE = {
+  cabeza:  [[0,3],[0,6],[3,7],[6,8],[1,2],[4,5],[0,9],[0,10]],
+  tronco:  [[11,12],[11,23],[12,24],[23,24]],
+  brazoI:  [[11,13],[13,15],[15,17],[15,19],[15,21]],
+  brazoD:  [[12,14],[14,16],[16,18],[16,20],[16,22]],
+  piernaI: [[23,25],[25,27]],
+  piernaD: [[24,26],[26,28]],
+  pieI:    [[27,29],[27,31],[29,31]],
+  pieD:    [[28,30],[28,32],[30,32]]
+};
+function dSeg(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx*dx + dy*dy;
+  let t = l2 > 1e-9 ? ((px-ax)*dx + (py-ay)*dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (ax + t*dx), py - (ay + t*dy));
+}
+/* devuelve un canvas por parte, con SOLO los pixeles de esa parte y su alfa */
+function recortesDeFoto(img, pts, mask) {
+  const ESC = 700 / Math.max(img.width, img.height);
+  const W = Math.round(img.width * ESC), H = Math.round(img.height * ESC);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.drawImage(img, 0, 0, W, H);
+  const base = g.getImageData(0, 0, W, H);
+  if (mask) {
+    const m = mask.getAsFloat32Array(), mw = mask.width, mh = mask.height;
+    for (let y = 0; y < H; y++) { const my = Math.min(mh-1, Math.floor(y*mh/H));
+      for (let x = 0; x < W; x++) { const mx = Math.min(mw-1, Math.floor(x*mw/W));
+        let v = m[my*mw+mx]; v = v < 0.35 ? 0 : (v > 0.65 ? 1 : (v-0.35)/0.3);
+        base.data[(y*W+x)*4+3] = Math.round(v*255); } }
+  }
+  const nombres = Object.keys(SEG_PARTE);
+  const mapa = new Int8Array(W*H).fill(-1);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (base.data[(y*W+x)*4+3] < 128) continue;
+    let mejor = -1, dmin = 1e9;
+    for (let k = 0; k < nombres.length; k++) for (const [a,b] of SEG_PARTE[nombres[k]]) {
+      if (!pts[a] || !pts[b]) continue;
+      const d = dSeg(x, y, pts[a].x*W, pts[a].y*H, pts[b].x*W, pts[b].y*H);
+      if (d < dmin) { dmin = d; mejor = k; }
+    }
+    mapa[y*W+x] = mejor;
+  }
+  /* caja de la figura en UV de la foto, para la proyeccion */
+  let u0 = 1, v0 = 1, u1 = 0, v1 = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (base.data[(y*W+x)*4+3] < 128) continue;
+    if (x < u0*W) u0 = x/W; if (x > u1*W) u1 = x/W;
+    if (y < v0*H) v0 = y/H; if (y > v1*H) v1 = y/H;
+  }
+  const recortes = {};
+  for (let k = 0; k < nombres.length; k++) {
+    let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, n = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (mapa[y*W+x] !== k) continue;
+      if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y; n++;
+    }
+    if (!n) continue;
+    const w = maxx-minx+1, h = maxy-miny+1;
+    const rc = document.createElement('canvas'); rc.width = w; rc.height = h;
+    const g2 = rc.getContext('2d');
+    const id = g2.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const p2 = (miny+y)*W + (minx+x);
+      if (mapa[p2] !== k) continue;
+      const j = (y*w+x)*4, i = p2*4;
+      id.data[j] = base.data[i]; id.data[j+1] = base.data[i+1]; id.data[j+2] = base.data[i+2]; id.data[j+3] = base.data[i+3];
+    }
+    g2.putImageData(id, 0, 0);
+    /* el recorte tiene huecos donde la parte no llega (entre las piernas, entre
+       el brazo y el cuerpo). Si se pega asi en el atlas quedan agujeros negros:
+       se estira el color de los bordes hacia adentro hasta taparlos */
+    const anchoMax = Math.max(w, h);
+    for (let paso = 0; paso < Math.min(80, anchoMax); paso++) {
+      let quedo = 0;
+      const copia = new Uint8ClampedArray(id.data);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const j = (y*w+x)*4;
+        if (copia[j+3] > 0) continue;
+        let R = 0, G = 0, B = 0, n = 0;
+        for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const nx = x+dx, ny = y+dy;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          const jj = (ny*w+nx)*4;
+          if (copia[jj+3] === 0) continue;
+          R += copia[jj]; G += copia[jj+1]; B += copia[jj+2]; n++;
+        }
+        if (n) { id.data[j] = R/n; id.data[j+1] = G/n; id.data[j+2] = B/n; id.data[j+3] = 255; quedo++; }
+      }
+      if (!quedo) break;
+    }
+    g2.putImageData(id, 0, 0);
+    recortes[nombres[k]] = rc;
+  }
+  const salida = document.createElement('canvas'); salida.width = W; salida.height = H;
+  salida.getContext('2d').putImageData(base, 0, 0);
+  return { recortes: recortes, cv: salida, caja: { u0: u0, v0: v0, u1: u1, v1: v1 } };
+}
+/* el atlas a 8x (512x512): cada cara de cada zona lleva su pedazo de foto */
+function atlasDeFotoReal(recortes, c, E) {
+  E = E || 8;
+  const cv = document.createElement('canvas'); cv.width = 64*E; cv.height = 64*E;
+  const g = cv.getContext('2d');
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  const R = x => 'rgb(' + x[0] + ',' + x[1] + ',' + x[2] + ')';
+  const pelo = [Math.round(c.piel[0]*0.34), Math.round(c.piel[1]*0.30), Math.round(c.piel[2]*0.28)];
+  const parteDe = { cabeza:'cabeza', torso:'tronco', brazoD:'brazoD', brazoI:'brazoI',
+                    piernaD:'piernaD', piernaI:'piernaI' };
+  for (const z in LAYOUT) {
+    const rec = recortes[parteDe[z]];
+    for (const cara in LAYOUT[z]) {
+      const r = LAYOUT[z][cara];
+      if (rec) g.drawImage(rec, r[0]*E, r[1]*E, r[2]*E, r[3]*E);
+      else { g.fillStyle = R(z === 'cabeza' ? c.piel : c.camisa); g.fillRect(r[0]*E, r[1]*E, r[2]*E, r[3]*E); }
+    }
+  }
+  /* la tapa de arriba de la cabeza va del color del pelo */
+  const ta = LAYOUT.cabeza.arriba;
+  g.fillStyle = R(pelo); g.fillRect(ta[0]*E, ta[1]*E, ta[2]*E, ta[3]*E);
+  /* el calzado lee un pixel fijo del atlas: ahi va el pedazo del pie */
+  const pie = recortes.pieI || recortes.pieD;
+  if (pie) g.drawImage(pie, 0, 33*E, 6*E, 6*E);
+  else { g.fillStyle = R(c.zapato); g.fillRect(0, 33*E, 6*E, 6*E); }
+  return cv;
+}
+/* Pinta el cuerpo por zonas de altura: cabeza, torso, piernas y pies. No depende
+   de las UV del modelo, asi que sirve para cualquiera de la biblioteca. */
+function pintarPorZonas(raiz, c) {
+  /* zona por HUESO mas cercano, no por altura: con bandas de altura la cabeza
+     caia fuera y el torso se comia los brazos */
+  const limpia = n => { let t=String(n||'').toLowerCase().replace(/[^a-z0-9]/gi,''); const i=t.lastIndexOf('mixamorig'); return i>=0?t.slice(i+9):t; };
+  const ZONA = { head:'piel', neck:'piel', leftarm:'piel', leftforearm:'piel', lefthand:'piel',
+    rightarm:'piel', rightforearm:'piel', righthand:'piel',
+    spine:'camisa', spine1:'camisa', spine2:'camisa', chest:'camisa', hips:'camisa',
+    leftshoulder:'camisa', rightshoulder:'camisa',
+    leftupleg:'pantalon', leftleg:'pantalon', rightupleg:'pantalon', rightleg:'pantalon',
+    leftfoot:'zapato', lefttoebase:'zapato', rightfoot:'zapato', righttoebase:'zapato' };
+  raiz.updateMatrixWorld(true);
+  const anclas = []; const v = new THREE.Vector3();
+  let yCabeza = null, xIzq = null, xDer = null, xCadera = null;
+  raiz.traverse(o => {
+    if (!o.isBone) return;
+    const k = limpia(o.name); const z = ZONA[k]; if (!z) return;
+    o.getWorldPosition(v);
+    if (k === 'head') yCabeza = v.y;
+    if (k === 'hips') xCadera = v.x;
+    if (k === 'leftarm') xIzq = v.x;
+    if (k === 'rightarm') xDer = v.x;
+    anclas.push({ x: v.x, y: v.y, z: v.z, zona: z, k });
+  });
+  const anchoH = (xIzq !== null && xDer !== null) ? Math.abs(xIzq - xDer) : 0;
+  const cx = xCadera !== null ? xCadera : 0;
+  const caja = new THREE.Box3().setFromObject(raiz);
+  const alto = Math.max(1e-6, caja.max.y - caja.min.y);
+  const rgb = x => [x[0]/255, x[1]/255, x[2]/255];
+  const pelo = [Math.round(c.piel[0]*0.40), Math.round(c.piel[1]*0.36), Math.round(c.piel[2]*0.34)];
+  const cuenta = {};
+  raiz.traverse(o => {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    const pos = o.geometry.attributes.position;
+    const col = new Float32Array(pos.count * 3);
+    /* los huesos viven en el espacio del rig; los vertices en el de la malla.
+       Se pasan los huesos al espacio de la malla o la distancia no significa nada */
+    const inv = o.matrixWorld.clone().invert();
+    const anclasM = anclas.map(a => { const q = new THREE.Vector3(a.x, a.y, a.z).applyMatrix4(inv); return { x: q.x, y: q.y, z: q.z, zona: a.zona, k: a.k }; });
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      let mejor = null, d2 = Infinity;
+      for (const a of anclasM) {
+        const dx = v.x-a.x, dy = v.y-a.y, dz = v.z-a.z, d = dx*dx+dy*dy+dz*dz;
+        if (d < d2) { d2 = d; mejor = a; }
+      }
+      let z = mejor ? mejor.zona : 'camisa';
+      const k0 = mejor ? mejor.k : '';
+      /* un hueso de brazo solo pinta brazo: si el vertice esta dentro del ancho
+         de los hombros es torso, no brazo */
+      if (z === 'piel' && /arm|hand/.test(k0) && anchoH > 0 && Math.abs(v.x - cx) < 0.30 * anchoH) z = 'camisa';
+      /* la coronilla va de pelo: el 45% de arriba del craneo */
+      if (z === 'piel' && yCabeza !== null && v.y > yCabeza + 0.72 * (caja.max.y - yCabeza)) z = 'pelo';
+      const k = z === 'pelo' ? pelo : c[z];
+      cuenta[z] = (cuenta[z] || 0) + 1;
+      const r = rgb(k);
+      col[i*3] = r[0]; col[i*3+1] = r[1]; col[i*3+2] = r[2];
+    }
+    if (window.__rojo) { for (let i=0;i<pos.count;i++){ col[i*3]=1; col[i*3+1]=0.1; col[i*3+2]=0.1; } }
+    o.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    o.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+    o.material.needsUpdate = true;
+    window.__diag = (window.__diag || '') + ' | ' + JSON.stringify(cuenta) + ' anclas' + anclas.length
+      + ' colores ' + JSON.stringify(c);
+  });
+}
+/* ================= la app: entra una foto, sale el molde ================= */
+const cont = document.getElementById('vista');
+const ren = new THREE.WebGLRenderer({ antialias: true });
+ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+cont.appendChild(ren.domElement);
+const escena = new THREE.Scene();
+escena.background = new THREE.Color(0x0e1116);
+const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 200);
+
+let detector = null;
+const FOTO = { img: null, pts: null, mascara: null, base: null };
+let molde = null, modoVol = 'grosor', girando = false, giroY = -0.30, ultimoX = 0;
+
+/* ---------- recorte con alfa: la app quita el fondo sola ---------- */
+function recortar(img, mascara) {
+  const ESC = 600 / Math.max(img.width, img.height);
+  const W = Math.round(img.width * ESC), H = Math.round(img.height * ESC);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.drawImage(img, 0, 0, W, H);
+  const base = g.getImageData(0, 0, W, H);
+  if (mascara) {
+    const m = mascara.getAsFloat32Array(), mw = mascara.width, mh = mascara.height;
+    for (let y = 0; y < H; y++) { const my = Math.min(mh-1, Math.floor(y*mh/H));
+      for (let x = 0; x < W; x++) { const mx = Math.min(mw-1, Math.floor(x*mw/W));
+        let v = m[my*mw+mx]; v = v < 0.14 ? 0 : (v > 0.42 ? 1 : (v-0.14)/0.28);
+        base.data[(y*W+x)*4+3] = Math.round(v*255); } }
+  }
+  /* cerrar los huecos de adentro: lo que esta rodeado de persona y no se puede
+     alcanzar desde el borde de la foto es persona (una camisa blanca sobre un
+     fondo blanco se cortaba por el medio) */
+  const A = new Uint8Array(W*H), visto = new Uint8Array(W*H);
+  for (let i = 0; i < W*H; i++) A[i] = base.data[i*4+3] >= 128 ? 1 : 0;
+  const cola = new Int32Array(W*H); let c0 = 0, c1 = 0;
+  const mete = i => { if (!visto[i] && !A[i]) { visto[i] = 1; cola[c1++] = i; } };
+  for (let x = 0; x < W; x++) { mete(x); mete((H-1)*W + x); }
+  for (let y = 0; y < H; y++) { mete(y*W); mete(y*W + W-1); }
+  while (c0 < c1) {
+    const i = cola[c0++], x = i % W, y = (i - x) / W;
+    if (x > 0) mete(i-1);
+    if (x < W-1) mete(i+1);
+    if (y > 0) mete(i-W);
+    if (y < H-1) mete(i+W);
+  }
+  for (let i = 0; i < W*H; i++) if (!A[i] && !visto[i]) base.data[i*4+3] = 255;
+  return base;
+}
+
+/* ---------- las 8 piezas, cada una colgada de su articulacion ---------- */
+const PARTES = {
+  cabeza:  { seg: [[0,3],[0,6],[3,7],[6,8],[1,2],[4,5],[0,9],[0,10]], padre: null, z: 3 },
+  tronco:  { seg: [[11,12],[11,23],[12,24],[23,24]], padre: null, z: 0 },
+  brazoI:  { seg: [[11,13],[13,15],[15,17],[15,19],[15,21]], padre: 'hombroI', z: 4 },
+  brazoD:  { seg: [[12,14],[14,16],[16,18],[16,20],[16,22]], padre: 'hombroD', z: 4 },
+  piernaI: { seg: [[23,25],[25,27]], padre: 'caderaI', z: 2 },
+  piernaD: { seg: [[24,26],[26,28]], padre: 'caderaD', z: 2 },
+  pieI:    { seg: [[27,29],[27,31],[29,31]], padre: 'tobilloI', z: 5 },
+  pieD:    { seg: [[28,30],[28,32],[30,32]], padre: 'tobilloD', z: 5 }
+};
+const PIE = { pieI: 27, pieD: 28 };
+
+function mapaDePiezas(base, pts) {
+  const W = base.width, H = base.height, nombres = Object.keys(PARTES);
+  const mapa = new Int8Array(W*H).fill(-1);
+  const kPie = { 27: nombres.indexOf('pieI'), 28: nombres.indexOf('pieD') };
+  const troncoSegs = [];
+  for (let k = 0; k < nombres.length; k++) {
+    if (nombres[k] === 'pieI' || nombres[k] === 'pieD') continue;
+    for (const [a,b] of PARTES[nombres[k]].seg) troncoSegs.push([k,a,b]);
+  }
+  const alcance = {};
+  for (const k in PIE) {
+    const i = PIE[k], punta = k === 'pieI' ? 31 : 32, talon = k === 'pieI' ? 29 : 30;
+    const d1 = Math.hypot((pts[punta].x-pts[i].x)*W, (pts[punta].y-pts[i].y)*H);
+    const d2 = Math.hypot((pts[talon].x-pts[i].x)*W, (pts[talon].y-pts[i].y)*H);
+    alcance[i] = Math.max(30, Math.max(d1, d2) * 1.5);
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (base.data[(y*W+x)*4+3] < 128) continue;
+    let esPie = -1;
+    for (const k in PIE) {
+      const i = PIE[k]; if (!pts[i]) continue;
+      const ax = pts[i].x*W, ay = pts[i].y*H;
+      if (y >= ay - 5 && Math.hypot(x-ax, y-ay) <= alcance[i]) { esPie = kPie[i]; break; }
+    }
+    if (esPie >= 0) { mapa[y*W+x] = esPie; continue; }
+    let mejor = -1, dmin = 1e9;
+    for (const [k,a,b] of troncoSegs) {
+      if (!pts[a] || !pts[b]) continue;
+      const d = dSeg(x, y, pts[a].x*W, pts[a].y*H, pts[b].x*W, pts[b].y*H);
+      if (d < dmin) { dmin = d; mejor = k; }
+    }
+    mapa[y*W+x] = mejor;
+  }
+  return { mapa, nombres };
+}
+
+/* distancia al borde de la pieza: sirve para inflarla como un colchon */
+function distanciaAlBorde(alfa, w, h) {
+  const d = new Float32Array(w*h), INF = 1e6;
+  for (let i = 0; i < w*h; i++) d[i] = alfa[i] > 100 ? INF : 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y*w+x; if (d[i] === 0) continue;
+    let m = d[i];
+    if (x > 0) m = Math.min(m, d[i-1] + 1);
+    if (y > 0) m = Math.min(m, d[i-w] + 1);
+    d[i] = m;
+  }
+  for (let y = h-1; y >= 0; y--) for (let x = w-1; x >= 0; x--) {
+    const i = y*w+x; if (d[i] === 0) continue;
+    let m = d[i];
+    if (x < w-1) m = Math.min(m, d[i+1] + 1);
+    if (y < h-1) m = Math.min(m, d[i+w] + 1);
+    d[i] = m;
+  }
+  return d;
+}
+
+/* una pieza con cuerpo: plano, grosor de carton o colchon inflado */
+function pieza3D(pieza, modo, prof) {
+  const { cv, w, h, alfa, medio } = pieza;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter;
+  const grupo = new THREE.Group();
+  const col = new THREE.Color(medio[0]/255, medio[1]/255, medio[2]/255);
+  if (modo === 'grosor' || modo === 'bulto') {
+    const seg = Math.max(6, Math.min(28, Math.round(Math.max(w, h) / 7)));
+    const geo = new THREE.PlaneGeometry(w, h, seg, seg);
+    const pos = geo.attributes.position;
+    const dist = distanciaAlBorde(alfa, w, h);
+    let dmax = 1; for (let i = 0; i < dist.length; i++) if (dist[i] > dmax) dmax = dist[i];
+    /* grosor = canto recto con el borde redondeado; bulto = colchon inflado.
+       En los dos casos la silueta es la de la pieza, no el rectangulo que la
+       contiene: si se extruye el rectangulo, los cantos vacios quedan flotando */
+    const rampa = modo === 'grosor' ? 2.5 : Math.max(3, dmax * 0.55);
+    for (let i = 0; i < pos.count; i++) {
+      const px = Math.min(w-1, Math.max(0, Math.round((pos.getX(i) / w + 0.5) * w)));
+      const py = Math.min(h-1, Math.max(0, Math.round((0.5 - pos.getY(i) / h) * h)));
+      const d = dist[py*w+px];
+      const k = d <= 0 ? 0 : (modo === 'grosor' ? Math.min(1, d / rampa) : Math.sqrt(Math.min(1, d / rampa)));
+      pos.setZ(i, k * prof);
+    }
+    geo.computeVertexNormals();
+    grupo.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.35 })));
+    const geoA = geo.clone();
+    const pa = geoA.attributes.position;
+    for (let i = 0; i < pa.count; i++) pa.setZ(i, -pa.getZ(i));
+    geoA.computeVertexNormals();
+    grupo.add(new THREE.Mesh(geoA, new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.35, color: 0x9a9a9a })));
+  } else {
+    grupo.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide })));
+  }
+  return grupo;
+}
+
+function construirMolde() {
+  if (molde) { escena.remove(molde); molde = null; }
+  const { base, pts } = FOTO;
+  const W = base.width, H = base.height;
+  const { mapa, nombres } = mapaDePiezas(base, pts);
+  const raizM = new THREE.Group();
+  const px = i => ({ x: pts[i].x*W, y: pts[i].y*H });
+  const J = {};
+  const art = (nombre, pos, z, padre) => {
+    const g = new THREE.Group();
+    g.position.set(pos.x - W/2, -(pos.y - H/2), z);
+    (padre || raizM).add(g); J[nombre] = g; return g;
+  };
+  const cuelloP = { x: (pts[11].x + pts[12].x)/2*W, y: (pts[11].y + pts[12].y)/2*H };
+  art('cuello', cuelloP, 0);
+  art('hombroI', px(11), 0); art('hombroD', px(12), 0);
+  art('caderaI', px(23), 0); art('caderaD', px(24), 0);
+  art('tobilloI', { x: 0, y: 0 }, 0, J.caderaI);
+  art('tobilloD', { x: 0, y: 0 }, 0, J.caderaD);
+  /* el tobillo cuelga de la cadera: su posicion es la DIFERENCIA, en local */
+  J.tobilloI.position.set(px(27).x - px(23).x, -(px(27).y - px(23).y), 0);
+  J.tobilloD.position.set(px(28).x - px(24).x, -(px(28).y - px(24).y), 0);
+  const Z = { cabeza: 6, tronco: 0, brazoI: 8, brazoD: 8, piernaI: 4, piernaD: 4, pieI: 10, pieD: 10 };
+  const DE = { cabeza: null, tronco: null, brazoI: 'hombroI', brazoD: 'hombroD',
+               piernaI: 'caderaI', piernaD: 'caderaD', pieI: 'tobilloI', pieD: 'tobilloD' };
+  const pxPorArticulacion = { hombroI: 11, hombroD: 12, caderaI: 23, caderaD: 24, tobilloI: 27, tobilloD: 28 };
+  /* el grosor se mide contra la figura: 3% de su alto, que en una persona de
+     1,70 m son ~5 cm de canto. Asi no depende del tamaño de la foto */
+  const altoFigura = Math.abs(Math.max(pts[27].y, pts[28].y) - pts[0].y) * H * 1.10;
+  const prof = Math.max(3, altoFigura * 0.03);
+  for (let k = 0; k < nombres.length; k++) {
+    let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, n = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (mapa[y*W+x] !== k) continue;
+      if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y; n++;
+    }
+    if (!n) continue;
+    const w = maxx-minx+1, h = maxy-miny+1;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g2 = cv.getContext('2d');
+    const id = g2.createImageData(w, h);
+    const alfa = new Uint8Array(w*h);
+    let R = 0, G = 0, B = 0, m = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const p = (miny+y)*W + (minx+x);
+      if (mapa[p] !== k) continue;
+      const j = (y*w+x)*4, i = p*4;
+      id.data[j] = base.data[i]; id.data[j+1] = base.data[i+1]; id.data[j+2] = base.data[i+2]; id.data[j+3] = base.data[i+3];
+      alfa[y*w+x] = base.data[i+3];
+      if (base.data[i+3] > 200) { R += base.data[i]; G += base.data[i+1]; B += base.data[i+2]; m++; }
+    }
+    g2.putImageData(id, 0, 0);
+    const medio = m ? [Math.round(R/m), Math.round(G/m), Math.round(B/m)] : [150,150,150];
+    const nombre = nombres[k];
+    const cuadro = pieza3D({ cv, w, h, alfa, medio }, modoVol, prof);
+    const cx = minx + w/2, cy = miny + h/2;
+    const d = DE[nombre];
+    const baseP = d ? px(pxPorArticulacion[d]) : { x: W/2, y: H/2 };
+    cuadro.position.set(cx - baseP.x, -(cy - baseP.y), 0);
+    (d ? J[d] : raizM).add(cuadro);
+    if (d) J[d].position.z = Z[nombre]; else cuadro.position.z = Z[nombre];
+  }
+  /* tapones en las articulaciones, chicos y detras, para que al girar no quede hueco */
+  const tapon = (joint, punto, radio, z) => {
+    const r = radio * (W / 600);
+    let R = 0, G = 0, B = 0, n = 0;
+    for (let y = Math.max(0, Math.round(punto.y - r)); y < Math.min(H, punto.y + r); y++)
+      for (let x = Math.max(0, Math.round(punto.x - r)); x < Math.min(W, punto.x + r); x++) {
+        const i = (y*W + x) * 4;
+        if (base.data[i+3] < 200) continue;
+        R += base.data[i]; G += base.data[i+1]; B += base.data[i+2]; n++;
+      }
+    const col = n ? new THREE.Color(R/n/255, G/n/255, B/n/255) : new THREE.Color(0x888888);
+    /* esfera, no disco: un disco girado de canto se ve como una linea suelta */
+    const bola = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), new THREE.MeshBasicMaterial({ color: col }));
+    bola.position.set(0, 0, z); joint.add(bola);
+  };
+  tapon(J.tobilloI, px(27), 9, 0); tapon(J.tobilloD, px(28), 9, 0);
+  tapon(J.caderaI, px(23), 13, 0); tapon(J.caderaD, px(24), 13, 0);
+  tapon(J.hombroI, px(11), 12, 0); tapon(J.hombroD, px(12), 12, 0);
+  /* el molde se centra en el origen y se le da el tamaño de una persona */
+  raizM.updateMatrixWorld(true);
+  const caja0 = new THREE.Box3().setFromObject(raizM);
+  const altoMolde = Math.max(1e-6, caja0.max.y - caja0.min.y);
+  raizM.scale.setScalar(1.8 / altoMolde);
+  raizM.updateMatrixWorld(true);
+  const caja1 = new THREE.Box3().setFromObject(raizM);
+  const c1 = caja1.getCenter(new THREE.Vector3());
+  raizM.position.x -= c1.x; raizM.position.z -= c1.z;
+  raizM.position.y -= caja1.min.y;
+  escena.add(raizM);
+  molde = raizM;
+  raizM.rotation.y = giroY;
+  const t0 = performance.now();
+  const animar = () => {
+    if (!molde) return;
+    const t = (performance.now() - t0) / 1000;
+    if (J.hombroI) J.hombroI.rotation.z = Math.sin(t) * 0.14;
+    if (J.hombroD) J.hombroD.rotation.z = Math.sin(t + 1.3) * 0.14;
+    if (J.caderaI) J.caderaI.rotation.z = Math.sin(t) * 0.06;
+    if (J.caderaD) J.caderaD.rotation.z = Math.sin(t + Math.PI) * 0.06;
+    if (J.tobilloI) J.tobilloI.rotation.z = Math.sin(t) * 0.06;
+    if (J.tobilloD) J.tobilloD.rotation.z = Math.sin(t + Math.PI) * 0.06;
+    molde.rotation.y = giroY;
+    ren.render(escena, cam);
+    requestAnimationFrame(animar);
+  };
+  requestAnimationFrame(animar);
+  return nombres.length;
+}
+
+/* ---------- encuadre ---------- */
+function encuadrar() {
+  const w = cont.clientWidth, h = cont.clientHeight;
+  ren.setSize(w, h, false);
+  cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix();
+  const caja = new THREE.Box3();
+  if (molde) caja.setFromObject(molde);
+  if (caja.isEmpty()) caja.set(new THREE.Vector3(-1,0,-1), new THREE.Vector3(1,1.8,1));
+  const cen = caja.getCenter(new THREE.Vector3());
+  const tam = caja.getSize(new THREE.Vector3());
+  const alto = Math.max(tam.y * 1.02, tam.x / Math.max(0.3, cam.aspect) * 1.02);
+  const dist = (alto / 2) / Math.tan((cam.fov * Math.PI / 180) / 2);
+  cam.position.set(cen.x, cen.y, cen.z + dist); cam.lookAt(cen.x, cen.y, cen.z);
+  ren.render(escena, cam);
+}
+window.addEventListener('resize', encuadrar);
+
+/* arrastrar para girar */
+const cv0 = () => ren.domElement;
+cont.addEventListener('pointerdown', e => { girando = true; ultimoX = e.clientX; });
+cont.addEventListener('pointerup', () => { girando = false; });
+cont.addEventListener('pointercancel', () => { girando = false; });
+cont.addEventListener('pointermove', e => {
+  if (!girando || !molde) return;
+  giroY += (e.clientX - ultimoX) * 0.01; ultimoX = e.clientX;
+  molde.rotation.y = giroY;
+});
+
+/* ---------- una foto entra, todo lo demas lo hace la app ---------- */
+async function procesar(img) {
+  log('buscando articulaciones');
+  const r = detector.detect(img);
+  const pts = (r.landmarks && r.landmarks[0]) || [];
+  if (!pts.length) { decir('no encontre una persona en la foto'); return; }
+  FOTO.img = img; FOTO.pts = pts;
+  FOTO.mascara = (r.segmentationMasks && r.segmentationMasks[0]) || null;
+  log('quitando el fondo');
+  FOTO.base = recortar(img, FOTO.mascara);
+  const mini = document.getElementById('mini'), mg = mini.getContext('2d');
+  mini.width = 84; mini.height = Math.max(60, Math.round(84 * img.height / img.width));
+  mg.drawImage(img, 0, 0, mini.width, mini.height);
+  mg.strokeStyle = '#00e676'; mg.lineWidth = 1;
+  for (const [a,b] of E) { if (!pts[a] || !pts[b]) continue;
+    mg.beginPath(); mg.moveTo(pts[a].x*mini.width, pts[a].y*mini.height); mg.lineTo(pts[b].x*mini.width, pts[b].y*mini.height); mg.stroke(); }
+  mg.fillStyle = '#ffea00';
+  for (const p of pts) { mg.beginPath(); mg.arc(p.x*mini.width, p.y*mini.height, 1.3, 0, Math.PI*2); mg.fill(); }
+  log('separando las piezas');
+  const np = construirMolde();
+  encuadrar();
+  log('listo: ' + pts.length + ' puntos · ' + np + ' piezas · ' + modoVol);
+}
+
+/* ---------- botones ---------- */
+document.querySelectorAll('#modosVol button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#modosVol button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); modoVol = b.dataset.v;
+  if (!FOTO.img) return;
+  const np = construirMolde(); encuadrar(); log('volumen: ' + modoVol + ' · ' + np + ' piezas');
+}));
+document.getElementById('file').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  procesar(img);
+});
+
+/* ---------- arranque ---------- */
+(async () => {
+  decir('cargando el detector...');
+  const fs = await FilesetResolver.forVisionTasks('./pruebas/mp/wasm');
+  detector = await PoseLandmarker.createFromOptions(fs, {
+    baseOptions: { modelAssetPath: './pruebas/mp/pose_landmarker_lite.task', delegate: 'CPU' },
+    runningMode: 'IMAGE', numPoses: 1, outputSegmentationMasks: true });
+  decir('listo. Elegi una foto');
+  window.__app = { procesar, FOTO, get molde() { return molde; }, girar: a => { giroY = a; } };
+  const f = q.get('foto');
+  if (f) {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = f; });
+    await procesar(img);
+  }
+})();
+</script>
+</body></html>
