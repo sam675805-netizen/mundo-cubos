@@ -86,9 +86,11 @@
       V3.cam = new T.PerspectiveCamera(30, 1, 0.1, 100);
       V3.cam.position.set(0, 1.02, 3.15);
       V3.cam.lookAt(0, 0.98, 0);
-      V3.esc.add(new T.AmbientLight(0xffffff, 0.95));
-      var d1 = new T.DirectionalLight(0xffffff, 0.8); d1.position.set(0.7, 1.6, 1.3); V3.esc.add(d1);
-      var d2 = new T.DirectionalLight(0xffffff, 0.35); d2.position.set(-0.9, 0.7, -0.8); V3.esc.add(d2);
+      /* 14 dic - misma cuenta que el lobby: cara de frente = 1,00
+         (0,72 + 0,47 * 0,593 = 0,999) para que pinte el hex de la piel. */
+      V3.esc.add(new T.AmbientLight(0xffffff, 0.72));
+      var d1 = new T.DirectionalLight(0xffffff, 0.47); d1.position.set(0.7, 1.6, 1.3); V3.esc.add(d1);
+      var d2 = new T.DirectionalLight(0xffffff, 0.18); d2.position.set(-0.9, 0.7, -0.8); V3.esc.add(d2);
       return true;
     } catch (e) { V3.ren = null; return false; }
   }
