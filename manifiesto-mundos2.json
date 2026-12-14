@@ -1,7 +1,7 @@
 {
  "version": 1,
- "ver": 660,
- "fecha": "2026-12-13",
+ "ver": 799,
+ "fecha": "2026-12-14",
  "base": "./",
  "mundos": {
   "arana": {
@@ -1127,8 +1127,8 @@
   },
   {
    "u": "descarga602.js",
-   "bytes": 44733,
-   "sha": "53a8ad57fe5a9347b3c3076e133420f176744b7e1b78106b74eebc767425569f"
+   "bytes": 48841,
+   "sha": "fc59ed4ed5bfc34ad7c75338263ca44f37ff66151302bbf87458a0da14588f45"
   },
   {
    "u": "dron/dron.js",
@@ -1917,8 +1917,8 @@
   },
   {
    "u": "manifest567.json",
-   "bytes": 1526,
-   "sha": "7b5429dcba1990344cfed934d5487efb5f478dda07b8fb25ea69a88895812324"
+   "bytes": 1893,
+   "sha": "10962f982f09dfa7b799502222e7aae0ba7cae0b42fd3f9fc2a269af984df3d3"
   },
   {
    "u": "manifiesto-mundos2.json",
@@ -2346,8 +2346,8 @@
   }
  ],
  "totales": {
-  "archivos": 444,
-  "bytes": 100014914
+  "archivos": 451,
+  "bytes": 100640747
  },
  "nota": "manifiesto completo: todo lo que tiene la aplicacion, sin excluir nada"
 }
