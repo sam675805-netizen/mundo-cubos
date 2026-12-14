@@ -217,3 +217,11 @@ html,body{background:#0b0f1a}
 #lbPanel4 .cats{display:flex;gap:calc(var(--mcH)*.3/100);overflow:visible;margin:calc(var(--mcH)*1/100) 0 calc(var(--mcH)*.7/100)}
 #lbPanel4 .cat{flex:1 1 0;min-width:0;padding:calc(var(--mcH)*.85/100) calc(var(--mcH)*.1/100);font-size:calc(var(--mcH)*1.12/100);
   white-space:nowrap;overflow:hidden;text-overflow:clip;letter-spacing:0}
+/* 14 dic, v64 - Sam: con la ventana en 844x390 la barra "Listo" de TU PERSONAJE
+   se encimaba al ultimo renglon de personajes (la barra, pegajosa, tapaba 28px de
+   la rejilla). Ahora la rejilla es la que scrollea, entre la cabecera y la barra,
+   y la barra queda dentro del panel con 11px de aire: nunca tapa una celda.
+   Solo aplica a #lbPanel4 (TU PERSONAJE). #lbPanel5 (EQUIPO) no se toca. */
+#lbPanel4{display:flex!important;flex-direction:column!important;overflow:hidden!important}
+#lbPanel4 #lbAvaFilas{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important}
+#lbPanel4 .pacc{position:static!important;flex:0 0 auto!important;margin-top:calc(var(--mcH)*2.8/100)!important}
