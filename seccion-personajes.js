@@ -1,0 +1,466 @@
+/* Mundo Cubos - SECCION DE PERSONAJES ARTICULADOS (dentro del juego)
+   ------------------------------------------------------------------
+   Sam (13 dic): el personaje no se mete a mano; entra por aqui. La seccion toma
+   una piel de 64x64 (el formato de siempre), arma el cuerpo articulado con los
+   16 huesos que ya usa el juego, lo deja ver y mover, y lo guarda para elegirlo
+   en TU PERSONAJE y jugarlo en el mundo.
+
+   Lo que NO se duplica:
+   - El cuerpo lo arma avatares-codigo.js (crearPiel), el mismo constructor que
+     usan los otros personajes dibujados por codigo, con los mismos nombres de
+     hueso (Hips, Spine, Neck, Head, LeftArm...).
+   - El dibujo lo hace el preview del lobby (lobby-pose-avatar.js); la seccion
+     copia esos pixeles a su lienzo. Un solo dibujante en todo el juego.
+   - Los movimientos salen de los clips de mocap que ya trae el juego
+     (window.MOVS.datos), aplicados con THREE.AnimationMixer sobre los huesos del
+     cuerpo. No hay animacion nueva.
+
+   Lo que se guarda vive en el telefono:
+     mc_pieles      = {id: {nombre, piel}}
+     mc_pieles_mini = {id: miniatura}
+   personaje.js los mete en la lista de personajes al arrancar, asi que salen en
+   el selector como los demas.
+*/
+(function () {
+  if (window.__seccionPersonajes) return;
+  window.__seccionPersonajes = 1;
+
+  var CLAVE = 'mc_pieles', CLAVE_MINI = 'mc_pieles_mini', BORRADOR = 'borrador';
+  var nuevo = null;                    // {piel, nombre} de la piel cargada
+  var panel = null, cv = null, nota = null, lista = null, entrada = null, campo = null;
+
+  function leer(clave) {
+    try { return JSON.parse(localStorage.getItem(clave) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function escribir(clave, o) {
+    try { localStorage.setItem(clave, JSON.stringify(o)); return true; } catch (e) { return false; }
+  }
+  function decir(t) { if (nota) nota.textContent = t || ''; }
+
+  /* Las miniaturas de las pieles guardadas tienen que estar puestas ANTES de que
+     lobby596.js arme DATOS_MINI, por eso esto corre al cargar el archivo. */
+  window.__MINI_C = window.__MINI_C || {};
+  (function () {
+    var mini = leer(CLAVE_MINI);
+    for (var k in mini) if (mini[k]) window.__MINI_C[k] = mini[k];
+  })();
+
+  /* ---------------- ver el cuerpo: con el preview del lobby ---------------- */
+  function ponerEnLobby(piel, nombre) {
+    var P = window.PERSONAJE;
+    if (!P || !P.PERSONAJES || !P.leer || !P.guardar) return false;
+    var g = leer(CLAVE);
+    g[BORRADOR] = { nombre: nombre || 'Borrador', piel: piel };
+    escribir(CLAVE, g);
+    var l = P.PERSONAJES, hay = false;
+    for (var i = 0; i < l.length; i++) if (l[i] && l[i].id === BORRADOR) hay = true;
+    if (!hay) l.push({ id: BORRADOR, nombre: nombre || 'Borrador', modelo: 'piel:' + BORRADOR, ropa: false });
+    var c = P.leer(); c.personaje = BORRADOR; P.guardar(c);
+    var cat = document.querySelector('#lbAvaCat .cat.on');
+    if (cat) cat.click();
+    return true;
+  }
+
+  function copiarPreview() {
+    if (!cv) return false;
+    var lb = document.getElementById('lbAvaCv');
+    if (!lb) return false;
+    try {
+      var c = cv.getContext('2d');
+      c.clearRect(0, 0, cv.width, cv.height);
+      /* el preview del lobby es apaisado y el personaje va centrado: se copia el
+         cuadro central, no todo el lienzo estirado (si no, sale deformado). */
+      var lado = Math.min(lb.width, lb.height);
+      var sx = (lb.width - lado) / 2, sy = (lb.height - lado) / 2;
+      c.drawImage(lb, sx, sy, lado, lado, 0, 0, cv.width, cv.height);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  var copiando = 0;
+  function seguirPreview(on) {
+    if (copiando) { clearInterval(copiando); copiando = 0; }
+    if (!on) return;
+    copiando = setInterval(function () {
+      if (!panel || !panel.classList.contains('on')) return;
+      copiarPreview();
+    }, 120);
+  }
+
+  /* ---------------- de cualquier imagen a una piel del cuerpo ----------------
+     Sam (13 dic): no se rechaza ninguna imagen. Si ya viene en el mapa clasico de
+     64x64 se usa tal cual. Si no (una foto, otro tamaño, jpg o webp), se arma una
+     piel de 64x64 a partir de ella: la cara se lleva al trozo de la cara, y el
+     resto del cuerpo toma los colores de la propia imagen (pelo arriba, ropa al
+     centro, piernas abajo). Asi cualquier imagen sirve de entrada. */
+  function pielDesdeImagen(img) {
+    var W = 64, H = 64;
+    if (img.naturalWidth === 64 && img.naturalHeight === 64) return img.src;
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d');
+    function rect(px, py, pw, ph, color) { x.fillStyle = color; x.fillRect(px, py, pw, ph); }
+    /* color medio de una zona de la imagen */
+    function medio(x0, y0, x1, y1) {
+      var w = Math.max(1, Math.round((x1 - x0) * img.naturalWidth)), h = Math.max(1, Math.round((y1 - y0) * img.naturalHeight));
+      var t = document.createElement('canvas'); t.width = Math.max(1, Math.min(24, w)); t.height = Math.max(1, Math.min(24, h));
+      var tx = t.getContext('2d');
+      tx.drawImage(img, Math.round(x0 * img.naturalWidth), Math.round(y0 * img.naturalHeight), w, h, 0, 0, t.width, t.height);
+      var d = tx.getImageData(0, 0, t.width, t.height).data, r = 0, g = 0, b = 0, n = 0;
+      for (var i = 0; i < d.length; i += 4) { if (d[i + 3] < 8) continue; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+      if (!n) return '#808080';
+      return 'rgb(' + Math.round(r / n) + ',' + Math.round(g / n) + ',' + Math.round(b / n) + ')';
+    }
+    var pelo = medio(0.15, 0.0, 0.85, 0.22);
+    var ropa = medio(0.15, 0.45, 0.85, 0.75);
+    var piernas = medio(0.2, 0.8, 0.8, 1.0);
+    var mangas = medio(0.0, 0.45, 0.15, 0.7);
+    var calzado = medio(0.25, 0.93, 0.75, 1.0);
+    /* cabeza: cara al trozo de la cara, resto pelo */
+    rect(8, 0, 8, 8, pelo); rect(16, 0, 8, 8, pelo);
+    rect(0, 8, 8, 8, pelo); rect(16, 8, 8, 8, pelo); rect(24, 8, 8, 8, pelo);
+    try { x.drawImage(img, 8, 8, 8, 8); } catch (e) { rect(8, 8, 8, 8, medio(0.25, 0.1, 0.75, 0.5)); }
+    /* cuerpo */
+    rect(20, 16, 8, 4, ropa); rect(28, 16, 8, 4, ropa);
+    rect(16, 20, 4, 12, ropa); rect(20, 20, 8, 12, ropa); rect(28, 20, 4, 12, ropa); rect(32, 20, 8, 12, ropa);
+    /* brazos */
+    [[40, 16], [32, 48]].forEach(function (b) {
+      rect(b[0] + 4, b[1], 4, 4, mangas); rect(b[0] + 8, b[1], 4, 4, mangas);
+      rect(b[0], b[1] + 4, 4, 12, mangas); rect(b[0] + 4, b[1] + 4, 4, 12, mangas);
+      rect(b[0] + 8, b[1] + 4, 4, 12, mangas); rect(b[0] + 12, b[1] + 4, 4, 12, mangas);
+    });
+    /* piernas y calzado */
+    [[0, 16], [16, 48]].forEach(function (b) {
+      rect(b[0] + 4, b[1], 4, 4, piernas); rect(b[0] + 8, b[1], 4, 4, piernas);
+      rect(b[0], b[1] + 4, 4, 12, piernas); rect(b[0] + 4, b[1] + 4, 4, 12, piernas);
+      rect(b[0] + 8, b[1] + 4, 4, 12, piernas); rect(b[0] + 12, b[1] + 4, 4, 12, piernas);
+      rect(b[0], b[1] + 13, 4, 3, calzado); rect(b[0] + 4, b[1] + 13, 4, 3, calzado);
+      rect(b[0] + 8, b[1] + 13, 4, 3, calzado); rect(b[0] + 12, b[1] + 13, 4, 3, calzado);
+    });
+    /* la piel generada sale siempre opaca: una foto con transparencia dejaria
+       brazos y piernas con agujeros. */
+    try {
+      var id = x.getImageData(0, 0, W, H), px = id.data;
+      for (var p = 3; p < px.length; p += 4) px[p] = 255;
+      x.putImageData(id, 0, 0);
+    } catch (e2) { }
+    return c.toDataURL('image/png');
+  }
+
+  /* ---------------- movimientos: los clips de mocap del juego ---------------- */
+  var MIX = { mixer: null, obj: null, accion: null, raf: 0, reloj: null, clip: '' };
+
+  function pararMovimiento() {
+    try { if (MIX.accion) MIX.accion.stop(); } catch (e) {}
+    if (MIX.mixer) { try { MIX.mixer.uncacheRoot(MIX.obj); } catch (e) {} }
+    if (MIX.raf) { cancelAnimationFrame(MIX.raf); MIX.raf = 0; }
+    MIX.mixer = null; MIX.obj = null; MIX.accion = null; MIX.clip = '';
+  }
+
+  /* arma un AnimationClip con los datos del juego, cambiando los nombres de hueso
+     de los clips por los del cuerpo (Hips, Spine, LeftArm...). */
+  function clipDe(nombre) {
+    var T = window.THREE, M = window.MOVS;
+    if (!T || !M || !M.datos) return null;
+    var d = M.datos[nombre];
+    if (!d || !d.bones || !d.times) return null;
+    var G = window.__lobbyPoseEstado ? window.__lobbyPoseEstado() : null;
+    var obj = G && G.obj;
+    if (!obj) return null;
+    var hay = {};
+    obj.traverse(function (o) { if (o.isBone) hay[String(o.name).toLowerCase()] = o.name; });
+    var tr = [];
+    for (var k in d.bones) {
+      var norm = String(k).toLowerCase().replace(/^.*:/, '');
+      var i = norm.lastIndexOf('mixamorig');
+      if (i >= 0) norm = norm.slice(i + 9);
+      var destino = hay[norm];
+      if (!destino) continue;
+      tr.push(new T.QuaternionKeyframeTrack(destino + '.quaternion', d.times, d.bones[k]));
+    }
+    if (tr.length < 6) return null;
+    return { clip: new T.AnimationClip(nombre, d.dur, tr), obj: obj };
+  }
+
+  var pidiendoMovs = false;
+  function cargarMovs() {
+    if (window.MOVS || pidiendoMovs) return;
+    pidiendoMovs = true;
+    var sc = document.createElement('script');
+    sc.src = 'sam-avatar/movimientos.js?v=1';
+    sc.onload = function () { pidiendoMovs = false; };
+    sc.onerror = function () { pidiendoMovs = false; };
+    document.head.appendChild(sc);
+  }
+
+  function tocarMovimiento(nombre) {
+    var T = window.THREE, M = window.MOVS;
+    if (!M) {
+      /* el motor de movimientos del juego se carga solo cuando se usa */
+      cargarMovs();
+      var yo = nombre, esperas = 0;
+      var iv0 = setInterval(function () {
+        esperas++;
+        if (window.MOVS) { clearInterval(iv0); tocarMovimiento(yo); }
+        else if (esperas > 40) { clearInterval(iv0); decir('No se pudo cargar el motor de movimientos.'); }
+      }, 150);
+      decir('Cargando los movimientos del juego...');
+      return;
+    }
+    if (!T) { decir('Falta el dibujante.'); return; }
+    pararMovimiento();
+    decir('Preparando "' + nombre + '"...');
+    /* MOVS carga sus paquetes la primera vez que se le pide un clip */
+    try { if (M.tocar) M.tocar(nombre, { max: 1 }); } catch (e) {}
+    var intentos = 0;
+    var iv = setInterval(function () {
+      intentos++;
+      var c = clipDe(nombre);
+      if (c) {
+        clearInterval(iv);
+        try {
+          MIX.obj = c.obj;
+          MIX.mixer = new T.AnimationMixer(c.obj);
+          MIX.accion = MIX.mixer.clipAction(c.clip);
+          MIX.accion.setLoop(T.LoopRepeat, Infinity);
+          MIX.accion.play();
+          MIX.reloj = new T.Clock();
+          MIX.clip = nombre;
+          var paso = function () {
+            if (!MIX.mixer) return;
+            MIX.mixer.update(MIX.reloj.getDelta());
+            MIX.raf = requestAnimationFrame(paso);
+          };
+          paso();
+          decir('Movimiento "' + nombre + '" sobre el cuerpo generado.');
+        } catch (e) { decir('No se pudo aplicar el movimiento: ' + (e && e.message)); }
+        return;
+      }
+      if (intentos > 80) { clearInterval(iv); decir('Ese movimiento no esta disponible en el juego.'); }
+    }, 120);
+  }
+
+  /* ---------------- exportar a GLB ----------------
+     Sale un glTF 2.0 binario con el esqueleto, la textura embebida y las
+     animaciones de los movimientos aplicados. Sirve fuera del juego. */
+  function exportarGLB() {
+    if (!nuevo || !nuevo.piel) { decir('Primero carga una imagen.'); return; }
+    if (!window.__glbExportar) { decir('Falta el exportador.'); return; }
+    decir('Preparando el GLB...');
+    /* la textura tiene que estar cargada antes de empaquetarla */
+    var img = new Image();
+    img.onload = function () { exportarConImagen(img); };
+    img.onerror = function () { decir('No se pudo leer la textura para exportar.'); };
+    img.src = nuevo.piel;
+  }
+
+  function exportarConImagen(img) {
+    var T = window.THREE;
+    var o = null;
+    try { o = window.__avatarCodigo.crearPiel(T, nuevo.piel, nuevo.nombre || 'Personaje'); } catch (e) { o = null; }
+    if (!o) { decir('No se pudo armar el cuerpo.'); return; }
+    o.updateMatrixWorld(true);
+    var clips = [];
+    ['CMU_Wave_A', 'CMU_Dance_A'].forEach(function (n) {
+      try { var c = clipDe(n); if (c && c.clip) clips.push(c.clip); } catch (e) {}
+    });
+    var bytes = null;
+    var porQue = '';
+    try { bytes = window.__glbExportar(o, { animaciones: clips, mixamo: true, imagen: img, piel: false }); }
+    catch (e) { bytes = null; porQue = (e && e.message) || String(e); }
+    if (!bytes) { decir('No se pudo exportar el GLB' + (porQue ? (': ' + porQue) : '.')); return; }
+    var nombre = (nuevo.nombre || 'personaje').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'personaje';
+    window.__glbDescargar(bytes, nombre + '.glb');
+    decir('GLB exportado: ' + (bytes.length / 1024).toFixed(1) + ' KB, con esqueleto de 16 huesos' +
+      (clips.length ? (' y ' + clips.length + ' animaciones') : ' y sin animaciones') + '.');
+    window.__ultimoGLB = bytes;
+  }
+
+  /* ---------------- la lista de personajes con piel ---------------- */
+  function repintarLista() {
+    if (!lista) return;
+    var g = leer(CLAVE), mini = leer(CLAVE_MINI), h = '';
+    for (var k in g) {
+      if (!g[k] || !g[k].piel || k === BORRADOR) continue;
+      h += '<div class="sp-it"><img src="' + (mini[k] || '') + '" alt=""><b>' + (g[k].nombre || k) + '</b>' +
+        '<div class="tap sp-uso" data-id="' + k + '">Usar</div>' +
+        '<div class="tap sp-borrar" data-id="' + k + '">Quitar</div></div>';
+    }
+    lista.innerHTML = h || '<div class="sp-vacio">Todavia no hay ninguno. Carga una piel de 64x64.</div>';
+  }
+
+  function idNuevo(nombre) {
+    var base = String(nombre || 'piel').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'piel';
+    var g = leer(CLAVE), k = base, n = 2;
+    while (g[k]) { k = base + '-' + n; n++; }
+    return k;
+  }
+
+  /* agrega el personaje a la lista del juego, lo elige y refresca el selector */
+  function poner(id) {
+    var P = window.PERSONAJE, g = leer(CLAVE)[id];
+    if (!P || !P.leer || !P.guardar || !g) { decir('No se pudo poner.'); return; }
+    try {
+      var l = P.PERSONAJES || [], hay = false;
+      for (var i = 0; i < l.length; i++) if (l[i] && l[i].id === id) hay = true;
+      if (!hay) l.push({ id: id, nombre: g.nombre || id, modelo: 'piel:' + id, ropa: false });
+      var c = P.leer(); c.personaje = id; P.guardar(c);
+      var cat = document.querySelector('#lbAvaCat .cat.on');
+      if (cat) cat.click();
+      var mini = leer(CLAVE_MINI)[id];
+      if (mini) {
+        var cel = document.querySelector('#lbAvaFilas .pcel[data-valor="' + id + '"] .pimg');
+        if (cel) { cel.className = 'pimg'; cel.style.backgroundImage = 'url(\'' + mini + '\')'; cel.style.backgroundSize = 'contain'; cel.style.backgroundPosition = 'center'; }
+      }
+    } catch (e) { decir('No se pudo poner.'); }
+  }
+
+  /* ---------------- panel ---------------- */
+  var CSS = '' +
+    '#spPanel{position:fixed;inset:0;z-index:2147483000;display:none;visibility:visible;background:rgba(4,7,14,.96);' +
+    'color:#e8eefc;font-family:system-ui,Segoe UI,Roboto,sans-serif;overflow:auto;padding:12px 14px 20px}' +
+    '#spPanel.on{display:block;visibility:visible}' +
+    '#spPanel h4{margin:2px 0 8px;font-size:14px;letter-spacing:.08em}' +
+    '#spPanel .sp-x{position:absolute;right:12px;top:8px;font-size:20px;cursor:pointer}' +
+    '#spPanel .sp-fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}' +
+    '#spPanel label.sp-file{display:inline-block;padding:8px 11px;border:1px solid #2b3a55;border-radius:10px;background:#121a2a;cursor:pointer}' +
+    '#spPanel label.sp-file input{display:none}' +
+    '#spPanel input[type=text]{padding:8px 10px;border-radius:10px;border:1px solid #2b3a55;background:#0d1524;color:#e8eefc;min-width:170px}' +
+    '#spPanel .tap{padding:8px 11px;border:1px solid #2b3a55;border-radius:10px;background:#16213a;cursor:pointer;font-size:13px}' +
+    '#spPanel canvas{background:#0a1120;border:1px solid #22304a;border-radius:12px;display:block;width:170px;height:170px}' +
+    '#spPanel .sp-nota{min-height:18px;color:#9fd0ff;font-size:12px;margin-top:4px}' +
+    '#spPanel .sp-it{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #1b2438;font-size:13px}' +
+    '#spPanel .sp-it img{width:40px;height:40px;image-rendering:pixelated;background:#0a1120;border-radius:8px}' +
+    '#spPanel .sp-vacio{color:#8b9ab5;font-size:12px;padding:6px 0}' +
+    '#spPanel .sp-movs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}';
+
+  function montarPanel() {
+    if (panel) return panel;
+    var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    panel = document.createElement('div');
+    panel.id = 'spPanel';
+    panel.innerHTML = '<div class="sp-x tap">&#10005;</div>' +
+      '<h4>PERSONAJES ARTICULADOS</h4>' +
+      '<div class="sp-fila"><label class="sp-file">Cargar piel 64x64<input type="file" id="spFile" accept="image/png,image/*"></label>' +
+      '<input type="text" id="spNombre" placeholder="Nombre del personaje" autocomplete="off"></div>' +
+      '<div class="sp-fila" style="align-items:flex-start">' +
+        '<canvas id="spCv" width="256" height="256"></canvas>' +
+        '<div style="flex:1;min-width:200px">' +
+          '<div class="sp-movs"><div class="tap" id="spSaludar">SALUDAR</div><div class="tap" id="spBailar">BAILAR</div><div class="tap" id="spParar">PARAR</div></div>' +
+          '<div class="sp-fila"><div class="tap" id="spProbar">Ver</div><div class="tap" id="spGuardar">Guardar y poner</div>' +
+          '<div class="tap" id="spExportar">Exportar GLB</div></div>' +
+          '<div class="sp-nota" id="spNota"></div>' +
+        '</div>' +
+      '</div>' +
+      '<h4 style="margin-top:12px">HECHOS CON PIEL</h4>' +
+      '<div id="spLista"></div>';
+    document.body.appendChild(panel);
+    cv = panel.querySelector('#spCv');
+    nota = panel.querySelector('#spNota');
+    lista = panel.querySelector('#spLista');
+    entrada = panel.querySelector('#spFile');
+    campo = panel.querySelector('#spNombre');
+
+    panel.querySelector('.sp-x').addEventListener('click', function () {
+      panel.classList.remove('on'); seguirPreview(false); pararMovimiento();
+    });
+    panel.querySelector('#spProbar').addEventListener('click', function () {
+      if (!nuevo || !nuevo.piel) { decir('Primero carga una piel de 64x64.'); return; }
+      ponerEnLobby(nuevo.piel, nuevo.nombre);
+      decir('Cuerpo armado con los 16 huesos. Se ve de pie y se mueve, igual que en el lobby.');
+    });
+    panel.querySelector('#spExportar').addEventListener('click', function () { exportarGLB(); });
+    panel.querySelector('#spSaludar').addEventListener('click', function () { tocarMovimiento('CMU_Wave_A'); });
+    panel.querySelector('#spBailar').addEventListener('click', function () { tocarMovimiento('CMU_Dance_A'); });
+    panel.querySelector('#spParar').addEventListener('click', function () { pararMovimiento(); decir('Movimiento parado.'); });
+    panel.querySelector('#spGuardar').addEventListener('click', function () {
+      if (!nuevo || !nuevo.piel) { decir('Primero carga una piel de 64x64.'); return; }
+      var nombre = (campo.value || '').trim() || 'Personaje con piel';
+      var id = idNuevo(nombre);
+      var g = leer(CLAVE); g[id] = { nombre: nombre, piel: nuevo.piel };
+      if (!escribir(CLAVE, g)) { decir('No se pudo guardar en el telefono.'); return; }
+      copiarPreview();
+      var miniUri = null;
+      try { miniUri = cv ? cv.toDataURL('image/png') : null; } catch (e) { miniUri = null; }
+      if (miniUri) { var mini = leer(CLAVE_MINI); mini[id] = miniUri; escribir(CLAVE_MINI, mini); window.__MINI_C[id] = miniUri; }
+      repintarLista();
+      poner(id);
+      decir('Guardado como "' + nombre + '". Ya sale en TU PERSONAJE.');
+    });
+    panel.querySelector('#spLista').addEventListener('click', function (e) {
+      var t = e.target.closest('[data-id]');
+      if (!t) return;
+      var id = t.getAttribute('data-id');
+      if (t.classList.contains('sp-borrar')) {
+        var g = leer(CLAVE); delete g[id]; escribir(CLAVE, g);
+        var m = leer(CLAVE_MINI); delete m[id]; escribir(CLAVE_MINI, m); delete window.__MINI_C[id];
+        repintarLista(); decir('Quitado.');
+        return;
+      }
+      if (t.classList.contains('sp-uso')) {
+        var gg = leer(CLAVE)[id];
+        if (gg) { nuevo = { piel: gg.piel, nombre: gg.nombre }; campo.value = gg.nombre || ''; ponerEnLobby(gg.piel, gg.nombre); }
+        poner(id);
+        decir('Puesto: se ve en el lobby y en el mundo.');
+      }
+    });
+    entrada.addEventListener('change', function () {
+      var f = entrada.files && entrada.files[0];
+      if (!f) return;
+      var fr = new FileReader();
+      fr.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var propia = (img.naturalWidth === 64 && img.naturalHeight === 64);
+          var piel = null;
+          try { piel = pielDesdeImagen(img); } catch (e) { piel = null; }
+          if (!piel) { decir('Esa imagen no se pudo preparar como piel.'); return; }
+          nuevo = { piel: piel, nombre: (campo.value || '').trim() || f.name.replace(/\.[a-z0-9]+$/i, '') };
+          if (!campo.value) campo.value = nuevo.nombre;
+          ponerEnLobby(nuevo.piel, nuevo.nombre);
+          decir(propia
+            ? 'Piel de 64x64 cargada. El cuerpo esta armado al lado: si te gusta, "Guardar y poner".'
+            : 'Imagen de ' + img.naturalWidth + 'x' + img.naturalHeight + ' convertida en piel de 64x64. El cuerpo esta armado al lado: si te gusta, "Guardar y poner".');
+        };
+        img.onerror = function () { decir('Esa imagen no se pudo leer.'); };
+        img.src = String(fr.result);
+      };
+      fr.readAsDataURL(f);
+    });
+    return panel;
+  }
+
+  function abrir() {
+    montarPanel();
+    panel.classList.add('on');
+    /* el lobby deja los paneles en visibility:hidden cuando abre el suyo; se
+       fuerza aqui para que la seccion se vea siempre por encima. */
+    try {
+      panel.style.setProperty('visibility', 'visible', 'important');
+      panel.style.setProperty('display', 'block', 'important');
+      panel.style.setProperty('opacity', '1', 'important');
+    } catch (e) {}
+    repintarLista();
+    decir('');
+    seguirPreview(true);
+  }
+  window.__seccionPersonajesAbrir = abrir;
+
+  /* ---------------- entrada en el menu ---------------- */
+  var intentos = 0;
+  var espera = setInterval(function () {
+    intentos++;
+    var q = document.getElementById('lbPanel4');
+    if (q && !document.getElementById('spAbrir')) {
+      var acc = q.querySelector('.pacc') || q;
+      var b = document.createElement('div');
+      b.className = 'tap';
+      b.id = 'spAbrir';
+      b.textContent = 'CREAR CON PIEL 64x64';
+      b.style.cssText = 'margin:8px 10px;padding:10px;border:1px solid #2b3a55;border-radius:10px;background:#16213a;text-align:center;cursor:pointer';
+      b.addEventListener('click', abrir);
+      acc.parentNode.insertBefore(b, acc.nextSibling);
+      clearInterval(espera);
+    }
+    if (intentos > 300) clearInterval(espera);
+  }, 400);
+})();
