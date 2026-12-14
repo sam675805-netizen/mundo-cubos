@@ -222,6 +222,11 @@ html,body{background:#0b0f1a}
    la rejilla). Ahora la rejilla es la que scrollea, entre la cabecera y la barra,
    y la barra queda dentro del panel con 11px de aire: nunca tapa una celda.
    Solo aplica a #lbPanel4 (TU PERSONAJE). #lbPanel5 (EQUIPO) no se toca. */
-#lbPanel4{display:flex!important;flex-direction:column!important;overflow:hidden!important}
-#lbPanel4 #lbAvaFilas{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important}
+/* 14 dic, v65 - Sam: el v64 forzaba display:flex en #lbPanel4 y eso pisaba el
+   display:none que el lobby le pone al cargar: la ventana TU PERSONAJE salia
+   sola al entrar. Ahora el acomodo solo aplica cuando el lobby la muestra de
+   verdad (display:block en linea) y el panel sube por encima de la tarjeta
+   "¿Como te llamas?" (z-index 70), que tapaba su X y la dejaba sin respuesta. */
+#lbPanel4[style*="display: block"]{display:flex!important;flex-direction:column!important;overflow:hidden!important;z-index:80!important}
+#lbPanel4[style*="display: block"] #lbAvaFilas{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important}
 #lbPanel4 .pacc{position:static!important;flex:0 0 auto!important;margin-top:calc(var(--mcH)*2.8/100)!important}
