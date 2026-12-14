@@ -26,8 +26,8 @@ html,body{background:#0b0f1a}
      siempre (marco horizontal) y se encoge lo justo para caber en la pantalla,
      centrado. El tamano de dentro no cambia, solo la escala, asi que los toques
      siguen cayendo donde se ven. --mcFit lo pone lobby596.js midiendo el lobby. */
-  #lobby{inset:auto;top:50%;left:50%;transform-origin:50% 50%;
-    transform:translate(-50%,-50%) scale(var(--mcFit,.45));
+  #lobby{inset:auto;top:0;left:0;transform-origin:0 0;
+    transform:scale(var(--mcFit,.45));
     width:var(--mcVH,100vh);height:var(--mcVW,100vw);
     max-width:none;max-height:none}
 }
