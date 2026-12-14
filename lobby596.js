@@ -280,6 +280,10 @@ try{if(t())n()}catch(e){}})();
       if (!isFinite(s) || s <= 0) s = 1;
       if (s > 1) s = 1;
       document.documentElement.style.setProperty('--mcFit', (Math.round(s * 1000) / 1000).toString());
+      /* la escala va desde la esquina; aqui se centra a mano para que quede en
+         medio de la pantalla y no corrido hacia un lado. */
+      el.style.left = Math.max(0, Math.round((w - ew * s) / 2)) + 'px';
+      el.style.top = Math.max(0, Math.round((h - eh * s) / 2)) + 'px';
     } catch (e) {}
   }
   addEventListener('resize', ajusta);
