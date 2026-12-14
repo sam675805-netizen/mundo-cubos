@@ -2234,7 +2234,7 @@ function pielDesdeFoto(img, pts) {
      leian como un solo bloque ancho */
   (function () {
     var q = aRGB(mangas), q2 = aRGB(ropa);
-    if (q && q2) mangas = 'rgb(' + Math.round(q[0] * 0.78) + ',' + Math.round(q[1] * 0.78) + ',' + Math.round(q[2] * 0.78) + ')';
+    if (q && q2) mangas = 'rgb(' + Math.round(q[0] * 0.88) + ',' + Math.round(q[1] * 0.88) + ',' + Math.round(q[2] * 0.88) + ')';
   })();
   var cOjo = ojoP, cLabio = labioP, cCeja = cejaP;
   if (lumDe(cCeja) > lumDe(cara) * 0.85) {
@@ -2254,18 +2254,25 @@ function pielDesdeFoto(img, pts) {
   rect(20, 16, 8, 4, ropa); rect(28, 16, 8, 4, ropa);
   rect(16, 20, 4, 12, ropa); rect(28, 20, 4, 12, ropa);
   rect(20, 20, 8, 12, ropa); rect(32, 20, 8, 12, ropa);
-  /* la trama de la prenda, solo si hay puntos del cuerpo para situarla */
-  if (hayPts && cHombro) {
-    var cx0 = cHombro.x - anchoH * 0.15, cx1 = cHombro.x + anchoH * 0.15;
-    var cy0 = pechoY0 + (pechoY1 - pechoY0) * 0.25;
-    patron(20, 20, 8, 12, cx0, cy0, cx1, pechoY1, 2);
-  }
-  /* Brazos: manga arriba, mano de piel abajo */
+  /* El pecho va parejo, como la camiseta de la foto. Antes se estiraba un
+     trozo de la foto encima del torso y una celda mas clara (un brillo de la
+     tela o el borde del brazo) quedaba como un cuadro gris en medio del pecho. */
+
+  /* La piel del brazo es la misma de la cara: medirla en el borde de la foto
+     cogia la pared clara y los brazos salian de maniqui. */
+  var brazoPiel = cara;
+  /* Brazos: manga corta arriba y brazo de piel abajo, como en la foto. Antes
+     el brazo entero iba del color de la manga, y esa manga se medía en el
+     borde de la foto, donde esta el tatuaje: por eso salia rojizo oscuro. La
+     manga es la misma tela de la camiseta. */
   [[40, 16], [32, 48]].forEach(function (b2) {
-    rect(b2[0] + 4, b2[1], 4, 4, mangas); rect(b2[0] + 8, b2[1], 4, 4, mangas);
-    rect(b2[0], b2[1] + 4, 4, 12, mangas); rect(b2[0] + 8, b2[1] + 4, 4, 12, mangas);
-    rect(b2[0] + 4, b2[1] + 4, 4, 12, mangas); rect(b2[0] + 12, b2[1] + 4, 4, 12, mangas);
-    rect(b2[0] + 4, b2[1] + 13, 4, 3, cara); rect(b2[0] + 12, b2[1] + 13, 4, 3, cara);
+    rect(b2[0] + 4, b2[1], 4, 4, ropa); rect(b2[0] + 8, b2[1], 4, 4, ropa);
+    rect(b2[0], b2[1] + 4, 4, 12, brazoPiel); rect(b2[0] + 8, b2[1] + 4, 4, 12, brazoPiel);
+    rect(b2[0] + 4, b2[1] + 4, 4, 12, brazoPiel); rect(b2[0] + 12, b2[1] + 4, 4, 12, brazoPiel);
+    /* la manga baja cinco celdas en las cuatro caras del brazo */
+    rect(b2[0], b2[1] + 4, 4, 5, ropa); rect(b2[0] + 8, b2[1] + 4, 4, 5, ropa);
+    rect(b2[0] + 4, b2[1] + 4, 4, 5, ropa); rect(b2[0] + 12, b2[1] + 4, 4, 5, ropa);
+    rect(b2[0] + 4, b2[1] + 13, 4, 3, brazoPiel); rect(b2[0] + 12, b2[1] + 13, 4, 3, brazoPiel);
   });
   /* Piernas: pantalon y calzado abajo */
   [[0, 16], [16, 48]].forEach(function (b2) {
@@ -2278,7 +2285,7 @@ function pielDesdeFoto(img, pts) {
   (function () {
     var q = aRGB(piernas);
     if (!q) return;
-    var osc = 'rgb(' + Math.round(q[0] * 0.62) + ',' + Math.round(q[1] * 0.62) + ',' + Math.round(q[2] * 0.62) + ')';
+    var osc = 'rgb(' + Math.round(q[0] * 0.78) + ',' + Math.round(q[1] * 0.78) + ',' + Math.round(q[2] * 0.78) + ')';
     rect(7, 20, 1, 12, osc); rect(15, 20, 1, 12, osc);
     rect(20, 52, 1, 12, osc); rect(28, 52, 1, 12, osc);
     rect(7, 33, 1, 3, 'rgb(' + Math.round(q[0] * 0.45) + ',' + Math.round(q[1] * 0.45) + ',' + Math.round(q[2] * 0.45) + ')');
