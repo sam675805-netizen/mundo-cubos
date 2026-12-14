@@ -50,7 +50,8 @@
   };
 
   /* encuadre: igual que el grupo, el muñeco ocupa ALTO de la figura del lobby */
-  var ALTO = 1.78;            /* metros del avatar normalizado */
+  var ALTO = 1.78;            /* metros del avatar normalizado (alto) */
+  var ANCHO = 1.30;           /* ancho maximo: un modelo ancho se encoge, no se aplasta */
   var ALTO_JUGADOR = 0.88;    /* fraccion del alto del muñeco del lobby */
   var FY = 0.90;              /* donde caen los pies dentro de la imagen */
   var MUNDO_ALTO = 2.80;      /* metros que entran en el alto de la imagen */
@@ -102,17 +103,26 @@
     return (id === 'sam' || MODELOS[id]) ? id : 'sam';
   }
   function modeloDe(id) {
-    /* 'sam' es el articulado del juego (el que se viste con mc_avatar): es el
-       mismo modelo humano que estaba al centro de la foto */
-    if (id === 'sam') return 'sam-avatar/models/jugador.glb';
-    return MODELOS[id] || '';
+    /* 'sam' es el personaje de BLOQUES original de Minecraft: no es un .glb,
+       lo dibuja el lobby con su propio codigo (y en el mundo tambien). Antes
+       esta funcion le ponia el humano jugador.glb, y por eso el lobby enseñaba
+       un humano cuando el elegido era Sam: el original de Minecraft nunca se
+       veia. Devolver '' deja que el lobby pinte su muñeco de bloques. */
+    if (id === 'sam') return '';
+    /* la tabla de arriba manda: es la misma lista que personaje.js y evita que
+       el manifiesto de la biblioteca devuelva una ruta que no existe (nova). */
+    if (MODELOS[id]) return MODELOS[id];
+    return '';
   }
   /* glTFLoader borra los ':' de los nombres: mixamorigLeftArm llega asi */
   function norm(n) {
     var s = String(n || '').toLowerCase();
+    /* Los modelos de la biblioteca traen DOS prefijos: "vis_char_002:mixamorig:Hips".
+       Antes se quitaba solo el primero y quedaba ":hips", que no coincidia con
+       ningun hueso: por eso Alien y Carmesi se quedaban en cruz. */
+    s = s.replace(/^.*mixamorig/, '');
     s = s.replace(/^[^:]*:/, '');
-    var i = s.lastIndexOf('mixamorig');
-    if (i >= 0) s = s.slice(i + 9);
+    s = s.replace(/^[:_]+/, '');
     return s;
   }
   /* los huesos se buscan por su nombre limpio: algunos modelos los traen con el
@@ -366,6 +376,44 @@
     o.updateMatrixWorld(true);
   }
 
+  /* deja la escena con UN solo avatar: quita todos los que se hayan puesto.
+     Es la raiz del defecto de los personajes encimados. */
+  function limpiarAvatares() {
+    if (!G.esc) return;
+    var fuera = [];
+    G.esc.children.forEach(function (c) {
+      if (c && c.userData && c.userData.__mcAvatar) fuera.push(c);
+    });
+    for (var i = 0; i < fuera.length; i++) {
+      try { G.esc.remove(fuera[i]); } catch (e) {}
+    }
+    if (G.obj && G.obj.userData && G.obj.userData.__mcAvatar && G.obj.parent !== G.esc) G.obj = null;
+  }
+
+  /* bajar los brazos del T de reposo. Mismo criterio que personaje-lobby.js:
+     se mide a donde apunta el hueso en el mundo y se le pide que apunte abajo.
+     No se tocan columna, cuello, cabeza ni piernas: en los modelos que no
+     traen esos huesos el muñeco se quedaba en cruz, y en los que si los traen
+     la cabeza se despegaba. */
+  function brazosAbajo(o) {
+    var T = T3();
+    if (!T || !o) return 0;
+    var n = 0;
+    var pares = [
+      ['LeftArm', 'LeftForeArm', [0.20, -1, 0.04]],
+      ['LeftForeArm', 'LeftHand', [0.14, -1, 0.05]],
+      ['RightArm', 'RightForeArm', [-0.20, -1, 0.04]],
+      ['RightForeArm', 'RightHand', [-0.14, -1, 0.05]]
+    ];
+    for (var i = 0; i < pares.length; i++) {
+      var a = hueso(o, pares[i][0]), b = hueso(o, pares[i][1]);
+      if (!a || !b) continue;
+      n += apuntar(o, pares[i][0], pares[i][1], pares[i][2]);
+    }
+    o.updateMatrixWorld(true);
+    return n;
+  }
+
   function montarRenderer() {
     var T = T3();
     if (!T) { G.fallo = true; G.paso = 'sin THREE'; return false; }
@@ -425,15 +473,12 @@
     G.id = id; G.viejo = G.obj; G.obj = null; G.listo = false; G.fallo = false;
     if (!T || !T.GLTFLoader) { G.fallo = true; G.paso = 'sin THREE o sin loader'; return Promise.resolve(false); }
     /* el modelo sale de la biblioteca del juego (misma cache, una sola descarga) */
-    var fuente = null, B = window.__biblioteca;
-    if (B && B.modelo) { try { fuente = B.modelo(id); } catch (e) { fuente = null; } }
-    if (!fuente) {
-      fuente = modeloDelManifiesto(id).then(function (ruta) {
-        var r = ruta || url;
-        if (!r) throw new Error('sin modelo para ' + id);
-        return new Promise(function (ok, no) { new T.GLTFLoader().load(r, ok, undefined, no); });
-      });
-    }
+    if (!url) { G.fallo = true; G.paso = 'sin modelo: lo pinta el lobby'; return Promise.resolve(false); }
+    /* se carga la ruta de la tabla de arriba, punto. Antes se le preguntaba
+       primero a la biblioteca y a su manifiesto, y para nova devolvian
+       biblioteca/models/avatar-nova.glb, que no existe (el archivo esta en
+       escena-v2/models/): la carga fallaba y Nova salia en negro. */
+    var fuente = new Promise(function (ok, no) { new T.GLTFLoader().load(url, ok, undefined, no); });
     return new Promise(function (res) {
       fuente.then(function (gl) {
         try {
@@ -441,7 +486,10 @@
           var o = gl.scene;
           o.updateMatrixWorld(true);
           var caja = new T.Box3().setFromObject(o), alto = Math.max(0.001, caja.max.y - caja.min.y);
-          o.scale.setScalar(ALTO / alto);
+          var anc = Math.max(0.001, caja.max.x - caja.min.x);
+          /* se ajusta por alto Y por ancho: un modelo ancho (taco, tiburon)
+             antes se escalaba solo por alto y salia gigante y aplastado */
+          o.scale.setScalar(Math.min(ALTO / alto, ANCHO / anc));
           o.updateMatrixWorld(true);
           var c2 = new T.Box3().setFromObject(o);
           o.position.y -= c2.min.y;                        /* pies en y = 0 */
@@ -451,28 +499,44 @@
           o.rotation.y = 0;
           o.updateMatrixWorld(true);
           G.giros = orientar(o);
-          posar(o, id);
-          G.alcance = alcanceMano(o);
-          /* si la mano no llega a la cadera, se busca donde si llega (cintura
-             o costado) en vez de dejarlo con los brazos colgando */
-          if (G.alcance > 0.16) {
-            G.alcance = posturaCerca(o);
-            G.pose = (G.alcance >= 9) ? 'normal' : ((G.alcance <= 0.16) ? 'pose' : 'cerca');
-          } else { G.pose = 'pose'; }
+          /* POSE NATURAL, IGUAL PARA LOS 26: solo se bajan los brazos del T de
+             reposo (hombro->codo y codo->mano apuntando abajo). Antes se
+             movian columna, cuello, cabeza y piernas: en varios modelos eso
+             dejaba la cabeza flotando y los brazos cruzados, y en los que no
+             traen esos huesos el muñeco se quedaba en cruz. */
+          brazosAbajo(o);
+          G.pose = 'natural';
           apoyar(o);
-          if (G.viejo && G.viejo.parent) G.viejo.parent.remove(G.viejo);   /* fuera el anterior */
+          /* fuera TODOS los avatares que hubiera: antes solo se quitaba el
+             ultimo, y si una carga se cruzaba con otra el modelo viejo se
+             quedaba en la escena y los personajes salian encimados. */
+          limpiarAvatares();
           G.viejo = null;
           if (!G.esc || !G.ren) { G.listo = false; G.paso = 'liberado mientras cargaba'; res(false); return; }
+          o.userData.__mcAvatar = true;
           G.esc.add(o);
           G.obj = o;
           G.listo = true;
           G.paso = 'listo: ' + id;
           G.estuvoListo = true;
           soltarLobby();
+          repintarPreview();
           res(true);
         } catch (e) { G.fallo = true; G.paso = 'error: ' + (e && e.message); res(false); }
       }).catch(function () { G.fallo = true; G.paso = 'no cargo ' + url; res(false); });
     });
+  }
+
+  /* la ventana TU PERSONAJE solo se redibuja al abrirla o al tocar una celda.
+     Si el modelo termina de cargar despues, se queda el cuadro viejo: se toca
+     la celda elegida para que el lobby la vuelva a pintar (mismo camino). */
+  function repintarPreview() {
+    try {
+      var p = document.getElementById('lbPanel4');
+      if (!p || getComputedStyle(p).display === 'none') return;
+      var c = document.querySelector('#lbAvaFilas .pcel.on');
+      if (c) c.click();
+    } catch (e) {}
   }
 
   /* ---------- entrar al mundo: soltar GPU, canvas y Three ----------
@@ -577,6 +641,18 @@
       t.onerror = function () { G.fallo = true; G.paso = 'three no cargo'; };
       document.head.appendChild(t);
     } else listo();
+
+    /* elegir en el selector cambia el avatar AL INSTANTE: se escucha el mismo
+       aviso que usa el juego (PERSONAJE.alCambiar) en vez de esperar el
+       vigilante de un segundo, que era el "selecciono uno y sale otro". */
+    try {
+      if (window.PERSONAJE && window.PERSONAJE.alCambiar) {
+        window.PERSONAJE.alCambiar(function (c) {
+          var id = (c && c.personaje) || 'sam';
+          if (id !== G.id) cargarAvatar(id);
+        });
+      }
+    } catch (e) {}
 
     /* si el jugador cambia de avatar (en otra pestana o al volver del selector),
        el lobby cambia con el: se vigila mc_avatar cada segundo */
