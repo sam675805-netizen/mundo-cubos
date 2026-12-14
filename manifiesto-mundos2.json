@@ -257,8 +257,8 @@
   },
   {
    "u": "avatares-codigo.js",
-   "sha": "57a2ef280138009b6ed05d70122ec2af2446d6115e77e5224c57648b737a23dd",
-   "bytes": 22555
+   "sha": "2d16582b72795875a4b2ef235d5696e3c40edacb4f82fefc255ea474cb414929",
+   "bytes": 22668
   },
   {
    "u": "aviones/index.html",
@@ -1897,8 +1897,8 @@
   },
   {
    "u": "lobby-pose-avatar.js",
-   "bytes": 34241,
-   "sha": "f5b2665b437b1acac9cb1a9763300bd8c5c2cd692fb6f72334b9f93dd112a8fc"
+   "bytes": 34708,
+   "sha": "aecf68a774289342f5a9595a876bea01c75b515429304c150954d534a08cb458"
   },
   {
    "u": "lobby.css",
@@ -1971,8 +1971,8 @@
   },
   {
    "u": "motor-foto.js",
-   "sha": "8dfdc17dcfb469ec30db4156af95d548df3d8817ffc5d24b16365acf7195ba95",
-   "bytes": 48827
+   "sha": "e22b1aae3e77c078f22e98735dcad40229faa82f6f173a7bccc63304edcc491a",
+   "bytes": 57187
   },
   {
    "u": "mqtt.min.js",
@@ -2021,8 +2021,8 @@
   },
   {
    "u": "personaje-lobby.js",
-   "bytes": 7068,
-   "sha": "7c7c18db68912842f7ae0e5cfed6728cbcc4bc7d524d7f3fdd5e8671f8dd30e0"
+   "bytes": 7140,
+   "sha": "84a05bba3d3a1d64768cdf6b3f11f75de9797a2cb40d4352b6663de6b0f87da6"
   },
   {
    "u": "personaje-mundo.js",
@@ -2276,8 +2276,8 @@
   },
   {
    "u": "seccion-personajes.js",
-   "sha": "8bcf2e401d68250da02dffeb7ad8e39c52d2cfde78bc45f71079eeaa8049d144",
-   "bytes": 46933
+   "sha": "c69205a837be2fce97ac525de1316608c8b0a3806860fd80c005b0aacef862e0",
+   "bytes": 47077
   },
   {
    "u": "sello-juego.js",
@@ -2341,8 +2341,8 @@
   },
   {
    "u": "vitrina-3d.js",
-   "bytes": 11076,
-   "sha": "8fa6ad67a11dd3619df2af0ace4cd2751f7f294e94c7fd00fb3d2f237d0c64b8"
+   "bytes": 11149,
+   "sha": "001e1c8ea2fea4962295c763b9f38a097201cb179a401d2dd7ba6c0fd8889654"
   },
   {
    "u": "x-cinco.js",
