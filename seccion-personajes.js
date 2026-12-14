@@ -883,7 +883,10 @@
     return boton;
   }
 
-  /* se muestra solo cuando la ventana TU PERSONAJE esta abierta */
+  /* Sam (14 dic): el boton azul salia encima de TU PERSONAJE y tapaba el titulo,
+     y dentro de esa ventana ya esta el mismo camino ("Crear desde una foto").
+     Ahora vive en el lobby, debajo de la cabecera, y se esconde en cuanto hay
+     una ventana abierta (TU PERSONAJE o el panel de la seccion). */
   function sincronizarBoton() {
     crearBoton();
     var q = document.getElementById('lbPanel4');
@@ -895,8 +898,19 @@
                 rr.width > 8 && rr.height > 8;
     }
     var seccionAbierta = !!(panel && panel.classList.contains('on'));
-    boton.style.setProperty('display', (abierto && !seccionAbierta) ? 'block' : 'none', 'important');
-    if (abierto && !seccionAbierta) boton.style.setProperty('visibility', 'visible', 'important');
+    var mostrar = !abierto && !seccionAbierta;
+    boton.style.setProperty('display', mostrar ? 'block' : 'none', 'important');
+    if (!mostrar) return;
+    boton.style.setProperty('visibility', 'visible', 'important');
+    /* debajo de la cabecera: se toma el borde de abajo de lo que vive arriba */
+    var y = 0;
+    ['lbProf', 'lbLogo', 'lbTopR'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var r = el.getBoundingClientRect();
+      if (r.height > 4 && r.bottom > y) y = r.bottom;
+    });
+    boton.style.top = Math.round((y || 44) + 8) + 'px';
   }
 
   setInterval(sincronizarBoton, 400);
