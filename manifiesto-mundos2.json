@@ -1868,7 +1868,7 @@
   {
    "u": "index.html",
    "bytes": 31587,
-   "sha": "14d391f0a6fe9fc985590b9ae4b00588b034f2ea50671929d8714bb29cf357f1"
+   "sha": "6daa66bc1d9a0738ed92dfa92aecab6d71206d68b8ef0786b70039e1b25a4987"
   },
   {
    "u": "inicio-directo.js",
@@ -1971,8 +1971,8 @@
   },
   {
    "u": "motor-foto.js",
-   "sha": "c35fb30839a43f022a9c69443a95cf598c8e32a73453069774b87ddac06b960f",
-   "bytes": 62535
+   "sha": "279399ea96fcb7fb43d305b52596d25c6fde53ba3e4f42d036f9f4b425076189",
+   "bytes": 62710
   },
   {
    "u": "mqtt.min.js",
