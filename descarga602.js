@@ -67,6 +67,19 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
      publicada solo se queda lo que el lobby pide de verdad (medido, ver
      LOBBY_MIN arriba); el resto de lo comun no se baja aqui. */
   try{ if(m&&m.nucleo){ m.nucleo=m.nucleo.filter(function(f){const u=String(f.u||'').replace(/^\.\//,'').replace(/^\//,'');return LOBBY_MIN[u]===1;}); } }catch(e){}
+  /* 14 dic - Sam: no bajar los 20 mundos. Se queda solo el mundo que el
+     jugador tiene elegido: el que esta cargado (window.__mundoActual, lo pone
+     juego572.js al entrar) o el ultimo en el que jugo, que se apunta aqui. Los
+     demas se bajan cuando se elijan. */
+  try{
+   if(m&&m.mundos){
+    let ult=null;
+    try{ if(window.__mundoActual){ult=String(window.__mundoActual);localStorage.setItem('mc_ultimo_mundo',ult);} else {ult=localStorage.getItem('mc_ultimo_mundo');} }catch(e){}
+    const queda={};
+    if(ult&&m.mundos[ult])queda[ult]=m.mundos[ult];
+    m.mundos=queda;
+   }
+  }catch(e){}
   return m||null;
  }
 
