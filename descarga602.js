@@ -684,7 +684,11 @@ async function descargar(){
     lobby y le da el boton para descargarla. Si se abre con ?actualizar=1 (el enlace
     de la notificacion), el panel de descarga se abre solo. */
  function barraActualizacion(){
+  /* 14 dic - Sam: nada de carteles de "hay una actualizacion". La app se
+     actualiza sola: el service worker hace skipWaiting y clients.claim y, al
+     abrir, miraVersion() aplica la nueva sin preguntar. Aqui no se dibuja nada. */
   const viejo=document.getElementById('mcAvisoActualizar'); if(viejo)viejo.remove();
+  return;
   if(!document.getElementById('lobby')||!document.getElementById('lbStart'))return;
   const d=document.createElement('div');
   d.id='mcAvisoActualizar';
@@ -745,11 +749,9 @@ async function descargar(){
      panel seguia diciendo «Al dia» debajo del aviso de actualizacion. Un solo
      estado, un solo mensaje: se repinta el estado del panel. */
   if(hayNueva&&document.getElementById('mcDlEstado')){try{pintaEstado();}catch(e){}}
-  if(hayNueva){
-   if(d){const t=document.getElementById('mcAvisoTxt');if(t)t.textContent='Hay una actualización (v'+hay+'). Tu copia es la '+tengo+'.';return;}
-   barraActualizacion();
-   const t=document.getElementById('mcAvisoTxt');if(t)t.textContent='Hay una actualización (v'+hay+'). Tu copia es la '+tengo+'.';
-  }else if(d){d.remove();}
+  if(d)d.remove();
+  /* sin cartel: si hay version nueva, el panel de descarga ya lo dice en su
+     estado y la actualizacion se aplica sola al abrir. */
  }
  let avisoPendiente=false, avisoHecho=false;
  function pintaAviso(){
