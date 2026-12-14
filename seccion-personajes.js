@@ -898,7 +898,21 @@
                 rr.width > 8 && rr.height > 8;
     }
     var seccionAbierta = !!(panel && panel.classList.contains('on'));
-    var mostrar = !abierto && !seccionAbierta;
+    /* Sam (14 dic): dentro del mundo este boton no pinta nada; solo existe en el
+       lobby y solo con la ventana TU PERSONAJE abierta. Se mira lo mismo que usa
+       el lobby para saber si ya entramos al mundo (#me empieza con "Eres:"). */
+    var enMundo = false;
+    try {
+      if (window.__enMundo === true) enMundo = true;
+      var me = document.getElementById('me');
+      if (me && /^Eres:/.test(me.textContent || '')) enMundo = true;
+      var lob = document.getElementById('lobby');
+      if (lob) {
+        var cl = getComputedStyle(lob);
+        if (cl.display === 'none' || cl.visibility === 'hidden') enMundo = true;
+      }
+    } catch (e) {}
+    var mostrar = abierto && !seccionAbierta && !enMundo;
     boton.style.setProperty('display', mostrar ? 'block' : 'none', 'important');
     if (!mostrar) return;
     boton.style.setProperty('visibility', 'visible', 'important');
