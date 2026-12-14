@@ -94,7 +94,13 @@
 
   /* personajes dibujados por codigo: mismos huesos que los de la biblioteca */
   var CODIGO = { sami: 1, rubia: 1 };
-  function esCodigo(id) { return !!(CODIGO[id] && window.__avatarCodigo); }
+  /* tambien son 'de codigo' los personajes hechos en la seccion de personajes con
+     una piel de 64x64: se arman con el mismo constructor, sin archivo que bajar. */
+  function esCodigo(id) {
+    if (!window.__avatarCodigo) return false;
+    if (CODIGO[id]) return true;
+    return !!(window.__avatarCodigo.tiene && window.__avatarCodigo.tiene(id));
+  }
 
   function T3() { return window.THREE; }
   function guardado() {
@@ -104,7 +110,8 @@
   }
   function idElegido() {
     var id = guardado().personaje || 'sam';
-    return (id === 'sam' || MODELOS[id] || CODIGO[id]) ? id : 'sam';
+    return (id === 'sam' || MODELOS[id] || CODIGO[id] ||
+      (window.__avatarCodigo && window.__avatarCodigo.tiene && window.__avatarCodigo.tiene(id))) ? id : 'sam';
   }
   function modeloDe(id) {
     /* 'sam' es el personaje de BLOQUES original de Minecraft: no es un .glb,
