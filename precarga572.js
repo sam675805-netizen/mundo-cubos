@@ -15,7 +15,7 @@
   if(k==='mario2') k='mario';
   window.__mcPrecargando=k;
   var rutas={mario:'mundo-mario.js?v=20',bob:'mundo-bob.js?v=12',re:'mundo-re.js?v=10',futurista:'mundo-futurista.js?v=3',montanas:'mundo-montanas.js?v=2',inframundo:'mundo-inframundo.js?v=3',fortnite:'mundo-fortnite.js?v=19',dragonball:'mundo-dragonball.js?v=2',pocoyo:'mundo-pocoyo.js?v=3',harry:'mundo-harry.js?v=3',panales:'mundo-panales.js?v=1',backyardigans:'mundo-backyardigans.js?v=2',cs2:'mundo-cs2.js?v=1',deadlock:'mundo-deadlock.js?v=1',poe2:'mundo-poe2.js?v=1',warframe:'mundo-warframe.js?v=1',gtavi:'mundo-gtavi.js?v=3'};
-  var cola=['juego572.js?v=1'].concat(rutas[k]?[rutas[k]]:[],COMUNES), i=0;
+  var cola=['juego572.js?v=25'].concat(rutas[k]?[rutas[k]]:[],COMUNES), i=0;
   function tanda(dl){
    if(window.__mcPrecargando!==k)return;
    var n=0;
