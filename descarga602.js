@@ -7,7 +7,12 @@
 (function(){
  const ID='mcDescargaBoton', PANEL='mcDescargaPanel', CLAVE='mc_descarga_hecha_575';
  let avisoInstalar=null, corriendo=false;
- addEventListener('beforeinstallprompt',function(e){e.preventDefault();avisoInstalar=e;});
+ /* 14 dic - Sam: la franja salia en CADA carga y tapaba la barra de abajo, y
+    habia que darle «Ahora no» para poder tocar INVENTARIO. Ahora solo aparece
+    cuando el navegador de verdad puede instalar (o sea cuando llega este
+    aviso), y una sola vez en la vida del telefono, no una por sesion. */
+ addEventListener('beforeinstallprompt',function(e){e.preventDefault();avisoInstalar=e;
+   try{ofrecerInstalar();}catch(err){}});
 
  function peso(b){if(b===undefined||b===null)return '—';return b<1048576?(b/1024).toFixed(0)+' KB':(b/1048576).toFixed(1)+' MB';}
  function conTiempo(p,ms,def){return Promise.race([p,new Promise(function(r){setTimeout(function(){r(def);},ms);})]);}
@@ -623,8 +628,22 @@ async function descargar(){
   b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 3v9" stroke="#dfe9f7" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M7.5 8.5 12 13l4.5-4.5" stroke="#dfe9f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M4 15v3.2c0 .9.7 1.6 1.6 1.6h12.8c.9 0 1.6-.7 1.6-1.6V15" stroke="#dfe9f7" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>';
   b.style.cssText='position:absolute;z-index:2147483002;display:flex;align-items:center;justify-content:center;padding:0;border-radius:10px;border:1px solid #91a7c7;background:#16223a;color:#fff;cursor:pointer';
   b.onclick=function(e){e.preventDefault();e.stopPropagation();pulsar();};
+  /* 14 dic - Sam: el boton de instalar tiene que estar SIEMPRE a la vista y la
+     franja de abajo tapaba INVENTARIO. Ahora es un boton chico pegado al de
+     descargar, en la cabecera: se ve siempre, no tapa nada y no hay nada que
+     cerrar. Si el navegador no puede instalar de un toque, abre el panel, que
+     es donde estan los pasos escritos. */
+  const bi=document.createElement('button');bi.id='mcInstalarBoton';bi.type='button';
+  bi.setAttribute('aria-label','Instalar la aplicación');bi.title='Instalar la aplicación';
+  bi.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 4v8" stroke="#eafff1" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M8.5 9 12 12.5 15.5 9" stroke="#eafff1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="6" y="16" width="12" height="4.6" rx="1.2" fill="none" stroke="#eafff1" stroke-width="2.2"/></svg>';
+  bi.style.cssText='position:absolute;z-index:2147483002;display:flex;align-items:center;justify-content:center;padding:0;border-radius:10px;border:1px solid #9ad9b0;background:#1f6b3f;color:#fff;cursor:pointer';
+  bi.onclick=function(e){e.preventDefault();e.stopPropagation();
+   let r='pasos';
+   try{r=hacerInstalar();}catch(err){r='error';}
+   if(r!=='prompt'){try{pulsar();}catch(err){}}};
   const padre=inicio.parentElement;
   padre.insertBefore(b,inicio.nextSibling);
+  padre.insertBefore(bi,inicio.nextSibling);
   const coloca=function(){
    const pr=padre.getBoundingClientRect();
    let rotado=false;
@@ -659,6 +678,18 @@ async function descargar(){
     }
    }
    if(!puesto){const s2=sitio(16);pinta(16,Math.max(0,s2[0]),Math.max(0,s2[1]));const sv=b.querySelector('svg');if(sv){sv.setAttribute('width','9');sv.setAttribute('height','9');}}
+   /* el boton de instalar se pega a la izquierda del de descargar, del mismo
+      tamaño, para que la pareja se mueva junta al girar o al achicarse */
+   try{
+    const bi2=document.getElementById('mcInstalarBoton');
+    if(bi2){
+     const tam=parseInt(b.style.width,10)||24;
+     bi2.style.width=tam+'px';bi2.style.height=tam+'px';
+     bi2.style.top=b.style.top;
+     bi2.style.left=Math.max(0,(parseInt(b.style.left,10)||0)-tam-6)+'px';
+     const sv2=bi2.querySelector('svg'); if(sv2){const q=Math.round(tam*0.55);sv2.setAttribute('width',String(q));sv2.setAttribute('height',String(q));}
+    }
+   }catch(e){}
   };
   coloca();
   addEventListener('resize',coloca);
@@ -685,6 +716,8 @@ async function descargar(){
  function soloEnLobby(){
   const b=document.getElementById(ID); if(!b)return;
   b.style.display=ventanaEncima()?'none':'flex';
+  const bi=document.getElementById('mcInstalarBoton');
+  if(bi)bi.style.display=b.style.display;
  }
  let vigiaPuesto=false;
  function vigilar(){
@@ -786,24 +819,10 @@ async function descargar(){
   d.append(t,b,x);host.appendChild(d);avisoHecho=true;
  }
  function ofrecerInstalar(){
-  try{ if(yaInstaladaApp())return; if(sessionStorage.getItem('mc_instalar_visto')==='1')return; }catch(e){return;}
-  const host=document.getElementById('lobby'); if(!host||!document.getElementById('lbStart'))return;
-  if(document.getElementById('mcAvisoInstalar'))return;
-  /* 14 dic - Sam: la tarjeta tapaba el centro del lobby y el boton Guardar, y
-     habia dos «Ahora no» (el otro era el aviso de descarga). Ahora es una
-     franja angosta abajo, una sola vez, y no se dibuja si el panel ya esta. */
-  if(document.getElementById('mcDescargaPanel'))return;
-  const d=document.createElement('div'); d.id='mcAvisoInstalar';
-  d.style.cssText='position:absolute;left:50%;bottom:6px;transform:translateX(-50%);z-index:96;max-width:min(92vw,460px);padding:6px 9px;border-radius:10px;background:#16223a;border:1px solid #9ad9b0;color:#fff;font:700 11px/1.3 system-ui;text-align:center;display:flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(0,0,0,.4)';
-  const t=document.createElement('div');t.textContent='Instala el juego en este teléfono.';t.style.flex='0 1 auto';
-  const b=document.createElement('button');b.type='button';b.id='mcAvisoInstalarBtn';b.textContent='Instalar la aplicación';
-  b.style.cssText='flex:0 0 auto;padding:6px 10px;border-radius:8px;border:1px solid #9ad9b0;background:#1f6b3f;color:#fff;font:800 12px system-ui;cursor:pointer';
-  const x=document.createElement('button');x.type='button';x.textContent='Ahora no';
-  x.style.cssText='flex:0 0 auto;padding:6px 8px;border-radius:8px;border:1px solid #567096;background:transparent;color:#cfe0f5;font:700 11px system-ui;cursor:pointer';
-  b.onclick=function(){const r=hacerInstalar();try{sessionStorage.setItem('mc_instalar_visto','1');}catch(e){}
-   if(r==='pasos'){t.textContent=pasosInstalar();b.style.display='none';return;} d.remove();};
-  x.onclick=function(){try{sessionStorage.setItem('mc_instalar_visto','1');}catch(e){}d.remove();};
-  d.append(t,b,x);host.appendChild(d);
+  /* 14 dic - la franja ya no se dibuja nunca: su lugar lo ocupa el boton de la
+     cabecera. Se deja la funcion vacia para no tocar las llamadas que ya
+     existen (intenta y el aviso de instalacion). */
+  return;
  }
  function avisoPrimeraVez(){
   try{ if(localStorage.getItem('mc_aviso_descarga_576'))return; }catch(e){return;}
