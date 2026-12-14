@@ -92,6 +92,10 @@
     sky: 'biblioteca/models/avatar-sky.glb'
   };
 
+  /* personajes dibujados por codigo: mismos huesos que los de la biblioteca */
+  var CODIGO = { sami: 1, rubia: 1 };
+  function esCodigo(id) { return !!(CODIGO[id] && window.__avatarCodigo); }
+
   function T3() { return window.THREE; }
   function guardado() {
     var g = null;
@@ -100,7 +104,7 @@
   }
   function idElegido() {
     var id = guardado().personaje || 'sam';
-    return (id === 'sam' || MODELOS[id]) ? id : 'sam';
+    return (id === 'sam' || MODELOS[id] || CODIGO[id]) ? id : 'sam';
   }
   function modeloDe(id) {
     /* 'sam' es el personaje de BLOQUES original de Minecraft: no es un .glb,
@@ -473,12 +477,15 @@
     G.id = id; G.viejo = G.obj; G.obj = null; G.listo = false; G.fallo = false;
     if (!T || !T.GLTFLoader) { G.fallo = true; G.paso = 'sin THREE o sin loader'; return Promise.resolve(false); }
     /* el modelo sale de la biblioteca del juego (misma cache, una sola descarga) */
-    if (!url) { G.fallo = true; G.paso = 'sin modelo: lo pinta el lobby'; return Promise.resolve(false); }
+    var cod = esCodigo(id);
+    if (!url && !cod) { G.fallo = true; G.paso = 'sin modelo: lo pinta el lobby'; return Promise.resolve(false); }
     /* se carga la ruta de la tabla de arriba, punto. Antes se le preguntaba
        primero a la biblioteca y a su manifiesto, y para nova devolvian
        biblioteca/models/avatar-nova.glb, que no existe (el archivo esta en
        escena-v2/models/): la carga fallaba y Nova salia en negro. */
-    var fuente = new Promise(function (ok, no) { new T.GLTFLoader().load(url, ok, undefined, no); });
+    var fuente = cod
+      ? new Promise(function (ok, no) { try { ok({ scene: window.__avatarCodigo.crear(id, T) }); } catch (e) { no(e); } })
+      : new Promise(function (ok, no) { new T.GLTFLoader().load(url, ok, undefined, no); });
     return new Promise(function (res) {
       fuente.then(function (gl) {
         try {
