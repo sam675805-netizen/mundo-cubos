@@ -44,6 +44,11 @@
     { id: 'skull', nombre: 'Calavera', modelo: 'biblioteca/models/av-skull.glb', ropa: false },
     { id: 'teddy', nombre: 'Osito', modelo: 'biblioteca/models/av-teddy.glb', ropa: false },
     { id: 'two-tails', nombre: 'Dos Colas', modelo: 'biblioteca/models/av-two-tails.glb', ropa: false },
+    { id: 'steve', nombre: 'Steve', modelo: 'biblioteca/models/av-steve.glb', ropa: false },
+    { id: 'creeper', nombre: 'Creeper', modelo: 'biblioteca/models/av-creeper.glb', ropa: false },
+    { id: 'skeleton', nombre: 'Esqueleto', modelo: 'biblioteca/models/av-skeleton.glb', ropa: false },
+    { id: 'enderman', nombre: 'Enderman', modelo: 'biblioteca/models/av-enderman.glb', ropa: false },
+    { id: 'zombie', nombre: 'Zombi', modelo: 'biblioteca/models/av-zombie.glb', ropa: false },
     { id: 'ember', nombre: 'Ember', modelo: 'biblioteca/models/avatar-ember.glb', ropa: false },
     { id: 'kai', nombre: 'Kai', modelo: 'biblioteca/models/avatar-kai.glb', ropa: false },
     { id: 'nova', nombre: 'Nova', modelo: 'escena-v2/models/avatar-nova.glb', ropa: false },
@@ -72,32 +77,13 @@
      pide (o una evolucion futura) sin tocar el resto del codigo. */
   var MASCOTAS = [
     { id: '', nombre: 'Ninguna', modelo: '', escala: 0 },
-    { id: 'astronaut', nombre: 'Astronauta', modelo: 'biblioteca/models/av-astronaut.glb', escala: 1.80 },
-    { id: 'bao-samurai', nombre: 'Samurái Bao', modelo: 'biblioteca/models/av-bao-samurai.glb', escala: 1.70 },
-    { id: 'cactus-boy', nombre: 'Cactus', modelo: 'biblioteca/models/av-cactus-boy.glb', escala: 1.70 },
-    { id: 'cool-alien', nombre: 'Alien', modelo: 'biblioteca/models/av-cool-alien.glb', escala: 1.75 },
     { id: 'cool-bee', nombre: 'Abeja', modelo: 'biblioteca/models/av-cool-bee.glb', escala: 0.15 },
-    { id: 'cool-pineapple', nombre: 'Piña', modelo: 'biblioteca/models/av-cool-pineapple.glb', escala: 0.30 },
-    { id: 'cool-taco', nombre: 'Taco', modelo: 'biblioteca/models/av-cool-taco.glb', escala: 0.15 },
-    { id: 'crimsom', nombre: 'Carmesí', modelo: 'biblioteca/models/av-crimsom.glb', escala: 1.75 },
-    { id: 'cyberpal', nombre: 'Cyberpal', modelo: 'biblioteca/models/av-cyberpal.glb', escala: 1.75 },
-    { id: 'eugenia', nombre: 'Eugenia', modelo: 'biblioteca/models/av-eugenia.glb', escala: 1.80 },
     { id: 'froggy', nombre: 'Rana', modelo: 'biblioteca/models/av-froggy.glb', escala: 0.15 },
-    { id: 'juanita', nombre: 'Juanita', modelo: 'biblioteca/models/av-juanita.glb', escala: 1.75 },
-    { id: 'kiba', nombre: 'Kiba', modelo: 'biblioteca/models/av-kiba.glb', escala: 0.60 },
-    { id: 'megan-the-fox', nombre: 'Megan la Zorra', modelo: 'biblioteca/models/av-megan-the-fox.glb', escala: 0.40 },
-    { id: 'mushroom-fairy', nombre: 'Hada Hongo', modelo: 'biblioteca/models/av-mushroom-fairy.glb', escala: 0.40 },
-    { id: 'old-moustache', nombre: 'Bigote Viejo', modelo: 'biblioteca/models/av-old-moustache.glb', escala: 1.75 },
-    { id: 'robothead', nombre: 'Robot', modelo: 'biblioteca/models/av-robothead.glb', escala: 0.80 },
-    { id: 'shark-person', nombre: 'Tiburón', modelo: 'biblioteca/models/av-shark-person.glb', escala: 1.60, mide: 'largo' },
-    { id: 'skull', nombre: 'Calavera', modelo: 'biblioteca/models/av-skull.glb', escala: 1.70 },
+    { id: 'shark-person', nombre: 'Tiburón', modelo: 'biblioteca/models/av-shark-person.glb', escala: 0.55, mide: 'largo' },
     { id: 'teddy', nombre: 'Osito', modelo: 'biblioteca/models/av-teddy.glb', escala: 0.45 },
-    { id: 'two-tails', nombre: 'Dos Colas', modelo: 'biblioteca/models/av-two-tails.glb', escala: 0.30 }
-,
-    { id: 'ember', nombre: 'Ember', modelo: 'biblioteca/models/avatar-ember.glb', escala: 1.80 },
-    { id: 'kai', nombre: 'Kai', modelo: 'biblioteca/models/avatar-kai.glb', escala: 1.80 },
-    { id: 'nova', nombre: 'Nova', modelo: 'escena-v2/models/avatar-nova.glb', escala: 1.80 },
-    { id: 'sky', nombre: 'Sky', modelo: 'biblioteca/models/avatar-sky.glb', escala: 1.80 }
+    { id: 'megan-the-fox', nombre: 'Megan la Zorra', modelo: 'biblioteca/models/av-megan-the-fox.glb', escala: 0.40 },
+    { id: 'two-tails', nombre: 'Dos Colas', modelo: 'biblioteca/models/av-two-tails.glb', escala: 0.30 },
+    { id: 'kiba', nombre: 'Kiba', modelo: 'biblioteca/models/av-kiba.glb', escala: 0.45 },
   ];
   MASCOTAS = [MASCOTAS[0]].concat(MASCOTAS.slice(1).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); }));
 
@@ -462,7 +448,16 @@
     if (!m) return 0;
     var base = m.escala > 0 ? m.escala : 0.85;
     var k = EVO[etapa | 0] || 1;
-    return Math.min(1.80, +(base * k).toFixed(3));   // tope practico: nunca mas alto que el personaje
+    /* 15 dic - Sam: "me aparecen 2 personajes en el juego al usar emotes". No era un
+       clon: era la mascota. La tabla de mascotas trae varios modelos con escala de
+       persona (Bigote Viejo 1,75, Ember 1,80...), y el tope de aqui era 1,80, o sea
+       el 97% del alto del jugador (1,85): la mascota se veia como un segundo
+       personaje de pie al lado, y encima en su pose de reposo con los brazos
+       abiertos, que parece un emote. El comentario de la tabla ya decia cual es la
+       medida buena: base 0,85, de la rodilla a la cintura. El tope pasa a 0,95:
+       sigue habiendo mascotas grandes y pequenas, pero ninguna se confunde con
+       una persona. */
+    return Math.min(0.95, +(base * k).toFixed(3));   // tope: nunca del alto de una persona
   }
   /* ---------- evolucion de la mascota ----------
      La etapa vive aparte (mc_mascotas_evo) para no tocar mc_avatar: quien ya tenia
@@ -976,6 +971,11 @@
       petGira(h.rodillaD, PET.base.rodillaD, Math.max(0, sw) * 0.95 * amp);
       petGira(h.brazoI, PET.base.brazoI, -sw * 0.45 * amp);
       petGira(h.brazoD, PET.base.brazoD, sw * 0.45 * amp);
+      /* el golpe: el brazo derecho sube y baja de golpe, por encima del paso */
+      if (PET.golpeHasta && performance.now() < PET.golpeHasta) {
+        var kg = 1 - (PET.golpeHasta - performance.now()) / 420;
+        petGira(h.brazoD, PET.base.brazoD, -1.25 + Math.sin(kg * 3.1416) * 1.1);
+      }
       if (h.cola) petGira(h.cola, PET.base.cola, Math.sin(PET.fase * 0.6) * (0.22 + amp * 0.15));
     }
   }
@@ -1005,6 +1005,42 @@
     return adelante > 0.35;
   }
 
+  /* 15 dic - Sam: "ademas ayudan en ataques". Busca un bicho hostil cerca del
+     jugador para que la mascota vaya a por el. Los hostiles son los que la tabla
+     de bichos del motor marca con hostile:1 (zombie, arana, dragon); se leen de
+     window.__w.mobs, que el motor ya publica, sin tocar el motor. */
+  var PET_HOSTILES = { zombie: 1, spider: 1, dragon: 1 };
+  function petHostil(me) {
+    try {
+      var w = window.__w;
+      if (!w || !w.mobs || !me) return null;
+      var mejor = null, mejorD = 6.5;
+      for (var i = 0; i < w.mobs.length; i++) {
+        var o = w.mobs[i];
+        if (!o || !PET_HOSTILES[o.kind]) continue;
+        if (o.hp !== undefined && o.hp <= 1) continue;
+        var d = Math.sqrt((o.x - me.x) * (o.x - me.x) + (o.z - me.z) * (o.z - me.z));
+        if (d < mejorD) { mejor = o; mejorD = d; }
+      }
+      return mejor;
+    } catch (e) { return null; }
+  }
+  /* El golpe de la mascota: empuja y desgasta, pero nunca deja al bicho en 0.
+     El motor solo entierra a un bicho por su cuenta desde su propia funcion de
+     dano, que no esta publicada, asi que desde aqui se baja la vida con un piso
+     de 1: se nota el golpe (destello y empujon) y el jugador remata. */
+  function petGolpe(hostil) {
+    if (!hostil) return false;
+    try {
+      hostil.flash = 0.3;
+      if (hostil.hp !== undefined) hostil.hp = Math.max(1, hostil.hp - 2);
+      var ax = hostil.x - PET.x, az = hostil.z - PET.z, ar = Math.sqrt(ax * ax + az * az) || 1;
+      hostil.kx = ax / ar * 4.5;
+      hostil.kz = az / ar * 4.5;
+      hostil.vy = 2.2;
+      return true;
+    } catch (e) { return false; }
+  }
   function mascotaTick(ahora, dt, me, yaw) {
     var cfg = leer();
     if (!mascotaObj) { PET.listo = false; PET.id = ''; PET.huesos = null; PET.base = null; return; }
@@ -1032,6 +1068,41 @@
     var atras = 0.55, lado = 2.05;
     var tx = me.x + Math.sin(yaw) * atras + Math.cos(yaw) * lado;
     var tz = me.z + Math.cos(yaw) * atras - Math.sin(yaw) * lado;
+    /* 15 dic - Sam: "deben tener movimiento y vida propia acompanando al
+       personaje, no verse como algo pegado... ademas ayudan en ataques".
+       Dos destinos nuevos, encima del de siempre (al lado del jugador):
+         - si hay un hostil cerca, va a por el y le pega;
+         - si el jugador lleva un rato quieto, se da una vuelta de dos o tres
+           bloques y vuelve, en vez de quedarse clavada en el sitio. */
+    var hostil = petHostil(me);
+    var jugQuieto = ((me.vx || 0) * (me.vx || 0) + (me.vz || 0) * (me.vz || 0)) < 0.25;
+    if (hostil) {
+      var angH = Math.atan2(PET.x - hostil.x, PET.z - hostil.z);
+      tx = hostil.x + Math.sin(angH) * 1.1;
+      tz = hostil.z + Math.cos(angH) * 1.1;
+      PET.paseo = null; PET.quietoT = 0;
+    } else if (jugQuieto && PET.vel < 0.4) {
+      PET.quietoT = (PET.quietoT || 0) + dt;
+      if (PET.paseo) {
+        tx = PET.paseo.x; tz = PET.paseo.z;
+        var faltaPaseo = Math.sqrt((tx - PET.x) * (tx - PET.x) + (tz - PET.z) * (tz - PET.z));
+        if (faltaPaseo < 0.5 || ahora > PET.paseo.hasta) {
+          PET.paseo = null;
+          PET.paseoT = ahora + 1800 + Math.random() * 2600;
+        }
+      } else if (PET.quietoT > 1.8 && ahora > (PET.paseoT || 0)) {
+        var angP = Math.random() * 6.283185307, radP = 2 + Math.random() * 1.0;
+        var pxP = me.x + Math.sin(angP) * radP, pzP = me.z + Math.cos(angP) * radP;
+        if (petLibre(pxP, PET.y, pzP, r) && petPisa(pxP, PET.y, pzP, r)) {
+          PET.paseo = { x: pxP, z: pzP, hasta: ahora + 3200 };
+          PET.quietoT = 0;
+          tx = pxP; tz = pzP;
+        } else PET.paseoT = ahora + 900;
+      }
+    } else {
+      PET.quietoT = 0;
+      PET.paseo = null;
+    }
     var dxp = me.x - PET.x, dzp = me.z - PET.z;
     var distJug = Math.sqrt(dxp * dxp + dzp * dzp);
     var dx = tx - PET.x, dz = tz - PET.z;
@@ -1146,6 +1217,21 @@
       if (perdida && window.__mascota) window.__mascota.ultimaAparicion = ahora;
     }
 
+    /* 5b. El golpe: si esta pegado al bicho, pega. Enfriamiento largo (6 s) para
+       que ayude sin desequilibrar, y gesto de brazo para que se le vea pegar. */
+    if (hostil) {
+      var dBicho = Math.sqrt((hostil.x - PET.x) * (hostil.x - PET.x) + (hostil.z - PET.z) * (hostil.z - PET.z));
+      if (dBicho < 1.45 && ahora > (PET.golpeT || 0)) {
+        PET.golpeT = ahora + 6000;
+        PET.golpeHasta = ahora + 420;
+        PET.yaw = Math.atan2(hostil.x - PET.x, hostil.z - PET.z);
+        if (petGolpe(hostil) && window.__mascota) {
+          window.__mascota.ultimoGolpe = ahora;
+          window.__mascota.golpes = (window.__mascota.golpes || 0) + 1;
+        }
+      }
+    }
+
     /* 6. Se dibuja: el vaiven es solo del cuerpo, la posicion es la del mundo. */
     var kvel = Math.min(1, PET.vel / 4.2);
     var bob = Math.sin(PET.fase * 2) * (PET.vel > 0.35 ? 0.035 * kvel : 0.008);
@@ -1186,7 +1272,10 @@
         yaw: +PET.yaw.toFixed(2), vel: +PET.vel.toFixed(2), modo: PET.modo,
         dist: d === null ? null : +d.toFixed(2), distCam: dc === null ? null : +dc.toFixed(2),
         visible: !!(mascotaObj && mascotaObj.visible), oculta: !!PET.oculta,
-        alto: PET.alto, huesos: !!PET.huesos, apariciones: PET.vueltas || 0
+        alto: PET.alto, huesos: !!PET.huesos, apariciones: PET.vueltas || 0,
+        /* 15 dic - para poder probar desde la pagina servida la vida propia y el ataque */
+        paseo: !!PET.paseo, golpes: (window.__mascota && window.__mascota.golpes) || 0,
+        ultimoGolpe: (window.__mascota && window.__mascota.ultimoGolpe) || 0
       };
     },
     /* devuelve la posicion de la mascota al sitio de arranque (para repetir pruebas) */
