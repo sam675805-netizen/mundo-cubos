@@ -954,7 +954,12 @@ function inyectarCss(){
  '@media (max-width:520px){#bar{top:calc(max(8px,env(safe-area-inset-top)) + 122px)!important;bottom:auto!important}}'+
  /* el sitio de #mkSubir lo decide colocarSubir() midiendo: esta regla lo
    estiraba de top a bottom en pantallas de menos de 520 px */
- 'html.mkMundo #mkSubir{height:auto!important;width:auto!important;bottom:auto!important}';
+ 'html.mkMundo #mkSubir{height:auto!important;width:auto!important;bottom:auto!important}'+
+ /* 15 dic 2026 - Sam: en el mundo del kart no debe haber objetos del mundo
+    principal. La barra de la mano (madera, antorcha, tablon...) se apaga en todo
+    el mundo del kart, tambien a pie; la barra propia del kart va aparte. */
+ 'html.mkMundo #bar{display:none!important}'+
+ 'html.mkMundo #hearts{display:none!important}';
  document.head.appendChild(st);
 }
 
@@ -1189,12 +1194,15 @@ function apiMundo(){
 }
 function colocarKarts(){
  var N=PISTA.N,n=karts.length;
- var filas=Math.ceil((n-1)/2)+1;
+ /* 15 dic 2026 - Sam: con dieciséis karts la parrilla se amontonaba y al
+    subirse se veía la cabeza del de delante. Ahora el jugador sale en la
+    primera fila (vista despejada), las filas van cada 6 muestras (antes 4) y
+    los lados a 2,2 bloques (antes 1,8): ningún kart queda encima de otro. */
  for(var i=0;i<n;i++){
   var row,off;
-  if(i===0){row=filas;off=0}
-  else{var qq=i-1;row=1+Math.floor(qq/2);off=(qq%2?1.8:-1.8)}
-  var si=((N-9-row*4)%N+N)%N,p=PISTA.m[si];
+  if(i===0){row=0;off=0}
+  else{var qq=i-1;row=1+Math.floor(qq/2);off=(qq%2?2.2:-2.2)}
+  var si=((N-9-row*6)%N+N)%N,p=PISTA.m[si];
   karts[i].x=p.x+p.nx*off;karts[i].z=p.z+p.nz*off;
   karts[i].yaw=p.ang;karts[i].v=0;karts[i].turbo=0;karts[i].total=0;
   karts[i].si=si;karts[i].startSi=si;karts[i].vuelta=0;karts[i].lapT=0;karts[i].mejor=0;
@@ -2002,9 +2010,33 @@ function actualizarKartsRed(){
   if(nuevos)win.__mkKartsRed=nuevos;
  }catch(e){}
 }
+/* 15 dic 2026 - Medido en la pagina viva: los diez simulados solo aparecian si
+   el motor los recibia como peers, y eso depende de que este telefono sea el host
+   de la simulacion. Si no lo es, la parrilla se quedaba en 6. Aqui, a los 3 s de
+   estar en el mundo del kart, se crean en local los que falten (por nombre, para
+   no duplicar si los peers llegan despues). */
+var mkSimT=0,mkSimHecho=0;
+function asegurarSimulados(){
+ try{
+  if(mkSimHecho||!karts.length)return;
+  var ahora=performance.now();
+  if(!mkSimT)mkSimT=ahora;
+  if(ahora-mkSimT<3000)return;
+  mkSimHecho=1;
+  var nombres=['Astro','Samurái','Cactus','Alien','Abeja','Piña','Taco','Crim','Cyber','Eugenia'];
+  var tonos=[210,20,100,190,50,40,25,0,300,330];
+  for(var i=0;i<nombres.length;i++){
+   var ya=false;
+   for(var q=0;q<karts.length;q++){if(karts[q].nombre===nombres[i]){ya=true;break}}
+   if(!ya)nuevoKartSimulado(nombres[i],tonos[i]);
+  }
+  win.__mkSimulados=karts.length;
+ }catch(e){}
+}
 function paso(dt){
  if(!W||!esMario(W.WORLD))return;
  vigilarCuerpoJuego();
+ asegurarSimulados();
  actualizarKartsRed();
  publicarCarrera();
  /* Sam (11 dic 07:34): si el kart esta clavado (parado y sin avanzar) el reloj
