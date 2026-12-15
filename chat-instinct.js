@@ -652,7 +652,7 @@
     ops.forEach(function (o) {
       var b = document.createElement('button');
       b.innerHTML = o[0];
-      b.style.cssText = 'flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:4px;padding:3px 2px;border:0;background:transparent;color:#cfe0f5;font:800 9px system-ui;cursor:pointer';
+      b.style.cssText = 'flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:2px;padding:3px 1px;border:0;background:transparent;color:#cfe0f5;font:800 8.5px system-ui;cursor:pointer;white-space:nowrap';
       b.onclick = function (e) { if (e) e.stopPropagation(); o[1](); };
       n.appendChild(b);
     });
@@ -845,7 +845,32 @@
       });
     }
     if (!soloContactos) {
+      /* El equipo va primero, con su nombre y cuanta gente tiene. */
+      try {
+        if (window.__mcEquipoSocial) {
+          var eq0 = window.__mcEquipoSocial.equipo();
+          if (eq0 && eq0.nombre) {
+            var filaEq = document.createElement('div');
+            filaEq.id = 'mcFilaEquipo';
+            filaEq.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #1c2534;cursor:pointer;background:rgba(47,93,138,.18)';
+            var icoEq = document.createElement('div');
+            icoEq.textContent = '\u265F';
+            icoEq.style.cssText = 'flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (eq0.color || '#f5c211') + ';color:#12202f;font:800 15px system-ui';
+            var txtEq = document.createElement('div');
+            txtEq.textContent = 'EQUIPO \u00b7 ' + eq0.nombre;
+            txtEq.style.cssText = 'flex:1 1 auto;min-width:0;font:800 12px system-ui;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+            var nEq = document.createElement('div');
+            var mm = window.__mcEquipoSocial.miembros();
+            nEq.textContent = mm.length + (mm.length === 1 ? ' jugador' : ' jugadores');
+            nEq.style.cssText = 'flex:0 0 auto;font:700 10px system-ui;color:#8fb4dd';
+            filaEq.appendChild(icoEq); filaEq.appendChild(txtEq); filaEq.appendChild(nEq);
+            filaEq.onclick = function () { abrirHilo(window.__mcEquipoSocial.ETIQUETA, false); };
+            cuerpo.appendChild(filaEq);
+          }
+        }
+      } catch (eEq) {}
       personas.forEach(function (n) {
+        if (window.__mcEquipoSocial && n === window.__mcEquipoSocial.ETIQUETA) return;  // el equipo tiene su renglon
         var esMundo = /^mundo$/i.test(n);
         if (grupal !== esMundo) return;      // 625: cada conversacion en su apartado
         cuerpo.appendChild(fila(n, false));
@@ -867,7 +892,7 @@
     var u = ui();
     estiloBase(u);
     u.innerHTML = '';
-    u.appendChild(cabecera(nombre + (esBot ? ' · bot' : ''), lista));
+    u.appendChild(cabecera(nombre === (window.__mcEquipoSocial && window.__mcEquipoSocial.ETIQUETA) ? 'EQUIPO \u00b7 solo el equipo' : (nombre + (esBot ? ' \u00b7 bot' : '')), lista));
     var cuerpo = document.createElement('div');
     cuerpo.id = 'mcHiloCuerpo';
     cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;padding:5px 26px 5px 5px;display:flex;flex-direction:column;gap:4px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain';
@@ -977,6 +1002,18 @@
   function enviar(nombre, texto) {
     texto = (texto || '').trim();
     if (!texto) return;
+    /* Equipo: el hilo del equipo NO va al chat del mundo. Sale por el canal
+       privado del equipo (equipo-social.js) y solo lo leen los del equipo. */
+    if (window.__mcEquipoSocial && nombre === window.__mcEquipoSocial.ETIQUETA) {
+      var r = window.__mcEquipoSocial.enviar(texto);
+      if (!r || !r.ok) {
+        avisoVoz((r && r.error) ? r.error : 'No se pudo enviar al equipo');
+        return;
+      }
+      apunta(nombre, 'yo', texto);
+      hilo(nombre, false);
+      return;
+    }
     var i = document.getElementById('chatIn');
     var bar = i ? i.parentElement : null;
     if (i) {
@@ -1655,7 +1692,7 @@
   }
 
   function guardaTam(n) { try { localStorage.setItem(KEY, n); } catch (e) {} }
-  function leeTam() { try { var v = localStorage.getItem(KEY); return TAM[v] ? v : 'grande'; } catch (e) { return 'grande'; } }
+  function leeTam() { try { var v = localStorage.getItem(KEY); return TAM[v] ? v : 'chico'; } catch (e) { return 'chico'; } }
 
   function aplica(n) {
     var u = ui();
