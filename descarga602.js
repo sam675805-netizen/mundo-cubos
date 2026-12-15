@@ -289,7 +289,9 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
     +(impN?(' '+impN+' no se pueden guardar: '+real.imposibles.slice(0,3).join(', ')+'.'):'')) : '';
   /* 14 dic - Sam: «Version descargada: ninguna todavia» junto a «Faltan 223 de
      447» decia dos veces lo mismo. Una sola frase. */
-  if(!tengo){guardaCuenta(real,impN,hay);e.textContent=(real?('Sin descargar todavía. Faltan '+pend+' de '+real.total+' archivos en este teléfono.'):('Sin descargar todavía. Hay v'+(hay||'—')+' para bajar.'));return;}
+  if(!tengo){guardaCuenta(real,impN,hay);
+   if(real&&pend===0){e.textContent='Los '+real.total+' archivos están guardados en este teléfono.';return;}
+   e.textContent=(real?('Sin descargar todavía. Faltan '+pend+' de '+real.total+' archivos en este teléfono.'):('Sin descargar todavía. Hay v'+(hay||'—')+' para bajar.'));return;}
   if(real&&real.faltan===0){
    /* 14 dic - con todo comprobado no puede quedar la tarjeta azul ofreciendo
       una actualizacion que ya esta puesta: las dos leen el mismo libro. */
@@ -433,16 +435,31 @@ async function descargar(){
          antes se apuntaba aunque el service worker no hubiera guardado nada. */
       const reg=hechos[g.k]||{};
       let guardados=0;
+      /* 14 dic - Sam: el archivo que entraba con los reintentos se quedaba
+         marcado como fallado y sin el OK, y el resumen final decia «No se pudo
+         completar» con todo guardado. Ahora, antes de darlo por fallado, se
+         vuelve a mirar la cache un momento despues: si esta, se borra la marca
+         y se pinta OK. */
       for(let q=0;q<pendientes.length;q++){
        const f=pendientes[q];
-       if(await enCache(f.u)){reg[f.u]=f.sha;guardados++;marcaOk(f.u);pintaFila(f.u,true);}
-       else{marcaFallo(f.u);fallados[abs(f.u)]=1;pintaFila(f.u,false);}
+       if(await enCache(f.u)){reg[f.u]=f.sha;guardados++;delete fallados[abs(f.u)];marcaOk(f.u);pintaFila(f.u,true);}
+       else{
+        await new Promise(function(z){setTimeout(z,900);});
+        if(await enCache(f.u)){reg[f.u]=f.sha;guardados++;delete fallados[abs(f.u)];marcaOk(f.u);pintaFila(f.u,true);}
+        else{marcaFallo(f.u);fallados[abs(f.u)]=1;pintaFila(f.u,false);}
+       }
       }
       g.lista.forEach(function(f){if((f.bytes||0)<=1)reg[f.u]='vacio';});
       hechos[g.k]=reg;guardaHecho(hechos);
       bajados+=bytesPend;okGrupos++;
       if(guardados<pendientes.length)fallos++;
-     }else{fallos++;pendientes.forEach(function(f){fallados[abs(f.u)]=1;});}
+     }else{
+      /* el bloque no respondio a tiempo: se comprueba igual antes de darlo por fallado */
+      const reg3=hechos[g.k]||{};let g3=0;
+      for(let q=0;q<pendientes.length;q++){const f=pendientes[q];if(await enCache(f.u)){reg3[f.u]=f.sha;g3++;delete fallados[abs(f.u)];marcaOk(f.u);pintaFila(f.u,true);}else{fallados[abs(f.u)]=1;pintaFila(f.u,false);}}
+      if(g3){hechos[g.k]=reg3;guardaHecho(hechos);okGrupos++;}
+      if(g3<pendientes.length)fallos++;
+     }
     }else{
       okGrupos++;
       const reg2=hechos[g.k]||{};
