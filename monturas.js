@@ -365,6 +365,14 @@
       mundoCargado = w.WORLD;
     }
     if (M.monturas.length) return;
+    /* 15 dic - Sam, probando el modo carreras: «ya aparecen animales adentro de
+       la pista, no deberian estar ahi». Estas tres monturas (caballo, cerdo y
+       oveja) se ponian al entrar a CUALQUIER mundo, y en la pista de karts
+       sobran. En los mundos de carrera no se ponen. */
+    try{
+     var nomMundo = String((w && w.WORLD) || window.__mundoActual || '').toLowerCase();
+     if (nomMundo.indexOf('mario') >= 0 || nomMundo.indexOf('kart') >= 0) return;
+    }catch(e){}
     var tipos = ['caballo', 'cerdo', 'oveja'], hechos = 0;
     for (var t = 0; t < tipos.length; t++) {
       var s = sitioLibre(p.x, p.z, 3.5, 8);
