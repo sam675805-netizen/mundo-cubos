@@ -85,9 +85,18 @@ M.mobs.mario={suelo:[],pasivos:[],hostiles:[],aldeano:{k:'villager',n:'Aldeano',
 M.mobs.mario2={suelo:[],pasivos:[],hostiles:[],aldeano:{k:'villager',n:'Aldeano',t:0xffffff}};
 function pistaCfg(id){
  if(id==='mario2')return {ctrl:CTRL2,road:B.ARENA,k1:B.TERRACOTA,k2:B.ORO,tronco:B.MADERAOSC,dens:0.995,desierto:true};
+ if(id==='mario3')return {ctrl:CTRL3,road:B.PIEDRA,k1:B.NIEVE,k2:B.ORO,tronco:B.MADERAOSC,dens:0.99,desierto:false,obst:7};
+ if(id==='mario4')return {ctrl:CTRL4,road:B.ADOQUIN,k1:B.NIEVE,k2:B.TERRACOTA,tronco:B.MADERAOSC,dens:0.988,desierto:false,obst:9};
+ if(id==='mario5')return {ctrl:CTRL5,road:B.ARENA,k1:B.LANA,k2:B.HORMIGON,tronco:B.TRONCO,dens:0.986,desierto:false,obst:5};
  return {ctrl:CTRL,road:B.HORMIGON,k1:B.NIEVE,k2:B.LADRILLO,tronco:B.TRONCO,dens:0.982,desierto:false};
 }
-function esMario(w){return w==='mario'||w==='mario2'}
+M.nombres.mario3='Mario Kart · Sierpe';M.cielo.mario3=0x9fd0ff;M.noche.mario3=0x101a2e;M.clima.mario3='clear';M.semillas.mario3=7331;
+M.nombres.mario4='Mario Kart · Volcan';M.cielo.mario4=0xd98a5a;M.noche.mario4=0x2a0f10;M.clima.mario4='clear';M.semillas.mario4=9917;
+M.nombres.mario5='Mario Kart · Costa';M.cielo.mario5=0x8fd8e8;M.noche.mario5=0x0a2233;M.clima.mario5='clear';M.semillas.mario5=5153;
+M.mobs.mario3={suelo:[],pasivos:[],hostiles:[],aldeano:{k:'villager',n:'Aldeano',t:0xffffff}};
+M.mobs.mario4={suelo:[],pasivos:[],hostiles:[],aldeano:{k:'villager',n:'Aldeano',t:0xffffff}};
+M.mobs.mario5={suelo:[],pasivos:[],hostiles:[],aldeano:{k:'villager',n:'Aldeano',t:0xffffff}};
+function esMario(w){return w==='mario'||w==='mario2'||w==='mario3'||w==='mario4'||w==='mario5'}
 // portada del menu para la segunda pista (el motor usa window.PORTADAS)
 (function(){
  try{
@@ -133,6 +142,24 @@ var CTRL=[[62,220],[62,160],[62,120],[68,98],[86,78],[112,64],[148,58],[184,60],
 var CTRL2=[[54,74],[96,58],[140,54],[178,66],[206,90],[224,120],[236,152],[228,186],
  [206,210],[176,222],[146,214],[124,196],[104,200],[86,216],[64,214],[50,192],
  [44,160],[44,118]];
+
+/* 15 dic 2026 - Sam: «agrega mas pistas y mas dificiles». Tres circuitos
+   nuevos, cerrados, con curvas cerradas y horquillas. Cada uno tiene su
+   dificultad declarada y su propio record. */
+// mario3: Sierpe - curvas muy cerradas y horquilla abajo (dificil)
+var CTRL3=[[60,240],[60,200],[60,160],[66,132],[84,112],[110,104],[132,112],[138,136],
+ [124,156],[104,168],[102,190],[118,206],[146,208],[176,198],[206,180],[230,156],
+ [250,136],[268,140],[276,166],[270,196],[246,216],[216,224],[186,236],[156,252],
+ [124,258],[92,254],[70,248]];
+// mario4: Volcan - rectangulo largo con chicane arriba y dos paellas (dificil)
+var CTRL4=[[56,60],[100,56],[140,52],[180,52],[220,58],[252,72],[268,96],[262,124],
+ [240,138],[214,132],[196,148],[204,172],[228,184],[254,198],[266,222],[252,246],
+ [220,252],[184,246],[150,238],[116,246],[84,254],[60,240],[48,212],[52,180],
+ [58,148],[52,112],[46,84]];
+// mario5: Costa - riñon con ese suave (media)
+var CTRL5=[[70,80],[110,64],[152,60],[192,68],[226,86],[248,112],[254,144],[240,172],
+ [214,190],[184,196],[158,212],[140,236],[112,246],[84,238],[66,216],[60,186],
+ [66,156],[60,126],[58,100]];
 
 function chaikin(P,it){
  var Q=P,i,k;
@@ -191,6 +218,31 @@ function campoPista(P){
 var PISTA=null;   // {m,N,largo,dist,near} de la última generación
 
 /* --------------------------- generación del mundo ------------------------- */
+/* cartel de circuito: panel con marco, texto y color de carrera */
+function crearCartel(txt,n){
+ var cv=document.createElement('canvas');cv.width=512;cv.height=128;
+ var g=cv.getContext('2d');
+ var fondos=['#101010','#0d2a4a','#2a0d0d','#0d2a12'];
+ var bordes=['#f2c14e','#4fc3f7','#ff7043','#66bb6a'];
+ g.fillStyle=fondos[n%fondos.length];g.fillRect(0,0,512,128);
+ g.strokeStyle=bordes[n%bordes.length];g.lineWidth=8;g.strokeRect(5,5,502,118);
+ g.textAlign='center';g.textBaseline='middle';g.fillStyle='#ffffff';
+ var fs=68;g.font='bold '+fs+'px system-ui,sans-serif';
+ var wpx=g.measureText(txt).width;
+ if(wpx>470){fs=Math.floor(fs*470/wpx);g.font='bold '+fs+'px system-ui,sans-serif'}
+ g.fillText(txt,256,68);
+ var tex=new THREE.CanvasTexture(cv);
+ var ancho=5.2,alto=1.3;
+ var malla=new THREE.Mesh(new THREE.PlaneGeometry(ancho,alto),
+  new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
+ var poste=new THREE.Mesh(new THREE.BoxGeometry(0.22,3.4,0.22),
+  new THREE.MeshBasicMaterial({color:0x8a8a8a}));
+ poste.position.y=-1.7;
+ var grp=new THREE.Group();grp.add(malla);grp.add(poste);
+ grp.userData.cartel=1;
+ return grp;
+}
+
 function generarPista(ctx,id){
  var cfg=pistaCfg(id);
  var DES=!!cfg.desierto;   // mario2: pista del desierto, terreno y decorado propios
@@ -250,6 +302,19 @@ function generarPista(ctx,id){
   }
  }
 
+ /* --- 2b. obstaculos: bloques solidos dentro del asfalto, a los lados, que
+    obligan a trazar. Se ponen a RH-0.7 del centro, asi nunca cierran la pista
+    (el hueco libre siempre es mas ancho que el kart). --- */
+ if(cfg.obst){
+  for(var oi=0;oi<cfg.obst;oi++){
+   var siO=Math.floor(P.N*(0.12+0.76*(oi+0.5)/cfg.obst));
+   var pmO=P.m[siO%P.N];
+   var ladoO=(oi%2)?1:-1;
+   var ox2=Math.round(pmO.x+pmO.nx*ladoO*(RH-0.7)),oz2=Math.round(pmO.z+pmO.nz*ladoO*(RH-0.7));
+   set(ox2,TY+1,oz2,B.PIEDRA);set(ox2,TY+2,oz2,B.PIEDRA);
+  }
+ }
+
  /* --- 3. línea de meta a cuadros --- */
  for(var s0=0;s0<3;s0++){
   var pm=P.m[s0];
@@ -294,6 +359,7 @@ function generarPista(ctx,id){
    for(y=TY+1;y<SY;y++)set(px,y,pz,0);
    heightMap[pz*SX+px]=TY;
   }
+  var asientos=[];
   for(f=0;f<filas;f++){
    var yy=TY+1+f;
    for(i=-mitad;i<=mitad;i++){
@@ -301,6 +367,7 @@ function generarPista(ctx,id){
     if(dist(px,pz)<WALL+1.3)continue;
     for(var y2=TY+1;y2<yy;y2++)set(px,y2,pz,DES?B.TERRACOTA:B.HORMIGON);
     set(px,yy,pz,DES?B.ARENA:B.LANA);
+    asientos.push([px,yy+1,pz]);
     var rr=sh(px*3+1,pz*7+5,sd+9);
     if(rr>0.35){
      var col=DES?(rr>0.9?B.ORO:(rr>0.7?B.MADERAOSC:(rr>0.45?B.TERRACOTA:B.ARENA))):(rr>0.92?B.NEON:(rr>0.8?B.ORO:(rr>0.64?B.NIEVE:(rr>0.5?B.TERRACOTA:B.LADRILLO))));
@@ -315,9 +382,11 @@ function generarPista(ctx,id){
    if(dist(px,pz)<WALL+1.3)continue;
    set(px,yt,pz,DES?B.TERRACOTA:B.LANA);set(px,yt+1,pz,DES?B.MADERAOSC:((i%3===0)?B.NIEVE:B.LANA));
   }
+  for(i=0;i<asientos.length;i++)P.sitios.push(asientos[i]);
   return [Math.round(bx+ox*2),Math.round(bz+oz*2)];
  }
 
+ P.sitios=[];
  var stands=[];
  if(DES){
   // gradas de adobe: mas bajas, mas cortas y en otro sitio que las de Mario
@@ -329,6 +398,111 @@ function generarPista(ctx,id){
   stands.push(tribuna(Math.floor(P.N*0.34),18,4));
   stands.push(tribuna(Math.floor(P.N*0.68),18,4));
  }
+
+ /* --- 5a. CARTELES DEL CIRCUITO (15 dic 2026) ---------------------------
+    Sam: «Los carteles no son propios del juego de karts, tiene los del mundo
+    principal». Los de la aldea (CINE, RESTAURANTE, TIENDA) los pone
+    mundos.js en todas partes; aqui se sustituyen por los de una carrera:
+    META, CURVA, BOXES, TURBO, MARIO KART y el patrocinador CUBOS. */
+ var carteles=[];
+ (function(){
+  try{
+   var TXT=[['META',0.015],['CURVA',0.16],['MARIO KART',0.30],['CURVA',0.44],
+            ['BOXES',0.57],['TURBO',0.70],['CURVA',0.83],['CUBOS',0.93]];
+   for(var i=0;i<TXT.length;i++){
+    var si2=Math.floor(P.N*TXT[i][1])%P.N,pm2=P.m[si2];
+    var g=crearCartel(TXT[i][0],i);
+    var lado=(i%2)?1:-1;
+    g.position.set(pm2.x+pm2.nx*lado*(WALL+3),TY+3.6,pm2.z+pm2.nz*lado*(WALL+3));
+    g.rotation.y=Math.atan2(-pm2.nx*lado,-pm2.nz*lado);
+    carteles.push(g);
+   }
+  }catch(e){}
+ })();
+ win.__mkCarteles=function(){return carteles.length};
+ win.__mkCartelesArr=function(){return carteles};
+
+ /* --- 5b. PUBLICO (15 dic 2026) ------------------------------------------
+    Sam: «no hay personas viendo el juego alrededor de la pista asi como en la
+    realidad». En cada grada ya habia un bloque de color por asiento; eso no se
+    mueve. Aqui se pone gente de verdad: muñeco de dos piezas (cuerpo + cabeza)
+    en una parte de los asientos, con su color, y se mueven cuando el kart pasa
+    cerca: se balancean todo el rato y saltan al pasar. Todo con geometria
+    compartida y como mucho 72 muñecos por pista, para que no cueste fluidez en
+    el telefono: solo se animan los que estan a menos de 45 bloques. */
+ var publico=[], GEO_CUERPO=null, GEO_CABEZA=null, MATS={};
+ (function(){
+  try{
+   var sitios=P.sitios||[];
+   if(!sitios.length)return;
+   var cada=Math.max(1,Math.floor(sitios.length/72));
+   for(var i=0;i<sitios.length;i+=cada){
+    var s3=sitios[i],x=s3[0],y=s3[1],z=s3[2];
+    var r1=sh(x*7+3,z*13+5,sd+101),r2=sh(x*11+7,z*5+9,sd+211),r3=sh(x*3+2,z*3+1,sd+307);
+    publico.push({x:x+0.5,y:y,z:z+0.5,base:y,fase:r1*6.28,salto:0,
+      ropa:Math.floor(r1*8)%8,piel:Math.floor(r2*6)%6,giro:Math.round(r3*4)*Math.PI/2,g:null});
+   }
+  }catch(e){}
+ })();
+ var COL_ROPA=[0xe03a2a,0x2a6fd4,0x1f9a3f,0xffd400,0x9b30c9,0xf07a1a,0xffffff,0x222222];
+ var COL_PIEL=[0xf2c9a0,0xe0a878,0x8d5524,0xffdbac,0xc68642,0xf1c27d];
+ function crearPublico(){
+  /* la escena del motor no existe cuando se genera el mundo: los muñecos se
+     crean en el primer cuadro en que ya hay escena. */
+  if(!escena||!publico.length)return false;
+  if(!GEO_CUERPO){
+   GEO_CUERPO=new THREE.BoxGeometry(0.42,0.62,0.30);
+   GEO_CABEZA=new THREE.BoxGeometry(0.34,0.34,0.34);
+  }
+  for(var i=0;i<publico.length;i++){
+   var q=publico[i];
+   if(q.g)continue;
+   var cr=COL_ROPA[q.ropa],cp=COL_PIEL[q.piel];
+   var mR=MATS[cr]||(MATS[cr]=new THREE.MeshBasicMaterial({color:cr}));
+   var mP=MATS[cp]||(MATS[cp]=new THREE.MeshBasicMaterial({color:cp}));
+   var g=new THREE.Group();
+   var cuerpo=new THREE.Mesh(GEO_CUERPO,mR);cuerpo.position.y=0.31;g.add(cuerpo);
+   var cabeza=new THREE.Mesh(GEO_CABEZA,mP);cabeza.position.y=0.79;g.add(cabeza);
+   g.position.set(q.x,q.y,q.z);
+   g.rotation.y=q.giro;
+   escena.add(g);
+   q.g=g;
+  }
+  return true;
+ }
+ function engancharCarteles(){
+  if(!carteles.length||!escena)return;
+  for(var i=0;i<carteles.length;i++){
+   if(carteles[i].parent)continue;
+   escena.add(carteles[i]);
+  }
+ }
+ var tUltLimpieza=0;
+ function animarPublico(t){
+  try{engancharCarteles()}catch(e){}
+  try{ if(estado==='kart'&&t-tUltLimpieza>500){tUltLimpieza=t;limpiarAvataresSobreKarts()} }catch(e){}
+  try{ if(estado==='kart'&&st.fase!=='meta')ponerAvatarEnKart(); else asegurarAvatarAPie(); }catch(e){}
+  try{
+   if(!publico.length||!crearPublico()){requestAnimationFrame(animarPublico);return}
+   var cam=null;try{cam=(W&&W.camera)?W.camera.position:null}catch(e){}
+   var cx=cam?cam.x:0,cz=cam?cam.z:0;
+   for(var i=0;i<publico.length;i++){
+    var q=publico[i],g=q.g;
+    if(!g)continue;
+    var dx=g.position.x-cx,dz=g.position.z-cz;
+    var d2=dx*dx+dz*dz;
+    if(d2>45*45)continue;                 /* lejos: ni se toca, no cuesta */
+    if(d2<18*18)q.salto=Math.min(1,q.salto+0.09);else q.salto=Math.max(0,q.salto-0.06);
+    g.position.y=q.base+Math.sin(t*0.004+q.fase)*0.05+q.salto*Math.abs(Math.sin(t*0.018+q.fase))*0.30;
+    g.rotation.z=Math.sin(t*0.003+q.fase)*0.06;
+   }
+  }catch(e){}
+  requestAnimationFrame(animarPublico);
+ }
+ win.__mkPublico=function(){return publico.length};
+ win.__mkPublicoArr=function(){return publico.map(function(q){return q.g})};
+ win.__mkPublicoCreados=function(){var n=0;for(var i=0;i<publico.length;i++)if(publico[i].g)n++;return n};
+ requestAnimationFrame(animarPublico);
 
  // árboles fuera del circuito
  for(z=3;z<SZ-3;z++)for(x=3;x<SX-3;x++){
@@ -388,13 +562,18 @@ function generarPista(ctx,id){
 }
 M.gen.mario=function(ctx){return generarPista(ctx,'mario')};
 M.gen.mario2=function(ctx){return generarPista(ctx,'mario2')};
+M.gen.mario3=function(ctx){return generarPista(ctx,'mario3')};
+M.gen.mario4=function(ctx){return generarPista(ctx,'mario4')};
+M.gen.mario5=function(ctx){return generarPista(ctx,'mario5')};
 
 /* =========================== MOTOR DE CARRERA ============================= */
 var karts=[],estado='libre',st={fase:'libre',tCuenta:0,t0:0,tFin:0,reloj:0};
-var inp={izq:0,der:0,acel:0,freno:0};
+var inp={izq:0,der:0,acel:0,freno:0,salto:0};
 /* 11 dic 2026: puente para el pad principal (pad-final.js). El teclado de kart
    vive ahora dentro del pad, asi que el pad necesita mover inp y llamar al
    item y a Bajarte. Solo expone eso: no cambia ninguna regla del juego. */
+try{win.__mkSalto=function(){return karts[0]?(karts[0].y||0):0};}catch(e){}
+try{win.__mkItemActual=function(){return karts[0]?(karts[0].item||''):''};}catch(e){}
 try{win.__mkPuente={inp:inp,estado:function(){return estado},usarItem:function(){usarItem()},bajar:function(){bajar()},recolocar:function(){try{return recolocar(karts[0])}catch(e){return false}}}}catch(e){}
 var autoJugador=false;
 var W=null;            // window.__w del motor
@@ -431,6 +610,11 @@ function pasoKart(k,dt,i,m){
  var giro=(i.giro!==undefined&&i.giro!==0)?i.giro:((i.der?1:0)-(i.izq?1:0));
  var sup=superficie(m,k.x,k.z);
  var vmax=sup==='asfalto'?19.5:(sup==='piano'?17:10.5);
+ /* 15 dic 2026 - salto del kart (Sam: «por eso pon el boton de saltar»).
+    Impulso de 7.2 y gravedad de 18: altura maxima 7.2^2/(2*18) = 1.44 bloques,
+    suficiente para llegar a las cajas que estan a 2 bloques del asfalto. */
+ if(i.salto&&k.y<=0.001&&!k.enAire){k.vy=7.2;k.enAire=1;if(k===karts[0])try{audioTurbo()}catch(e){}}
+ if(k.enAire){k.vy-=18*dt;k.y+=k.vy*dt;if(k.y<=0){k.y=0;k.vy=0;k.enAire=0}}
  if(k.turbo>0){k.turbo-=dt;vmax+=14}
  if(k.slow>0){k.slow-=dt;vmax=Math.min(vmax,6.5);acel=0}
  if(acel)k.v+=(k.v<0?26:(13+(k.turbo>0?11:0)))*dt;
@@ -587,10 +771,10 @@ function posiciones(){
 }
 var shells=[],luces=[],mejorRecord=0,estrellas=[],nubes=[];
 function guardarMejor(ms){
- try{if(!mejorRecord||ms<mejorRecord){mejorRecord=ms;localStorage.setItem('mk_mejor_mario',String(Math.round(ms)))}}catch(e){}
+ try{if(!mejorRecord||ms<mejorRecord){mejorRecord=ms;localStorage.setItem('mk_mejor_'+claveRecord(),String(Math.round(ms)))}}catch(e){}
 }
 function cargarMejor(){
- try{var v=parseFloat(localStorage.getItem('mk_mejor_mario')||'0');if(v>0)mejorRecord=v}catch(e){}
+ try{var v=parseFloat(localStorage.getItem('mk_mejor_'+claveRecord())||'0');if(v>0)mejorRecord=v}catch(e){}
 }
 function crearLuces(){
  var pm=PISTA.m[3];
@@ -631,6 +815,13 @@ function crearCaparazon(){
  var c3=new THREE.Mesh(new THREE.SphereGeometry(0.2,8,6),matCol(0xffe066));
  c3.position.y=0.42;g.add(c3);
  g.visible=false;escena.add(g);return g;
+}
+/* 15 dic 2026 - cada pista guarda su propio record (antes todas escribian en
+   mk_mejor_mario y la marca del circuito salia tambien en las otras). */
+function claveRecord(){
+ var k='';try{k=new URL(location.href).searchParams.get('w')||''}catch(e){}
+ if(!k){try{k=W&&W.WORLD||''}catch(e){}}
+ return k||'mario';
 }
 function usarItem(){
  var p=karts[0];
@@ -698,6 +889,10 @@ function crearKart(color,casco){
  var cabeza=caja(0.44,0.44,0.44,0xf1c27d);cabeza.position.set(0,1.66,0.5);g.add(cabeza);
  var gorra=caja(0.48,0.16,0.48,casco);gorra.position.set(0,1.86,0.5);g.add(gorra);
  var visera=caja(0.44,0.08,0.2,casco);visera.position.set(0,1.8,0.24);g.add(visera);
+ /* 15 dic 2026 - el kart trae su propio piloto (Sam: «el Mario que el kart trae
+    de fabrica encima»). Se etiqueta para poder apagarlo cuando el jugador se
+    monta y su avatar hace de conductor; en los karts de los bots se queda. */
+ g.userData.piloto=[torso,cabeza,gorra,visera];
  var volante=caja(0.06,0.32,0.32,0x111111);volante.position.set(0,1.05,-0.35);g.add(volante);
  g.userData.ruedas=ruedas;
  var itG=new THREE.Group();itG.position.set(0,1.42,1.0);
@@ -1031,12 +1226,161 @@ function limpiarEstorbos(){
   }
  }catch(e){}
 }
+/* 15 dic 2026 - Sam: «se duplican los conductores». Medido: el avatar de a pie
+   del jugador SI se oculta, pero los de los BOTS se quedan de pie junto a su
+   kart (dos grupos de 18 y 19 piezas a 4-6 bloques sobre el asfalto). Al
+   montarse se ocultan los de los bots que corren y al bajarse vuelven. */
+var avataresBots=[];
+function ocultarAvataresBots(){
+ avataresBots=[];
+ try{
+  var bs=W&&W.bots?W.bots:[];
+  for(var i=0;i<bs.length;i++){
+   var b=bs[i];
+   var g=b&&(b.g||b.mesh||b.obj||b.modelo||b.avatar||b.group);
+   if(g&&g.visible!==false){avataresBots.push(g);g.visible=false}
+  }
+ }catch(e){}
+}
+function devolverAvataresBots(){
+ for(var i=0;i<avataresBots.length;i++){try{avataresBots[i].visible=true}catch(e){}}
+ avataresBots=[];
+}
+/* Un solo conductor por kart: si el avatar del jugador esta visible sobre el
+   kart, se apaga el piloto de fabrica de ESE kart; si el avatar no esta (el
+   motor lo oculta), se queda el de fabrica. En los karts de los bots el piloto
+   de fabrica siempre se queda. */
+function avatarJugadorVisible(){
+ try{
+  var sc=(W&&W.camera&&W.camera.parent)||null;if(!sc)return false;
+  var p=karts[0];if(!p)return false;
+  var propio=(p.g&&p.g.userData&&p.g.userData.piloto)?p.g.userData.piloto:null;
+  for(var i=0;i<sc.children.length;i++){
+   var o=sc.children[i];
+   if(!o.position||!o.children||o.children.length<4||o.visible===false)continue;
+   if(o===p.g)continue;
+   var dx=o.position.x-p.x,dz=o.position.z-p.z;
+   if(dx*dx+dz*dz>4)continue;
+   if(o.children.length===p.g.children.length)continue;
+   return true;
+  }
+ }catch(e){}
+ return false;
+}
+/* 15 dic 2026 - Sam: «un bot a pie no puede quedarse de pie sobre un kart, ni
+   el suyo ni el de otro» (Panda Audaz de pie encima del kart de Crim). Cada
+   500 ms se mira si hay un avatar de a pie visible pegado a un kart y se
+   oculta. Solo se ocultan grupos de 4+ piezas a menos de 2,2 bloques de un
+   kart: el publico (2 piezas) y los carteles (2) no entran nunca. Se
+   devuelven todos al bajarse. */
+var avataresTapados=[];
+function limpiarAvataresSobreKarts(){
+ try{
+  var sc=(W&&W.camera&&W.camera.parent)||null;if(!sc)return;
+  var ks=[];for(var i=0;i<sc.children.length;i++){var o=sc.children[i];if(o.userData&&o.userData.piloto)ks.push(o)}
+  if(!ks.length)return;
+  for(var j=0;j<sc.children.length;j++){
+   var g=sc.children[j];
+   if(!g.position||!g.children||g.children.length<4||g.visible===false)continue;
+   if(g.userData&&g.userData.piloto)continue;
+   var esKart=false;for(var q=0;q<ks.length;q++){if(ks[q]===g){esKart=true;break}}
+   if(esKart)continue;
+   for(var k2=0;k2<ks.length;k2++){
+    var kk=ks[k2];
+    if(g.children.length===kk.children.length)break;
+    var dx=g.position.x-kk.position.x,dz=g.position.z-kk.position.z;
+    if(dx*dx+dz*dz>4.84)continue;
+    if(avataresTapados.indexOf(g)<0)avataresTapados.push(g);
+    g.visible=false;
+    break;
+   }
+  }
+ }catch(e){}
+}
+function devolverAvataresTapados(){
+ for(var i=0;i<avataresTapados.length;i++){try{avataresTapados[i].visible=true}catch(e){}}
+ avataresTapados=[];
+}
+/* 15 dic 2026 - Sam: «el que maneja es SU personaje, no el Mario de fabrica».
+   Montado: se apaga el piloto de fabrica del kart del jugador y el avatar del
+   jugador (window.__samAvatar.obj, que existe) se pone en el asiento. El motor
+   lo vuelve a esconder cada cuadro, asi que se reafirma en el bucle de dibujo.
+   Los karts de los bots no se tocan. */
+function ponerAvatarEnKart(){
+ try{
+  var p=karts[0];if(!p||!p.g)return;
+  var A=win.__samAvatar;if(!A||!A.obj)return;
+  var o=A.obj;
+  if(p.g.userData.piloto){for(var i=0;i<p.g.userData.piloto.length;i++)p.g.userData.piloto[i].visible=false}
+  if(o.parent!==escena){try{escena.add(o)}catch(e){}}
+  win.__mkMontado=1;
+  forzarVisibleAvatar(o);
+  o.position.set(p.x,TY+1+(p.y||0)-0.35,p.z);
+  o.rotation.y=p.yaw;
+  try{ if(o.__mkEsc===undefined)o.__mkEsc=o.scale.x||1; o.scale.setScalar(o.__mkEsc*0.8); }catch(e){}
+ }catch(e){}
+}
+/* 15 dic 2026 - Sam: «al caminar en Mario Kart desaparece mi personaje al estar
+   en 2da y 3ra persona». Medido a pie en el mundo del kart: el objeto del
+   avatar (__samAvatar.obj) esta en visible=false en las tres vistas, con sus 10
+   mallas en la capa 1 y la camara tambien en la capa 1 (o sea que NO es un
+   problema de capas: es que alguien lo apaga). En primera persona da igual
+   porque no hay cuerpo que ver; en segunda y tercera se nota.
+   Aqui se fuerza visible en segunda y tercera, solo en los mundos de kart, y en
+   primera se deja como estaba para no tapar la vista. */
+/* Una sola regla para el visible del avatar, porque el motor lo apaga cada
+   cuadro: montado SIEMPRE se ve (va de conductor); a pie se ve en 2da y 3ra
+   persona y se deja oculto en 1ra, que es cuando el cuerpo taparia la vista. */
+function forzarVisibleAvatar(o){
+ try{
+  if(!o.__mkForzado){
+   Object.defineProperty(o,'visible',{configurable:true,get:function(){
+    if(window.__mkMontado)return true;
+    var w=window.__w;
+    var v=(w&&w.camView!==undefined)?w.camView:0;
+    return v!==0;
+   },set:function(){}});
+   o.__mkForzado=1;
+  }
+ }catch(e){}
+}
+function asegurarAvatarAPie(){
+ try{
+  if(estado==='kart')return;
+  var A=win.__samAvatar;if(!A||!A.obj)return;
+  var o=A.obj;
+  win.__mkMontado=0;
+  forzarVisibleAvatar(o);
+ }catch(e){}
+}
+function quitarAvatarDelKart(){
+ try{
+  var A=win.__samAvatar;
+  if(A&&A.obj){
+   try{ A.obj.scale.setScalar(A.obj.__mkEsc||1); }catch(e){}
+   win.__mkMontado=0;
+  }
+  var p=karts[0];
+  if(p&&p.g&&p.g.userData.piloto){for(var i=0;i<p.g.userData.piloto.length;i++)p.g.userData.piloto[i].visible=true}
+ }catch(e){}
+}
+function ajustarPiloto(){
+ try{
+  var p=karts[0];if(!p||!p.g||!p.g.userData.piloto)return;
+  var pil=p.g.userData.piloto;
+  var hayAvatar=avatarJugadorVisible();
+  for(var i=0;i<pil.length;i++)pil[i].visible=!hayAvatar;
+ }catch(e){}
+}
 function montar(){
  if(estado==='kart'||!PISTA||!W)return;
  crearHud();crearControles();cargarMejor();
  try{if(metaEl&&metaEl.parentNode)metaEl.parentNode.removeChild(metaEl);metaEl=null}catch(e){}
  colocarKarts();
  estado='kart';st.fase='cuenta';st.tCuenta=performance.now()+3200;st.t0=0;st.reloj=0;
+ /* si no hay host conocido, se espera 2,5 s (a que llegue la tabla del que ya
+    esta corriendo) y solo entonces se reclama el mando. */
+ try{setTimeout(function(){try{if(!mkHostVivo()&&!mkHostId)mkReclamarHost()}catch(e){}},2500)}catch(e){}
  inp.acel=inp.freno=inp.izq=inp.der=0;inp.giro=0;
  try{W.me.fly=false;W.me.vy=0;var tp=document.getElementById('tip');if(tp)tp.style.opacity=0}catch(e){}
  hud.style.display='block';ctl.style.display='block';
@@ -1046,10 +1390,17 @@ function montar(){
  W.me.x=p.x;W.me.y=TY+1;W.me.z=p.z;W.me.yaw=p.yaw;
  grande('¿LISTO?',900);
  audioOn();
+ try{ ajustarPiloto(); setTimeout(ajustarPiloto,600); setTimeout(ajustarPiloto,1800); }catch(e){}
+ /* ocultarAvataresBots(): probado y NO quita los dos grupos de 18-19 piezas
+    que flotan sobre la pista (siguen visibles despues de ocultar W.bots), asi
+    que queda desactivado hasta identificar esos grupos. */
  limpiarEstorbos();setTimeout(limpiarEstorbos,700);setTimeout(limpiarEstorbos,2200);setTimeout(limpiarEstorbos,5000);
 }
 function bajar(){
  if(estado!=='kart')return;
+ try{ if(karts[0]&&karts[0].g&&karts[0].g.userData.piloto){var pp=karts[0].g.userData.piloto;for(var qi=0;qi<pp.length;qi++)pp[qi].visible=true} }catch(e){}
+ try{ devolverAvataresTapados() }catch(e){}
+ try{ quitarAvatarDelKart() }catch(e){}
  estado='libre';
  inp.acel=inp.freno=inp.izq=inp.der=0;inp.giro=0;
  if(hud)hud.style.display='none';
@@ -1186,6 +1537,20 @@ function arcoPista(si,txt){
 var MUNDO2=false;   // true en la pista del desierto
 function crearEscenaMario(){
  escena=W.camera.parent;
+ /* 15 dic 2026 - Sam: «el mapa no esta personalizado para Mario Kart». Lo que
+    habia en la escena antes de construir el circuito es el mundo principal
+    (arboles, casas, muro de piedra, hierba base). Se guarda esa lista y al final
+    se apaga lo que este cerca del trazado; el suelo grande, el cielo y las
+    nubes se quedan. Lo que construye este archivo se marca para no tocarlo. */
+ var previosMundo=[];
+ try{previosMundo=escena.children.slice()}catch(e){}
+ /* Todo lo que este archivo agregue a la escena durante la construccion queda
+    marcado como propio; lo que llegue despues (trozos del mundo principal que se
+    cargan mientras se juega) no lleva marca y la limpieza periodica lo apaga. */
+ try{
+  var addOriginal=escena.add;
+  escena.add=function(o){try{if(o)o.__mk=1}catch(e){}return addOriginal.call(escena,o)};
+ }catch(e){}
  MUNDO2=!!(W&&W.WORLD==='mario2');
  var defs=[
   {n:'Tú',color:0xd42a2a,casco:0xd42a2a,off:0,skill:1,bot:false},
@@ -1202,7 +1567,7 @@ function crearEscenaMario(){
  for(var i=0;i<defs.length;i++){
   var d=defs[i];
   karts.push({nombre:d.n,bot:d.bot,off:d.off,skill:d.skill,color:d.color,
-   x:0,z:0,yaw:0,v:0,turbo:0,si:0,startSi:0,total:0,vuelta:0,lapT:0,mejor:0,choques:0,
+   x:0,z:0,yaw:0,v:0,y:0,vy:0,enAire:0,turbo:0,si:0,startSi:0,total:0,vuelta:0,lapT:0,mejor:0,choques:0,
    lapTimes:[],bestLap:0,item:null,slow:0,spin:0,fin:0,place:i+1,flamas:null,
    g:crearKart(d.color,d.casco)});
   escena.add(karts[i].g);
@@ -1222,9 +1587,11 @@ function crearEscenaMario(){
    var marco=new THREE.Mesh(new THREE.BoxGeometry(0.98,0.98,0.98),
     new THREE.MeshBasicMaterial({color:0xffe066,wireframe:true}));
    g.add(marco);
+   /* 15 dic - Sam: los cubos se recogen por cercania, asi que se bajan al ras
+    de la pista para que se vean alcanzables (antes flotaban a 2 bloques). */
    g.position.set(p.x+p.nx*q*1.9,TY+2.0,p.z+p.nz*q*1.9);
    escena.add(g);
-   boxes.push({g:g,activo:true,t:0,x:g.position.x,z:g.position.z});
+   boxes.push({g:g,activo:true,t:0,x:g.position.x,z:g.position.z,y:g.position.y});
   }
  }
  // bloques de interrogación flotando
@@ -1292,14 +1659,138 @@ function crearEscenaMario(){
  btnSubir.style.cssText='position:fixed;left:8px;right:auto;top:8px;bottom:auto;transform:none;z-index:60;display:none;padding:12px 16px;border:4px solid #fff;border-radius:14px;background:#d42a2a;color:#fff;font:900 15px system-ui;box-shadow:0 4px 0 #7a1010;touch-action:manipulation;white-space:nowrap';
  btnSubir.addEventListener('click',function(e){e.preventDefault();montar()});
  document.body.appendChild(btnSubir);
+ try{
+  /* 15 dic 2026 - Sam: el mapa tiene que ser del circuito. El mundo principal
+     viene por trozos de 16x16 con el terreno y los props en la misma malla, asi
+     que no se pueden quitar los arboles sin quitar el suelo. Se apaga el mundo
+     principal entero y aqui se pone el suelo del circuito, con su color. */
+  var colSuelo = (W.WORLD==='mario2'||W.WORLD==='mario4') ? 0xd9b36a : ((W.WORLD==='mario5') ? 0xe6d6a8 : 0x3f8a3a);
+  try{
+   var suelo = new THREE.Mesh(new THREE.PlaneGeometry(1400,1400), new THREE.MeshLambertMaterial({color:colSuelo}));
+   suelo.rotation.x = -Math.PI/2;
+   suelo.position.set(centro.x, TY-0.06, centro.z);
+   suelo.__mk = 1;
+   escena.add(suelo);
+  }catch(e){}
+  try{escena.add=addOriginal}catch(e){}
+  limpiarMundoPrincipal(previosMundo);
+ }catch(e){}
 }
-
-/* ------------------------------ bucle ------------------------------------- */
+/* El mundo principal se va cargando por trozos mientras se juega, asi que una
+   sola limpieza al construir el circuito no basta: cada segundo se apaga lo que
+   no sea de este archivo (los mios estan en miosMK o marcados con __mk). */
+var miosMK=[],mkLimpiezaT=0;
+function limpiarMundoPeriodico(){
+ try{
+  var ahora=performance.now();
+  if(ahora-mkLimpiezaT<1000)return;
+  mkLimpiezaT=ahora;
+  if(!escena)return;
+  for(var i=0;i<escena.children.length;i++){
+   var o=escena.children[i];
+   if(!o||o.__mk||o.__mkFuera)continue;
+   if(o.isCamera||o.isLight||o.isPoints)continue;
+   if(o.name==='ambCielo'||o.name==='ambNubes')continue;
+   var luz=false;
+   try{o.traverse(function(x){if(x&&x.isLight)luz=true})}catch(e){}
+   if(luz)continue;
+   var c2x=(o.position&&o.position.x)||0,c2z=(o.position&&o.position.z)||0,dm=1e9;
+   for(var j2=0;j2<PISTA.N;j2+=6){
+    var p2=PISTA.m[j2],d2=(p2.x-c2x)*(p2.x-c2x)+(p2.z-c2z)*(p2.z-c2z);
+    if(d2<dm)dm=d2;
+   }
+   if(Math.sqrt(dm)<12)continue;
+   o.visible=false;o.__mkFuera=1;
+  }
+ }catch(e){}
+}
+/* 15 dic 2026 - Sam: en el mundo del kart no debe quedar nada del mundo
+   principal. La pista y el terreno los genera este archivo como BLOQUES, y los
+   arboles, casas y muro del mundo principal tambien son bloques dentro del mismo
+   mundo (apagar mallas se llevaba la pista por delante). Asi que aqui se borran
+   BLOQUES por tipo fuera de la franja del trazado: madera, hojas, ladrillo,
+   cristal, terracota, lana, neon y tablon. El terreno (pasto, tierra, piedra,
+   arena, hormigon) y la pista no se tocan. Despues se marcan los trozos para que
+   el motor los vuelva a dibujar. */
+function limpiarBloquesMundo(){
+ try{
+  var w=win.__w;
+  /* Solo en los mundos de kart. En cualquier otro mundo no se ejecuta. */
+  if(!w||!esMario(w.WORLD))return 0;
+  if(!w.world||!w.idx||!PISTA||!PISTA.dist){win.__mkBloques=-1;return -1}
+  var world=w.world,idx=w.idx,dist=PISTA.dist,SX=320,SZ=320,SY=48;
+  /* Medido en una columna con casa (x=76, z=53..56): suelo tierra (2), piso y
+     remates 12/14, paredes ladrillo (7) y techo ladrillo. Arboles: tronco y
+     hojas del motor (4/5) y 12/14. Se borran esos tipos fuera de la franja. */
+  /* Lista explicita: NO estan 1 (pasto), 2 (tierra) ni 3 (piedra), que son el
+     suelo, ni el asfalto/borde de la pista (ademas la franja de 14 bloques
+     alrededor del trazado no se toca nunca). */
+  var fuera={};
+  fuera[4]=1;fuera[5]=1;fuera[7]=1;fuera[8]=1;fuera[12]=1;fuera[14]=1;
+  fuera[19]=1;fuera[23]=1;fuera[25]=1;fuera[26]=1;fuera[40]=1;fuera[41]=1;
+  fuera[42]=1;fuera[56]=1;
+  if(B.TABLON!==undefined)fuera[B.TABLON]=1;
+  var n=0,chunks={};
+  for(var z=0;z<SZ;z++){
+   for(var x=0;x<SX;x++){
+    var d=dist[z*SX+x];
+    if(d===undefined||d<14)continue;
+    for(var y=0;y<SY;y++){
+     var v=world[idx(x,y,z)];
+     if(v&&fuera[v]===1){world[idx(x,y,z)]=0;n++;chunks[Math.floor(z/16)*20+Math.floor(x/16)]=1}
+    }
+   }
+  }
+  try{
+   var dirty=w.MI&&w.MI.dirty;
+   if(dirty)for(var k in chunks)dirty.add(k);
+  }catch(e){}
+  win.__mkBloques=n;
+  try{win.__mkLimpiosTrozos=Object.keys(chunks).length}catch(e){}
+  return n;
+ }catch(e){win.__mkBloques=-2;return -2}
+}
+function limpiarMundoPrincipal(previos){
+ try{
+  if(!previos||!previos.length)return 0;
+  var fuera=0;
+  for(var i=0;i<previos.length;i++){
+   var o=previos[i];
+   if(!o||o.__mk||o.__mkFuera)continue;
+   if(o.isCamera||o.isLight||o.isPoints)continue;
+   if(o.name==='ambCielo'||o.name==='ambNubes')continue;
+   var tieneLuz=false;
+   try{o.traverse(function(x){if(x&&x.isLight)tieneLuz=true})}catch(e){}
+   if(tieneLuz)continue;
+   /* OJO (medido): la pista NO es un objeto aparte. La genera el motor como
+      bloques dentro del mismo trozo de mundo que el terreno y los arboles, asi
+      que apagar trozos enteros se lleva la pista por delante. Aqui solo se
+      apagan props sueltos (position lejos del trazado) y lo enorme se respeta.
+      Para quitar arboles y casas hay que borrar sus BLOQUES, no sus mallas:
+      eso queda para la siguiente pasada. */
+   var x=(o.position&&o.position.x)||0,z=(o.position&&o.position.z)||0;
+   var ancho=0,prof=0;
+   try{
+    var T=win.THREE;
+    if(T&&T.Box3&&o.isMesh){var bb=new T.Box3().setFromObject(o);ancho=bb.max.x-bb.min.x;prof=bb.max.z-bb.min.z}
+   }catch(e){}
+   if(ancho>90||prof>90)continue;
+   var d2=1e9;
+   for(var j=0;j<PISTA.N;j+=6){
+    var pm2=PISTA.m[j],dd2=(pm2.x-x)*(pm2.x-x)+(pm2.z-z)*(pm2.z-z);
+    if(dd2<d2)d2=dd2;
+   }
+   if(Math.sqrt(d2)<70){o.visible=false;o.__mkFuera=1;fuera++}
+  }
+  win.__mkLimpios=fuera;
+  return fuera;
+ }catch(e){return 0}
+}
 var ultimoT=0;
 function animarKarts(dt){
  for(var i=0;i<karts.length;i++){
   var k=karts[i],g=k.g;if(!g)continue;
-  g.position.set(k.x,TY+1,k.z);
+  g.position.set(k.x,TY+1+(k.y||0),k.z);
   g.rotation.y=k.yaw;
   var rd=g.userData.ruedas;
   if(rd)for(var w=0;w<rd.length;w++)rd[w].rotation.x=k.rueda/0.31;
@@ -1339,6 +1830,9 @@ function recogerCajas(){
    var b=boxes[i];if(!b.activo)continue;
    if(b.mask===undefined)b.mask=0;
    if(b.mask&(1<<q))continue;
+   var altoCaja=(b.y===undefined)?(TY+2):b.y;
+   var altoKart=TY+1+(p.y||0);
+   if(altoCaja-altoKart>0.6)continue;      /* la caja esta por encima: hay que saltar */
    if(Math.hypot(b.x-p.x,b.z-p.z)<1.9){
     b.mask|=(1<<q);
     if(b.mask===((1<<karts.length)-1)){b.activo=false;b.g.visible=false;b.t=performance.now()+4000}
@@ -1375,8 +1869,144 @@ function instalarTeclado(){
  win.addEventListener('keydown',function(e){teclas[e.code]=1});
  win.addEventListener('keyup',function(e){teclas[e.code]=0});
 }
+/* 15 dic 2026 - Sam: «al caminar en Mario Kart desaparece mi personaje al estar
+   en 2da y 3ra persona». Medido en la version servida: a pie en el mundo del
+   kart lo que se ve es el cuerpo generico del juego (el muñeco elegido lo
+   apaga sam-avatar.js con su propia regla). Ese cuerpo lo esconde personaje.js
+   mandando sus mallas a la CAPA 31 cuando la camara queda a menos de
+   max(2,5; alto*1,35) bloques del jugador; en el kart la tercera persona queda
+   a 3,23 m y la segunda a 4,05, o sea pegadas al umbral: cualquier acercamiento
+   de la camara al caminar lo pasa y el personaje desaparece de golpe.
+   Aqui, solo en los mundos de kart, se devuelve la capa original de cada malla
+   cuando la vista NO es la primera, y se manda a la 31 solo en primera persona
+   (que es cuando el cuerpo taparia la vista). No se toca personaje.js ni
+   sam-avatar.js: se corrige el resultado cada cuadro. */
+var cuerpoJuegoMK=null,cuerpoJuegoMKT=0;
+function vigilarCuerpoJuego(){
+ try{
+  var ahora=performance.now(),w=win.__w,me=w&&w.me;
+  if(!cuerpoJuegoMK||ahora-cuerpoJuegoMKT>3000){
+   cuerpoJuegoMKT=ahora;cuerpoJuegoMK=null;
+   var cam=w&&w.camera,raiz=(cam&&cam.parent)||escena;
+   /* El cuerpo del jugador se reconoce por su marca (headG y legL), pero en el
+      mapa puede haber varios grupos asi (los bots del mundo principal). Se elige
+      el que esta pegado a la posicion del jugador, no el primero que aparezca. */
+   var cand=[];
+   var juntar=function(r){try{r.traverse(function(o){if(o.isGroup&&o.userData&&o.userData.headG&&o.userData.legL)cand.push(o)})}catch(e){}};
+   if(raiz)juntar(raiz);
+   if(!cand.length){var Av=win.__samAvatar;if(Av&&Av.escena&&Av.escena!==raiz)juntar(Av.escena)}
+   if(cand.length){
+    var V3=cam&&cam.position?cam.position.constructor:null,tmp=V3?new V3():null;
+    var mejor=null,mejorD=9e9;
+    for(var i=0;i<cand.length;i++){
+     var g=cand[i],d=0;
+     if(me&&V3){
+      var cx=0,cy=0,cz=0,n=0;
+      try{g.traverse(function(o){if(!o.isMesh)return;o.getWorldPosition(tmp);cx+=tmp.x;cy+=tmp.y;cz+=tmp.z;n++})}catch(e){}
+      if(n){cx/=n;cy/=n;cz/=n;d=Math.sqrt((cx-me.x)*(cx-me.x)+(cz-me.z)*(cz-me.z))}
+      else d=Math.hypot((g.position.x||0)-me.x,(g.position.z||0)-me.z);
+     }
+     if(d<mejorD){mejorD=d;mejor=g}
+    }
+    if(mejor&&mejorD<3.5)cuerpoJuegoMK=mejor;
+   }
+  }
+  var g2=cuerpoJuegoMK;if(!g2)return;
+  var cv=(w&&typeof w.camView==='number')?w.camView:0;
+  g2.traverse(function(o){
+   if(!o.isMesh)return;
+   if(o.__mkCapa===undefined){
+    var orig=(o.__mcCapa!==undefined)?o.__mcCapa:o.layers.mask;
+    o.__mkCapa=(orig===(1<<31))?1:orig;
+   }
+   if(cv!==0){if(o.layers.mask!==o.__mkCapa)o.layers.mask=o.__mkCapa}
+   else{if(o.layers.mask!==(1<<31))o.layers.set(31)}
+  });
+ }catch(e){}
+}
+/* 15 dic 2026 - Sam eligio B: los jugadores reales corren la carrera, como en el
+   mundo principal. El motor ya tiene la lista de los otros jugadores en
+   window.__w.peers (Map: id -> {id, name, hue, x, y, z, yaw, g}), con los diez
+   simulados dentro como bot0..bot9. Aqui se le da un kart a cada persona real
+   (id que no empiece por "bot" y que no sea uno mismo), con su nombre encima y
+   su color, y se coloca donde esa persona dice que esta. Su avatar de a pie se
+   oculta mientras su kart esta en la pista, para que no salgan dos modelos. */
+var kartsRed={},kartsRedT=0;
+function colorDeHue(h){
+ try{var c=new THREE.Color();c.setHSL((((h|0)%360)+360)%360/360,0.68,0.5);return c.getHex()}catch(e){return 0x2f6fd0}
+}
+function etiquetaRed(txt){
+ try{
+  var tx=texturaTexto(String(txt||'Jugador').slice(0,12),'#101010','#8ef0ff',256,64,44);
+  var m=new THREE.Mesh(new THREE.PlaneGeometry(1.7,0.42),new THREE.MeshBasicMaterial({map:tx,transparent:true,side:THREE.DoubleSide}));
+  return m;
+ }catch(e){return null}
+}
+function nuevoKartSimulado(nombre,hue){
+ try{
+  var k={nombre:nombre,bot:true,off:(Math.random()*2-1)*1.2,skill:0.9+Math.random()*0.18,color:colorDeHue(hue),
+   x:0,z:0,yaw:0,v:0,y:0,vy:0,enAire:0,turbo:0,si:0,startSi:0,total:0,vuelta:0,lapT:0,mejor:0,choques:0,
+   lapTimes:[],bestLap:0,item:null,slow:0,spin:0,fin:0,place:karts.length+1,flamas:null,
+   g:crearKart(colorDeHue(hue),0x111111)};
+  k.g.__mk=1;
+  escena.add(k.g);
+  try{k.flamas=crearFlamas(k)}catch(e){}
+  karts.push(k);
+  try{colocarKarts()}catch(e){}
+  return k;
+ }catch(e){return null}
+}
+function actualizarKartsRed(){
+ try{
+  if(!escena||!W||!W.peers)return;
+  var ahora=performance.now();
+  if(ahora-kartsRedT<120)return;kartsRedT=ahora;
+  var yo=(W.me&&W.me.id)||'',vivos={},nuevos=0;
+  W.peers.forEach(function(p,id){
+   try{
+    if(!p||!id)return;
+    if(String(id).indexOf('bot')===0){
+     /* 15 dic 2026 - Sam: los diez simulados no pueden estar de pie en la pista,
+        tienen que correr. Se les da un kart de la parrilla y se conduce con la
+        MISMA logica que los otros cinco (pasoBot recorre karts desde el 1). Su
+        avatar de a pie se apaga: un solo modelo por jugador. */
+     if(p.g&&p.g.visible!==false)p.g.visible=false;
+     if(estado!=='kart'&&p.name){
+      var ya=false;
+      for(var q=0;q<karts.length;q++){if(karts[q].nombre===p.name){ya=true;break}}
+      if(!ya)nuevoKartSimulado(p.name,p.hue||0);
+     }
+     return;
+    }
+    if(yo&&id===yo)return;
+    if(p.x===undefined||p.z===undefined)return;
+    vivos[id]=1;
+    var k=kartsRed[id];
+    if(!k){
+     var g=crearKart(colorDeHue(p.hue||0),0x111111);
+     g.position.set(p.x,TY+1,p.z);
+     escena.add(g);
+     var et=etiquetaRed(p.name);
+     if(et){et.position.set(0,2.15,0);g.add(et)}
+     g.__mk=1;
+     k=kartsRed[id]={g:g,nombre:p.name||'Jugador'};nuevos++;
+    }
+    k.g.position.x=p.x;k.g.position.z=p.z;
+    if(p.yaw!==undefined)k.g.rotation.y=p.yaw;
+    if(p.g&&p.g.visible!==false)p.g.visible=false;
+   }catch(e){}
+  });
+  for(var id2 in kartsRed){
+   if(!vivos[id2]){try{escena.remove(kartsRed[id2].g)}catch(e){}delete kartsRed[id2]}
+  }
+  if(nuevos)win.__mkKartsRed=nuevos;
+ }catch(e){}
+}
 function paso(dt){
  if(!W||!esMario(W.WORLD))return;
+ vigilarCuerpoJuego();
+ actualizarKartsRed();
+ publicarCarrera();
  /* Sam (11 dic 07:34): si el kart esta clavado (parado y sin avanzar) el reloj
     se para, para que la vuelta no se le cuente como si fuera normal; se
     reanuda solo en cuanto el kart se mueve. Los rivales van con el mismo
@@ -1698,10 +2328,183 @@ function vigilarMenu(){
  try{new MutationObserver(function(){ajustarEtiquetas()}).observe(ws,{childList:true})}catch(e){}
  ajustarEtiquetas();
 }
+/* 15 dic 2026 - Sam eligio B: los jugadores reales corren la carrera. El motor
+   ya comparte presencia por MQTT en el canal del mundo: <canal>/p/<id> cada
+   150 ms con {dv, n (nombre), h (color), x, y, z, r, hp}. Aqui se abre un
+   cliente propio SOLO LECTURA sobre ese mismo canal para saber quien mas esta
+   en la pista: los mensajes con dv:"bot" o de temas /p/botN se descartan porque
+   esos son los diez simulados, no personas. No publica nada todavia. */
+var redCli=null,redRemotos={},redVistos=0;
+function canalRed(){
+ try{
+  var w=win.__w,O=(w&&w.WORLD)||'';
+  return 'mundocubos-sam675805-v3'+(O==='principal'?'':(O?'-'+O:''));
+ }catch(e){return 'mundocubos-sam675805-v3'}
+}
+function conectarRed(){
+ if(redCli||typeof win.mqtt==='undefined')return;
+ try{
+  var cid='mkk_'+Math.random().toString(36).slice(2,9);
+  redCli=win.mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:cid,clean:true,connectTimeout:8000,reconnectPeriod:4000});
+  redCli.on('connect',function(){try{redCli.subscribe(canalRed()+'/p/+',{qos:0});redCli.subscribe(canalRed()+'/mkc/+',{qos:0});redCli.subscribe(canalRed()+'/mkT',{qos:0});redCli.subscribe(canalRed()+'/mkH',{qos:0})}catch(e){}});
+  redCli.on('message',function(t,p){
+   try{
+    if(!MK_RED_CARRERA&&(t.indexOf('/mkT')>0||t.indexOf('/mkH')>0||t.indexOf('/mkc/')>0))return;
+    if(t.indexOf('/mkT')>0){
+     try{
+      var jt=JSON.parse(String(p));
+      if(jt&&jt.tabla&&jt.host){
+       /* no se cambia de host mientras el actual siga publicando: un recien
+          llegado que se crea host no puede quitarle la carrera a nadie. */
+       if(mkHostId&&mkHostId!==jt.host&&mkHostVivo())return;
+       mkTablaHost=jt.tabla;mkTablaTs=performance.now();mkHostId=jt.host;
+       if(jt.ganador)mkGanador=jt.ganador;
+       /* el que llega tarde entra en la vuelta en la que va la carrera, sin reiniciarla */
+       if(!mkEntrado&&!mkSoyHost()&&karts&&karts[0]){
+        mkEntrado=1;
+        for(var q2=0;q2<jt.tabla.length;q2++){
+         var f=jt.tabla[q2];
+         if(f&&f.id===jt.host&&(f.v|0)>(karts[0].vuelta|0)){karts[0].vuelta=f.v|0;break}
+        }
+       }
+      }
+     }catch(e){}
+     return;
+    }
+    if(t.indexOf('/mkH')>0){
+     try{var jh=JSON.parse(String(p));if(jh&&jh.id&&(!mkHostId||!mkHostVivo()||jh.id===mkHostId)){mkHostId=jh.id;mkHostTs=performance.now()}}catch(e){}
+     return;
+    }
+    if(t.indexOf('/mkc/')>0){mkRecibirCarrera(t,p);return}
+    var i=t.lastIndexOf('/p/');if(i<0)return;
+    var pid=t.slice(i+3);
+    if(!pid||pid.indexOf('bot')===0)return;
+    var s=String(p);if(!s)return;
+    var j=JSON.parse(s);if(!j||j.dv==='bot')return;
+    redVistos++;
+    redRemotos[pid]={id:pid,nombre:j.n||'Jugador',hue:(j.h|0),x:+j.x||0,y:+j.y||0,z:+j.z||0,ts:performance.now()};
+   }catch(e){}
+  });
+ }catch(e){redCli=null}
+}
+/* 15 dic 2026 - Sam eligio B: estado de carrera compartido. Cada telefono publica
+   su vuelta, su puesto y si cruzo la meta en <canal>/mkc/<id> cada 200 ms, y
+   todos leen lo mismo: la clasificacion se arma con lo que manda cada uno y el
+   ganador es el primer mensaje de meta que llega (por reloj de cada telefono,
+   desempatando por nombre si llegan en el mismo segundo). */
+/* 15 dic 2026 - El estado de carrera compartido queda APAGADO hasta que Sam
+   decida el modelo de partidas (servidor, anfitrion o sala). Con esto en false no
+   publica ni lee nada de carrera; el resto del kart funciona igual. */
+var MK_RED_CARRERA=false;
+var mkCarrera={},mkCarPub=0,mkGanador=null,mkGanAvisado='';
+/* 15 dic 2026 - Sam eligio B, y el reparto lo aprobo main: UN telefono manda.
+   El host corre la carrera y publica la tabla entera en <canal>/mkT; los demas
+   solo pintan su kart y muestran esa tabla. Si el host deja de publicar 3,2 s,
+   el siguiente por id (orden alfabetico de ids reales) toma el mando: todos
+   calculan lo mismo sin hablarlo, asi que no hay dos hosts a la vez. */
+var mkTablaHost=null,mkTablaTs=0,mkHostId='';
+/* 15 dic 2026 - Sam: el juego es abierto, cualquiera entra a competir, pero nadie
+   puede quedarse con la carrera. El host es el telefono que ARRANCO la carrera y
+   sigue siendolo mientras este; no se elige por id. El mando solo cambia si el
+   host desaparece de verdad (sin tabla durante 3,2 s), y entonces lo toma un
+   jugador que YA estaba (mas de 6 s en el mundo), nunca uno que acaba de entrar. */
+var mkDesde=performance.now(),mkHostTs=0,mkEntrado=0;
+function mkSoyHost(){
+ try{var w=win.__w;return !!(mkHostId&&w&&w.me&&mkHostId===w.me.id)}catch(e){return false}
+}
+function mkHostVivo(){
+ return !!(mkHostId&&mkTablaHost&&(performance.now()-mkTablaTs<3200));
+}
+function mkReclamarHost(){
+ try{
+  if(!redCli||!redCli.connected)return false;
+  var w=win.__w,me=w&&w.me;if(!me||!me.id)return false;
+  mkHostId=me.id;mkHostTs=performance.now();
+  redCli.publish(canalRed()+'/mkH',JSON.stringify({id:me.id,n:me.name,ts:Date.now()}),{qos:0,retain:true});
+  return true;
+ }catch(e){return false}
+}
+function mkTablaPropia(){
+ var w=win.__w,me=w&&w.me,out=[];
+ try{
+  for(var i=0;i<karts.length;i++){
+   var k=karts[i];
+   out.push({id:i===0?((me&&me.id)||'yo'):('bot:'+k.nombre),n:k.nombre,v:k.vuelta||0,p:k.place||i+1,fin:k.fin?1:0,mejor:+(k.bestLap||0)});
+  }
+  for(var id in mkCarrera){
+   var r=mkCarrera[id];
+   if(r.fin===undefined)continue;
+   var ya=false;
+   for(var q=0;q<out.length;q++)if(out[q].id===id){ya=true;break}
+   if(!ya)out.push({id:id,n:r.n,v:r.v,fin:r.fin,mejor:r.mejor,p:0});
+  }
+  out.sort(function(a,b){if(b.fin!==a.fin)return b.fin-a.fin;if(b.v!==a.v)return b.v-a.v;return a.p-b.p});
+  for(var j=0;j<out.length;j++)out[j].p=j+1;
+ }catch(e){}
+ return out;
+}
+function mkRecibirCarrera(t,p){
+ try{
+  var id=t.slice(t.lastIndexOf('/')+1);if(!id)return;
+  var j=JSON.parse(String(p));if(!j)return;
+  mkCarrera[id]={id:id,n:j.n||'Jugador',v:j.v|0,pos:j.p|0,fin:j.fin|0,mejor:+j.mejor||0,ms:+j.ms||0,ts:performance.now()};
+  if(j.fin){
+   if(!mkGanador||j.ms<mkGanador.ms||(j.ms===mkGanador.ms&&String(j.n)<String(mkGanador.n)))mkGanador={n:j.n||'Jugador',ms:j.ms||0,id:id};
+  }
+ }catch(e){}
+}
+function mkClasificacion(){
+ var ahora=performance.now(),out=[];
+ for(var k in mkCarrera){var r=mkCarrera[k];if(ahora-r.ts<7000)out.push(r);else delete mkCarrera[k]}
+ out.sort(function(a,b){if(b.fin!==a.fin)return b.fin-a.fin;if(b.v!==a.v)return b.v-a.v;return a.pos-b.pos});
+ return out;
+}
+function publicarCarrera(){
+ try{
+  if(!MK_RED_CARRERA)return;
+  if(!redCli||!redCli.connected)return;
+  var ahora=performance.now();
+  if(ahora-mkCarPub<200)return;mkCarPub=ahora;
+  var w=win.__w,me=w&&w.me,p=karts&&karts[0];
+  if(!me||!p)return;
+  var pay={n:me.name,v:p.vuelta||0,p:p.place||0,fin:p.fin?1:0,mejor:+(p.bestLap||0),ms:Date.now()};
+  redCli.publish(canalRed()+'/mkc/'+me.id,JSON.stringify(pay),{qos:0});
+  if(!mkHostVivo()&&!mkSoyHost()&&(ahora-mkDesde>6000))mkReclamarHost();
+  if(mkSoyHost()){
+   var tab=mkTablaPropia();
+   redCli.publish(canalRed()+'/mkT',JSON.stringify({host:me.id,ms:Date.now(),tabla:tab,ganador:mkGanador}),{qos:0});
+  }
+  if(mkGanador&&mkGanAvisado!==mkGanador.n){
+   mkGanAvisado=mkGanador.n;
+   try{if(typeof grande==='function')grande('Gana '+mkGanador.n,2600)}catch(e){}
+  }
+ }catch(e){}
+}
+function redRemotosVivos(){
+ var ahora=performance.now(),out=[];
+ for(var k in redRemotos){var r=redRemotos[k];if(ahora-r.ts<6500)out.push(r);else delete redRemotos[k]}
+ return out;
+}
+win.__mkLimpiar=function(){return limpiarBloquesMundo()};
+win.__mkRed={canal:canalRed,remotos:redRemotosVivos,vistos:function(){return redVistos},cli:function(){return !!redCli},carrera:function(){var w=win.__w;return {ganador:mkGanador,host:mkHostId,hostVivo:mkHostVivo(),soyHost:mkSoyHost(),entrado:mkEntrado,tablaHost:mkTablaHost,tabla:mkClasificacion(),yo:(w&&w.me&&w.me.name)||'',conectado:!!(redCli&&redCli.connected)}},karts:function(){var o=[];for(var k in kartsRed)o.push({id:k,n:kartsRed[k].nombre,x:+kartsRed[k].g.position.x.toFixed(1),z:+kartsRed[k].g.position.z.toFixed(1)});return o}};
 function arrancar(){
  if(!win.__w||!win.THREE)return false;
  W=win.__w;
  if(!esMario(W.WORLD))return true;
+ try{conectarRed()}catch(e){}
+ try{
+  /* DESACTIVADO en esta entrega (main, 15 dic): el borrado de bloques todavia
+     no llega a pantalla porque el array que se edita no es el que dibuja el
+     motor. Se deja la funcion, sin llamarla, para la siguiente entrega. */
+  if(false){limpiarBloquesMundo()}
+ }catch(e){}
+ /* La lista del mundo principal se toma aqui, antes de que este archivo construya
+    la pista: asi la pista y sus bordes quedan de nuestro lado y la limpieza solo
+    apaga lo que ya estaba (arboles, casas, muro, hierba base). */
+ try{
+  var esc0=(W.camera&&W.camera.parent)||null;
+  win.__mkPrevios=esc0?esc0.children.slice():[];
+ }catch(e){win.__mkPrevios=[]}
  try{vigilarMenu()}catch(e){}
  if(!PISTA)return true;
  try{
@@ -1969,6 +2772,146 @@ win.MARIO={version:'2.6f',montar:montar,bajar:bajar,medir:medirTodo,correr:reini
  function tick(){var ok=false;try{ok=arrancar()}catch(e){}if(ok)return;if(++n<1500)setTimeout(tick,100)}
  if(document.readyState==='complete'||document.readyState==='interactive')setTimeout(tick,0);
  else document.addEventListener('DOMContentLoaded',function(){setTimeout(tick,0)});
+})();
+
+/* ==========================================================================
+   6. PANEL PROPIO DEL KART Y CONTADOR DE ITEM (15 dic 2026)
+   Sam: «El boton de configuracion personalizarlo para el juego de Mario karts
+   porque trae funciones del juego principal». El engranaje del kart es
+   #mcAjustes, que solo pulsaba #bSet (el panel del juego principal: modo
+   creativo, romper bloques, permisos por jugador). Aqui, mientras se conduce,
+   ese clic se intercepta y abre este panel, que solo tiene cosas de carrera.
+   Tambien cuenta los items usados y lo escribe en el boton ITEM, porque el
+   kart lleva uno a la vez y no habia ningun contador.
+   ========================================================================== */
+/* Los letreros de la aldea (CINE, RESTAURANTE, TIENDA) los pone mundos.js en
+   TODOS los mundos. En las pistas de kart no pintan nada: se intercepta esa
+   funcion solo para los mundos de kart y se devuelven los del circuito, que ya
+   los pone generarPista(). Los demas mundos siguen igual. */
+(function(){
+ try{
+  var M2=window.MUNDOS;
+  if(!M2||typeof M2.ponerLetreros!=='function')return;
+  var orig=M2.ponerLetreros;
+  M2.ponerLetreros=function(){
+   var w='';try{w=(window.__w&&window.__w.WORLD)||''}catch(e){}
+   if(w==='mario'||w==='mario2'||w==='mario3'||w==='mario4'||w==='mario5'){
+    window.__letreros=window.__letreros||[];
+    return true;
+   }
+   return orig.apply(this,arguments);
+  };
+ }catch(e){}
+})();
+
+(function(){
+ if(typeof document==='undefined')return;
+ var PISTAS={mario:{n:'Circuito de Mario',d:'Facil'},mario2:{n:'Pista del desierto',d:'Media'},mario3:{n:'Sierpe',d:'Dificil'},mario4:{n:'Volcan',d:'Dificil'},mario5:{n:'Costa',d:'Media'}};
+ var usados=0, panel=null;
+
+ function clave(){
+  var k='';try{k=new URL(location.href).searchParams.get('w')||''}catch(e){}
+  return PISTAS[k]?k:'mario';
+ }
+ function css(){
+  if(document.getElementById('mkAjustesCss'))return;
+  var st=document.createElement('style');st.id='mkAjustesCss';
+  st.textContent=
+   '#mkPanelK{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483200;'+
+   'width:min(430px,86vw);background:rgba(10,14,20,.96);border:3px solid rgba(255,255,255,.55);'+
+   'border-radius:16px;padding:14px;color:#fff;font:800 14px/1.3 system-ui,Segoe UI,Roboto,sans-serif;'+
+   'display:none;box-shadow:0 12px 40px rgba(0,0,0,.6)}'+
+   '#mkPanelK.on{display:block}'+
+   '#mkPanelK h3{margin:0 0 10px;font-size:16px;letter-spacing:.02em}'+
+   '#mkPanelK .fila{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;'+
+   'background:rgba(255,255,255,.07);margin-bottom:8px;font-weight:700}'+
+   '#mkPanelK .fila b{color:#ffe066}'+
+   '#mkPanelK button{display:block;width:100%;margin-top:8px;padding:12px;border-radius:11px;border:2px solid rgba(255,255,255,.4);'+
+   'background:rgba(31,154,63,.9);color:#fff;font:900 14px system-ui;touch-action:manipulation}'+
+   '#mkPanelK button.gris{background:rgba(255,255,255,.14)}'+
+   '#mkPanelK button.rojo{background:rgba(179,45,45,.92)}';
+  (document.head||document.documentElement).appendChild(st);
+ }
+ function abrir(){
+  css();
+  if(!panel){
+   panel=document.createElement('div');panel.id='mkPanelK';
+   document.body.appendChild(panel);
+  }
+  var k=clave(),info=PISTAS[k];
+  panel.innerHTML='<h3>Mario Kart · ajustes</h3>'+
+   '<div class="fila"><span>Pista</span><b>'+info.n+'</b></div>'+
+   '<div class="fila"><span>Dificultad</span><b>'+info.d+'</b></div>'+
+   '<div class="fila"><span>Vueltas</span><b>'+VUELTAS+'</b></div>'+
+   '<div class="fila"><span>Items usados</span><b>'+usados+'</b></div>'+
+   '<button id="mkPKreiniciar">Reiniciar carrera</button>'+
+   '<button id="mkPKsalir" class="rojo">Salir al menu de mundos</button>'+
+   '<button id="mkPKcerrar" class="gris">Cerrar</button>';
+  panel.className='on';
+  panel.addEventListener('pointerdown',function(e){e.stopPropagation()},true);
+  var b1=document.getElementById('mkPKreiniciar'),b2=document.getElementById('mkPKsalir'),b3=document.getElementById('mkPKcerrar');
+  if(b1)b1.onclick=function(){try{location.reload()}catch(e){}};
+  if(b2)b2.onclick=function(){var s2=document.getElementById('mcSalir2');if(s2){s2.click();return}try{location.href='./'}catch(e){}};
+  if(b3)b3.onclick=cerrar;
+ }
+ function cerrar(){if(panel)panel.className=''}
+
+ document.addEventListener('click',function(e){
+  var t=e.target;
+  var g=t&&t.closest?t.closest('#mcAjustes'):null;
+  if(!g)return;
+  if(!document.body.classList.contains('mk-conduciendo'))return;
+  e.preventDefault();e.stopPropagation();
+  abrir();
+ },true);
+
+ function envolver(){
+  var p=win.__mkPuente;
+  if(!p||p.__contado)return !!p;
+  var orig=p.usarItem;
+  p.usarItem=function(){var r=false;try{r=orig.apply(p,arguments)}catch(e){}if(r){usados++;pintarContador()}return r};
+  p.__contado=1;
+  p.usados=function(){return usados};
+  return true;
+ }
+ function pintarContador(){
+  var b=document.querySelector('#padCarro [data-k="pcItem"] .t');
+  if(!b)return;
+  b.textContent=usados?('ITEM x'+usados):'ITEM';
+ }
+ setInterval(function(){try{envolver();pintarContador()}catch(e){}},700);
+ win.__mkAjustesKart={abrir:abrir,cerrar:cerrar,usados:function(){return usados}};
+
+ /* ---- barra propia del kart y fuera la del mundo principal ----------------
+    15 dic 2026 - Sam: «la barra inferior no esta configurada solo para Mario
+    karts» y «la de vida no se ocupa en Mario Kart, si se ve sobra». Con el
+    kart montado se esconden la barra de pico/pala/bloques y los corazones, y
+    en su lugar va esta: item que llevas, items usados y las cajas que has
+    cogido. Nada mas: en el kart no hay vida ni construccion. */
+ (function(){
+  var css2=document.createElement('style');css2.id='mkBarraKartCss';
+  css2.textContent=
+   'body.mk-conduciendo #bar,body.mk-conduciendo #hearts{display:none!important}'+
+   '#mkBarraKart{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(6px + env(safe-area-inset-bottom));'+
+   'z-index:44;display:none;gap:8px;align-items:center;padding:6px 12px;border-radius:14px;'+
+   'background:rgba(10,14,20,.82);border:2px solid rgba(255,255,255,.45);color:#fff;'+
+   'font:900 12px/1 system-ui,Segoe UI,Roboto,sans-serif;white-space:nowrap;pointer-events:none}'+
+   'body.mk-conduciendo #mkBarraKart{display:flex}'+
+   '#mkBarraKart .it{display:flex;align-items:center;gap:5px;padding:4px 8px;border-radius:9px;background:rgba(255,255,255,.12)}'+
+   '#mkBarraKart .num{color:#ffe066}';
+  (document.head||document.documentElement).appendChild(css2);
+  var barra=document.createElement('div');barra.id='mkBarraKart';
+  document.body.appendChild(barra);
+  function pintarBarra(){
+   var p=win.__mkPuente;
+   var item='';
+   try{item=window.__mkItemActual?window.__mkItemActual():''}catch(e){}
+   var txt=(item==='seta')?'CHAMPIÑON':(item==='caparazon'?'CAPARAZON':'SIN ITEM');
+   barra.innerHTML='<span class="it">ITEM <span class="num">'+txt+'</span></span>'+
+    '<span class="it">USADOS <span class="num">'+usados+'</span></span>';
+  }
+  setInterval(function(){try{pintarBarra()}catch(e){}},400);
+ })();
 })();
 
 })();

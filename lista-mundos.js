@@ -11,7 +11,7 @@ window.LISTA_MUNDOS = {
   version: 1,
   categorias: [
     { nombre: 'Mundos del motor', mundos: ['principal','plano','islas','desierto','nieve','flotantes','pueblo'] },
-    { nombre: 'Mundos de juego', mundos: ['mario','mario2','bob','re','futurista','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans','cs2','warframe','poe2','gtavi','deadlock'] }
+    { nombre: 'Mundos de juego', mundos: ['mario','mario2','mario3','mario4','mario5','bob','re','futurista','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans','cs2','warframe','poe2','gtavi','deadlock'] }
   ],
   mundos: [
     { clave:'pueblo',        nombre:'Pueblo de Cubos',                    lugar:'Plaza, cine, restaurante y tienda', fecha:'2026-12-09', portada:null, enlace:'?w=pueblo',        publicado:true },
@@ -23,6 +23,9 @@ window.LISTA_MUNDOS = {
     { clave:'islas',         nombre:'Mundo de islas (aventura)',          lugar:'Aventura entre islas',              fecha:'2026-12-09', portada:null, enlace:'?w=islas',         publicado:true },
     { clave:'mario',         nombre:'Mario Kart',                         lugar:'Circuito, karts y 3 vueltas',       fecha:'2026-12-09', portada:null, enlace:'?w=mario',         publicado:true },
     { clave:'mario2',        nombre:'Mario Kart · Pista del desierto',    lugar:'Circuito del desierto, otro trazado',fecha:'2026-12-09', portada:null, enlace:'?w=mario2',        publicado:true },
+    { clave:'mario3',        nombre:'Mario Kart · Sierpe',                lugar:'Curvas cerradas y horquilla · Difícil',fecha:'2026-12-15', portada:null, enlace:'?w=mario3',      publicado:true },
+    { clave:'mario4',        nombre:'Mario Kart · Volcán',                lugar:'Chicane y paellas · Difícil',        fecha:'2026-12-15', portada:null, enlace:'?w=mario4',      publicado:true },
+    { clave:'mario5',        nombre:'Mario Kart · Costa',                 lugar:'Ese suave junto al mar · Media',     fecha:'2026-12-15', portada:null, enlace:'?w=mario5',      publicado:true },
     { clave:'bob',           nombre:'Bob Esponja',                        lugar:'Fondo de Bikini, medusas y el Crustaceo', fecha:'2026-12-09', portada:null, enlace:'?w=bob',      publicado:true },
     { clave:'re',            nombre:'Resident Evil',                      lugar:'Mansión Spencer y calles oscuras',  fecha:'2026-12-09', portada:null, enlace:'?w=re',            publicado:true },
     { clave:'futurista',     nombre:'Mundo futurista',                    lugar:'Ciudad de neón, torres y maglev',   fecha:'2026-12-09', portada:null, enlace:'?w=futurista',     publicado:true },

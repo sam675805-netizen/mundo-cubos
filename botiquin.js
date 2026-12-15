@@ -20,6 +20,20 @@
   if (window.__mcBotiquin) return;
   window.__mcBotiquin = true;
 
+  /* 15 dic 2026 - Sam: en la pista se recogen botiquines y hierbas, que son del
+     mundo principal. En los mundos de kart este archivo no pone NADA: ni
+     botiquines, ni hierbas, ni manzanas. En los demás mundos sigue igual. */
+  try {
+    var __wm = '';
+    try { __wm = (window.__w && window.__w.WORLD) || ''; } catch (e1) {}
+    if (!__wm) { try { __wm = new URLSearchParams(location.search).get('w') || ''; } catch (e2) {} }
+    if (/^mario[0-9]?$/.test(__wm)) {
+      window.__mcBotiquinPuestos = function () { return 0; };
+      window.__mcBotiquinKart = true;
+      return;
+    }
+  } catch (e) {}
+
   var ID_KIT = 90, ID_YERBA = 91, ID_MANZANA = 92, ID_DORADA = 93, ID_ESCAMA = 94, ID_POCION = 95;
   var HOJAS = 6, ORO = 24, PROB_MANZANA = 0.08;   /* 24 = Oro de verdad (el 22 era Cristal azul) */
   var CURA_KIT = 8, CURA_YERBA = 2, SEGUNDOS_KIT = 4, PAUSA_YERBA = 1000;

@@ -25,7 +25,7 @@ B.pueblo=[16,17,18,7,19,11,8,27,9];
 /* --- mundos con barra propia de su módulo (aquí solo se apunta el hueco) --- */
 B.futurista=[16,17,18,26,21,20,24,8,27];
 B.re=[40,41,42,43,44,45,45,45,45];
-B.mario=[];B.mario2=[];B.bob=[];B.fortnite=[];B.pocoyo=[];B.dragonball=[];B.harry=[900,901,902,903,904,0,0,0,0];B.backyardigans=[];B.panales=[];
+B.mario=[];B.mario2=[];B.mario3=[];B.mario4=[];B.mario5=[];B.bob=[];B.fortnite=[];B.pocoyo=[];B.dragonball=[];B.harry=[900,901,902,903,904,0,0,0,0];B.backyardigans=[];B.panales=[];
 /* --- bots del motor: por defecto NINGUNO --- */
 M.bots=M.bots||{};
 var POB={n:3,nombres:['Mateo','Valeria','Santiago'],mina:1,construye:1,vida:20};

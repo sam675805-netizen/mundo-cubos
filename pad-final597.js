@@ -2162,12 +2162,14 @@
         try { d.setPointerCapture(e.pointerId); } catch (x) {}
         if (id === 'pcA') { CAR.acel = 1; CAR.acelHasta = performance.now() + 300; }
         else if (id === 'pcB') CAR.freno = 1;
+        else if (id === 'pcSaltar') CAR.salto = 1;
         else if (id === 'pcItem') usarItem();
       };
       var off = function () {
         w.classList.remove('on');
         if (id === 'pcA') CAR.acel = 0;
         else if (id === 'pcB') CAR.freno = 0;
+        else if (id === 'pcSaltar') CAR.salto = 0;
       };
       d.addEventListener('pointerdown', on);
       d.addEventListener('pointerup', off);
@@ -2181,6 +2183,10 @@
     }
     boton('pcA', 'A', 'ACELERAR');
     boton('pcB', 'B', 'FRENAR');
+    /* 15 dic 2026 - Sam: «por eso pon el boton de saltar». El kart salta de
+       verdad (1.44 bloques) y con el salto se recogen las cajas que estan a 2
+       bloques del asfalto. */
+    boton('pcSaltar', '\u25B2', 'SALTAR');
     itemBtn = boton('pcItem', '\uD83C\uDF44', 'ITEM');
 
     pillBajar = el('button', 'pcBajar', 'pill');
@@ -2340,6 +2346,7 @@
     var dA = Math.round(Math.max(64, Math.min(110, S * 0.24)));
     var dB = Math.round(Math.max(52, Math.min(88, S * 0.185)));
     var dI = Math.round(Math.max(46, Math.min(78, S * 0.17)));
+    var dS = Math.round(Math.max(52, Math.min(86, S * 0.20)));
     var pie = 8;
     /* la barra de casillas (y a veces los corazones) viven abajo al centro: si
        esta ahi, los botones del carro se suben por encima para no taparla. */
@@ -2364,7 +2371,7 @@
       var e = z.querySelector('[data-k="' + k + '"] .d');
       if (e) { e.style.width = d + 'px'; e.style.height = d + 'px'; e.style.fontSize = Math.round(d * 0.42) + 'px'; }
     };
-    q('pcA', dA); q('pcB', dB); q('pcItem', dI);
+    q('pcA', dA); q('pcB', dB); q('pcItem', dI); q('pcSaltar', dS);
     var pos = function (k, right, bottom) {
       var e = z.querySelector('[data-k="' + k + '"]');
       if (e) { e.style.right = right + 'px'; e.style.bottom = bottom + 'px'; e.style.left = 'auto'; e.style.top = 'auto'; }
@@ -2377,6 +2384,23 @@
     var cA = cajaViva(z.querySelector('[data-k="pcA"]')), cB = cajaViva(z.querySelector('[data-k="pcB"]'));
     var cV = cajaViva(vol);
     if (cA) occ.push(cA); if (cB) occ.push(cB); if (cV) occ.push(cV);
+
+    /* SALTAR: al lado de B, hacia el centro, donde llega el pulgar derecho.
+       Se coloca antes que el ITEM para que el ITEM le busque el hueco a el. */
+    var es2 = z.querySelector('[data-k="pcSaltar"]');
+    if (es2) {
+      es2.style.right = 'auto'; es2.style.bottom = 'auto'; es2.style.left = 'auto'; es2.style.top = 'auto';
+      var rs2 = es2.getBoundingClientRect();
+      var ws2 = Math.round(rs2.width) || dS, hs2 = Math.round(rs2.height) || dS;
+      var cbS = cajaViva(z.querySelector('[data-k="pcB"]'));
+      var cs2 = buscaHueco(ws2, hs2, [
+        [cbS ? cbS.left - 8 - ws2 : Math.round(W * 0.6), cbS ? cbS.top : H - pieY - hs2],
+        [cbS ? cbS.left - 8 - ws2 : Math.round(W * 0.6), cbS ? cbS.top - hs2 - 6 : H - pieY - hs2],
+        [Math.round(W * 0.55 - ws2 / 2), H - pieY - hs2]
+      ], occ, W, H);
+      ponerCaja(es2, cs2);
+      var cnS = cajaViva(es2); if (cnS) occ.push(cnS);
+    }
 
     /* ITEM: su sitio de siempre es el borde derecho; si ahi hay algo (el
        engranaje, el dron, el boton de camara) se corre al hueco libre mas
@@ -2547,7 +2571,7 @@
     var acelOn = CAR.acel || (performance.now() < CAR.acelHasta);
     if (CAR.tipo === 'kart') {
       var p = window.__mkPuente;
-      if (p && p.inp) { p.inp.acel = acelOn ? 1 : 0; p.inp.freno = CAR.freno; p.inp.giro = CAR.giro; p.inp.izq = 0; p.inp.der = 0; }
+      if (p && p.inp) { p.inp.acel = acelOn ? 1 : 0; p.inp.freno = CAR.freno; p.inp.giro = CAR.giro; p.inp.izq = 0; p.inp.der = 0; p.inp.salto = CAR.salto ? 1 : 0; }
     } else {
       var j = window.__joy;
       if (j) { j.x = CAR.giro; j.y = acelOn ? -1 : (CAR.freno ? 1 : 0); }
@@ -2570,7 +2594,7 @@
       try { var j = window.__joy; if (j) { j.x = 0; j.y = 0; } } catch (e) {}
       try {
         var p = window.__mkPuente;
-        if (p && p.inp) { p.inp.acel = 0; p.inp.freno = 0; p.inp.giro = 0; p.inp.izq = 0; p.inp.der = 0; }
+        if (p && p.inp) { p.inp.acel = 0; p.inp.freno = 0; p.inp.giro = 0; p.inp.izq = 0; p.inp.der = 0; p.inp.salto = 0; }
       } catch (e) {}
     }
     cuidarMario(tipo);

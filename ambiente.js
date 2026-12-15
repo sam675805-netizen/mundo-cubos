@@ -16,7 +16,7 @@ var A=window.__AMBIENTE={v:2,estado:'esperando',calidad:'media'};
    ?amb=1  o  ?amb=principal   -> solo el principal
    ?amb=principal,fortnite     -> esos dos
    ========================================================================= */
-var MUNDOS_SIN_BANDERA=['pueblo','principal','plano','flotantes','nieve','desierto','islas','mario','bob','mario2','futurista','re','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans','poe2','warframe','gtavi']; /* mundos que van encendidos sin bandera; vacio = apagado */
+var MUNDOS_SIN_BANDERA=['pueblo','principal','plano','flotantes','nieve','desierto','islas','mario','bob','mario2','mario3','mario4','mario5','futurista','re','montanas','inframundo','fortnite','dragonball','pocoyo','harry','panales','backyardigans','poe2','warframe','gtavi']; /* mundos que van encendidos sin bandera; vacio = apagado */
 var MUNDOS=[];
 (function(){
   var q='';
@@ -545,7 +545,7 @@ function escanearLuces(){
 }
 
 /* --------------------------- niebla por mundo --------------------------- */
-var FACTOR_NIEBLA={principal:1,fortnite:1.45,backyardigans:.82,pocoyo:.8,panales:.8,mario:1.1,mario2:1.25,
+var FACTOR_NIEBLA={principal:1,fortnite:1.45,backyardigans:.82,pocoyo:.8,panales:.8,mario:1.1,mario2:1.25,mario3:1.15,mario4:1.3,mario5:1.2,
   bob:1,re:.72,futurista:1.15,montanas:1.5,inframundo:.6,dragonball:1.25,harry:.9,plano:1.35,islas:1.2,
   desierto:1.4,nieve:.85,flotantes:1.25,pueblo:.95};
 function engancharNiebla(){
