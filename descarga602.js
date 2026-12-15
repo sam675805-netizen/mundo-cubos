@@ -29,51 +29,37 @@ const LOBBY_MIN=(function(){const s={};JSON.parse('["ambiente.js", "ao.js", "app
  try{new MutationObserver(barre).observe(document.body,{childList:true,subtree:false});}catch(e){}
 })();
 
-/* 14 dic - Sam: con el dialogo del nombre abierto, INICIAR no hacia nada y no
-   decia por que. Se detecta por ELEMENTO (un campo de texto vacio y visible con
-   un boton «Guardar» visible), no por el texto del dialogo: buscar el texto
-   fallaba porque no siempre esta en el body. Ademas, sin nombre el lobby decia
-   «bienvenido,» con la coma suelta; se corrige a «Bienvenido». */
+/* 14 dic - Sam: sin nombre, INICIAR no hacia nada. Ya no se avisa nada: si el
+   dialogo del nombre esta abierto y el campo vacio, se pone «Jugador» y se
+   guarda, y el juego entra. Elementos reales del dialogo, sacados del DOM:
+   input #nmIn y boton #mcNomOk (dentro de #mcNomCaja). Se puede cambiar luego
+   desde donde se cambia el nombre. */
 (function(){
- function visible(el){try{const r=el.getBoundingClientRect();const cs=getComputedStyle(el);return r.width>4&&r.height>4&&cs.visibility!=='hidden'&&cs.display!=='none';}catch(e){return false;}}
- function campoNombre(){
+ function vis(el){try{const r=el.getBoundingClientRect();return r.width>4&&r.height>4&&getComputedStyle(el).visibility!=='hidden';}catch(e){return false;}}
+ function ponerNombre(){
   try{
-   const ins=Array.from(document.querySelectorAll('input[type=text],input:not([type])')).filter(function(i){return visible(i)&&!i.value;});
-   for(let k=0;k<ins.length;k++){
-    const inp=ins[k];
-    const caja=inp.closest('div,form,section')||inp.parentElement;
-    if(!caja)continue;
-    const gu=Array.from(caja.querySelectorAll('button')).filter(function(b){return /guardar/i.test(b.textContent||'')&&visible(b);});
-    if(gu.length)return {inp:inp,btn:gu[0]};
-   }
+   const inp=document.getElementById('nmIn'); if(!inp||!vis(inp))return false;
+   if(String(inp.value||'').trim())return false;
+   const set=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
+   set.call(inp,'Jugador');
+   inp.dispatchEvent(new Event('input',{bubbles:true}));
+   inp.dispatchEvent(new Event('change',{bubbles:true}));
+   const ok=document.getElementById('mcNomOk');
+   if(ok){ok.click();return true;}
   }catch(e){}
-  return null;
+  return false;
  }
  document.addEventListener('click',function(e){
   try{
    const t=e.target; if(!t||!t.closest||!t.closest('#lbStart'))return;
-   const c=campoNombre(); if(!c)return;
-   try{c.inp.focus();c.inp.scrollIntoView({block:'center'});}catch(x){}
-   let av=document.getElementById('mcNombreAviso');
-   if(!av){av=document.createElement('div');av.id='mcNombreAviso';
-    av.style.cssText='position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483600;max-width:90vw;background:#2a1420;border:1px solid #d98a9a;color:#fff;font:800 13px system-ui;padding:10px 14px;border-radius:10px;text-align:center';
-    document.body.appendChild(av);}
-   av.textContent='Pon tu nombre y toca Guardar para poder jugar.';
-   clearTimeout(av.__t);av.__t=setTimeout(function(){try{av.remove();}catch(x){}},6000);
+   if(ponerNombre()){
+    /* se guarda el nombre y se vuelve a intentar el arranque */
+    setTimeout(function(){try{const b=document.getElementById('lbStart'); if(b)b.click();}catch(x){}},400);
+   }
   }catch(x){}
  },true);
- /* la coma suelta del saludo cuando no hay nombre */
- function saludo(){
-  try{
-   const els=document.querySelectorAll('div,span,p');
-   for(let i=0;i<els.length;i++){
-    const el=els[i]; if(el.children.length)continue;
-    const t=(el.textContent||'').trim();
-    if(/^bienvenido,\s*$/i.test(t)){el.textContent='Bienvenido';}
-   }
-  }catch(e){}
- }
- setTimeout(saludo,2500);setInterval(saludo,2000);
+ /* por si el dialogo aparece ya con el campo vacio: se rellena solo */
+ setTimeout(ponerNombre,3000);
 })();
 
 (function(){
