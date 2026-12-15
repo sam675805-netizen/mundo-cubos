@@ -509,6 +509,7 @@
   }
 
   function estiloBase(u) {
+    u.style.setProperty('overflow','hidden','important');
     var vv = window.visualViewport;
     var w = innerWidth, h = vv ? Math.round(vv.height) : innerHeight;
     var horiz = w >= h;
@@ -644,7 +645,7 @@
   function barraNav() {
     var n = document.createElement('div');
     n.id = 'mcNav';
-    n.style.cssText = 'display:flex;flex:0 0 auto;border-top:1px solid #2c3a52;background:rgba(255,255,255,.04)';
+    n.style.cssText = 'display:flex;flex:0 0 auto;flex-shrink:0;border-top:1px solid #2c3a52;background:rgba(255,255,255,.04)';
     var ops = [
       [icono('<path d="M21 12a8 8 0 01-8 8H7l-4 3V12a8 8 0 018-8h2a8 8 0 018 8z"/>') + '<span>Mensajes</span>', function () { abrirLista(false); }],
       [icono('<circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.6 2.9-5.8 6.5-5.8s6.5 2.2 6.5 5.8"/><circle cx="17.5" cy="9" r="2.6"/>') + '<span>Contactos</span>', function () { abrirLista(true); }]
@@ -742,6 +743,7 @@
   function lista(soloContactos) {
     var u = ui();
     estiloBase(u);
+    u.__hiloNombre = null;
     u.innerHTML = '';
     u.appendChild(cabecera(soloContactos ? 'Contactos' : 'Chat', null));
     /* 625 · Sam: «Chat grupal» y «Chat privado» en apartados separados. */
@@ -888,15 +890,15 @@
     arrastraDedo(cuerpo);
   }
 
-  function hilo(nombre, esBot) {
-    var u = ui();
-    estiloBase(u);
-    u.innerHTML = '';
-    u.appendChild(cabecera(nombre === (window.__mcEquipoSocial && window.__mcEquipoSocial.ETIQUETA) ? 'EQUIPO \u00b7 solo el equipo' : (nombre + (esBot ? ' \u00b7 bot' : '')), lista));
-    var cuerpo = document.createElement('div');
-    cuerpo.id = 'mcHiloCuerpo';
-    cuerpo.style.cssText = 'flex:1 1 auto;overflow-y:auto;padding:5px 26px 5px 5px;display:flex;flex-direction:column;gap:4px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain';
-    (convos[nombre] || []).forEach(function (m) {
+  /* 16 dic: el hilo se repinta SOLO. Antes cada mensaje que llegaba borraba la
+     ventana entera (u.innerHTML='') y volvia a crear cabecera, campo de escribir,
+     barra y botones. Eso movia los controles y dejaba un hueco justo cuando el dedo
+     iba al boton: el toque caia donde ya no estaba. Ahora la ventana se arma una vez
+     y los mensajes se pintan dentro. */
+  function pintaHilo(cuerpo, nombre) {
+    if (!cuerpo) return;
+    cuerpo.innerHTML = '';
+(convos[nombre] || []).forEach(function (m) {
       var d = document.createElement('div');
       var mio = m.de === 'yo';
       d.style.cssText = 'max-width:78%;padding:6px 10px;border-radius:10px;font:600 13px/1.3 system-ui;word-break:break-word;' +
@@ -924,6 +926,27 @@
       d.appendChild(t); d.appendChild(h);
       cuerpo.appendChild(d);
     });
+  }
+
+  function hilo(nombre, esBot) {
+    var u = ui();
+    estiloBase(u);
+    var cuerpo = document.getElementById('mcHiloCuerpo');
+    // mismo hilo ya abierto: solo se repintan los mensajes, la ventana no se toca
+    if (u.__hiloNombre === nombre && cuerpo && document.getElementById('mcConvIn')) {
+      pintaHilo(cuerpo, nombre);
+      alFondo(cuerpo);
+      return;
+    }
+    u.__hiloNombre = nombre;
+    u.innerHTML = '';
+    u.appendChild(cabecera(nombre === (window.__mcEquipoSocial && window.__mcEquipoSocial.ETIQUETA) ? 'EQUIPO \u00b7 solo el equipo' : (nombre + (esBot ? ' \u00b7 bot' : '')), lista));
+    cuerpo = document.createElement('div');
+    cuerpo.id = 'mcHiloCuerpo';
+    // min-height:0 es lo que deja que el hilo se desplace por dentro en vez de
+    // empujar hacia arriba el campo de escribir y la barra de abajo.
+    cuerpo.style.cssText = 'flex:1 1 auto;min-height:0;overflow-y:auto;padding:5px 26px 5px 5px;display:flex;flex-direction:column;gap:4px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain';
+    pintaHilo(cuerpo, nombre);
     u.appendChild(cuerpo);
     var pie = document.createElement('div');
     pie.style.cssText = 'display:flex;gap:3px;padding:3px;border-top:1px solid #2c3a52;background:rgba(255,255,255,.04);flex:0 0 auto';
