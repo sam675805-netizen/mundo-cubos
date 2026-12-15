@@ -1,0 +1,245 @@
+/* pantalla completa por diseno, sin requestFullscreen: la ventana entera, sin barras */
+html,body{width:100vw;height:100vh;height:100dvh;margin:0;padding:0;overflow:hidden}
+/* el chip de dificultad se recoloca por JS con getBoundingClientRect contra innerWidth e
+   innerHeight, y con la pantalla girada o en otros tamanos salia deformado (45x95 y el
+   texto partido, encima de la barra de abajo). Se fija a las mismas proporciones del chip
+   de modo, una fila mas arriba, en todos los tamanos: orden de Sam, 12 dic. */
+#lbDiff{left:72.5%!important;top:62.5%!important;width:23.8%!important;height:6.4%!important;right:auto!important;bottom:auto!important}
+#lbModo,#lbDiff{font-size:calc(var(--mcH)*1.7/100)!important;line-height:1.05!important}
+/* fondo del lobby sin el mundo cargado */
+html,body{background:#0b0f1a}
+/* orden de Sam (12 dic): al abrir la pagina se ve el lobby, nunca el selector de mundos.
+   Va en la hoja, que se aplica en el primer cuadro, para que no dependa de que llegue el JS. */
+#nm{display:none!important}
+:root{--mcH:100vh}
+@media (orientation:portrait){
+  /* en un telefono real 100vh es el viewport GRANDE (con la barra de direcciones metida),
+     asi que el lobby rotado salia mas grande que la zona visible y se cortaba por los
+     cuatro lados. svh/svw son el viewport pequeno, el que de verdad se ve. */
+  /* el marco se mide con el viewport VISIBLE (visualViewport, lo pone el index en
+     --mcVH/--mcVW). 100vh es el viewport grande, con la barra de direcciones metida,
+     y por eso el lobby rotado salia mas alto que la pantalla y se cortaba. */
+  :root{--mcH:var(--mcVW,100vw)}
+  html,body{overflow:hidden!important;background:#0b0f1a}
+  /* 14 dic, v804 - Sam: nada de franjas ni de girar el telefono, y el lobby no
+     puede salir negro en vertical. Ya no se rota: se dibuja el mismo lobby de
+     siempre (marco horizontal) y se encoge lo justo para caber en la pantalla,
+     centrado. El tamano de dentro no cambia, solo la escala, asi que los toques
+     siguen cayendo donde se ven. --mcFit lo pone lobby596.js midiendo el lobby. */
+  #lobby{inset:auto;top:0;left:0;transform-origin:0 0;
+    transform:scale(var(--mcFit,.45));
+    width:var(--mcVH,100vh);height:var(--mcVW,100vw);
+    max-width:none;max-height:none}
+}
+/* Entrada de Mundo Cubos estilo Free Fire. Todo en fracciones de pantalla,
+   medidas de la captura de Sam (1600x720). */
+#lobby{position:fixed;inset:0;z-index:26;overflow:hidden;background:#0b0f1a;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation}
+#lobby canvas#lbEsc{position:absolute;inset:0;width:100%;height:100%;display:block}
+#lobby .abs{position:absolute;box-sizing:border-box}
+#lobby .tap{cursor:pointer;-webkit-tap-highlight-color:transparent}
+#lobby .tap:active{filter:brightness(1.25)}
+
+/* perfil arriba izquierda */
+#lbProf{display:flex;align-items:center;gap:calc(var(--mcH)*.6/100);height:calc(var(--mcH)*6.6/100)}
+#lbProf .ava{width:calc(var(--mcH)*4.4/100);height:calc(var(--mcH)*4.4/100);border-radius:calc(var(--mcH)*.5/100);overflow:hidden;border:calc(var(--mcH)*.18/100) solid #f5c211;background:#2b3550;position:relative}
+#lbProf .ava i{position:absolute;left:0;right:0;bottom:0;height:55%;background:#c98a5b}
+#lbProf .ava b{position:absolute;left:15%;right:15%;top:12%;height:35%;background:#2a2118;border-radius:30% 30% 10% 10%}
+#lbProf .ava em{position:absolute;left:6%;top:6%;font:calc(var(--mcH)*.9/100)/1 system-ui;font-style:normal;font-weight:900;color:#111;background:#f5c211;border-radius:calc(var(--mcH)*.3/100);padding:calc(var(--mcH)*.1/100) calc(var(--mcH)*.25/100);z-index:2}
+#lbProf .id{font-weight:700;font-size:calc(var(--mcH)*1.85/100);letter-spacing:.02em;opacity:.95}
+#lbProf .cur{display:flex;align-items:center;gap:calc(var(--mcH)*.35/100);font-weight:800;font-size:calc(var(--mcH)*1.9/100);background:rgba(8,14,26,.72);
+  border:calc(var(--mcH)*.12/100) solid rgba(255,255,255,.18);border-radius:calc(var(--mcH)*1.6/100);padding:calc(var(--mcH)*.35/100) calc(var(--mcH)*1/100) calc(var(--mcH)*.35/100) calc(var(--mcH)*.5/100);height:calc(var(--mcH)*3.4/100)}
+#lbProf .cur svg{width:calc(var(--mcH)*2/100);height:calc(var(--mcH)*2/100);color:#ffd75e}
+
+/* iconos arriba derecha */
+#lbTopR{display:flex;align-items:center;gap:calc(var(--mcH)*1.6/100)}
+#lbTopR .ic svg{width:calc(var(--mcH)*2/100);height:calc(var(--mcH)*2/100);color:#dfe7f5}
+#lbTopR .ic{width:calc(var(--mcH)*3.6/100);height:calc(var(--mcH)*3.6/100);border-radius:50%;background:rgba(8,14,26,.62);border:calc(var(--mcH)*.14/100) solid rgba(255,255,255,.22);
+  display:flex;align-items:center;justify-content:center;font-size:calc(var(--mcH)*1.9/100)}
+#lbLogo{position:absolute;font-weight:900;font-style:italic;font-size:calc(var(--mcH)*2.9/100);max-width:calc(var(--mcH)*26/100);white-space:nowrap;overflow:hidden;letter-spacing:.06em;
+  color:#fff;text-shadow:0 calc(var(--mcH)*.3/100) 0 #0009,calc(var(--mcH)*.2/100) 0 0 #f5c211}
+
+/* columna izquierda */
+#lbBars{display:flex;flex-direction:column}
+#lbBars .bar{display:flex;align-items:center;gap:calc(var(--mcH)*1.1/100);padding:0 calc(var(--mcH)*1.2/100);height:calc(var(--mcH)*6.1/100);margin-bottom:calc(var(--mcH)*1.96/100);
+  background:linear-gradient(90deg,rgba(10,16,28,.92),rgba(14,22,38,.72) 78%,rgba(14,22,38,0));
+  border-left:calc(var(--mcH)*.42/100) solid #f5c211;border-radius:calc(var(--mcH)*.4/100)}
+#lbBars .bar svg{width:calc(var(--mcH)*2.9/100);height:calc(var(--mcH)*2.9/100);color:#ffd75e;filter:drop-shadow(0 calc(var(--mcH)*.2/100) calc(var(--mcH)*.2/100) #0009)}
+#lbBars .bar span{white-space:nowrap;font-weight:900;font-size:calc(var(--mcH)*2.2/100);letter-spacing:.04em;text-shadow:0 calc(var(--mcH)*.2/100) calc(var(--mcH)*.3/100) #000c}
+
+/* barra inferior */
+#lbBottom{display:flex;align-items:stretch;background:linear-gradient(180deg,rgba(12,18,32,.9),rgba(6,10,20,.95));
+  border:calc(var(--mcH)*.16/100) solid rgba(255,255,255,.16);border-radius:calc(var(--mcH)*.6/100);overflow:hidden}
+#lbBottom .it{flex:1;display:flex;align-items:center;justify-content:center;gap:calc(var(--mcH)*.8/100);
+  border-right:calc(var(--mcH)*.14/100) solid rgba(255,255,255,.16);font-weight:900;font-size:calc(var(--mcH)*2.35/100);letter-spacing:.03em}
+#lbBottom .it:last-child{border-right:0}
+#lbBottom .it svg{width:calc(var(--mcH)*2.6/100);height:calc(var(--mcH)*2.6/100);color:#e8eefc}
+
+/* tarjeta de modo + iniciar */
+#lbMode{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--mcH)*.6/100);padding:0 calc(var(--mcH)*1/100);
+  background:linear-gradient(90deg,rgba(60,90,170,.95),rgba(40,60,130,.95));
+  border:calc(var(--mcH)*.18/100) solid rgba(160,200,255,.55);border-radius:calc(var(--mcH)*.5/100);box-shadow:0 calc(var(--mcH)*.4/100) calc(var(--mcH)*1.2/100) #0007}
+#lbMode .t1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900;font-size:calc(var(--mcH)*2.2/100);letter-spacing:.02em;text-shadow:0 calc(var(--mcH)*.2/100) calc(var(--mcH)*.3/100) #000a}
+#lbMode .t2{font-weight:700;font-size:calc(var(--mcH)*1.85/100);opacity:.95;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(var(--mcH)*19/100)}
+/* 15 dic - Sam: la tarjeta cortaba el nombre del mundo («Isla Fortnite · CAMBI...»).
+   La tarjeta mide 75 px y el texto «· CAMBIAR» se comia la mitad. Ahora la linea
+   es el nombre del mundo y una flecha; el selector se abre tocando la tarjeta o el
+   boton de la lista, a la derecha. El nombre ya no se corta. */
+#lbMode .t2 .cam{font-weight:900;opacity:.9}
+#lbMode .side svg{width:calc(var(--mcH)*1.9/100);height:calc(var(--mcH)*1.9/100);color:#cfe0ff}
+#lbMode .side{width:calc(var(--mcH)*3/100);height:calc(var(--mcH)*3/100);border-radius:calc(var(--mcH)*.4/100);background:#1b2b52;border:calc(var(--mcH)*.14/100) solid #8fb6ff;
+  display:flex;align-items:center;justify-content:center;font-size:calc(var(--mcH)*1.8/100)}
+
+#lbStart{display:flex;align-items:center;justify-content:center;gap:calc(var(--mcH)*1/100);
+  background:linear-gradient(180deg,#ffd83a,#f2a800 62%,#e08e00);
+  border:calc(var(--mcH)*.34/100) solid #fff2b8;border-radius:calc(var(--mcH)*.7/100);box-shadow:0 0 calc(var(--mcH)*2.4/100) rgba(255,190,20,.55),inset 0 -calc(var(--mcH)*.6/100) 0 #b96f00;
+  color:#2b1a00;font-weight:900;font-size:calc(var(--mcH)*5.2/100);letter-spacing:.06em;text-shadow:0 calc(var(--mcH)*.25/100) 0 #fff6c9}
+#lbStart.off{filter:grayscale(.55) brightness(.8)}
+#lbSlot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--mcH)*.3/100);
+  background:linear-gradient(180deg,rgba(20,30,52,.95),rgba(10,16,30,.95));
+  border:calc(var(--mcH)*.2/100) solid #f5c211;border-radius:calc(var(--mcH)*.6/100);font-weight:900;font-size:calc(var(--mcH)*2.6/100)}
+#lbSlot small{font-size:calc(var(--mcH)*1.3/100);font-weight:700;opacity:.8}
+
+#lbGear svg{width:calc(var(--mcH)*3.2/100);height:calc(var(--mcH)*3.2/100);color:#e8eefc}
+#lbGear{display:flex;align-items:center;justify-content:center;border-radius:50%;
+  background:linear-gradient(180deg,#2a3550,#141c2e);border:calc(var(--mcH)*.18/100) solid rgba(255,255,255,.3);font-size:calc(var(--mcH)*2.2/100)}
+
+/* lista derecha */
+#lbList{display:flex;flex-direction:column;gap:calc(var(--mcH)*.9/100);overflow:hidden}
+#lbList .pl{display:flex;align-items:center;gap:calc(var(--mcH)*.7/100);background:rgba(8,14,26,.5);border-radius:calc(var(--mcH)*.4/100);padding:calc(var(--mcH)*.3/100)}
+#lbList .pl i{width:calc(var(--mcH)*4.6/100);height:calc(var(--mcH)*4.6/100);border-radius:calc(var(--mcH)*.35/100);display:flex;align-items:center;justify-content:center;
+  font-style:normal;font-weight:900;font-size:calc(var(--mcH)*2.2/100);color:#fff;text-shadow:0 calc(var(--mcH)*.15/100) calc(var(--mcH)*.2/100) #0008}
+#lbList .pl span{font-weight:800;font-size:calc(var(--mcH)*1.7/100);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(var(--mcH)*9/100)}
+#lbList .pl.me i{border:calc(var(--mcH)*.16/100) solid #f5c211}
+
+/* chat abajo izquierda */
+#lbChat{display:flex;align-items:center;gap:calc(var(--mcH)*.7/100);padding:0 calc(var(--mcH)*.9/100);background:rgba(8,14,26,.6);
+  border:calc(var(--mcH)*.14/100) solid rgba(255,255,255,.14);border-radius:calc(var(--mcH)*.5/100);font-size:calc(var(--mcH)*1.9/100);font-weight:600;overflow:hidden}
+#lbChat b{font-weight:900}
+#lbChat .mic svg{width:calc(var(--mcH)*1.9/100);height:calc(var(--mcH)*1.9/100);color:#dfe7f5}
+#lbChat .mic{width:calc(var(--mcH)*3/100);height:calc(var(--mcH)*3/100);border-radius:50%;background:#1d2942;display:flex;align-items:center;justify-content:center;font-size:calc(var(--mcH)*1.6/100)}
+
+/* paneles y avisos */
+#lbPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;
+  width:min(86vw,560px);max-height:calc(var(--mcH)*82/100);overflow:auto;display:none;
+  background:linear-gradient(180deg,#131c2e,#0a1120);border:calc(var(--mcH)*.24/100) solid #f5c211;border-radius:calc(var(--mcH)*1/100);
+  box-shadow:0 calc(var(--mcH)*1/100) calc(var(--mcH)*3/100) #000c;padding:calc(var(--mcH)*1.6/100)}
+#lbPanel h4{margin:0 0 calc(var(--mcH)*1/100);font-size:calc(var(--mcH)*2.4/100);font-weight:900;letter-spacing:.04em}
+#lbPanel .x{position:absolute;right:calc(var(--mcH)*1.2/100);top:calc(var(--mcH)*1/100);font-weight:900;font-size:calc(var(--mcH)*2.2/100);opacity:.8}
+#lbPanel #wsel{width:100%;max-height:calc(var(--mcH)*52/100);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+#lbPanel #wsel button{height:auto !important;min-height:calc(var(--mcH)*8/100) !important;border-radius:calc(var(--mcH)*.6/100) !important}
+#lbPanel input{width:100%;padding:calc(var(--mcH)*1.4/100);font-size:calc(var(--mcH)*2.2/100);border-radius:calc(var(--mcH)*.6/100);border:calc(var(--mcH)*.2/100) solid #f5c211;
+  background:#fff;color:#111;box-sizing:border-box;text-align:center;font-weight:800}
+#lbToast{position:absolute;left:50%;bottom:calc(var(--mcH)*21/100);transform:translateX(-50%);z-index:4;display:none;
+  background:rgba(6,10,20,.92);border:calc(var(--mcH)*.16/100) solid #f5c211;border-radius:calc(var(--mcH)*1.4/100);padding:calc(var(--mcH)*.9/100) calc(var(--mcH)*1.8/100);
+  font-size:calc(var(--mcH)*2.1/100);font-weight:800;max-width:80vw;text-align:center}
+
+#lbPanel3 h4{margin:0 0 calc(var(--mcH)*1.4/100);font-size:calc(var(--mcH)*2.8/100);font-weight:900;letter-spacing:.04em;color:#f5c211}
+#lbPanel3 #lbPvB{font-size:calc(var(--mcH)*2.1/100);line-height:1.45;opacity:.95}
+#lbPanel3 .volver{margin-top:calc(var(--mcH)*2/100);background:linear-gradient(180deg,#ffd83a,#f2a800);color:#2b1a00;
+ font-weight:900;font-size:calc(var(--mcH)*2.2/100);padding:calc(var(--mcH)*1.2/100);border-radius:calc(var(--mcH)*.8/100);border:calc(var(--mcH)*.2/100) solid #fff2b8}
+#lbPanel3 .x{position:absolute;right:calc(var(--mcH)*1.2/100);top:calc(var(--mcH)*1/100);font-weight:900;font-size:calc(var(--mcH)*2.2/100);opacity:.8}
+
+/* --- TU PERSONAJE (editor del lobby) --- */
+#lbPanel4{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;display:none;
+  background:linear-gradient(180deg,#131c2e,#0a1120);border:calc(var(--mcH)*.24/100) solid #f5c211;border-radius:calc(var(--mcH)*1/100);
+  box-shadow:0 calc(var(--mcH)*1/100) calc(var(--mcH)*3/100) #000c;padding:calc(var(--mcH)*1.6/100);max-height:calc(var(--mcH)*88/100);overflow:auto}
+#lbPanel4 h4{margin:0 0 calc(var(--mcH)*1/100);font-size:calc(var(--mcH)*2.6/100);font-weight:900;letter-spacing:.05em;color:#f5c211}
+#lbPanel4 .x{position:absolute;right:calc(var(--mcH)*1.2/100);top:calc(var(--mcH)*1/100);font-weight:900;font-size:calc(var(--mcH)*2.2/100);opacity:.8}
+#lbPanel4 .pvw{height:calc(var(--mcH)*26/100);min-height:150px;border-radius:calc(var(--mcH)*.8/100);overflow:hidden;border:calc(var(--mcH)*.16/100) solid rgba(255,255,255,.18);background:#0a0f1c}
+#lbPanel4 .pvw canvas{width:100%;height:100%;display:block}
+#lbPanel4 .cats{display:flex;gap:calc(var(--mcH)*.6/100);margin:calc(var(--mcH)*1.2/100) 0 calc(var(--mcH)*.8/100);overflow:auto}
+#lbPanel4 .cat{flex:1 0 auto;padding:calc(var(--mcH)*.9/100) calc(var(--mcH)*.8/100);border-radius:calc(var(--mcH)*.6/100);text-align:center;font-weight:900;font-size:calc(var(--mcH)*1.7/100);
+  background:#1a2438;border:calc(var(--mcH)*.14/100) solid #33405c;color:#c8d4ea;white-space:nowrap}
+#lbPanel4 .cat.on{background:#f5c211;color:#2b1a00;border-color:#fff2b8}
+#lbPanel4 .fila{display:flex;align-items:center;gap:calc(var(--mcH)*1/100);margin-bottom:calc(var(--mcH)*.9/100)}
+#lbPanel4 .fila .tt{width:26%;font-weight:800;font-size:calc(var(--mcH)*1.8/100);opacity:.95}
+#lbPanel4 .fila .tt i{font-style:normal;font-weight:600;font-size:calc(var(--mcH)*1.4/100);opacity:.7;display:block}
+#lbPanel4 .fila .sw{display:flex;gap:calc(var(--mcH)*.6/100);flex-wrap:wrap;flex:1}
+#lbPanel4 .sw2{width:calc(var(--mcH)*4.4/100);height:calc(var(--mcH)*4.4/100);border-radius:50%;border:calc(var(--mcH)*.24/100) solid rgba(255,255,255,.35);
+  display:flex;align-items:center;justify-content:center;font-size:calc(var(--mcH)*1.9/100);color:#fff;text-shadow:0 0 calc(var(--mcH)*.4/100) #000}
+#lbPanel4 .sw2 s{font-size:calc(var(--mcH)*1.2/100);text-decoration:none;opacity:.75;color:#c8d4ea}
+#lbPanel4 .sw2.on{border-color:#f5c211;box-shadow:0 0 calc(var(--mcH)*1.2/100) #f5c21199}
+#lbPanel4 .op{min-width:calc(var(--mcH)*9/100);padding:calc(var(--mcH)*.9/100) calc(var(--mcH)*1/100);border-radius:calc(var(--mcH)*.6/100);text-align:center;font-weight:900;font-size:calc(var(--mcH)*1.8/100);
+  background:#1a2438;border:calc(var(--mcH)*.14/100) solid #33405c;color:#dfe7f5}
+#lbPanel4 .op.on{background:#1f7a4d;border-color:#7ce2a5}
+#lbPanel4 .pacc{display:flex;gap:calc(var(--mcH)*.8/100);margin-top:calc(var(--mcH)*1.2/100)}
+#lbPanel4 .pacc>div{flex:1;text-align:center;padding:calc(var(--mcH)*1.2/100);border-radius:calc(var(--mcH)*.8/100);font-weight:900;font-size:calc(var(--mcH)*2.1/100)}
+#lbPanel4 #lbAvaAzar{background:#1a2438;border:calc(var(--mcH)*.16/100) solid #33405c;color:#dfe7f5}
+#lbPanel4 #lbAvaOk{background:linear-gradient(180deg,#ffd83a,#f2a800);border:calc(var(--mcH)*.16/100) solid #fff2b8;color:#2b1a00}
+#lbPanel4 .nota{font-size:calc(var(--mcH)*1.7/100);line-height:1.4;opacity:.8;background:#16203a;border-left:calc(var(--mcH)*.4/100) solid #f5c211;padding:calc(var(--mcH)*.9/100) calc(var(--mcH)*1/100);border-radius:calc(var(--mcH)*.4/100)}
+/* opciones que todavia no existen: se ven apagadas y lo dicen */
+#lbBars .bar.pronto,#lbBottom .it.pronto{opacity:.55;filter:grayscale(.55)}
+#lbBars .bar em,#lbBottom .it em{font-style:normal;font-weight:800;font-size:calc(var(--mcH)*1.1/100);letter-spacing:.06em;
+  background:#111a2b;border:calc(var(--mcH)*.1/100) solid #55617a;color:#c8d4ea;border-radius:calc(var(--mcH)*1/100);padding:calc(var(--mcH)*.1/100) calc(var(--mcH)*.5/100);margin-left:calc(var(--mcH)*.4/100)}
+#lbBottom .it em{margin-left:calc(var(--mcH)*.5/100)}
+/* estado dentro de los paneles */
+#lbPanel3 .chip{display:inline-block;font-weight:900;font-size:calc(var(--mcH)*1.6/100);letter-spacing:.08em;border-radius:calc(var(--mcH)*1/100);
+  padding:calc(var(--mcH)*.4/100) calc(var(--mcH)*1.2/100);margin-bottom:calc(var(--mcH)*1/100)}
+#lbPanel3 .chip.si{background:#1f7a4d;color:#eafff2;border:calc(var(--mcH)*.14/100) solid #7ce2a5}
+#lbPanel3 .chip.no{background:#5a1f1f;color:#ffe6e6;border:calc(var(--mcH)*.14/100) solid #e08585}
+#lbPanel3 .nota{font-size:calc(var(--mcH)*1.8/100);opacity:.85;margin-top:calc(var(--mcH)*1/100)}
+#lbPanel3 .invz{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--mcH)*.6/100);text-align:left}
+#lbPanel3 .inv{display:flex;justify-content:space-between;background:#16203a;border-radius:calc(var(--mcH)*.5/100);padding:calc(var(--mcH)*.7/100) calc(var(--mcH)*1/100);font-size:calc(var(--mcH)*1.8/100)}
+#lbPanel3 .inv b{font-weight:800}
+
+/* --- EQUIPO --- */
+#lbPanel5{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;display:none;
+  background:linear-gradient(180deg,#131c2e,#0a1120);border:calc(var(--mcH)*.24/100) solid #f5c211;border-radius:calc(var(--mcH)*1/100);
+  box-shadow:0 calc(var(--mcH)*1/100) calc(var(--mcH)*3/100) #000c;padding:calc(var(--mcH)*1.6/100);max-height:calc(var(--mcH)*88/100);overflow:auto}
+#lbPanel5 h4{margin:0 0 calc(var(--mcH)*1/100);font-size:calc(var(--mcH)*2.6/100);font-weight:900;letter-spacing:.05em;color:#f5c211}
+#lbPanel5 .x{position:absolute;right:calc(var(--mcH)*1.2/100);top:calc(var(--mcH)*1/100);font-weight:900;font-size:calc(var(--mcH)*2.2/100);opacity:.8}
+#lbPanel5 .tt{font-weight:900;font-size:calc(var(--mcH)*1.9/100);margin-bottom:calc(var(--mcH)*.8/100);opacity:.95}
+#lbPanel5 .nota{font-size:calc(var(--mcH)*1.7/100);line-height:1.4;opacity:.85;background:#16203a;border-left:calc(var(--mcH)*.4/100) solid #f5c211;padding:calc(var(--mcH)*.8/100) calc(var(--mcH)*1/100);border-radius:calc(var(--mcH)*.4/100);margin:calc(var(--mcH)*.8/100) 0}
+#lbPanel5 .eqyo{border:calc(var(--mcH)*.2/100) solid;border-radius:calc(var(--mcH)*.8/100);padding:calc(var(--mcH)*1.2/100);margin-bottom:calc(var(--mcH)*1.4/100);background:#141d31}
+#lbPanel5 .eqnom{display:flex;align-items:center;gap:calc(var(--mcH)*.8/100);font-weight:900;font-size:calc(var(--mcH)*2.4/100)}
+#lbPanel5 .eqnom i{width:calc(var(--mcH)*1.6/100);height:calc(var(--mcH)*1.6/100);border-radius:50%;display:inline-block}
+#lbPanel5 .eqsub{font-size:calc(var(--mcH)*1.7/100);opacity:.8;margin-top:calc(var(--mcH)*.4/100)}
+#lbPanel5 .eqmem{display:flex;flex-wrap:wrap;gap:calc(var(--mcH)*.6/100);margin-top:calc(var(--mcH)*1/100)}
+#lbPanel5 .eqmem span{background:#1f2a44;border-radius:calc(var(--mcH)*1/100);padding:calc(var(--mcH)*.4/100) calc(var(--mcH)*1.1/100);font-size:calc(var(--mcH)*1.7/100);font-weight:800}
+#lbPanel5 input{width:100%;padding:calc(var(--mcH)*1.2/100);font-size:calc(var(--mcH)*2/100);border-radius:calc(var(--mcH)*.6/100);border:calc(var(--mcH)*.2/100) solid #f5c211;
+  background:#fff;color:#111;box-sizing:border-box;font-weight:800;margin-bottom:calc(var(--mcH)*1/100)}
+#lbPanel5 .sw{display:flex;gap:calc(var(--mcH)*.8/100);margin-bottom:calc(var(--mcH)*1/100)}
+#lbPanel5 .sw2{width:calc(var(--mcH)*4.4/100);height:calc(var(--mcH)*4.4/100);border-radius:50%;border:calc(var(--mcH)*.24/100) solid rgba(255,255,255,.35)}
+#lbPanel5 .sw2.on{border-color:#fff;box-shadow:0 0 calc(var(--mcH)*1.2/100) #fff8}
+#lbPanel5 .pacc{display:flex;gap:calc(var(--mcH)*.8/100)}
+#lbPanel5 .pacc>div{flex:1;text-align:center;padding:calc(var(--mcH)*1.2/100);border-radius:calc(var(--mcH)*.8/100);font-weight:900;font-size:calc(var(--mcH)*2/100);
+  background:linear-gradient(180deg,#ffd83a,#f2a800);color:#2b1a00;border:calc(var(--mcH)*.16/100) solid #fff2b8}
+#lbPanel5 #lbEqSalir{background:#1a2438;border:calc(var(--mcH)*.16/100) solid #5a6b8c;color:#dfe7f5}
+#lbPanel5 .eqfila{display:flex;align-items:center;gap:calc(var(--mcH)*.8/100);background:#141d31;border-radius:calc(var(--mcH)*.6/100);padding:calc(var(--mcH)*.8/100) calc(var(--mcH)*1/100);margin-bottom:calc(var(--mcH)*.6/100)}
+#lbPanel5 .eqfila i{width:calc(var(--mcH)*1.6/100);height:calc(var(--mcH)*1.6/100);border-radius:50%}
+#lbPanel5 .eqfila b{font-size:calc(var(--mcH)*1.9/100);font-weight:900}
+#lbPanel5 .eqfila s{text-decoration:none;font-size:calc(var(--mcH)*1.5/100);opacity:.7;flex:1}
+#lbPanel5 .eqfila .unir{background:#2a5db0;border-radius:calc(var(--mcH)*.5/100);padding:calc(var(--mcH)*.6/100) calc(var(--mcH)*1.2/100);font-weight:900;font-size:calc(var(--mcH)*1.7/100)}
+
+/* El ✕ de TU PERSONAJE y EQUIPO: zona de toque comoda (medía 16x21 px) y
+   siempre a la vista. Antes solo cerraban los otros paneles. */
+#lobby #lbPanel4 .x,#lobby #lbPanel5 .x{width:calc(var(--mcH)*5.4/100);height:calc(var(--mcH)*5.4/100);min-width:38px;min-height:38px;
+ display:flex;align-items:center;justify-content:center;font-size:calc(var(--mcH)*2.6/100);opacity:.95;z-index:3}
+/* si el panel se pasa de alto, el pie con "Listo" se queda pegado abajo */
+#lbPanel4{overflow-y:auto;-webkit-overflow-scrolling:touch}
+#lbPanel4 .pacc,#lbPanel5 .pacc{position:sticky;bottom:0;background:#131c2e;padding:calc(var(--mcH)*.6/100) 0 calc(var(--mcH)*1/100);z-index:2}
+/* los paneles van por encima del recuadro MODO (que va en z-index 20):
+   antes MODO se dibujaba sobre TU PERSONAJE y tapaba una fila. */
+#lbPanel,#lbPanel2,#lbPanel3,#lbPanel4,#lbPanel5{z-index:24}
+/* las cinco pestanas de TU PERSONAJE (PERSONAJE ROPA PEINADO ESTILO MASCOTA)
+   tienen que verse todas a 390 px: antes la fila se pasaba de ancho y MASCOTA
+   quedaba fuera, sin forma de saber que estaba ahi. */
+#lbPanel4 .cats{display:flex;gap:calc(var(--mcH)*.3/100);overflow:visible;margin:calc(var(--mcH)*1/100) 0 calc(var(--mcH)*.7/100)}
+#lbPanel4 .cat{flex:1 1 0;min-width:0;padding:calc(var(--mcH)*.85/100) calc(var(--mcH)*.1/100);font-size:calc(var(--mcH)*1.12/100);
+  white-space:nowrap;overflow:hidden;text-overflow:clip;letter-spacing:0}
+/* 14 dic, v64 - Sam: con la ventana en 844x390 la barra "Listo" de TU PERSONAJE
+   se encimaba al ultimo renglon de personajes (la barra, pegajosa, tapaba 28px de
+   la rejilla). Ahora la rejilla es la que scrollea, entre la cabecera y la barra,
+   y la barra queda dentro del panel con 11px de aire: nunca tapa una celda.
+   Solo aplica a #lbPanel4 (TU PERSONAJE). #lbPanel5 (EQUIPO) no se toca. */
+/* 14 dic, v65 - Sam: el v64 forzaba display:flex en #lbPanel4 y eso pisaba el
+   display:none que el lobby le pone al cargar: la ventana TU PERSONAJE salia
+   sola al entrar. Ahora el acomodo solo aplica cuando el lobby la muestra de
+   verdad (display:block en linea) y el panel sube por encima de la tarjeta
+   "¿Como te llamas?" (z-index 70), que tapaba su X y la dejaba sin respuesta. */
+#lbPanel4[style*="display: block"]{display:flex!important;flex-direction:column!important;overflow:hidden!important;z-index:80!important}
+#lbPanel4[style*="display: block"] #lbAvaFilas{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important}
+#lbPanel4 .pacc{position:static!important;flex:0 0 auto!important;margin-top:calc(var(--mcH)*2.8/100)!important}
+
