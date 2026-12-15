@@ -9,6 +9,9 @@
   var CLAVE = 'mc_equipo';
   var COLORES = ['#f5c211', '#2a5db0', '#c62828', '#1f7a4d', '#8e44ad', '#e8590c'];
   var yo = null, equipo = null, otros = {}, client = null, oyentes = [];
+  /* canal crudo: el chat del equipo manda su carga ya cifrada por aqui, y solo
+     quien tenga la llave de ese equipo la puede abrir. Un solo cliente para todo. */
+  var crudos = [];
 
   function pid() {
     var p = '';
@@ -94,7 +97,9 @@
         if (t !== TEMA) return;
         var d = null;
         try { d = JSON.parse(String(p)); } catch (e) { return; }
-        if (!d || !d.id || d.id === pid()) return;
+        if (!d) return;
+        if (d.z) { for (var i = 0; i < crudos.length; i++) { try { crudos[i](d.z); } catch (e) {} } return; }
+        if (!d.id || d.id === pid()) return;
         d.ts = Date.now();
         otros[d.id] = d;
         avisar();
@@ -105,6 +110,12 @@
 
   window.EQUIPO = {
     COLORES: COLORES, leer: leer, crear: crear, unirse: unirse, salir: salir,
+    enviarCrudo: function (txt) {
+      if (!client || !client.connected || !txt) return false;
+      try { client.publish(TEMA, JSON.stringify({ z: txt }), { qos: 0, retain: false }); return true; } catch (e) { return false; }
+    },
+    alCrudo: function (f) { if (typeof f === 'function') crudos.push(f); },
+    conectado: function () { return !!(client && client.connected); },
     equipos: equipos, alCambiar: alCambiar, nombre: nombre, mundo: mundo,
     /* el mundo del equipo manda al entrar: todos caen en el mismo sitio */
     mundoParaEntrar: function () { var e = leer(); return e && e.mundo ? e.mundo : null; }
