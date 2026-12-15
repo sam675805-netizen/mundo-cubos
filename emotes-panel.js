@@ -76,6 +76,13 @@
   function mundo() { return window.__w && window.__w.me ? window.__w.me : null; }
   function enJuego() {
     if (!mundo()) return false;
+    /* 15 dic: #lobby se queda "visible" detras del lienzo tambien cuando ya estas
+       jugando, asi que preguntarle a el bloqueaba TODOS los emotes ("Entra al mundo
+       para usar emotes" con el mundo ya cargado). Manda la senal del motor: hay
+       mallas de mundo armadas. Si el motor todavia no la tiene, se usa el lobby. */
+    try {
+      if (window.__w && typeof window.__w.hasMesh === 'number') return window.__w.hasMesh > 0;
+    } catch (e) {}
     var lob = $('lobby');
     if (lob && getComputedStyle(lob).visibility !== 'hidden' && getComputedStyle(lob).display !== 'none') return false;
     return true;
@@ -515,6 +522,50 @@
     if (b) { if (on) b.classList.add('fijo'); else b.classList.remove('fijo'); }
   }
 
+  /* ---------- entrada de verdad del jugador ----------
+     15 dic: antes el emote se cortaba mirando CUANTO se habia movido el cuerpo, y
+     el mundo mueve al jugador solo (la caida de llegada, un empujon, una correccion
+     del terreno). Medido: con el jugador quieto y sin tocar la pantalla, el emote
+     moria a los 0.7 s porque x habia corrido 0.66. Ahora manda lo que el jugador
+     toca u oprime: la palanca de MOVERSE y las teclas de caminar. Asi "te mueves y
+     se corta" sigue siendo verdad, pero una correccion del juego no lo tumba. */
+  var ENTRADA = { teclas: {}, palanca: false, x0: 0, y0: 0, id: null, listo: false };
+  function hayEntrada() {
+    for (var k in ENTRADA.teclas) { if (ENTRADA.teclas[k]) return true; }
+    return ENTRADA.palanca;
+  }
+  function engancharEntrada() {
+    if (ENTRADA.listo) return;
+    ENTRADA.listo = true;
+    var MOV = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+    document.addEventListener('keydown', function (e) {
+      var k = e.code || e.key;
+      if (MOV[k] || MOV[e.key]) ENTRADA.teclas[k] = true;
+    }, true);
+    document.addEventListener('keyup', function (e) {
+      var k = e.code || e.key;
+      if (MOV[k] || MOV[e.key]) ENTRADA.teclas[k] = false;
+    }, true);
+    function esPalanca(t) {
+      try { return !!(t && t.closest && t.closest('#padF [data-k="mover"], #stick, [data-k="mover"]')); } catch (e) { return false; }
+    }
+    document.addEventListener('pointerdown', function (e) {
+      if (!esPalanca(e.target)) return;
+      ENTRADA.id = e.pointerId; ENTRADA.x0 = e.clientX; ENTRADA.y0 = e.clientY; ENTRADA.palanca = false;
+    }, true);
+    document.addEventListener('pointermove', function (e) {
+      if (ENTRADA.id === null || e.pointerId !== ENTRADA.id) return;
+      var dx = e.clientX - ENTRADA.x0, dy = e.clientY - ENTRADA.y0;
+      if (Math.sqrt(dx * dx + dy * dy) > 8) ENTRADA.palanca = true;
+    }, true);
+    function suelta(e) {
+      if (ENTRADA.id !== null && e.pointerId === ENTRADA.id) { ENTRADA.id = null; ENTRADA.palanca = false; }
+    }
+    document.addEventListener('pointerup', suelta, true);
+    document.addEventListener('pointercancel', suelta, true);
+  }
+  engancharEntrada();
+
   /* Cada cuadro: si el jugador se mueve, salta o lo empujan, el emote se corta
      (en Free Fire caminar corta el emote; solo los "emotes de movimiento" siguen). */
   function vigilar() {
@@ -525,8 +576,9 @@
       var m = mundo();
       if (m) {
         moverGlobo();
-        var dx = m.x - P.refX, dz = m.z - P.refZ, dy = m.y - P.refY;
-        if (Math.abs(dx) > 0.14 || Math.abs(dz) > 0.14 || Math.abs(dy) > 0.45) {
+        // medio segundo de gracia: el clip tiene que engancharse y el jugador
+        // puede venir con la palanca apoyada de cuando entro al mundo
+        if (ahora() - P.t0 > 500 && hayEntrada()) {
           parar('Te moviste: emote cortado');
           return;
         }
