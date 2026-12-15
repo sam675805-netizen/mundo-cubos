@@ -517,7 +517,7 @@ async function descargar(){
       misma pantalla salian 21 de 446, 320 de 446 y 1 de 446. */
    /* 14 dic - Sam: «No hubo que bajar nada: ya estaban descargados» con 1.1 MB
       en el telefono. Esa frase solo puede salir si de verdad no falta nada. */
-   const cuanto = bajadoReal>0 ? ('Bajado ahora '+peso(bajadoReal)+'.')
+   let cuanto = bajadoReal>0 ? ('Bajado ahora '+peso(bajadoReal)+'.')
      : ((realFin&&faltanEf===0) ? '' : 'Quedaron archivos sin bajar.');
    /* 14 dic - la version se anota cuando TODOS los archivos estan comprobados
       en la cache, sin mirar el contador de bloques. */
@@ -533,7 +533,7 @@ async function descargar(){
    /* 14 dic - sin numeros aca: los archivos y el peso los dice la tarjeta de
       arriba, que es la unica que cuenta. Antes esta linea decia «Faltan 320 de
       446» mientras la tarjeta decia «Faltan 1» y la lista «21 de 446». */
-   const resumen = (faltanFin===0)
+   let resumen = (faltanFin===0)
      ? ('Los archivos están guardados. ')
      : (realFin?('No se pudo guardar todo; abajo dice cuáles. '):('Guardados '+okGrupos+' de '+grupos.length+' bloques. '));
    if(realFin&&faltanFin===0){
@@ -542,7 +542,14 @@ async function descargar(){
    }
    /* 14 dic - Sam: decia «Terminado.» mientras arriba decia «Faltan 223 de 447».
       Solo se dice Terminado cuando de verdad no falta ningun archivo. */
-   pinta((realFin&&faltanFin===0)?'Terminado.':'No se pudo completar.',1,resumen+cuanto+
+   /* 14 dic - el mensaje final se decide con la MISMA comprobacion real que el
+      estado de arriba, no con los contadores del recorrido: ya paso que el
+      estado decia «al dia, los 447 guardados» y aqui ponia «No se pudo
+      completar». Si la cache dice que estan todos, se dice Terminado. */
+   let finReal=null;try{finReal=await cuentaReal(man);}catch(e){}
+   const todoBien=!!(finReal&&finReal.faltan===0);
+   if(todoBien){resumen='Los '+finReal.total+' archivos están guardados. ';cuanto='';}
+   pinta(todoBien?'Terminado.':'No se pudo completar.',1,resumen+cuanto+
      ' Versión '+(verFin||'—')+'.'+
      (realFin&&realFin.imposibles&&realFin.imposibles.length?(' No se pueden guardar '+realFin.imposibles.length+' archivos: '+realFin.imposibles.slice(0,4).join(', ')+'.'):''));
    if(!fallos){try{if(window.__mcSelloVersion)window.__mcSelloVersion(verAhora);}catch(e){}}
