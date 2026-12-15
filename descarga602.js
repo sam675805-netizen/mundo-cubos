@@ -29,6 +29,27 @@ const LOBBY_MIN=(function(){const s={};JSON.parse('["ambiente.js", "ao.js", "app
  try{new MutationObserver(barre).observe(document.body,{childList:true,subtree:false});}catch(e){}
 })();
 
+/* 14 dic - Sam: con el dialogo «Como te llamas?» abierto, INICIAR no hacia
+   nada y no decia por que. Ahora, si se toca INICIAR sin nombre, se enfoca el
+   campo del nombre y sale una linea clara. */
+(function(){
+ document.addEventListener('click',function(e){
+  try{
+   const t=e.target; if(!t||!t.closest)return; if(!t.closest('#lbStart'))return;
+   const pide=/como te llamas|cómo te llamas/i.test(document.body.innerText||'');
+   if(!pide)return;
+   const inp=document.querySelector('input[type=text],input:not([type])');
+   if(inp){try{inp.focus();inp.scrollIntoView({block:'center'});}catch(x){}}
+   let av=document.getElementById('mcNombreAviso');
+   if(!av){av=document.createElement('div');av.id='mcNombreAviso';
+    av.style.cssText='position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483600;max-width:90vw;background:#2a1420;border:1px solid #d98a9a;color:#fff;font:800 13px system-ui;padding:10px 14px;border-radius:10px;text-align:center';
+    document.body.appendChild(av);}
+   av.textContent='Pon tu nombre y toca Guardar para poder jugar.';
+   clearTimeout(av.__t);av.__t=setTimeout(function(){try{av.remove();}catch(x){}},5000);
+  }catch(x){}
+ },true);
+})();
+
 (function(){
  const ID='mcDescargaBoton', PANEL='mcDescargaPanel', CLAVE='mc_descarga_hecha_575';
  let avisoInstalar=null, corriendo=false;
