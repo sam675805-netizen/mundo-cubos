@@ -82,14 +82,14 @@
     g.userData.__codigo = nombre;
     return g;
   }
-  function mats(THREE, t) { var m = new THREE.MeshLambertMaterial({ map: t }); return [m, m, m, m, m, m]; }
+  function mats(THREE, t) { var m = new THREE.MeshBasicMaterial({ map: t }); return [m, m, m, m, m, m]; }
   function matU(THREE, t) { return mats(THREE, t); }
 
   /* ---------------- SAMI: bloques de color liso ---------------- */
   function sami(THREE) {
     var PIEL = '#e8b184', PELO = '#5b3a1e', CAMISA = '#1f9e8f', MANGA = '#157f74',
       FALDA = '#26364d', ZAPATO = '#2b2b2b', OJO = '#241a12';
-    function m(c) { var mm = new THREE.MeshLambertMaterial({ color: new THREE.Color(c) }); return [mm, mm, mm, mm, mm, mm]; }
+    function m(c) { var mm = new THREE.MeshBasicMaterial({ color: new THREE.Color(c) }); return [mm, mm, mm, mm, mm, mm]; }
     var P = [];
     function c(hueso, w, h, d, c, x, y, z) { P.push([hueso, w, h, d, m(c), x, y, z]); }
     /* cabeza */
@@ -380,7 +380,11 @@
       (p ? B[p] : g).add(o);
       B[k] = o;
     }
-    var mat = new THREE.MeshLambertMaterial({ map: textura });
+    /* 15 dic - Sam: los personajes salian en silueta negra en el mundo. El motor
+       del mundo dibuja con MeshBasicMaterial (sin luz: 19 usos en juego572.js y
+       solo 1 Lambert), y un Lambert sin luz sale negro. El avatar pasa a basico,
+       igual que los bloques, y se ve con su piel como en la ventana TU PERSONAJE. */
+    var mat = new THREE.MeshBasicMaterial({ map: textura });
     function pieza(hueso, w, h, d, cx, cy, cz, trozos) {
       var an = ANCLA_PIEL[hueso];
       var m = new THREE.Mesh(pielCaja(THREE, w * U, h * U, d * U, trozos), mat);
