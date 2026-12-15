@@ -154,6 +154,11 @@
       }
       var W = innerWidth, H = innerHeight;
       var ancho = f.ancho || ANCHO, alto = f.alto || (ALTO + 18);
+      /* 15 dic - con la camara dentro de la cabeza del propio jugador la placa
+         se calculaba con valores no finitos y se iba fuera de la pantalla (se
+         veia cortada en el borde izquierdo). Se sanean el tamaño y el punto. */
+      if (!isFinite(ancho) || ancho <= 0) ancho = ANCHO;
+      if (!isFinite(alto) || alto <= 0) alto = ALTO + 18;
       f.vis = false; f.rect = null;
       // si la placa entera no cabe a lo ancho, no se dibuja a medias: se oculta
       if (ancho > W - 8) {
@@ -162,6 +167,8 @@
         return;
       }
       var sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
+      if (!isFinite(sx)) sx = W / 2;
+      if (!isFinite(sy)) sy = 50 + alto / 2;
       // se queda dentro de la pantalla aunque la cabeza salga del cuadro
       sx = Math.max(ancho / 2 + 4, Math.min(W - ancho / 2 - 4, sx));
       sy = Math.max(50, Math.min(H - alto / 2 - 6, sy));
