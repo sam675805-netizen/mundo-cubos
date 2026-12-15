@@ -414,6 +414,34 @@
     return t;
   }
 
+  /* 15 dic - Sam: los personajes se veian en silueta NEGRA en todos los mundos
+     porque el avatar se pinta con una piel de 64x64 que hay que cargar a mano, y
+     sin piel el material se quedaba sin textura. Ahora hay una piel por defecto
+     dibujada aqui mismo: nadie ve siluetas negras, ni el jugador ni los demas,
+     aunque no hayan cargado nada. La suya, cuando la carguen, manda. */
+  var __pielDefecto = null;
+  function pielPorDefecto(THREE) {
+    if (__pielDefecto) return __pielDefecto;
+    __pielDefecto = tex(THREE, 64, 64, function (x) {
+      /* base: piel */
+      x.fillStyle = '#e8b184'; x.fillRect(0, 0, 64, 64);
+      /* pelo arriba y a los lados de la cabeza */
+      x.fillStyle = '#4a3220'; x.fillRect(8, 0, 8, 8); x.fillRect(0, 8, 32, 8);
+      /* cara */
+      x.fillStyle = '#e8b184'; x.fillRect(8, 8, 8, 8);
+      x.fillStyle = '#241a12'; x.fillRect(10, 10, 1, 1); x.fillRect(13, 10, 1, 1);
+      /* camiseta: torso, brazos */
+      x.fillStyle = '#1f9e8f'; x.fillRect(20, 16, 8, 12);
+      x.fillStyle = '#1f9e8f'; x.fillRect(44, 16, 4, 12); x.fillRect(36, 48, 4, 12);
+      /* pantalon: piernas */
+      x.fillStyle = '#26364d'; x.fillRect(0, 16, 4, 12); x.fillRect(4, 16, 4, 12);
+      x.fillStyle = '#26364d'; x.fillRect(8, 16, 4, 12); x.fillRect(12, 16, 4, 12);
+      /* zapatos */
+      x.fillStyle = '#2b2b2b'; x.fillRect(0, 28, 4, 4); x.fillRect(4, 28, 4, 4);
+    });
+    return __pielDefecto;
+  }
+
   var HECHORES = { sami: sami, rubia: rubia };
   /* pieles guardadas desde la seccion de personajes: {id: {nombre, piel}} */
   function pielesGuardadas() {
@@ -423,10 +451,10 @@
   window.__avatarCodigo = {
     /* cuerpo articulado con una piel de 64x64; lo usa la seccion y el juego */
     crearPiel: function (THREE, uri, nombre) {
-      var t = texturaPiel(THREE, uri);
-      if (!t) return null;
+      var t = texturaPiel(THREE, uri) || pielPorDefecto(THREE);
       return armarPiel(THREE, nombre || 'Piel', t);
     },
+    pielPorDefecto: function (THREE) { return pielPorDefecto(THREE); },
     pielDe: function (id) {
       var g = pielesGuardadas()[String(id || '')];
       return g && g.piel ? g : null;
