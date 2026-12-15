@@ -29,25 +29,51 @@ const LOBBY_MIN=(function(){const s={};JSON.parse('["ambiente.js", "ao.js", "app
  try{new MutationObserver(barre).observe(document.body,{childList:true,subtree:false});}catch(e){}
 })();
 
-/* 14 dic - Sam: con el dialogo «Como te llamas?» abierto, INICIAR no hacia
-   nada y no decia por que. Ahora, si se toca INICIAR sin nombre, se enfoca el
-   campo del nombre y sale una linea clara. */
+/* 14 dic - Sam: con el dialogo del nombre abierto, INICIAR no hacia nada y no
+   decia por que. Se detecta por ELEMENTO (un campo de texto vacio y visible con
+   un boton «Guardar» visible), no por el texto del dialogo: buscar el texto
+   fallaba porque no siempre esta en el body. Ademas, sin nombre el lobby decia
+   «bienvenido,» con la coma suelta; se corrige a «Bienvenido». */
 (function(){
+ function visible(el){try{const r=el.getBoundingClientRect();const cs=getComputedStyle(el);return r.width>4&&r.height>4&&cs.visibility!=='hidden'&&cs.display!=='none';}catch(e){return false;}}
+ function campoNombre(){
+  try{
+   const ins=Array.from(document.querySelectorAll('input[type=text],input:not([type])')).filter(function(i){return visible(i)&&!i.value;});
+   for(let k=0;k<ins.length;k++){
+    const inp=ins[k];
+    const caja=inp.closest('div,form,section')||inp.parentElement;
+    if(!caja)continue;
+    const gu=Array.from(caja.querySelectorAll('button')).filter(function(b){return /guardar/i.test(b.textContent||'')&&visible(b);});
+    if(gu.length)return {inp:inp,btn:gu[0]};
+   }
+  }catch(e){}
+  return null;
+ }
  document.addEventListener('click',function(e){
   try{
-   const t=e.target; if(!t||!t.closest)return; if(!t.closest('#lbStart'))return;
-   const pide=/como te llamas|cómo te llamas/i.test(document.body.innerText||'');
-   if(!pide)return;
-   const inp=document.querySelector('input[type=text],input:not([type])');
-   if(inp){try{inp.focus();inp.scrollIntoView({block:'center'});}catch(x){}}
+   const t=e.target; if(!t||!t.closest||!t.closest('#lbStart'))return;
+   const c=campoNombre(); if(!c)return;
+   try{c.inp.focus();c.inp.scrollIntoView({block:'center'});}catch(x){}
    let av=document.getElementById('mcNombreAviso');
    if(!av){av=document.createElement('div');av.id='mcNombreAviso';
     av.style.cssText='position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483600;max-width:90vw;background:#2a1420;border:1px solid #d98a9a;color:#fff;font:800 13px system-ui;padding:10px 14px;border-radius:10px;text-align:center';
     document.body.appendChild(av);}
    av.textContent='Pon tu nombre y toca Guardar para poder jugar.';
-   clearTimeout(av.__t);av.__t=setTimeout(function(){try{av.remove();}catch(x){}},5000);
+   clearTimeout(av.__t);av.__t=setTimeout(function(){try{av.remove();}catch(x){}},6000);
   }catch(x){}
  },true);
+ /* la coma suelta del saludo cuando no hay nombre */
+ function saludo(){
+  try{
+   const els=document.querySelectorAll('div,span,p');
+   for(let i=0;i<els.length;i++){
+    const el=els[i]; if(el.children.length)continue;
+    const t=(el.textContent||'').trim();
+    if(/^bienvenido,\s*$/i.test(t)){el.textContent='Bienvenido';}
+   }
+  }catch(e){}
+ }
+ setTimeout(saludo,2500);setInterval(saludo,2000);
 })();
 
 (function(){
