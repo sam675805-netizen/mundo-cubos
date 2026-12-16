@@ -137,7 +137,15 @@ public class ServicioAvisos extends Service {
                         if (fuera > 0) Log.i(TAG, "tirados " + fuera + " mensaje(s) de la sala vieja");
                     }
                     avisos.arrancar();
-                    fija("Conectado. Te avisamos aunque cierres el juego.");
+                    /* si quedo en un respaldo, se dice: dos jugadores en servidores
+                       distintos no se ven, y eso no puede quedar en silencio */
+                    String usado = avisos.brokerActual();
+                    if (usado != null && !usado.equals(com.mundocubos.avisos.Avisos.BROKER)) {
+                        fija("Servidor de respaldo: " + usado.replace("tcp://", "")
+                                + ". Si no ves a todos, pueden estar en otro servidor.");
+                    } else {
+                        fija("Conectado. Te avisamos aunque cierres el juego.");
+                    }
                 } catch (Throwable e) {
                     Log.w(TAG, "servicio de avisos", e);
                     fija("Sin conexion. Se reintenta solo.");

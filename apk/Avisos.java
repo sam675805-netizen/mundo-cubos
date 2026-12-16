@@ -56,7 +56,15 @@ public class Avisos {
         void aviso(String titulo, String texto, String mundo, String llamada, String responderA);
     }
 
-    public static final String BROKER = "tcp://broker.hivemq.com:1883";
+    /* La lista, en orden: la primera es la de siempre y las otras son respaldo.
+       Tiene que ser la MISMA que el campo "apk" de brokers.json: si cada uno elige
+       un servidor distinto, los jugadores dejan de verse (los brokers publicos no
+       se hablan entre si). Paho rota a la siguiente cuando reconecta. */
+    public static final String[] BROKERS = {
+            "tcp://broker.hivemq.com:1883",
+            "tcp://broker.emqx.io:1883",
+            "tcp://test.mosquitto.org:1883"};
+    public static final String BROKER = BROKERS[0];
     static final String RAIZ = "mundocubos-sam675805-v3";
     static final String SAL = "mundocubos-chat-v1";
     static final int ITER = 150000;
@@ -246,8 +254,9 @@ public class Avisos {
         if (cli != null && cli.isConnected()) return;
         String id = "mcand_" + Math.abs(azar.nextInt());
         if (id.length() > 23) id = id.substring(0, 23);   // limite de MQTT 3.1.1
-        cli = new MqttClient(BROKER, id, new MemoryPersistence());
+        cli = new MqttClient(BROKERS[0], id, new MemoryPersistence());
         MqttConnectOptions o = new MqttConnectOptions();
+        o.setServerURIs(BROKERS);            // la de siempre y los respaldos, en orden
         o.setCleanSession(true);
         o.setAutomaticReconnect(true);
         o.setConnectionTimeout(10);
@@ -288,6 +297,12 @@ public class Avisos {
     }
 
     public boolean conectado() { return cli != null && cli.isConnected(); }
+
+    /** Cual de la lista esta en uso (para poder decirlo en el aviso). */
+    public String brokerActual() {
+        try { if (cli != null && cli.isConnected()) return cli.getServerURI(); } catch (Throwable e) { }
+        return null;
+    }
 
     /** Cifra un mensaje de chat de sala EXACTAMENTE como la web (chat-instinct.js):
      *  mismo objeto {n,t,h,ts,k}, mismo AES-GCM de 256 con IV de 12 bytes, mismo
