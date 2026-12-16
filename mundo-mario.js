@@ -1461,6 +1461,7 @@ function montar(){
  W.me.x=p.x;W.me.y=TY+1;W.me.z=p.z;W.me.yaw=p.yaw;
  grande('¿LISTO?',900);
  audioOn();
+ try{cargarComentarista()}catch(e){}
  try{ ajustarPiloto(); setTimeout(ajustarPiloto,600); setTimeout(ajustarPiloto,1800); }catch(e){}
  /* ocultarAvataresBots(): probado y NO quita los dos grupos de 18-19 piezas
     que flotan sobre la pista (siguen visibles despues de ocultar W.bots), asi
@@ -1935,6 +1936,74 @@ function recogerCajas(){
   }
  }
 }
+/* ====================== COMENTARISTA (banca de frases) ====================
+   15 dic 2026 - Sam: narracion tipo transmision de futbol. La banca viene en dos
+   archivos: comentarista.mp3 (todas las frases seguidas) y comentarista.json
+   (situacion, inicio y duracion de cada una, medidos). Se carga una vez y se
+   corta con el reloj de audio: no hay un archivo por frase ni 52 peticiones.
+   Reglas: habla solo cuando pasa algo, nunca dos frases seguidas, y mientras
+   habla el motor baja 6 dB. */
+var comAudio=null,comDatos=null,comPorSit={},comUltima=-99,comPlace=0,comPrimero=0,comVuelta=-1,comMejor=0,comListo=0,destinoGrab=null;
+function cargarComentarista(){
+ try{
+  if(comListo||win.__mkComCargando)return;win.__mkComCargando=1;
+  if(!ac)audioOn();
+  if(!ac)return;
+  fetch('comentarista.json?v=1').then(function(r){return r.json()}).then(function(j){
+   comDatos=j;comPorSit={};
+   for(var i=0;i<j.frases.length;i++){
+    var f=j.frases[i];
+    (comPorSit[f.situacion]=comPorSit[f.situacion]||[]).push(f);
+   }
+   return fetch('comentarista.mp3?v=1');
+  }).then(function(r){return r.arrayBuffer()}).then(function(b){
+   return new Promise(function(res,rej){
+    try{ac.decodeAudioData(b,res,function(e){rej(e)})}catch(e){rej(e)}
+   });
+  }).then(function(buf){
+   comAudio=buf;comListo=1;win.__mkComListo=1;win.__mkComFrases=comDatos?comDatos.frases.length:0;
+  }).catch(function(e){win.__mkComError=String(e).slice(0,120)});
+ }catch(e){win.__mkComError=String(e).slice(0,120)}
+}
+function hablar(sit){
+ try{
+  if(!comListo||!comAudio||!comPorSit[sit])return false;
+  var ahora=ac.currentTime;
+  if(ahora-comUltima<1.6)return false;
+  var arr=comPorSit[sit],f=arr[Math.floor(Math.random()*arr.length)];
+  var src=ac.createBufferSource();src.buffer=comAudio;
+  var g=ac.createGain();g.gain.value=0.95;
+  src.connect(g);g.connect(ac.destination);
+  if(destinoGrab){try{g.connect(destinoGrab)}catch(e){}}
+  src.start(ahora,f.inicio,f.dur);
+  comUltima=ahora;win.__mkComUltima=sit;
+  /* el motor baja 6 dB mientras habla y vuelve despues */
+  try{
+   if(ganM){
+    var v0=ganM.gain.value;
+    ganM.gain.cancelScheduledValues(ahora);
+    ganM.gain.setValueAtTime(v0,ahora);
+    ganM.gain.linearRampToValueAtTime(v0*0.5,ahora+0.15);
+    ganM.gain.setValueAtTime(v0*0.5,ahora+f.dur);
+    ganM.gain.linearRampToValueAtTime(v0,ahora+f.dur+0.3);
+   }
+  }catch(e){}
+  return true;
+ }catch(e){return false}
+}
+function comentarioTick(){
+ try{
+  if(!comListo||!karts[0]||estado!=='kart')return;
+  var k=karts[0],vv=vueltaDe(k);
+  if(comPlace&&(k.place||1)<comPlace)hablar('adelantas');
+  else if(comPlace&&(k.place||1)>comPlace)hablar('te_adelantan');
+  if((k.place||1)===1&&!comPrimero){comPrimero=1;hablar('primero')}
+  else if((k.place||1)!==1&&comPrimero){comPrimero=0;hablar('pierdes_primero')}
+  if(vv!==comVuelta){comVuelta=vv;if(vv>=VUELTAS-1&&vv>0)hablar('ultima_vuelta')}
+  if(k.bestLap&&(!comMejor||k.bestLap<comMejor-50)){comMejor=k.bestLap;hablar('vuelta_rapida')}
+  comPlace=k.place||1;
+ }catch(e){}
+}
 /* ====================== DRONES DE RETRANSMISION ==========================
    15 dic 2026 - Sam: «quiero que los drones sean autonomos en cuanto a video,
    grabar y sacar las mejores escenas de cada competencia». Cuatro drones con
@@ -1997,6 +2066,7 @@ function directorDrones(ahora){
   if(quiero!==dronEnAntena&&(ahora-dronCambio>2600||motivo==='llegada'||motivo==='choque')){
    dronEnAntena=quiero;dronCambio=ahora;dronMotivo=motivo;
    try{tramoResumen(motivo,motivo==='llegada'?4000:2600)}catch(e){}
+   if(motivo==='choque')try{hablar('choque')}catch(e){}
   }
   try{dibujarCamaraDron()}catch(e){}
   for(var i=0;i<DRONES.length;i++){
@@ -2046,7 +2116,7 @@ function arrancarGrabacion(){
   try{
    if(!ac)audioOn();
    if(ac&&ac.createMediaStreamDestination){
-    var dest=ac.createMediaStreamDestination();
+    var dest=ac.createMediaStreamDestination();destinoGrab=dest;
     if(ganM){try{ganM.connect(dest)}catch(e){}}
     var at=dest.stream.getAudioTracks();
     for(var a=0;a<at.length;a++)stm.addTrack(at[a]);
@@ -2115,6 +2185,8 @@ win.__mkDrones=function(){
 };
 win.__mkTramo=tramoResumen;
 win.__mkBlobResumen=function(){return mkResumen};
+win.__mkCom=function(){return {listo:comListo,frases:comDatos?comDatos.frases.length:0,ultima:win.__mkComUltima||'',error:win.__mkComError||''}};
+win.__mkHablar=hablar;
 win.__mkDronCam=function(){return {ancho:cvDron?cvDron.width:0,alto:cvDron?cvDron.height:0,audio:win.__mkAudioGrab||0}};
 win.__mkCerrarResumen=cerrarResumen;
 win.__mkGrabar=arrancarGrabacion;
@@ -2339,6 +2411,7 @@ function paso(dt){
   if(falta<=0){
    st.fase='corre';st.t0=st.reloj;p.lapT=st.reloj;
    try{arrancarGrabacion()}catch(e){}
+   try{hablar('salida')}catch(e){}
    for(var q=1;q<karts.length;q++)karts[q].lapT=st.reloj;
    grande('¡YA!',800);
   }else{
@@ -2361,6 +2434,7 @@ function paso(dt){
   pasoShells(dt);
   posiciones();
   try{directorDrones(performance.now())}catch(e){}
+  try{comentarioTick()}catch(e){}
   for(i=0;i<karts.length;i++){
    var kk=karts[i],vv=vueltaDe(kk);
    if(vv>kk.vuelta){
@@ -2369,7 +2443,9 @@ function paso(dt){
     if(vv>=VUELTAS&&!kk.fin){kk.fin=st.reloj-st.t0;if(metaEl&&i>0){posiciones();mostrarMeta()}}
     if(i===0&&st.fase==='corre'){
      if(kk.bestLap&&tl<=kk.bestLap)guardarMejor(tl);
-     if(vv>=VUELTAS){st.fase='fin';st.tFin=st.reloj;grande('¡META! '+fmt(ahora-st.t0),2600);posiciones();try{cerrarResumen()}catch(e){};mostrarMeta()}
+     if(vv>=VUELTAS){st.fase='fin';st.tFin=st.reloj;grande('¡META! '+fmt(ahora-st.t0),2600);posiciones();
+      try{hablar((karts[0].place||9)===1?'meta_primero':((karts[0].place||9)<=3?'meta_podio':'meta_atras'))}catch(e){}
+      try{cerrarResumen()}catch(e){};mostrarMeta()}
      else grande('VUELTA '+(vv+1)+'/'+VUELTAS+'   '+fmt(tl),1400);
     }
    }

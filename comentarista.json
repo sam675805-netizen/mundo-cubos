@@ -1,0 +1,318 @@
+{
+ "total": 142.203,
+ "gap": 0.35,
+ "frases": [
+  {
+   "id": "s1",
+   "situacion": "salida",
+   "inicio": 0.0,
+   "dur": 2.0
+  },
+  {
+   "id": "s2",
+   "situacion": "salida",
+   "inicio": 2.35,
+   "dur": 2.64
+  },
+  {
+   "id": "s3",
+   "situacion": "salida",
+   "inicio": 5.34,
+   "dur": 2.88
+  },
+  {
+   "id": "s4",
+   "situacion": "salida",
+   "inicio": 8.57,
+   "dur": 1.84
+  },
+  {
+   "id": "s5",
+   "situacion": "salida",
+   "inicio": 10.76,
+   "dur": 1.96
+  },
+  {
+   "id": "s6",
+   "situacion": "salida",
+   "inicio": 13.07,
+   "dur": 2.16
+  },
+  {
+   "id": "a1",
+   "situacion": "adelantas",
+   "inicio": 15.58,
+   "dur": 2.56
+  },
+  {
+   "id": "a2",
+   "situacion": "adelantas",
+   "inicio": 18.49,
+   "dur": 2.48
+  },
+  {
+   "id": "a3",
+   "situacion": "adelantas",
+   "inicio": 21.32,
+   "dur": 2.04
+  },
+  {
+   "id": "a4",
+   "situacion": "adelantas",
+   "inicio": 23.71,
+   "dur": 1.88
+  },
+  {
+   "id": "a5",
+   "situacion": "adelantas",
+   "inicio": 25.94,
+   "dur": 1.84
+  },
+  {
+   "id": "t1",
+   "situacion": "te_adelantan",
+   "inicio": 28.13,
+   "dur": 2.12
+  },
+  {
+   "id": "t2",
+   "situacion": "te_adelantan",
+   "inicio": 30.6,
+   "dur": 2.08
+  },
+  {
+   "id": "t3",
+   "situacion": "te_adelantan",
+   "inicio": 33.03,
+   "dur": 2.04
+  },
+  {
+   "id": "t4",
+   "situacion": "te_adelantan",
+   "inicio": 35.42,
+   "dur": 2.28
+  },
+  {
+   "id": "t5",
+   "situacion": "te_adelantan",
+   "inicio": 38.05,
+   "dur": 1.92
+  },
+  {
+   "id": "c1",
+   "situacion": "choque",
+   "inicio": 40.32,
+   "dur": 2.12
+  },
+  {
+   "id": "c2",
+   "situacion": "choque",
+   "inicio": 42.79,
+   "dur": 1.64
+  },
+  {
+   "id": "c3",
+   "situacion": "choque",
+   "inicio": 44.78,
+   "dur": 1.72
+  },
+  {
+   "id": "c4",
+   "situacion": "choque",
+   "inicio": 46.85,
+   "dur": 1.72
+  },
+  {
+   "id": "c5",
+   "situacion": "choque",
+   "inicio": 48.92,
+   "dur": 2.12
+  },
+  {
+   "id": "p1",
+   "situacion": "primero",
+   "inicio": 51.39,
+   "dur": 1.8
+  },
+  {
+   "id": "p2",
+   "situacion": "primero",
+   "inicio": 53.54,
+   "dur": 1.68
+  },
+  {
+   "id": "p3",
+   "situacion": "primero",
+   "inicio": 55.57,
+   "dur": 1.76
+  },
+  {
+   "id": "p4",
+   "situacion": "primero",
+   "inicio": 57.68,
+   "dur": 2.0
+  },
+  {
+   "id": "p5",
+   "situacion": "primero",
+   "inicio": 60.03,
+   "dur": 2.44
+  },
+  {
+   "id": "q1",
+   "situacion": "pierdes_primero",
+   "inicio": 62.82,
+   "dur": 1.76
+  },
+  {
+   "id": "q2",
+   "situacion": "pierdes_primero",
+   "inicio": 64.93,
+   "dur": 2.4
+  },
+  {
+   "id": "q3",
+   "situacion": "pierdes_primero",
+   "inicio": 67.68,
+   "dur": 2.0
+  },
+  {
+   "id": "q4",
+   "situacion": "pierdes_primero",
+   "inicio": 70.03,
+   "dur": 2.32
+  },
+  {
+   "id": "q5",
+   "situacion": "pierdes_primero",
+   "inicio": 72.7,
+   "dur": 1.76
+  },
+  {
+   "id": "u1",
+   "situacion": "ultima_vuelta",
+   "inicio": 74.81,
+   "dur": 1.64
+  },
+  {
+   "id": "u2",
+   "situacion": "ultima_vuelta",
+   "inicio": 76.8,
+   "dur": 1.64
+  },
+  {
+   "id": "u3",
+   "situacion": "ultima_vuelta",
+   "inicio": 78.79,
+   "dur": 2.76
+  },
+  {
+   "id": "u4",
+   "situacion": "ultima_vuelta",
+   "inicio": 81.9,
+   "dur": 1.88
+  },
+  {
+   "id": "v1",
+   "situacion": "vuelta_rapida",
+   "inicio": 84.13,
+   "dur": 1.8
+  },
+  {
+   "id": "v2",
+   "situacion": "vuelta_rapida",
+   "inicio": 86.28,
+   "dur": 1.6
+  },
+  {
+   "id": "v3",
+   "situacion": "vuelta_rapida",
+   "inicio": 88.23,
+   "dur": 1.88
+  },
+  {
+   "id": "v4",
+   "situacion": "vuelta_rapida",
+   "inicio": 90.46,
+   "dur": 1.72
+  },
+  {
+   "id": "m1",
+   "situacion": "meta_primero",
+   "inicio": 92.53,
+   "dur": 2.84
+  },
+  {
+   "id": "m2",
+   "situacion": "meta_primero",
+   "inicio": 95.72,
+   "dur": 3.12
+  },
+  {
+   "id": "m3",
+   "situacion": "meta_primero",
+   "inicio": 99.19,
+   "dur": 1.84
+  },
+  {
+   "id": "m4",
+   "situacion": "meta_primero",
+   "inicio": 101.38,
+   "dur": 1.96
+  },
+  {
+   "id": "m5",
+   "situacion": "meta_primero",
+   "inicio": 103.69,
+   "dur": 1.76
+  },
+  {
+   "id": "n1",
+   "situacion": "meta_podio",
+   "inicio": 105.8,
+   "dur": 2.36
+  },
+  {
+   "id": "n2",
+   "situacion": "meta_podio",
+   "inicio": 108.51,
+   "dur": 1.88
+  },
+  {
+   "id": "n3",
+   "situacion": "meta_podio",
+   "inicio": 110.74,
+   "dur": 2.52
+  },
+  {
+   "id": "n4",
+   "situacion": "meta_podio",
+   "inicio": 113.61,
+   "dur": 2.8
+  },
+  {
+   "id": "r1",
+   "situacion": "meta_atras",
+   "inicio": 116.76,
+   "dur": 1.88
+  },
+  {
+   "id": "r2",
+   "situacion": "meta_atras",
+   "inicio": 118.99,
+   "dur": 2.16
+  },
+  {
+   "id": "r3",
+   "situacion": "meta_atras",
+   "inicio": 121.5,
+   "dur": 2.28
+  },
+  {
+   "id": "r4",
+   "situacion": "meta_atras",
+   "inicio": 124.13,
+   "dur": 2.48
+  }
+ ]
+}
