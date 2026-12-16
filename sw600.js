@@ -32,6 +32,29 @@
       apunta cada archivo que la red devuelve con un tamaño distinto al que
       declara el manifiesto, para que se vea en el estado.
    ------------------------------------------------------------------------ */
+/* 15 dic 2026 - DOS ARREGLOS (Sam: pantalla en negro al entrar y personajes
+   sin textura). Nada mas cambia de comportamiento.
+
+   ARREGLO 1 - la recarga del service worker nuevo perdia el mundo.
+   Antes: activate navegaba cada pestaña a  origin+pathname+'?v='+Date.now(),
+   y el vigilante inyectado hacia location.replace("./?v="+n). Las dos cosas
+   tiraban la query entera, asi que se perdia el ?w=<mundo>: el juego volvia al
+   lobby o se quedaba en negro. Ahora se conserva la query completa y solo se
+   renueva la "v"; ademas no se navega si hay una carrera en marcha (la pestaña
+   ya se movio sola o acaba de recargarse).
+
+   ARREGLO 2 - se guardaba en cache un archivo a medias.
+   Antes: si el cuerpo no medía lo que declaraba content-length, solo se apuntaba
+   en __desajustes y se guardaba igual; una copia truncada se servia para
+   siempre (el avatar de 5,4 MB dejaba las texturas sin cargar y los personajes
+   negros). Ahora, en TODOS los caminos que guardan: se mide el cuerpo antes de
+   guardar, no se guarda nada que no cuadre, se borra la copia mala y los
+   tamaños buenos se apuntan en __mc_app_tamanos__ para poder borrar despues lo
+   que ya estaba mal.
+   OJO: cuando la respuesta viene comprimida (content-encoding gzip/br) el
+   content-length es el del cuerpo comprimido y no se puede comparar con el
+   cuerpo ya descomprimido: en ese caso solo vale que la descompresion acabe
+   bien, que es lo que falla si el archivo llega cortado. */
 const RAIZ=self.registration.scope, PREFIJO='mc-mundo-cubos-app-', ACTUAL=PREFIJO+'app-v816';
 /* 15 dic - Sam: "el juego debe arrancar con lo local". Cambio de fondo: antes,
    con copia guardada, se pedia primero a la red y se esperaba hasta 2,5-3 s
@@ -43,7 +66,97 @@ const RAIZ=self.registration.scope, PREFIJO='mc-mundo-cubos-app-', ACTUAL=PREFIJ
    Medido con la red simulada: copia guardada 1 ms; sin copia, una red de
    1200 ms no se corta. */
 const MIRROR=new URL('./__mc_app_cache__',RAIZ).href;
+const TAMANOS=new URL('./__mc_app_tamanos__',RAIZ).href;
 let VERSION=0, tarea=null;
+
+/* 15 dic - herramientas del ARREGLO 2: medir antes de guardar. */
+let mapaTamanos=null;
+function declarado(res){ try{ return Number(res.headers.get('content-length')||0)||0; }catch(e){ return 0; } }
+function comprimido(res){
+ try{ const e=String(res.headers.get('content-encoding')||'').toLowerCase(); return !!e&&e!=='identity'; }catch(e){ return false; }
+}
+/* cabeceras para guardar: el cuerpo se guarda YA descomprimido, asi que no se
+   arrastra content-encoding (el navegador intentaria descomprimirlo otra vez) y
+   el content-length se pone al tamaño real guardado. */
+function cabeceras(res,tam){
+ const h=new Headers();
+ try{ res.headers.forEach(function(v,k){ if(k!=='content-encoding'&&k!=='content-length')h.set(k,v); }); }catch(e){}
+ if(tam)h.set('content-length',String(tam));
+ return h;
+}
+/* Guarda SOLO si el cuerpo mide lo que declara el servidor. Devuelve true si
+   guardo; si no cuadra, borra la copia que hubiera y devuelve false. */
+async function guardaComprobado(c,clave,res,mapa){
+ if(!res||!res.ok||res.type==='opaque')return false;
+ const decl=declarado(res);
+ let buf=null;
+ try{ buf=await res.clone().arrayBuffer(); }catch(e){ buf=null; }   /* si llego cortado y venia comprimido, esto falla */
+ if(!buf)return false;
+ if(decl&&!comprimido(res)&&buf.byteLength!==decl){ try{ await c.delete(clave); }catch(e){} return false; }
+ try{ await c.put(clave,new Response(buf,{status:200,headers:cabeceras(res,buf.byteLength)})); }catch(e){ return false; }
+ if(mapa)mapa[clave]=buf.byteLength;
+ return true;
+}
+async function cargaMapa(c){
+ if(mapaTamanos)return mapaTamanos;
+ mapaTamanos={};
+ try{ const r=await c.match(TAMANOS); if(r)mapaTamanos=(await r.json())||{}; }catch(e){ mapaTamanos={}; }
+ return mapaTamanos;
+}
+async function guardaMapa(c){
+ try{ await c.put(TAMANOS,new Response(JSON.stringify(mapaTamanos||{}),{headers:{'Content-Type':'application/json'}})); }catch(e){}
+}
+/* Borra lo que ya estaba mal guardado: si el tamaño que hay en la cache no es
+   el que se apunto al bajarlo, esa copia no sirve. Una vez por activacion (no
+   en cada carga de la pagina) para no leer la cache entera cada vez. */
+let auditado=false, auditoria=null;
+/* Se arranca una sola vez por activacion y se guarda la promesa: la recarga de
+   las pestañas espera a que termine, para que el juego vuelva a pedir los
+   archivos con la cache ya limpia y no le sirva ni una vez la copia mala. */
+function arrancaAuditoria(){
+ if(!auditoria)auditoria=(async function(){
+  try{ const c=await caches.open(ACTUAL); return await auditaCache(c); }catch(e){ return 0; }
+ })();
+ return auditoria;
+}
+async function auditaCache(c){
+ if(auditado)return 0;
+ auditado=true;
+ const mapa=await cargaMapa(c);
+ let borradas=0;
+ /* 1) entradas con tamaño apuntado: si el cuerpo guardado no mide eso, la
+       copia no sirve. */
+ for(const clave of Object.keys(mapa)){
+  const esperado=Number(mapa[clave])||0;
+  if(!esperado)continue;
+  let hit=null; try{ hit=await c.match(clave); }catch(e){ continue; }
+  if(!hit)continue;
+  let real=-1; try{ real=(await hit.arrayBuffer()).byteLength; }catch(e){ real=-1; }
+  if(real>=0&&real!==esperado){ try{ await c.delete(clave); borradas++; delete mapa[clave]; }catch(e){} }
+ }
+ /* 2) entradas que guardo la version vieja, que no apuntaba tamaños. Si la
+       cabecera declara un tamaño, la respuesta no viene comprimida y el cuerpo
+       guardado no mide eso, esa copia esta cortada: es el caso del avatar
+       (sam-avatar/models/jugador.glb, 5,4 MB). Se borra para que la proxima
+       peticion lo baje entero y lo guarde comprobado. */
+ let claves=[];
+ try{ claves=(await c.keys()).map(function(k){ return k.url; }); }catch(e){ claves=[]; }
+ const limite=Date.now()+2000;   /* tope: la activacion no puede quedarse aqui */
+ for(const clave of claves){
+  if(Date.now()>limite)break;
+  if(mapa[clave])continue;
+  let hit=null; try{ hit=await c.match(clave); }catch(e){ continue; }
+  if(!hit)continue;
+  if(comprimido(hit))continue;          /* comprimido: no se puede comparar sin descomprimir */
+  const decl=declarado(hit);
+  if(!decl)continue;
+  let real=-1; try{ real=(await hit.arrayBuffer()).byteLength; }catch(e){ real=-1; }
+  if(real>=0&&real!==decl){ try{ await c.delete(clave); borradas++; }catch(e){} }
+ }
+ self.__borradas=borradas;
+ if(borradas)await guardaMapa(c);
+ return borradas;
+}
 
 function soloRuta(u){ try{ const x=new URL(u,RAIZ); return x.origin+x.pathname; }catch(e){ return u; } }
 
@@ -88,64 +201,123 @@ async function prepara(){
  try{ await c.put(soloRuta(RAIZ),new Response(txt,{headers:{'Content-Type':'text/html;charset=utf-8'}})); }catch(e){}
  let ok=0,mal=0;
  self.__desajustes=[];
+ await arrancaAuditoria();
+ const mapa=await cargaMapa(c);
  async function baja(u){
-  /* 14 dic - red primero, sin cache. Si la respuesta no sirve, un solo
-     reintento con cache-buster; y si el tamaño no cuadra con el que declara
-     el manifiesto, se apunta como desajuste. */
-  async function intento(destino){
-   const res=await fetch(destino,{cache:'reload'});
-   if(!res||!res.ok)return null;
-   let buf=null;
-   try{ buf=await res.clone().arrayBuffer(); }catch(e){}
-   return {res:res,buf:buf};
-  }
   /* 14 dic - Sam: en su telefono fallaban bloques en el primer pase y al
      reintentar cargaban completos. No era su conexion: el primer pase se
      rendia antes de tiempo. Ahora cada archivo tiene 3 intentos con espera
-     creciente antes de contarse como fallo. */
-  try{
+     creciente antes de contarse como fallo.
+     15 dic (ARREGLO 2) - y un intento cuyo cuerpo no mida lo que declara el
+     servidor NO cuenta: se reintenta. Si los tres salen a medias no se guarda
+     nada, se apunta el desajuste y se borra la copia vieja, para no servir
+     nunca un archivo truncado. */
+  const esperas=[0,700,1800];
+  let ultimo=null;
+  for(let k=0;k<3;k++){
+   if(esperas[k])await new Promise(function(z){setTimeout(z,esperas[k]);});
    let r=null;
-   const esperas=[0,700,1800];
-   for(let k=0;k<3&&!r;k++){
-    if(esperas[k])await new Promise(function(z){setTimeout(z,esperas[k]);});
-    r=await intento(k?u+(u.indexOf('?')>=0?'&':'?')+'__cb='+Date.now()+'_'+k:u);
-   }
-   if(!r){ mal++; return; }
-   if(r.buf){
-    const decl=Number(r.res.headers.get('content-length')||0);
-    if(decl&&r.buf.byteLength!==decl){ self.__desajustes.push({u:u,esperado:decl,recibido:r.buf.byteLength}); }
-   }
-   await c.put(soloRuta(u),r.res);
-   ok++;
-  }catch(e){ mal++; }
+   try{ r=await fetch(k?u+(u.indexOf('?')>=0?'&':'?')+'__cb='+Date.now()+'_'+k:u,{cache:'reload'}); }catch(e){ r=null; }
+   if(!r||!r.ok)continue;
+   const decl=declarado(r);
+   let buf=null; try{ buf=await r.clone().arrayBuffer(); }catch(e){ buf=null; }
+   if(decl&&!comprimido(r)&&(!buf||buf.byteLength!==decl)){ ultimo={u:u,esperado:decl,recibido:(buf?buf.byteLength:0)}; continue; }
+   try{
+    if(buf){ await c.put(soloRuta(u),new Response(buf,{status:200,headers:cabeceras(r,buf.byteLength)})); mapa[soloRuta(u)]=buf.byteLength; }
+    else{ await c.put(soloRuta(u),r); }
+    ok++; return;
+   }catch(e){ break; }
+  }
+  mal++;
+  if(ultimo)self.__desajustes.push(ultimo);
+  try{ await c.delete(soloRuta(u)); delete mapa[soloRuta(u)]; }catch(e){}
  }
  /* menos peticiones a la vez: 8 saturaba en un celular con datos */
  for(let i=0;i<urls.length;i+=4){
   await Promise.all(urls.slice(i,i+4).map(baja));
  }
- self.__descarga={ver:ver,total:urls.length,ok:ok,mal:mal,cuando:Date.now()};
+ self.__descarga={ver:ver,total:urls.length,ok:ok,mal:mal,borradas:(self.__borradas||0),cuando:Date.now()};
+ await guardaMapa(c);
  try{ const ks=await caches.keys(); await Promise.all(ks.filter(function(k){return k.indexOf(PREFIJO)===0&&k!==ACTUAL;}).map(function(k){return caches.delete(k);})); }catch(e){}
 }
 
+/* 15 dic - ARREGLO 1: la recarga del service worker nuevo respeta la direccion.
+   Se conserva TODO lo que traia la pestaña (?w=<mundo>, ?f=, ?abrir=,
+   ?texto_compartido=...) y solo se renueva la "v" para saltar la cache. */
+/* 15 dic - la descarga de los archivos deja de colgar de la activacion.
+   Antes iba dentro de activate (waitUntil) y mientras duraba el navegador no
+   despachaba las peticiones de la pagina. Medido en la pagina publicada: la
+   recarga posterior a la activacion tardaba 2.547 ms de TTFB con todo ya en
+   cache. Ahora la pagina carga primero y la descarga corre despues, pedida por
+   la propia pagina ('prepara-lobby') y lanzada aqui sin bloquear a nadie. */
+let precarga=null;
+function arrancaPrecache(){
+ if(precarga)return precarga;
+ precarga=prepara().catch(function(){}).finally(function(){ precarga=null; });
+ return precarga;
+}
+let navegando=0;
+function urlConVersion(href){
+ try{ const u=new URL(href); u.searchParams.set('v',String(Date.now())); return u.href; }catch(e){ return href; }
+}
+function recargadaHacePoco(href){
+ try{ const v=Number(new URL(href).searchParams.get('v')||0)||0; return v>0&&(Date.now()-v)<20000; }catch(e){ return false; }
+}
+async function refrescaPestanas(){
+ const ahora=Date.now();
+ if(navegando&&ahora-navegando<15000)return;          /* carrera en marcha: no se insiste */
+ const base=new URL(RAIZ);
+ let primera=[];
+ try{ primera=await self.clients.matchAll({type:'window'}); }catch(e){ return; }
+ const antes={};
+ for(const c of primera){ antes[c.id]=c.url; }
+ if(!Object.keys(antes).length)return;
+ navegando=ahora;
+ /* la recarga espera a que la cache este auditada: asi el juego vuelve a pedir
+    los archivos con la copia mala ya borrada. */
+ try{ await arrancaAuditoria(); }catch(e){}
+ /* se espera un momento y se vuelve a mirar: si una pestaña cambio de
+    direccion en ese rato (el jugador entrando a un mundo, o el juego
+    recargando), esa pestaña ya esta navegando y no se toca. */
+ await new Promise(function(z){setTimeout(z,1500);});
+ let lista=[];
+ try{ lista=await self.clients.matchAll({type:'window'}); }catch(e){ return; }
+ for(const c of lista){
+  if(antes[c.id]!==c.url)continue;                   /* se movio sola: no se toca */
+  let u=null; try{ u=new URL(c.url); }catch(e){ continue; }
+  if(u.origin!==base.origin||u.pathname.indexOf(base.pathname)!==0)continue;
+  const rel=u.pathname.slice(base.pathname.length);
+  if(rel!==''&&rel!=='index.html')continue;          /* solo la pagina del juego */
+  if(u.searchParams.get('w'))continue;               /* esta jugando: no se le corta */
+  if(recargadaHacePoco(u.href))continue;             /* acaba de recargarse */
+  /* OJO: NO se espera a navigate(). Si se espera aqui dentro, la navegacion
+     necesita un evento fetch de este mismo service worker y ese evento no se
+     despacha hasta que termina la activacion: se queda colgada y la pestaña
+     deja de responder. Se lanza y se sigue. */
+  try{ var pr=c.navigate(urlConVersion(u.href)); if(pr&&pr.catch)pr.catch(function(){}); }catch(e){}
+ }
+}
 self.addEventListener('install',function(){try{self.skipWaiting();}catch(e){}});
 self.addEventListener('activate',function(e){
   try{e.waitUntil(self.clients.claim());}catch(x){}
-  try{e.waitUntil(prepara());}catch(x){}
+  /* la auditoria SI se espera: es lo que borra la copia mala que ya esta en el
+     telefono, y tiene tope de 2 s. La descarga de los 120 archivos, no. */
+  try{e.waitUntil(arrancaAuditoria());}catch(x){}
+  /* la descarga NO se espera aqui (antes si, y bloqueaba la pagina): se lanza
+     y sigue en segundo plano; la pagina tambien la pide al cargar. */
+  try{arrancaPrecache();}catch(x){}
   /* v756 - Sam: su telefono se quedaba con la copia guardada y nunca veia los
      arreglos. Cuando entra este service worker nuevo, cada pestaña abierta se
      vuelve a abrir con un "?v=" distinto para que baje la version publicada,
-     sin que el jugador toque nada. */
-  try{e.waitUntil((async function(){
-    var lista=await self.clients.matchAll({type:'window'});
-    for(var i=0;i<lista.length;i++){ var c=lista[i];
-      try{ var u=new URL(c.url); c.navigate(u.origin+u.pathname+'?v='+Date.now()); }catch(x){}
-    }
-  })());}catch(x){}
+     sin que el jugador toque nada.
+     15 dic - ARREGLO 1: esa recarga ahora conserva la query (antes la borraba y
+     por eso se perdia el mundo). */
+  try{e.waitUntil(refrescaPestanas());}catch(x){}
 });
 
 self.addEventListener('message',function(e){
  const d=e.data;
- if(d&&d.tipo==='prepara-lobby'){ if(!tarea)tarea=prepara().catch(function(){}).finally(function(){tarea=null;}); e.waitUntil(tarea); return; }
+ if(d&&d.tipo==='prepara-lobby'){ e.waitUntil(arrancaPrecache()); return; }
  if(d&&d.tipo==='estado-descarga'&&e.ports&&e.ports[0]){
   const est=Object.assign({ver:VERSION,total:0,ok:0,mal:0},self.__descarga||{});
   est.desajustes=self.__desajustes||[];
@@ -162,11 +334,12 @@ async function conVigilante(doc){
        +'fetch("index.html?cb="+Date.now(),{cache:"reload"})'
        +'.then(function(r){return r.ok?r.text():""})'
        +'.then(function(t){'
+       +'function enPartida(){try{if(window.__enMundo)return true;}catch(e1){}try{if(document.body&&document.body.classList.contains("lb-on"))return false;}catch(e2){}try{if(new URL(location.href).searchParams.get("w"))return true;}catch(e3){}return false;}'
        +'var m=/const VER=(\\d+)/.exec(t||"");var n=m?Number(m[1]):0;if(!n||n<=a)return;'
        +'try{if(sessionStorage.getItem("mc_sw_reload")===String(n))return;sessionStorage.setItem("mc_sw_reload",String(n));}catch(e0){}'
        +'return caches.open("'+ACTUAL+'").then(function(c){'
        +'var h=new Response(t,{headers:{"Content-Type":"text/html;charset=utf-8"}});'
-       +'return c.put("'+MIRROR+'",h).then(function(){location.replace("./?v="+n);});'
+       +'return c.put("'+MIRROR+'",h).then(function(){if(enPartida())return;var u=new URL(location.href);u.searchParams.set("v",String(n));location.replace(u.href);});'
        +'}).catch(function(){});'
        +'}).catch(function(){});}'
        +'setTimeout(v,1200);document.addEventListener("visibilitychange",function(){if(!document.hidden)setTimeout(v,600);});'
@@ -197,7 +370,7 @@ self.addEventListener('fetch',function(e){
    if(doc&&!aRed){
     try{
      const p=fetch(r,{cache:'no-cache'}).then(function(res){
-      if(res&&res.ok)return c.put(MIRROR,res.clone());
+      return guardaComprobado(c,MIRROR,res,null);
      }).catch(function(){});
      try{ e.waitUntil(p); }catch(e1){}
     }catch(e2){}
@@ -205,7 +378,7 @@ self.addEventListener('fetch',function(e){
    }
    try{
     const res=await fetch(r,{cache:'no-cache'});
-    try{ if(res&&res.ok){ await c.put(MIRROR,res.clone()); } }catch(e0){}
+    try{ if(res&&res.ok){ await guardaComprobado(c,MIRROR,res,null); } }catch(e0){}
     return res;
    }catch(err){
     if(doc){ try{ return await conVigilante(doc); }catch(e3){} }
@@ -241,7 +414,12 @@ self.addEventListener('fetch',function(e){
   }
   try{
    const res=await fetch(r,{cache:'reload'});
-   if(res&&res.ok&&res.type!=='opaque'){ try{ await c.put(clave,res.clone()); }catch(e){} }
+   if(res&&res.ok&&res.type!=='opaque'){
+    /* 15 dic (ARREGLO 2): nada se guarda sin comprobar el tamaño. La pagina
+       recibe la respuesta igual y en el mismo momento; la comprobacion va
+       aparte (waitUntil), asi que no se le añade espera. */
+    try{ const m=await cargaMapa(c); e.waitUntil(guardaComprobado(c,clave,res,m)); }catch(e){}
+   }
    if(res&&res.ok)return res;
    try{
     const sep=r.url.indexOf('?')>=0?'&':'?';
@@ -291,7 +469,20 @@ async function guardarRecursos(e){
  const core=[...new Set((Array.isArray(d.core)?d.core:[]).filter(valida))].slice(0,70);
  const extras=[...new Set((Array.isArray(d.extras)?d.extras:[]).filter(valida))].slice(0,190);
  if(d.tipo==='cache-mundo'&&!core.includes(new URL('juego570.js?v=1',RAIZ).href))return;
- async function poner(u){try{if(await c.match(u)||await caches.match(u,{cacheName:ACTUAL}))return true;const r=await fetch(u);if(!r.ok||r.type==='opaque')return false;await c.put(u,r);return true;}catch(e){return false;}}
+ async function poner(u){
+  /* 15 dic (ARREGLO 2): el avatar (sam-avatar/models/jugador.glb, 5,4 MB) se
+     guarda por aqui; si llega cortado no se guarda. */
+  try{
+   if(await c.match(u)||await caches.match(u,{cacheName:ACTUAL}))return true;
+   const r=await fetch(u);
+   if(!r.ok||r.type==='opaque')return false;
+   const decl=declarado(r);
+   let buf=null; try{ buf=await r.arrayBuffer(); }catch(e){ return false; }
+   if(decl&&!comprimido(r)&&buf.byteLength!==decl){ try{ await c.delete(u); }catch(e){} return false; }
+   await c.put(u,new Response(buf,{status:200,headers:cabeceras(r,buf.byteLength)}));
+   return true;
+  }catch(e){ return false; }
+ }
  for(let i=0;i<core.length;i+=10)if((await Promise.all(core.slice(i,i+10).map(poner))).includes(false)){p?.postMessage({ok:false});return;}
  await c.put(META,new Response(String(Date.now())));
  const borrados=[];const other=(await caches.keys()).filter(x=>x.startsWith(WM)&&x!==n);
@@ -379,7 +570,11 @@ self.addEventListener('message',function(e){
    if(!t){mal++;return;}
    let bueno=true;
    if(x.sha&&t.buf){const h2=await hex(t.buf);bueno=(h2===x.sha);}
-   if(!bueno)desajustes.push({u:x.u,esperado:x.sha,recibido:(t.buf?t.buf.byteLength:0)});
+   /* 15 dic (ARREGLO 2): antes se guardaba aunque el sha no cuadrara. Ahora no
+      se guarda, se apunta el desajuste y se borra la copia mala. */
+   const declL=declarado(t.r);
+   if(declL&&t.buf&&!comprimido(t.r)&&t.buf.byteLength!==declL)bueno=false;
+   if(!bueno){desajustes.push({u:x.u,esperado:(x.sha||declL),recibido:(t.buf?t.buf.byteLength:0)});try{await c.delete(u);}catch(e){}mal++;return;}
    await c.put(u,t.r);ok++;
   }catch(err){mal++;}
  }

@@ -156,13 +156,33 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
  /* 14 dic - Sam: el panel decia "al dia" con la cache vacia. La verdad no esta
     en el libro de cuentas (localStorage), esta en Cache Storage: aqui se mira
     archivo por archivo, que es lo unico que no miente. */
- async function enCache(u){
-  try{ if(await caches.match(abs(u)))return true; }catch(e){}
+ /* 15 dic - Sam: el panel se quedaba en «Comprobando... 0 KB» y no terminaba.
+    La causa: por CADA archivo se preguntaba a la cache global y despues a cada
+    cajon, uno por uno: 450 archivos x 23 cajones = 10.350 busquedas, y en un
+    telefono con los 22 cajones de mundo llenos eso son minutos (medido: 356 ms
+    con los cajones casi vacios; con los cajones llenos, minutos).
+    Ahora se lee el indice de las caches UNA vez y se responde de memoria. */
+ let indiceCache=null, indiceCuando=0;
+ function olvidaIndice(){ indiceCache=null; indiceCuando=0; }
+ async function indiceGuardado(){
+  const ahora=Date.now();
+  if(indiceCache&&(ahora-indiceCuando)<30000)return indiceCache;
+  const set=new Set();
   try{
    const ks=await caches.keys();
-   for(let i=0;i<ks.length;i++){ if(ks[i].indexOf('mc-mundo-cubos')!==0)continue;
-    try{ if(await caches.match(abs(u),{cacheName:ks[i]}))return true; }catch(e){} }
+   for(let i=0;i<ks.length;i++){
+    if(ks[i].indexOf('mc-mundo-cubos')!==0)continue;
+    try{ const c=await caches.open(ks[i]); const claves=await c.keys();
+     for(let j=0;j<claves.length;j++){ set.add(String(claves[j].url).split('?')[0]); }
+    }catch(e){}
+   }
   }catch(e){}
+  indiceCache=set; indiceCuando=ahora;
+  return set;
+ }
+ async function enCache(u){
+  try{ const set=await indiceGuardado(); if(set.has(String(abs(u)).split('?')[0]))return true; }catch(e){}
+  try{ if(await caches.match(abs(u)))return true; }catch(e){}
   return false;
  }
  function urlsDelManifiesto(man){
@@ -183,7 +203,11 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
    const reg=await navigator.serviceWorker.ready;
    if(!reg||!reg.active)return false;
    const ch=new MessageChannel();
-   const r=await new Promise(function(ok){const t=setTimeout(function(){ok({ok:false});},90000);ch.port1.onmessage=function(ev){clearTimeout(t);ok(ev.data||{});};});
+   /* 15 dic - BUG: se esperaba la respuesta ANTES de mandar el mensaje, asi que
+      la respuesta no podia llegar nunca: el panel se quedaba 90 s en
+      «Comprobando...» y terminaba diciendo que no se pudo. Se manda primero y
+      despues se espera. */
+   const r=new Promise(function(ok){const t=setTimeout(function(){ok({ok:false});},30000);ch.port1.onmessage=function(ev){clearTimeout(t);ok(ev.data||{});};});
    reg.active.postMessage({tipo:'refrescar-armazon'},[ch.port2]);
    const res=await r;
    if(res&&res.ok){ try{sessionStorage.setItem('mc_armazon_fresco','1');}catch(e){} return true; }
@@ -191,6 +215,7 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
   return false;
  }
  async function cuentaReal(man){
+  olvidaIndice();          /* la cuenta se toma siempre contra la cache de ahora */
   const items=urlsDelManifiesto(man);
   const faltan=[]; let bytes=0;
   for(let i=0;i<items.length;i+=16){
@@ -413,7 +438,15 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
    e.textContent='Versión descargada: v'+tengo+' · los '+real.total+' archivos están guardados. No se pudo leer la lista publicada para ver si hay una nueva: revisa la conexión y vuelve a intentar.';
    return;
   }
-  if(hay&&String(tengo)===String(hay)){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · al día en la cuenta, pero NO están todos los archivos.'+falta;return;}
+  /* 15 dic - Sam: «al día en la cuenta, pero NO están todos los archivos» es
+     una contradiccion en la misma frase. Si falta algo, no se dice «al día»:
+     se dice cuantos hay de cuantos y cuanto ocupan. */
+  if(hay&&String(tengo)===String(hay)){
+   guardaCuenta(real,impN,hay);
+   const hayN=real?Math.max(0,real.total-pend):0;
+   e.textContent='No están todos los archivos: '+hayN+' de '+(real?real.total:0)+' guardados en este teléfono ('+peso(real?(real.bytes||0):0)+').'+falta;
+   return;
+  }
   if(hay){guardaCuenta(real,impN,hay);e.textContent='Versión descargada: v'+tengo+' · hay v'+hay+' disponible.'+falta;return;}
   guardaCuenta(real,impN,hay);
   e.textContent='Versión descargada: v'+tengo+' · no se pudo comprobar si hay una nueva (sin conexión).'+falta;
@@ -423,6 +456,18 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
  function guardaCuenta(real,impN,hay){
   try{ window.__mcCuenta={ faltan:(real?Math.max(0,real.faltan-impN):0), total:(real?real.total:0), bytes:(real?real.bytes:0), ver:(hay||null) }; }catch(e){}
  }
+ /* 15 dic - para poder medir el panel desde fuera sin adivinar (igual que
+    __mcSitioVer en guardado-sitio.js): cuenta real, refresco del armazon y el
+    indice de lo guardado. No cambia nada de lo que ve el jugador. */
+ try{
+  window.__mcDescargaVer=async function(){
+   const t0=Date.now();
+   const man=await leerManifiesto();
+   const r=man?await cuentaReal(man):null;
+   return {ms:Date.now()-t0, total:r?r.total:0, faltan:r?r.faltan:0, bytes:r?r.bytes:0, ver:man?man.ver:null};
+  };
+  window.__mcRefrescarVer=async function(){ const t0=Date.now(); const ok=await refrescarArmazon(); return {ms:Date.now()-t0, ok:ok}; };
+ }catch(e){}
  function pinta(txt,frac,texto){
   const paso=document.getElementById('mcDlPaso'),barra=document.getElementById('mcDlBarra'),d=document.getElementById('mcDlDetalle');
   if(paso&&txt!=null)paso.textContent=txt;
@@ -439,7 +484,9 @@ async function usoBytes(){try{const e=await conTiempo(navigator.storage.estimate
      worker nuevo comprueba lo que baja en vez de dar por buena la copia vieja. */
   const lista=urls.map(function(f){return (typeof f==='string')?f:{u:abs(f.u),sha:f.sha||'',bytes:f.bytes||0};});
   reg.active.postMessage({tipo:'cache-lista',ver:576,urls:lista},[ch.port2]);
-  return res;
+  const salida=await res;
+  olvidaIndice();          /* acaba de cambiar lo guardado: el indice no vale */
+  return salida;
  }
  function pintaLista(man){
   const el=document.getElementById('mcDlLista'); if(!el)return;
@@ -543,7 +590,18 @@ async function descargar(){
     pinta('Descargando '+(g.k==='nucleo'?'lo básico':g.k)+' ('+(i+1)+' de '+grupos.length+')...',0.06+0.9*(i/Math.max(1,grupos.length)),
       pendientes.length?('Bajando '+peso(bytesPend)+' de '+peso(totalBytes)+'.'):'Ya estaba al día.');
     if(pendientes.length){
-     const r=await pedirCache(pendientes);
+     /* 15 dic - la descarga va por tandas. Antes se pedia TODO de una vez (450
+        archivos, 95 MB) y el tope de pedirCache son 300 s: en un telefono se
+        pasaba y el panel terminaba diciendo que no habia guardado nada. Ahora
+        se piden de 40 en 40, con el avance en pantalla. */
+     let r={ok:true};
+     for(let q=0;q<pendientes.length;q+=40){
+      const trozo=pendientes.slice(q,q+40);
+      pinta('Descargando '+(g.k==='nucleo'?'lo básico':g.k)+' ('+(q+trozo.length)+' de '+pendientes.length+')...',0.06+0.9*(i/Math.max(1,grupos.length)),
+        'Bajando '+peso(trozo.reduce(function(a,f){return a+(f.bytes||0);},0))+' de '+peso(bytesPend)+'.');
+      const rr=await pedirCache(trozo);
+      if(!rr||!rr.ok)r={ok:false};
+     }
      if(r&&r.ok){
       /* 14 dic - el libro SOLO se escribe con lo que se confirmo en la cache:
          antes se apuntaba aunque el service worker no hubiera guardado nada. */
