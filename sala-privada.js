@@ -122,6 +122,126 @@
     } catch (e) { avisa('No se pudo publicar.'); }
   }
 
+  // ---------- invitar a un jugador de los que estan aqui ----------
+  function jugadores() {
+    var out = [];
+    try {
+      var p = window.__w && window.__w.peers;
+      if (p && p.forEach) p.forEach(function (v, k) { if (v && v.name) out.push({ id: k, n: v.name }); });
+    } catch (e) {}
+    out.sort(function (a, b) { return String(a.n).localeCompare(String(b.n)); });
+    return out;
+  }
+  function enCarrera() {
+    try { return !!(window.__mcPartida && window.__mcPartida.estado && window.__mcPartida.estado().enCarrera); } catch (e) { return false; }
+  }
+  function invitar(id, nombre) {
+    if (!window.__mcRedEnvia) { avisa('La invitacion necesita el mundo cargado.'); return; }
+    var mio = '';
+    try { mio = (window.__w && window.__w.me && window.__w.me.id) || ''; } catch (e) {}
+    var carga = JSON.stringify({ t: 'inv', de: mio, nombre: (window.__w && window.__w.me && window.__w.me.name) || 'Alguien', sala: codigo, mundo: mundo(), ts: Date.now() });
+    var ok = false;
+    try { ok = window.__mcRedEnvia('/inv/' + id, carga); } catch (e) { ok = false; }
+    avisa(ok ? ('Invitacion mandada a ' + nombre + '.') : 'No se pudo mandar la invitacion.');
+  }
+  function listaJugadores() {
+    var d = document.getElementById('mcInvPanel');
+    if (!d) {
+      d = document.createElement('div');
+      d.id = 'mcInvPanel';
+      d.style.cssText = 'position:fixed;inset:0;z-index:2147483006;display:flex;align-items:center;' +
+        'justify-content:center;background:rgba(0,0,0,.6);padding:12px';
+      document.body.appendChild(d);
+      d.addEventListener('pointerdown', function (e) { if (e.target === d) d.style.display = 'none'; }, true);
+    }
+    d.innerHTML = '';
+    var c = document.createElement('div');
+    c.style.cssText = 'width:min(92vw,360px);max-height:80vh;overflow:auto;background:#0d1420;' +
+      'border:1px solid #2c3a52;border-radius:14px;padding:14px;color:#fff';
+    var h = document.createElement('div');
+    h.textContent = 'Invitar a tu sala';
+    h.style.cssText = 'font:800 15px system-ui;margin-bottom:8px';
+    c.appendChild(h);
+    var js = jugadores();
+    if (!js.length) {
+      var v = document.createElement('div');
+      v.textContent = 'Ahora mismo no hay nadie mas en este mundo.';
+      v.style.cssText = 'font:700 12px/1.35 system-ui;color:#9fb4d0;margin-bottom:8px';
+      c.appendChild(v);
+    }
+    js.forEach(function (j) {
+      var f = document.createElement('button');
+      f.textContent = j.n;
+      f.style.cssText = 'width:100%;padding:11px;margin-top:6px;border-radius:9px;border:1px solid #3a4a66;' +
+        'background:#1d2b3d;color:#fff;font:800 13px system-ui;cursor:pointer;text-align:left';
+      f.onclick = function () { invitar(j.id, j.n); d.style.display = 'none'; };
+      c.appendChild(f);
+    });
+    var cerrar = document.createElement('button');
+    cerrar.textContent = 'Cerrar';
+    cerrar.style.cssText = 'width:100%;padding:11px;margin-top:10px;border-radius:9px;border:1px solid #3a4a66;background:#1b2637;color:#fff;font:800 13px system-ui;cursor:pointer';
+    cerrar.onclick = function () { d.style.display = 'none'; };
+    c.appendChild(cerrar);
+    d.appendChild(c);
+    d.style.display = 'flex';
+  }
+
+  // ---------- me llega una invitacion ----------
+  function recibirInvitacion(txt) {
+    var o = null;
+    try { o = JSON.parse(txt); } catch (e) { return; }
+    if (!o || o.t !== 'inv' || !o.sala) return;
+    var d = document.getElementById('mcInvAviso');
+    if (!d) {
+      d = document.createElement('div');
+      d.id = 'mcInvAviso';
+      d.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:2147483007;' +
+        'width:min(92vw,340px);background:#0d1420;border:1px solid #2c3a52;border-radius:14px;' +
+        'padding:14px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.7)';
+      document.body.appendChild(d);
+    }
+    d.innerHTML = '';
+    var h = document.createElement('div');
+    h.textContent = (o.nombre || 'Alguien') + ' te invita a su sala';
+    h.style.cssText = 'font:800 14px system-ui;margin-bottom:6px';
+    d.appendChild(h);
+    var sub = document.createElement('div');
+    sub.textContent = 'Sala ' + o.sala + (o.mundo ? (' · ' + o.mundo) : '');
+    sub.style.cssText = 'font:700 12px system-ui;color:#9fb4d0;margin-bottom:10px';
+    d.appendChild(sub);
+
+    var bloqueo = '';
+    if (codigo && codigo !== o.sala) bloqueo = 'Ya estas en la sala ' + codigo + '. No te saco de ahi.';
+    else if (codigo === o.sala) bloqueo = 'Ya estas en esa misma sala.';
+    else if (enCarrera()) bloqueo = 'Estas en una carrera. No te saco de ahi.';
+
+    if (bloqueo) {
+      var av = document.createElement('div');
+      av.textContent = bloqueo;
+      av.style.cssText = 'font:700 12px/1.35 system-ui;color:#fd5;margin-bottom:8px';
+      d.appendChild(av);
+    }
+
+    function cerrarAviso() { d.style.display = 'none'; }
+
+    if (!bloqueo) {
+      var si = document.createElement('button');
+      si.textContent = 'Aceptar y entrar';
+      si.style.cssText = 'width:100%;padding:12px;border-radius:10px;border:1px solid #3a4a66;background:#2c7a3f;color:#fff;font:800 14px system-ui;cursor:pointer';
+      si.onclick = function () {
+        try { sessionStorage.setItem(SS, o.sala); } catch (e) {}
+        location.href = enlace(o.sala);
+      };
+      d.appendChild(si);
+    }
+    var no = document.createElement('button');
+    no.textContent = bloqueo ? 'Cerrar' : 'Rechazar';
+    no.style.cssText = 'width:100%;padding:12px;margin-top:8px;border-radius:10px;border:1px solid #3a4a66;background:#1b2637;color:#fff;font:800 14px system-ui;cursor:pointer';
+    no.onclick = cerrarAviso;
+    d.appendChild(no);
+    d.style.display = 'block';
+  }
+
   // ---------- panel ----------
   function pintaPanel() {
     var d = document.getElementById('mcSalaPanel');
@@ -164,6 +284,7 @@
       c.appendChild(boton('Compartir enlace (WhatsApp, etc.)', '#2b4a7a', function () { comparte(codigo); }));
       c.appendChild(boton('Copiar enlace de invitacion', '#2c7a3f', function () { copiar(enlace(codigo)); }));
       c.appendChild(boton('Publicar el codigo en el chat general', '#5a3a8a', function () { publicarEnChat(codigo); }));
+      c.appendChild(boton('Invitar a un jugador de aqui', '#2b4a7a', function () { listaJugadores(); }));
       c.appendChild(boton('Salir de la sala (volver al publico)', '#7a2f2f', function () {
         try { sessionStorage.removeItem(SS); } catch (e) {}
         codigo = '';
@@ -255,6 +376,8 @@
   }, 1200);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pintaBoton);
   else pintaBoton();
+
+  window.__mcSalaPrivada = { recibirInvitacion: recibirInvitacion, invitar: invitar, jugadores: jugadores };
 
   window.__mcSalaPrivadaEstado = function () {
     return { modo: codigo ? 'privada' : 'publica', codigo: codigo, mundo: mundo(), enlace: codigo ? enlace(codigo) : enlacePublico(), dentro: cuantos() };
