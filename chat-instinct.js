@@ -1453,8 +1453,22 @@
      que no sirven para descifrar. La llave de la sala NO se usa para esto. */
   var parejas = {};          // par normalizado -> {tema, mio, secreto, cola}
   function parejaPorTema(tema) {
-    for (var k in parejas) if (parejas[k].tema === tema) return parejas[k];
+    for (var k in parejas) {
+      if (parejas[k].tema === tema) return parejas[k];
+      if (parejas[k].temaS && parejas[k].temaS === tema) return parejas[k];
+    }
     return null;
+  }
+  /* 16 dic: cuando ya hay secreto, el contenido va por un tema que SALE DEL SECRETO.
+     Asi, quien solo tenga la contrasena de la sala ya no puede calcular donde se
+     habla. El tema de encuentro (el que sale de la sala) se queda solo para el
+     intercambio de llaves. */
+  async function temaDelSecreto(p) {
+    if (!p || !p.bits) return '';
+    try {
+      var h = await crypto.subtle.digest('SHA-256', junto(p.bits, '|tema'));
+      return PREFIJO + 'pv/' + hex(h).slice(0, 16);
+    } catch (e) { return ''; }
   }
   async function parejaDe(a1, b1) {
     var par = parNorm(a1, b1);
@@ -1503,8 +1517,11 @@
     try {
       var ajeno = await crypto.subtle.importKey('raw', deb64(o.k), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
       var bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: ajeno }, p.mio.privateKey, 256);
+      p.bits = new Uint8Array(bits);
       p.secreto = await crypto.subtle.importKey('raw', bits, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
       p.pubOtra = o.k;
+      p.temaS = await temaDelSecreto(p);
+      if (p.temaS) { try { cli.subscribe(p.temaS, { qos: 0 }); } catch (e) {} }
     } catch (e) { return; }
     /* si ya habia trato y la llave cambio, se dice: puede ser que reinstalo la app, y
        lo que quedo a medias no se va a poder abrir. En silencio no se deja. */
@@ -1519,7 +1536,9 @@
     if (!p.secreto) { p.cola.push(texto); await mandaMiLlave(p); return true; }
     var iv = crypto.getRandomValues(new Uint8Array(12));
     var ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, p.secreto, enc(JSON.stringify({ n: nombre(), t: String(texto).slice(0, 140), h: hora(), ts: Date.now(), k: miK })));
-    try { cli.publish(p.tema, JSON.stringify({ v: 2, iv: b64(iv), c: b64(ct) }), { qos: 0 }); return true; } catch (e) { return false; }
+    /* con secreto, por el tema del secreto; sin secreto todavia, por el de encuentro */
+    var destino = p.temaS || p.tema;
+    try { cli.publish(destino, JSON.stringify({ v: 2, de: nombre(), iv: b64(iv), c: b64(ct) }), { qos: 0 }); return true; } catch (e) { return false; }
   }
   async function recibePareja(p, txt) {
     var o = null;

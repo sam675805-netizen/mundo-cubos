@@ -249,6 +249,52 @@
       avisa(ok ? ('Invitacion mandada a ' + nombre + '.') : 'No se pudo mandar la invitacion.');
     }, function () { avisa('No se pudo cifrar la invitacion.'); });
   }
+  /* ---------- vincular con QR (16 dic) ----------
+     El QR lleva nombre, id y llave publica del aparato. Con eso la llave del otro
+     queda fijada y no vale ninguna otra que llegue por el tema: es lo que cierra el
+     "alguien se pone en medio" del intercambio sin firmar. Si no hay camara, la
+     huella de 8 se puede dictar y se pega igual. */
+  function mostrarMiVinculo() {
+    try {
+      if (!window.AndroidNotify || !window.AndroidNotify.mostrarVinculo) { avisa('El QR se ve en la app del telefono.'); return; }
+      var n = (window.__w && window.__w.me && window.__w.me.name) || 'Jugador';
+      window.AndroidNotify.mostrarVinculo(n, window.__mcIdEstable || '');
+    } catch (e) { avisa('No pude abrir el QR.'); }
+  }
+  function vincularCon(nombre) {
+    var t = null;
+    try { t = window.prompt('Pega el texto del QR de ' + nombre + ', o su nombre y la huella de 8 (ej: Ana 3f7a9c21):', ''); } catch (e) { t = null; }
+    if (t == null) return;
+    t = String(t).trim();
+    if (!t) return;
+    var quien = nombre, llave = t;
+    if (t.indexOf('MCV1|') === 0) {
+      var p = t.split('|');
+      /* el QR trae base64url SIN relleno: hay que ponerselo antes de atob */
+      function b64url(txt) {
+        var x = String(txt).replace(/-/g, '+').replace(/_/g, '/');
+        while (x.length % 4) x += '=';
+        return atob(x);
+      }
+      try {
+        quien = decodeURIComponent(escape(b64url(p[1])));
+        var pk = b64url(p[3]);
+        llave = b64buf(bufDe(pk));
+      } catch (e) { avisa('Ese QR no se pudo leer.'); return; }
+    } else if (/^[0-9a-fA-F]{8}$/.test(t)) {
+      /* solo la huella: el nombre es el del jugador */
+    } else {
+      var m = t.match(/^(.*)\s+([0-9a-fA-F]{8})$/);
+      if (m) { quien = m[1].trim(); llave = m[2].toLowerCase(); }
+    }
+    try {
+      if (window.AndroidNotify && window.AndroidNotify.vincular) {
+        window.AndroidNotify.vincular(quien, llave);
+        avisa('Vinculo de ' + quien + ' fijado.');
+      } else { avisa('Vincular se hace en la app del telefono.'); }
+    } catch (e) { avisa('No pude fijar el vinculo.'); }
+  }
+
   function listaJugadores() {
     var d = document.getElementById('mcInvPanel');
     if (!d) {
@@ -267,6 +313,12 @@
     h.textContent = 'Invitar a tu sala';
     h.style.cssText = 'font:800 15px system-ui;margin-bottom:8px';
     c.appendChild(h);
+    var mqr = document.createElement('button');
+    mqr.textContent = 'Mi QR para que me vinculen';
+    mqr.style.cssText = 'width:100%;padding:11px;margin-bottom:8px;border-radius:9px;border:1px solid #3a4a66;' +
+      'background:#20344c;color:#fff;font:800 13px system-ui;cursor:pointer';
+    mqr.onclick = function () { mostrarMiVinculo(); };
+    c.appendChild(mqr);
     var js = jugadores();
     if (!js.length) {
       var v = document.createElement('div');
@@ -281,6 +333,12 @@
         'background:#1d2b3d;color:#fff;font:800 13px system-ui;cursor:pointer;text-align:left';
       f.onclick = function () { invitar(j.id, j.n); d.style.display = 'none'; };
       c.appendChild(f);
+      var w = document.createElement('button');
+      w.textContent = 'vincular con ' + j.n;
+      w.style.cssText = 'width:100%;padding:8px;margin-top:4px;border-radius:9px;border:1px dashed #3a4a66;' +
+        'background:transparent;color:#9fb4d0;font:700 11.5px system-ui;cursor:pointer;text-align:left';
+      w.onclick = function () { vincularCon(j.n); d.style.display = 'none'; };
+      c.appendChild(w);
     });
     var cerrar = document.createElement('button');
     cerrar.textContent = 'Cerrar';
