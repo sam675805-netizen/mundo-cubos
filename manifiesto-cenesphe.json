@@ -1,9 +1,9 @@
 {
- "ver": 31,
- "nombre": "1.33-movil",
+ "ver": 32,
+ "nombre": "1.34-movil",
  "fecha": "2026-12-16",
- "apk": "https://github.com/sam675805-netizen/cenesphe-apk/releases/download/v1.33-apk/CENESPHE-1.33.apk",
- "asset": "CENESPHE-1.33.apk",
- "sha256": "62eee9d2e04a220383696952bdf63f9a695eaccbdd3bad2a498ecce941e65637",
+ "apk": "https://github.com/sam675805-netizen/cenesphe-apk/releases/download/v1.34-apk/CENESPHE-1.34.apk",
+ "asset": "CENESPHE-1.34.apk",
+ "sha256": "fa0d4e3a321b53e26f9ab522c01d5297633b0d054a1e9d8a936ef16a21e20025",
  "bytes": 17341189
 }
