@@ -1688,7 +1688,7 @@ function crearEscenaMario(){
     quedar entero por encima del ladrillo. */
  var pk0=PISTA.m[(PISTA.N-9)%PISTA.N];
  var ryArco=Math.atan2(pk0.x-pm.x,pk0.z-pm.z);
- cartel(MUNDO2?'COPA DESIERTO':'MARIO KART',11,2.2,pm.x,TY+9.6,pm.z,ryArco);
+ cartel(MUNDO2?'COPA DESIERTO':'MARIO KART',11,2.2,pm.x,TY+8.9,pm.z,ryArco);
  // semaforo de salida y ambiente de pista
  crearLuces();
  arcoPista(Math.floor(PISTA.N*0.34),MUNDO2?'DUNAS DEL SUR':'CHAMPIÑÓN CUP');
@@ -2182,18 +2182,6 @@ win.__mkDronCam=function(){return {ancho:cvDron?cvDron.width:0,alto:cvDron?cvDro
 win.__mkCerrarResumen=cerrarResumen;
 win.__mkGrabar=arrancarGrabacion;
 function camaraKart(){
- /* si hay drones, la camara es la del dron en antena: corte de retransmision */
- try{
-  if(estado==='kart'&&DRONES.length){
-   var o=poseDron(dronEnAntena);
-   if(o){
-    W.camera.position.set(o.x,o.y,o.z);
-    W.camera.lookAt(o.tx,o.ty,o.tz);
-    if(Math.abs(W.camera.fov-o.fov)>0.3){W.camera.fov=o.fov;W.camera.updateProjectionMatrix()}
-    return;
-   }
-  }
- }catch(e){}
  var p=karts[0],fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw);
  var dist=7.2+Math.abs(p.v)*0.08;
  var cx=p.x-fx*dist,cz=p.z-fz*dist,cy=TY+1+3.9;
