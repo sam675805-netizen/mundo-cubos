@@ -690,6 +690,26 @@ function pasoBot(k,dt,m){
  // linea de carrera: se cierra hacia el interior de la curva
  var apex=clamp(-curv*2.6,-1.5,1.5);
  var off=clamp(k.off+apex,-2.3,2.3);
+ /* 15 dic 2026 - medido en la pagina viva: el piloto automatico (y con el los
+    diez simulados) se metia de frente contra un bloque solido de la pista y se
+    quedaba clavado en el mismo punto. Medido en Sierpe: a los 271 tramos el
+    kart paraba en x=124 z=152, 60 choques en 10 s, velocidad -0,3 y cero
+    vueltas. El obstaculo no estaba en su cuenta: solo miraba la linea de
+    carrera y los otros karts. Aqui mira por delante, a media distancia y al
+    final del alcance, y si hay algo solido se aparta al lado libre mas cercano
+    a su linea. */
+ var LIBRES=[0,0.9,-0.9,1.7,-1.7,2.5,-2.5],mejorL=null,mejorD=1e9;
+ for(var ci=0;ci<LIBRES.length;ci++){
+  var oo=clamp(off+LIBRES[ci],-2.6,2.6);
+  var ai=mm[(si+look)%N],am=mm[(si+Math.round(look*0.5))%N];
+  var t1x=ai.x+ai.nx*oo,t1z=ai.z+ai.nz*oo;
+  var t2x=am.x+am.nx*oo,t2z=am.z+am.nz*oo;
+  if(!solidoEn(m,t1x,TY+1,t1z)&&!solidoEn(m,t1x,TY+2,t1z)&&!solidoEn(m,t2x,TY+1,t2z)){
+   var dO=Math.abs(oo-off);
+   if(dO<mejorD){mejorD=dO;mejorL=oo}
+  }
+ }
+ if(mejorL!==null)off=mejorL;
  var a=mm[(si+look)%N];
  var ox=a.x+a.nx*off,oz=a.z+a.nz*off;
  // si otro kart va justo delante, se aparta un poco
@@ -721,6 +741,13 @@ function pasoBot(k,dt,m){
   if(obj){lanzarShell(k,1);k.item=null}
   else{var objAtras=kartDetras(k,12);if(objAtras){lanzarShell(k,-1);k.item=null}}
  }
+ /* red de seguridad (15 dic 2026): si aun asi se queda clavado, da marcha
+    atras un momento y vuelve a intentarlo. Antes se quedaba ahi para siempre. */
+ if((k.tClavado||0)>0.6){
+  k.rev=(k.rev||0)+dt;
+  i2={giro:(k.rev<0.35?1:-1),acel:false,freno:true};
+  if(k.rev>0.9){k.tClavado=0;k.rev=0;k.px=k.x;k.pz=k.z;k.chWin=k.choques||0}
+ }else if(k.rev){k.rev=0}
  pasoKart(k,dt,i2,m);
 }
 
