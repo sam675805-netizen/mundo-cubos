@@ -23,7 +23,7 @@ jobs:
           KSALIAS: mundocubos
         run: |
           echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > firma.jks
-          bash apk/build.sh . "MundoCubos-847.apk"
+          bash apk/build.sh "$GITHUB_WORKSPACE" "MundoCubos-847.apk"
           ls -l MundoCubos-847.apk
           sha256sum MundoCubos-847.apk
       - name: Publicar release
