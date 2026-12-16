@@ -28,7 +28,7 @@ echo "$VERSION-1" > proj/assets/version.txt
 
 # 3. parches a la copia empaquetada (NO tocan la web publicada)
 rm -rf copia && mkdir copia
-(cd "$REPO" && tar --exclude=.git -cf - .) | (cd copia && tar xf -)
+(cd "$REPO" && tar --exclude=./.git --exclude=./apk --exclude=./pruebas --exclude=./.github --exclude='*.md' -cf - .) | (cd copia && tar xf -)
 python3 - "$TRAB/copia/index.html" <<'PY'
 import sys
 p=sys.argv[1]; s=open(p,encoding='utf-8').read()
@@ -46,7 +46,7 @@ cd proj
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$AJ" --manifest AndroidManifest.xml -R build/res.zip \
   --java build/gen -A assets --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 1 --version-name "1.0-$VERSION" --auto-add-overlay
+  --version-code 2 --version-name "1.0-$VERSION" --auto-add-overlay
 find build/gen -name '*.java' > build/fuentes.txt; find java -name '*.java' >> build/fuentes.txt
 java -jar "$TRAB/ecj.jar" -source 8 -target 8 -bootclasspath "$AJ" -classpath "$AJ" -nowarn -d build/classes @build/fuentes.txt
 "$BT/d8" --lib "$AJ" --min-api 24 --release --output build/dex $(find build/classes -name '*.class')
