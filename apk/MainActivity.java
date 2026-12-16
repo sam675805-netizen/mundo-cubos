@@ -7,6 +7,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
@@ -44,6 +45,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+
+import com.mundocubos.avisos.Avisos;
 
 /**
  * Mundo Cubos como aplicacion Android.
@@ -95,6 +98,13 @@ public class MainActivity extends Activity {
         "          getNotifications:function(){return Promise.resolve([]);}};" +
         " try{Object.defineProperty(ServiceWorkerContainer.prototype,'ready',{configurable:true,get:function(){return Promise.resolve(reg);}});}catch(e){}" +
         "}" +
+        "setTimeout(function(){try{" +
+        " var m='principal',k='',id='';" +
+        " try{m=localStorage.getItem('mc_world')||'principal';}catch(e){}" +
+        " try{k=localStorage.getItem('mc_chat_pw')||'';}catch(e){}" +
+        " try{id=localStorage.getItem('mc_pid')||'';}catch(e){}" +
+        " if(P.configurarAvisos)P.configurarAvisos(JSON.stringify({mundo:m,clave:k,id:id}));" +
+        "}catch(e){}},5000);" +
         "}catch(e){}})();";
 
     @Override
@@ -106,6 +116,7 @@ public class MainActivity extends Activity {
 
         crearCanal();
         pedirPermisoNotificaciones();
+        if (getSharedPreferences("avisos", MODE_PRIVATE).getBoolean("activo", false)) arrancarServicioAvisos();
 
         String fallo = null;
         try {
@@ -192,12 +203,51 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean tienePermiso() { return permisoNotificaciones(); }
 
+        /** La pagina manda mundo, contrasena de sala y su id; se guarda y arranca el servicio. */
+        @JavascriptInterface
+        public void configurarAvisos(final String json) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { guardarAvisos(json); }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean avisosActivos() {
+            return getSharedPreferences("avisos", MODE_PRIVATE).getBoolean("activo", false);
+        }
+
         @JavascriptInterface
         public void pedirPermiso() {
             runOnUiThread(new Runnable() {
                 @Override public void run() { pedirPermisoNotificaciones(); }
             });
         }
+    }
+
+    /** Guarda la configuracion del servicio de avisos y lo arranca. */
+    private void guardarAvisos(String json) {
+        try {
+            String mundo = Avisos.campo(json, "mundo");
+            String clave = Avisos.campo(json, "clave");
+            String id = Avisos.campo(json, "id");
+            SharedPreferences p = getSharedPreferences("avisos", MODE_PRIVATE);
+            p.edit()
+                    .putString("mundo", mundo == null || mundo.length() == 0 ? "principal" : mundo)
+                    .putString("clave", clave == null ? "" : clave)
+                    .putString("id", id == null ? "" : id)
+                    .putBoolean("activo", true)
+                    .apply();
+            arrancarServicioAvisos();
+        } catch (Throwable e) { Log.w(TAG, "configurar avisos", e); }
+    }
+
+    private void arrancarServicioAvisos() {
+        try {
+            if (!permisoNotificaciones()) return;   // sin permiso no tiene sentido el servicio
+            Intent s = new Intent(this, ServicioAvisos.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(s);
+            else startService(s);
+        } catch (Throwable e) { Log.w(TAG, "arrancar servicio", e); }
     }
 
     private void crearCanal() {

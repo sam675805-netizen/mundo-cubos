@@ -13,19 +13,21 @@ cd "$TRAB"
 curl -sSL -o bt.zip https://dl.google.com/android/repository/build-tools_r34-linux.zip
 curl -sSL -o pf.zip https://dl.google.com/android/repository/platform-34-ext7_r03.zip
 curl -sSL -o ecj.jar https://repo1.maven.org/maven2/org/eclipse/jdt/ecj/3.33.0/ecj-3.33.0.jar
+curl -sSL -o paho.jar https://repo1.maven.org/maven2/org/eclipse/paho/org.eclipse.paho.client.mqttv3/1.2.5/org.eclipse.paho.client.mqttv3-1.2.5.jar
 unzip -q bt.zip; unzip -q pf.zip
 BT="$TRAB/android-14"; AJ="$TRAB/android-34/android.jar"
 
 # 2. proyecto
-mkdir -p proj/res/values proj/assets proj/java/com/mundocubos/app
-cp "$AQUI/MainActivity.java" proj/java/com/mundocubos/app/
+mkdir -p proj/res/values proj/assets proj/java/com/mundocubos/app proj/java/com/mundocubos/avisos
+cp "$AQUI/MainActivity.java" "$AQUI/ServicioAvisos.java" "$AQUI/ArranqueAlEncender.java" proj/java/com/mundocubos/app/
+cp "$AQUI/Avisos.java" proj/java/com/mundocubos/avisos/
 cp "$AQUI/AndroidManifest.xml" proj/
 cp "$AQUI/strings.xml" proj/res/values/
 mkdir -p proj/res/mipmap-xxxhdpi proj/res/drawable
 cp "$AQUI/icono/ic_launcher.png" proj/res/mipmap-xxxhdpi/
 cp "$AQUI/icono/ic_stat_cubo.png" proj/res/drawable/
 VERSION=$(python3 -c "import json;print(json.load(open('$REPO/manifiesto-mundos2.json'))['ver'])" 2>/dev/null || echo "0")
-echo "$VERSION-3" > proj/assets/version.txt
+echo "$VERSION-4" > proj/assets/version.txt
 
 # 3. parches a la copia empaquetada (NO tocan la web publicada)
 rm -rf copia && mkdir copia
@@ -46,11 +48,11 @@ mkdir -p proj/build/gen proj/build/classes proj/build/dex
 cd proj
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$AJ" --manifest AndroidManifest.xml -R build/res.zip \
-  --java build/gen -A assets --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 3 --version-name "1.0-$VERSION" --auto-add-overlay
+  --java build/gen -A assets --min-sdk-version 26 --target-sdk-version 34 \
+  --version-code 4 --version-name "1.0-$VERSION" --auto-add-overlay
 find build/gen -name '*.java' > build/fuentes.txt; find java -name '*.java' >> build/fuentes.txt
-java -jar "$TRAB/ecj.jar" -source 8 -target 8 -bootclasspath "$AJ" -classpath "$AJ" -nowarn -d build/classes @build/fuentes.txt
-"$BT/d8" --lib "$AJ" --min-api 24 --release --output build/dex $(find build/classes -name '*.class')
+java -jar "$TRAB/ecj.jar" -source 8 -target 8 -bootclasspath "$AJ" -classpath "$AJ:$TRAB/paho.jar" -nowarn -d build/classes @build/fuentes.txt
+"$BT/d8" --lib "$AJ" --min-api 26 --release --output build/dex $(find build/classes -name '*.class') "$TRAB/paho.jar"
 cp build/base.apk build/unsign.apk
 (cd build && zip -q -j unsign.apk dex/classes.dex)
 "$BT/zipalign" -f -p 4 build/unsign.apk build/aligned.apk
@@ -58,7 +60,7 @@ cp build/base.apk build/unsign.apk
 # 5. firmar (sin la llave, Android no deja actualizar encima)
 if [ -n "$KS" ] && [ -f "$KS" ]; then
   "$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$KSPASS" --key-pass "pass:$KSPASS" \
-    --ks-key-alias "${KSALIAS:-mundocubos}" --min-sdk-version 24 --out "$SALIDA" build/aligned.apk
+    --ks-key-alias "${KSALIAS:-mundocubos}" --min-sdk-version 26 --out "$SALIDA" build/aligned.apk
   "$BT/apksigner" verify --verbose "$SALIDA"
 else
   echo "AVISO: sin keystore (variables KS, KSPASS, KSALIAS). APK sin firmar: build/aligned.apk"
