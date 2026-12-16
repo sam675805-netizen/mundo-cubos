@@ -115,9 +115,9 @@ public class MainActivity extends Activity {
         " var eq='';try{var oe=JSON.parse(localStorage.getItem('mc_equipo')||'null');if(oe&&oe.nombre)eq=String(oe.nombre);}catch(e){}" +
         " if(P.configurarAvisos)P.configurarAvisos(JSON.stringify({mundo:m,clave:k,id:id,equipo:eq}));" +
         " try{var nk=['mc_dev_key','mc_device_key','mc_llave_dispositivo','mc_dev_priv'];" +
-        "  for(var i=0;i<nk.length;i++){var v=localStorage.getItem(nk[i]);if(!v)continue;var t='',c=v;" +
-        "   try{var o=JSON.parse(v);if(o&&o.clave){t=o.tipo||'';c=o.clave;}}catch(e){}" +
-        "   if(P.guardarLlaveDispositivo)P.guardarLlaveDispositivo(JSON.stringify({tipo:t,clave:c}));break;}" +
+        "  for(var i=0;i<nk.length;i++){var v=localStorage.getItem(nk[i]);if(!v)continue;var t='',c=v,pb='';" +
+        "   try{var o=JSON.parse(v);if(o&&o.clave){t=o.tipo||'';c=o.clave;pb=o.pub||'';}}catch(e){}" +
+        "   if(P.guardarLlaveDispositivo)P.guardarLlaveDispositivo(JSON.stringify({tipo:t,clave:c,pub:pb}));break;}" +
         " }catch(e){}" +
         "}catch(e){}},5000);" +
         "}catch(e){}})();";
@@ -337,10 +337,12 @@ public class MainActivity extends Activity {
         try {
             String tipo = Avisos.campo(json, "tipo");
             String clave = Avisos.campo(json, "clave");
+            String pub = Avisos.campo(json, "pub");
             if (clave == null || clave.length() == 0) return;
             getSharedPreferences("avisos", MODE_PRIVATE).edit()
                     .putString("disp_tipo", tipo == null ? "" : tipo)
                     .putString("disp_clave", clave)
+                    .putString("disp_pub", pub == null ? "" : pub)
                     .apply();
             Log.i(TAG, "llave de dispositivo guardada (" + (tipo == null ? "sin tipo" : tipo) + ")");
         } catch (Throwable e) { Log.w(TAG, "llave dispositivo", e); }

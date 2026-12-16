@@ -18,21 +18,24 @@ cat > "$TRAB/Prueba.java" <<'JAVA'
 import com.mundocubos.avisos.AvisoRuta;
 public class Prueba {
     static int fallos = 0;
-    static void caso(String que, String tema, String sala, boolean esperado) {
-        boolean r = AvisoRuta.sePuedeResponder(tema, sala);
+    static void caso(String que, String tema, String sala, boolean pareja, boolean esperado) {
+        boolean r = AvisoRuta.sePuedeResponder(tema, sala, pareja);
         if (r != esperado) { fallos++; System.out.println("FALLA " + que + ": dio " + r); }
         else System.out.println("ok    " + que + " -> " + r);
     }
     public static void main(String[] a) {
         String sala = "mundocubos-sam675805-v3/ch/5b48d11b79f51bd5";
-        caso("aviso del chat de sala",        sala,                                 sala, true);
-        caso("aviso del equipo",              "mundocubos-sam675805-v3/eq",         sala, false);
-        caso("aviso del buzon (invitacion)",  "mundocubos-sam675805-v3/buzon/abc",  sala, false);
-        caso("aviso de llamada",              "mundocubos-sam675805-v3/rtc/abc",    sala, false);
-        caso("tema de pareja (privado)",      "mundocubos-sam675805-v3/ch/pv/1234", sala, false);
-        caso("sin tema",                      null,                                 sala, false);
-        caso("sin llave de sala (tema nulo)", sala,                                 null, false);
-        caso("los dos vacios",                "",                                   "",   false);
+        String pareja = "mundocubos-sam675805-v3/ch/pv/1234";
+        caso("aviso del chat de sala",           sala,   sala, false, true);
+        caso("aviso del equipo",                 "mundocubos-sam675805-v3/eq",        sala, false, false);
+        caso("aviso del buzon (invitacion)",     "mundocubos-sam675805-v3/buzon/abc", sala, false, false);
+        caso("aviso de llamada",                 "mundocubos-sam675805-v3/rtc/abc",   sala, false, false);
+        caso("privado con secreto ya sacado",    pareja, sala, true,  true);
+        caso("privado sin secreto todavia",      pareja, sala, false, false);
+        caso("sin tema",                         null,   sala, true,  false);
+        caso("sin llave de sala no se puede cifrar", sala, null, false, false);
+        caso("sin nada",                         "",     "",   false, false);
+        caso("tema que no es la sala ni pareja", "otro/tema", sala, false, false);
         System.out.println(fallos == 0 ? "TODO BIEN" : ("FALLOS: " + fallos));
         if (fallos != 0) System.exit(1);
     }

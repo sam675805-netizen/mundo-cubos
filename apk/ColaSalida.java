@@ -20,40 +20,64 @@ import java.util.List;
  *
  * Lo que se guarda ya va cifrado: el sobre es el mismo que se publica, asi que un
  * reintento no vuelve a cifrar ni cambia el mensaje.
+ *
+ * v2 (16 dic 2026): cada fila anota CON QUE llave se cifro ('sala', 'equipo' o
+ * 'pareja:<nombre>') y de que version es el sobre (1 = llave de sala, 2 = llave de
+ * pareja). Antes solo se guardaba el tema, y si la llave cambiaba el sobre viejo
+ * se publicaba igual y el otro lado no lo podia abrir. Ademas, al cambiar la llave
+ * de sala se borran los sobres de sala que quedaron esperando: ya no sirven.
  */
 public class ColaSalida extends SQLiteOpenHelper {
 
     static final String TAG = "MundoCubos";
     static final String DB = "cola-salida.db";
-    static final int VERSION = 1;
+    static final int VERSION = 2;
 
     public ColaSalida(Context c) {
         super(c.getApplicationContext(), DB, null, VERSION);
     }
 
+    static final String CREA = "CREATE TABLE salida ("
+            + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            + "tema TEXT NOT NULL,"
+            + "carga TEXT NOT NULL,"
+            + "llave TEXT NOT NULL DEFAULT '',"
+            + "sobre INTEGER NOT NULL DEFAULT 1,"
+            + "creado INTEGER NOT NULL,"
+            + "intentos INTEGER NOT NULL DEFAULT 0,"
+            + "proximo INTEGER NOT NULL)";
+
     @Override public void onCreate(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE salida ("
-                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
-                + "tema TEXT NOT NULL,"
-                + "carga TEXT NOT NULL,"
-                + "creado INTEGER NOT NULL,"
-                + "intentos INTEGER NOT NULL DEFAULT 0,"
-                + "proximo INTEGER NOT NULL)");
+        db.execSQL(CREA);
     }
 
+    /** v1 -> v2: se conservan los pendientes. Los que ya estaban son todos de la
+     *  sala (la cola nunca llevo privados), asi que quedan con llave 'sala' y
+     *  sobre 1, que es lo que son. */
     @Override public void onUpgrade(SQLiteDatabase db, int vieja, int nueva) {
-        // Nada que migrar todavia: si cambia el esquema, se borra lo pendiente
-        // antes que romper el arranque.
+        if (vieja < 2) {
+            try { db.execSQL("ALTER TABLE salida ADD COLUMN llave TEXT NOT NULL DEFAULT ''"); }
+            catch (Throwable e) { Log.w(TAG, "no pude anadir llave a la cola", e); }
+            try { db.execSQL("ALTER TABLE salida ADD COLUMN sobre INTEGER NOT NULL DEFAULT 1"); }
+            catch (Throwable e) { Log.w(TAG, "no pude anadir sobre a la cola", e); }
+            try { db.execSQL("UPDATE salida SET llave = 'sala' WHERE llave = ''"); }
+            catch (Throwable e) { Log.w(TAG, "no pude marcar los pendientes como de sala", e); }
+            return;
+        }
         db.execSQL("DROP TABLE IF EXISTS salida");
         onCreate(db);
     }
 
-    /** Guarda un mensaje para mandarlo ya. Devuelve el id, o -1 si no se pudo. */
-    public long encolar(String tema, String carga) {
+    /** Guarda un mensaje para mandarlo ya. Devuelve el id, o -1 si no se pudo.
+     *  llave: con cual se cifro ('sala', 'equipo', 'pareja:<nombre>').
+     *  sobre: version del sobre (1 = llave de sala, 2 = llave de pareja). */
+    public long encolar(String tema, String carga, String llave, int sobre) {
         try {
             ContentValues v = new ContentValues();
             v.put("tema", tema);
             v.put("carga", carga);
+            v.put("llave", llave == null ? "" : llave);
+            v.put("sobre", sobre);
             v.put("creado", System.currentTimeMillis());
             v.put("intentos", 0);
             v.put("proximo", System.currentTimeMillis());
@@ -64,17 +88,18 @@ public class ColaSalida extends SQLiteOpenHelper {
         }
     }
 
-    /** Los que ya toca intentar: {id, tema, carga}. */
+    /** Los que ya toca intentar: {id, tema, carga, llave, sobre}. */
     public List<String[]> vencidos(int max) {
         List<String[]> lista = new ArrayList<String[]>();
         Cursor c = null;
         try {
             c = getReadableDatabase().query("salida",
-                    new String[]{"id", "tema", "carga"},
+                    new String[]{"id", "tema", "carga", "llave", "sobre"},
                     "proximo <= ?", new String[]{String.valueOf(System.currentTimeMillis())},
                     null, null, "id ASC", String.valueOf(max));
             while (c.moveToNext()) {
-                lista.add(new String[]{String.valueOf(c.getLong(0)), c.getString(1), c.getString(2)});
+                lista.add(new String[]{String.valueOf(c.getLong(0)), c.getString(1), c.getString(2),
+                        c.getString(3), String.valueOf(c.getInt(4))});
             }
         } catch (Throwable e) {
             Log.w(TAG, "no pude leer la cola", e);
@@ -82,6 +107,15 @@ public class ColaSalida extends SQLiteOpenHelper {
             if (c != null) try { c.close(); } catch (Throwable ignored) { }
         }
         return lista;
+    }
+
+    /** Borra lo pendiente de un tema: se usa cuando ese tema deja de valer (por
+     *  ejemplo, cambio la llave de sala) y el sobre ya no lo podria abrir nadie. */
+    public int borrarTema(String tema) {
+        try {
+            if (tema == null || tema.length() == 0) return 0;
+            return getWritableDatabase().delete("salida", "tema = ?", new String[]{tema});
+        } catch (Throwable e) { Log.w(TAG, "no pude borrar los pendientes de un tema", e); return 0; }
     }
 
     public void listo(long id) {

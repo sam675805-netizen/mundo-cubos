@@ -73,10 +73,16 @@ public class Avisos {
     private String topicoEquipo;
     private String topicoBuzon;
     private String equipo;
-    /* llave privada de dispositivo que deja la pagina; aun no se usa para leer nada */
+    /* llave del aparato que deja la pagina (la misma que va en el QR): con ella se
+       cifra el chat privado de pareja, igual que en la web. */
     private String tipoLlaveDisp = "";
     private SecretKeySpec llaveDispAes;
     private PrivateKey llaveDispPriv;
+    private String pubDisp = "";          // su publica, en SPKI base64
+    /* bits de la llave de sala: de ahi sale el tema de cada pareja (como en la web) */
+    private byte[] raizSala;
+    /* tratos abiertos, por nombre normalizado ordenado */
+    private final java.util.HashMap<String, Pareja> parejas = new java.util.HashMap<String, Pareja>();
     private String prefijo;
     private String mundo;
     private String miId;
@@ -122,6 +128,7 @@ public class Avisos {
         if (clave != null && clave.length() > 0) {
             try {
                 byte[] bits = pbkdf2(clave, SAL, ITER, 32);
+                this.raizSala = bits;
                 this.llave = new SecretKeySpec(bits, "AES");
                 MessageDigest md = MessageDigest.getInstance("SHA-256");
                 md.update(bits);
@@ -167,6 +174,12 @@ public class Avisos {
             llaveDispPriv = null;
         }
     }
+
+    /** La publica del aparato (SPKI base64). La pagina la guarda junto a la privada
+     *  porque WebCrypto no deja sacar la publica de la privada. */
+    public void llaveDispositivoPublica(String pub) { this.pubDisp = pub == null ? "" : pub.trim(); }
+
+    public String publicaDispositivo() { return pubDisp; }
 
     public boolean hayLlaveDispositivo() { return llaveDispAes != null || llaveDispPriv != null; }
     public String tipoLlaveDispositivo() { return tipoLlaveDisp; }
@@ -256,6 +269,11 @@ public class Avisos {
     String[] temas() {
         java.util.List<String> t = new java.util.ArrayList<String>();
         if (topicoChat != null) t.add(topicoChat);
+        /* los privados de pareja: no se sabe de antemano con quien se va a hablar,
+           asi que se escucha el nivel de las parejas y se descarta lo que no es mio
+           (el tema es un hash; se comprueba calculando el mio con el nombre del que
+           escribe). Sin llave de sala no hay tema de pareja que calcular. */
+        if (raizSala != null) t.add(prefijo + "/ch/pv/+");
         if (topicoEquipo != null) t.add(topicoEquipo);
         if (topicoBuzon != null) t.add(topicoBuzon);
         t.add(prefijo + "/rtc/" + miId);
@@ -399,6 +417,7 @@ public class Avisos {
     void alMensaje(String topico, byte[] carga) {
         if (carga == null || carga.length == 0) return;
         String txt = new String(carga, UTF8);
+        if (topico.startsWith(prefijo + "/ch/pv/")) { mensajePareja(topico, txt); return; }
         if (topicoChat != null && topico.equals(topicoChat)) {
             String[] par = descifrar(txt);
             if (par == null) return;
@@ -461,6 +480,244 @@ public class Avisos {
     private String nombreMundo() {
         if ("principal".equals(mundo)) return "el mundo principal";
         return "el mundo " + mundo;
+    }
+
+    // ------------------------------------------------------- chat privado de pareja
+
+    /* La llave publica viaja CRUDA (65 bytes: 04||X||Y), como la manda la web. La
+       llave del aparato esta guardada en SPKI (91 bytes fijos en P-256), asi que se
+       convierte al publicar y al recibir. Aceptar las dos formas evita que un cambio
+       de formato deje a un lado sin hablar. */
+
+    static final byte[] CABECERA_SPKI_P256 = {
+            0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, (byte) 0x86, 0x48, (byte) 0xce,
+            0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, (byte) 0x86, 0x48, (byte) 0xce, 0x3d,
+            0x03, 0x01, 0x07, 0x03, 0x42, 0x00};
+
+    /** SPKI -> cruda (los 65 ultimos bytes). null si no parece P-256. */
+    static byte[] crudaDeSpki(byte[] spki) {
+        if (spki == null || spki.length < 65) return null;
+        byte[] raw = new byte[65];
+        System.arraycopy(spki, spki.length - 65, raw, 0, 65);
+        return raw[0] == 0x04 ? raw : null;
+    }
+
+    /** cruda -> SPKI. */
+    static byte[] spkiDeCruda(byte[] raw) {
+        if (raw == null || raw.length != 65 || raw[0] != 0x04) return null;
+        byte[] spki = new byte[CABECERA_SPKI_P256.length + 65];
+        System.arraycopy(CABECERA_SPKI_P256, 0, spki, 0, CABECERA_SPKI_P256.length);
+        System.arraycopy(raw, 0, spki, CABECERA_SPKI_P256.length, 65);
+        return spki;
+    }
+
+    /** Acepta la llave del otro cruda (65) o SPKI (91) y devuelve SPKI para importar. */
+    static byte[] spkiDeLoQueVenga(byte[] k) {
+        if (k == null) return null;
+        if (k.length == 65) return spkiDeCruda(k);
+        if (k.length > 65 && k[k.length - 65] == 0x04) return k;   // ya es SPKI
+        return null;
+    }
+
+    /* Igual que chat-instinct.js: el tema de una pareja sale de la llave de la sala
+       y de los dos nombres ordenados; el contenido va cifrado con un secreto que
+       solo tienen los dos, sacado por ECDH P-256 con la llave del aparato. El
+       secreto es el ECDH crudo de 32 bytes, sin hash encima: asi lo hace la web y
+       asi tiene que ser aqui o no se hablan. */
+
+    /** Sin acentos, minusculas, espacios de sobra fuera y uno solo entre palabras. */
+    static String norm(String s) {
+        if (s == null) return "";
+        String t;
+        try {
+            t = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+                    .replaceAll("\\p{M}+", "");
+        } catch (Throwable e) { t = s; }
+        return t.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ").trim();
+    }
+
+    static String parNorm(String a, String b) {
+        String x = norm(a), y = norm(b);
+        return (x.compareTo(y) <= 0) ? (x + "|" + y) : (y + "|" + x);
+    }
+
+    /** El tema de la pareja, o null si no hay llave de sala. */
+    public String temaPareja(String a, String b) {
+        if (raizSala == null) return null;
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            md.update(raizSala);
+            md.update(("|pv|" + parNorm(a, b)).getBytes(UTF8));
+            return RAIZ + "/ch/pv/" + hex(md.digest()).substring(0, 16);
+        } catch (Throwable e) { return null; }
+    }
+
+    /** Un trato con otro jugador: su tema, su llave publica y el secreto ya sacado. */
+    public static final class Pareja {
+        public String otro = "";          // nombre del otro, tal como lo escribe el
+        public String tema = "";
+        public String pubAjena = "";      // SPKI base64 de su llave de aparato
+        public SecretKeySpec secreto;
+        public boolean pvkMio;
+        public int fallos;                // privados que llegaron y no se pudieron abrir
+    }
+
+    public Pareja parejaPorNombre(String otro) {
+        String par = parNorm(nombreYo, otro);
+        Pareja p = parejas.get(par);
+        if (p == null) {
+            p = new Pareja();
+            p.otro = otro == null ? "" : otro;
+            p.tema = temaPareja(nombreYo, otro);
+            if (p.tema == null) return null;
+            parejas.put(par, p);
+        }
+        return p;
+    }
+
+    public Pareja parejaPorTema(String tema) {
+        for (Pareja p : parejas.values()) if (p.tema != null && p.tema.equals(tema)) return p;
+        return null;
+    }
+
+    /** Publica mi llave publica en el tema de la pareja, una vez por trato. */
+    boolean mandaPvk(Pareja p) {
+        if (p == null || p.tema == null || pubDisp.length() == 0) return false;
+        if (p.pvkMio) return true;
+        String cruda = pubDisp;
+        try {
+            byte[] raw = crudaDeSpki(Base64.getDecoder().decode(pubDisp));
+            if (raw != null) cruda = Base64.getEncoder().encodeToString(raw);
+        } catch (Throwable e) { /* si no se puede, se manda tal cual: el otro acepta las dos */ }
+        String carga = "{\"t\":\"pvk\",\"n\":" + comillas(nombreYo) + ",\"k\":" + comillas(cruda) + "}";
+        if (!publicar(p.tema, carga)) return false;
+        p.pvkMio = true;
+        return true;
+    }
+
+    /** Saca el secreto con mi privada y la publica del otro. Crudo, sin hash. */
+    boolean deriva(Pareja p) {
+        if (p == null || llaveDispPriv == null || p.pubAjena.length() == 0) return false;
+        try {
+            byte[] spki = spkiDeLoQueVenga(Base64.getDecoder().decode(p.pubAjena));
+            if (spki == null) return false;
+            java.security.PublicKey ajena = KeyFactory.getInstance("EC")
+                    .generatePublic(new java.security.spec.X509EncodedKeySpec(spki));
+            KeyAgreement ka = KeyAgreement.getInstance("ECDH");
+            ka.init(llaveDispPriv);
+            ka.doPhase(ajena, true);
+            byte[] bits = ka.generateSecret();
+            if (bits.length < 32) return false;
+            byte[] k = new byte[32];
+            System.arraycopy(bits, 0, k, 0, 32);
+            p.secreto = new SecretKeySpec(k, "AES");
+            return true;
+        } catch (Throwable e) {
+            Log.w(TAG, "no pude sacar el secreto de la pareja", e);
+            return false;
+        }
+    }
+
+    /** Llega algo por un tema de pareja. Puede ser de otra pareja de la sala: el
+     *  tema es un hash, asi que se comprueba calculando el mio con el nombre del
+     *  que escribe y descartando lo que no cuadre. */
+    void mensajePareja(String topico, String txt) {
+        try {
+            /* primero por el tema: si ya hay trato con alguien, el tema lo identifica sin
+               necesidad de que el mensaje diga quien lo manda (la web no lo pone fuera). */
+            Pareja p = parejaPorTema(topico);
+            if (p == null) {
+                String de = campo(txt, "de");
+                if (de == null) de = campo(txt, "n");        // pvk: el nombre va fuera
+                if (de == null || norm(de).length() == 0) return;
+                if (norm(de).equals(norm(nombreYo))) return; // mi propia llave o mi eco
+                p = parejaPorNombre(de);
+                if (p == null || !topico.equals(p.tema)) return;   // es de otra pareja
+            }
+            String tipo = campo(txt, "t");
+            if ("pvk".equals(tipo)) {
+                String k = campo(txt, "k");
+                if (k == null || k.length() == 0) return;
+                boolean cambio = p.secreto != null && p.pubAjena.length() > 0 && !p.pubAjena.equals(k);
+                p.pubAjena = k;
+                boolean listo = deriva(p);
+                if (listo) mandaPvk(p);      // contesto con la mia para que el otro pueda
+                if (cambio && listo) {
+                    entrega.aviso("Mundo Cubos: llave nueva",
+                            p.otro + " tiene llave nueva (puede haber reinstalado la app). "
+                                    + "Lo que mande desde ahora si se lee; lo que quedo a medias, no.",
+                            mundo, null, null);
+                }
+                return;
+            }
+            if (campoNum(txt, "v", 0) != 2) return;
+            if (p.secreto == null) {
+                /* su llave publica puede venir en el mismo tema: la pido y no se pierde */
+                mandaPvk(p);
+                return;
+            }
+            String ivb = campo(txt, "iv"), cb = campo(txt, "c");
+            if (ivb == null || cb == null) return;
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, p.secreto, new GCMParameterSpec(128, Base64.getDecoder().decode(ivb)));
+            String claro = new String(c.doFinal(Base64.getDecoder().decode(cb)), UTF8);
+            String quien = campo(claro, "n");
+            String cuerpo = campo(claro, "t");
+            if (cuerpo == null || cuerpo.length() == 0) return;
+            String marca = campo(claro, "k");
+            if (marca != null && marca.equals(miK)) return;     // eco de lo mio
+            entrega.aviso((quien == null ? "Jugador" : quien) + " (privado)", cuerpo, mundo, null, p.tema);
+        } catch (Throwable e) {
+            /* Llego un privado de esta pareja y no se pudo abrir: o el otro tiene llave
+               nueva (reinstalo) o el trato quedo a medias. No se deja en silencio: se
+               avisa una vez y se vuelve a publicar mi llave para que el otro reaccione. */
+            Pareja p = null;
+            try {
+                String de = campo(txt, "de");
+                if (de == null) de = campo(txt, "n");
+                if (de != null && norm(de).length() > 0 && !norm(de).equals(norm(nombreYo))) p = parejaPorNombre(de);
+            } catch (Throwable e2) { p = null; }
+            if (p == null || (p.tema != null && !p.tema.equals(topico))) return;
+            p.fallos++;
+            p.pvkMio = false;
+            mandaPvk(p);
+            if (p.fallos == 1) {
+                entrega.aviso("Mundo Cubos: privado sin abrir",
+                        "Llego un privado de " + p.otro + " que no se pudo abrir. "
+                                + "Puede tener llave nueva (reinstalo la app). Ya le mande la mia otra vez.",
+                        mundo, null, null);
+            }
+        }
+    }
+
+    /** Cifra un privado para el tema de esa pareja. Devuelve {tema, sobre, llave} o
+     *  null si todavia no hay secreto (sin secreto no se manda nada). */
+    public String[] cifrarPareja(String tema, String texto) {
+        Pareja p = parejaPorTema(tema);
+        if (p == null || p.secreto == null) return null;
+        try {
+            byte[] iv = new byte[12];
+            azar.nextBytes(iv);
+            String claro = "{\"n\":" + comillas(nombreYo) + ",\"t\":" + comillas(texto)
+                    + ",\"h\":" + comillas(hora()) + ",\"ts\":" + System.currentTimeMillis()
+                    + ",\"k\":" + comillas(miK) + "}";
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.ENCRYPT_MODE, p.secreto, new GCMParameterSpec(128, iv));
+            byte[] ct = c.doFinal(claro.getBytes(UTF8));
+            String sobre = "{\"v\":2,\"de\":" + comillas(nombreYo)
+                    + ",\"iv\":" + comillas(Base64.getEncoder().encodeToString(iv))
+                    + ",\"c\":" + comillas(Base64.getEncoder().encodeToString(ct)) + "}";
+            return new String[]{p.tema, sobre, "pareja:" + p.otro};
+        } catch (Throwable e) {
+            Log.w(TAG, "no pude cifrar el privado", e);
+            return null;
+        }
+    }
+
+    /** Si ese tema de pareja ya tiene secreto y se puede contestar por el. */
+    public boolean parejaLista(String tema) {
+        Pareja p = parejaPorTema(tema);
+        return p != null && p.secreto != null;
     }
 
     // ------------------------------------------------------------------ cifrado
@@ -543,6 +800,22 @@ public class Avisos {
             else s.append(ch);
         }
         return s.append('"').toString();
+    }
+
+    /** Lee un numero de un JSON plano. Si no esta, devuelve el valor por defecto. */
+    public static int campoNum(String json, String nombre, int siFalta) {
+        if (json == null) return siFalta;
+        String busca = "\"" + nombre + "\"";
+        int i = json.indexOf(busca);
+        if (i < 0) return siFalta;
+        int d = json.indexOf(':', i + busca.length());
+        if (d < 0) return siFalta;
+        int p = d + 1;
+        while (p < json.length() && Character.isWhitespace(json.charAt(p))) p++;
+        int ini = p;
+        while (p < json.length() && Character.isDigit(json.charAt(p))) p++;
+        if (p == ini) return siFalta;
+        try { return Integer.parseInt(json.substring(ini, p)); } catch (Throwable e) { return siFalta; }
     }
 
     /** Lee un campo de texto de un JSON plano, sin traer una libreria entera. */

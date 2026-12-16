@@ -87,6 +87,7 @@ public class ServicioAvisos extends Service {
         final String equipo = p.getString("equipo", "");
         final String dispTipo = p.getString("disp_tipo", "");
         final String dispClave = p.getString("disp_clave", "");
+        final String dispPub = p.getString("disp_pub", "");
         Thread t = new Thread(new Runnable() {
             @Override public void run() {
                 try {
@@ -104,9 +105,18 @@ public class ServicioAvisos extends Service {
                     });
                     avisos.configurar(mundo, clave, id, equipo);
                     avisos.configurarLlaveDispositivo(dispTipo, dispClave);
+                    avisos.llaveDispositivoPublica(dispPub);
                     /* la pagina tambien manda por aqui: deja anotado el tema de la
                        sala para que una respuesta sepa a donde va (o no vaya) */
-                    p.edit().putString("tema_sala", avisos.topicoChat() == null ? "" : avisos.topicoChat()).apply();
+                    String temaAntes = p.getString("tema_sala", "");
+                    String temaAhora = avisos.topicoChat() == null ? "" : avisos.topicoChat();
+                    p.edit().putString("tema_sala", temaAhora).apply();
+                    if (temaAntes.length() > 0 && !temaAntes.equals(temaAhora)) {
+                        /* cambio la llave de sala: los sobres de sala que esperaban no
+                           los podria abrir nadie, mejor no publicarlos */
+                        int fuera = cola.borrarTema(temaAntes);
+                        if (fuera > 0) Log.i(TAG, "tirados " + fuera + " mensaje(s) de la sala vieja");
+                    }
                     avisos.arrancar();
                     fija("Conectado. Te avisamos aunque cierres el juego.");
                 } catch (Throwable e) {
@@ -125,17 +135,32 @@ public class ServicioAvisos extends Service {
     private void encolarYEnviar(String texto, String tema) {
         try {
             if (avisos == null) { Log.w(TAG, "sin conexion todavia: no puedo cifrar"); return; }
-            if (!AvisoRuta.sePuedeResponder(tema, avisos.topicoChat()) || !avisos.hayLlaveSala()) {
-                Log.w(TAG, "respuesta sin tema de sala: no se manda");
+            boolean pareja = avisos.parejaLista(tema);
+            if (!AvisoRuta.sePuedeResponder(tema, avisos.topicoChat(), pareja)) {
+                Log.w(TAG, "respuesta sin destino valido: no se manda");
                 return;
             }
-            String[] sobre = avisos.cifrar(texto);
-            if (sobre == null) { Log.w(TAG, "sin llave de sala: no puedo cifrar"); return; }
-            if (!AvisoRuta.sePuedeResponder(sobre[0], tema)) {
-                Log.w(TAG, "la respuesta no es del tema pedido: no se manda");
-                return;
+            String[] sobre;
+            String llave;
+            int version;
+            if (pareja) {
+                /* privado: se cifra con el secreto de la pareja, que solo tienen los dos */
+                sobre = avisos.cifrarPareja(tema, texto);
+                if (sobre == null) { Log.w(TAG, "sin secreto de pareja: no se manda"); return; }
+                llave = sobre[2];
+                version = 2;
+            } else {
+                if (!avisos.hayLlaveSala()) { Log.w(TAG, "sin llave de sala: no se manda"); return; }
+                sobre = avisos.cifrar(texto);
+                if (sobre == null) { Log.w(TAG, "sin llave de sala: no puedo cifrar"); return; }
+                if (!AvisoRuta.sePuedeResponder(sobre[0], tema, false)) {
+                    Log.w(TAG, "la respuesta no es del tema pedido: no se manda");
+                    return;
+                }
+                llave = "sala";
+                version = 1;
             }
-            long id = cola.encolar(sobre[0], sobre[1]);
+            long id = cola.encolar(sobre[0], sobre[1], llave, version);
             if (id < 0) return;
             if (avisos.publicar(sobre[0], sobre[1])) {
                 cola.listo(id);
@@ -156,7 +181,7 @@ public class ServicioAvisos extends Service {
             if (avisos == null) { Log.w(TAG, "invitar: sin conexion todavia"); return; }
             String[] sobre = avisos.invitar(id, pk, sala, mundo);
             if (sobre == null) { Log.w(TAG, "invitar: no pude cifrar (falta llave del aparato o la del otro)"); return; }
-            long fila = cola.encolar(sobre[0], sobre[1]);
+            long fila = cola.encolar(sobre[0], sobre[1], "aparato", 1);
             if (fila < 0) return;
             if (avisos.publicar(sobre[0], sobre[1])) { cola.listo(fila); Log.i(TAG, "invitacion enviada"); }
             else { cola.fallo(fila); Log.i(TAG, "invitacion en la cola"); }
@@ -261,8 +286,9 @@ public class ServicioAvisos extends Service {
                llave de la sala y se publica en el tema de la sala. Solo se ofrece si
                el aviso vino de ese tema: si el aviso era del equipo, del buzon o de
                una llamada, responder lo publicaria en el chat publico. */
-            boolean puede = avisos != null && avisos.hayLlaveSala()
-                    && AvisoRuta.sePuedeResponder(responderA, avisos.topicoChat());
+            boolean puede = avisos != null
+                    && AvisoRuta.sePuedeResponder(responderA, avisos.topicoChat(),
+                            avisos.parejaLista(responderA));
             if (puede) {
                 try {
                     Intent r = new Intent(this, ServicioAvisos.class).setAction(ACCION_RESPUESTA);
