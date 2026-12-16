@@ -497,7 +497,7 @@ function generarPista(ctx,id){
  function animarPublico(t){
   try{engancharCarteles()}catch(e){}
   try{ if(estado==='kart'&&t-tUltLimpieza>500){tUltLimpieza=t;limpiarAvataresSobreKarts()} }catch(e){}
-  try{ if(estado==='kart'&&st.fase!=='meta')ponerAvatarEnKart(); else asegurarAvatarAPie(); }catch(e){}
+  try{ if(estado==='kart'&&st.fase!=='meta'){ponerAvatarEnKart();ponerPilotoEnKart()} else asegurarAvatarAPie(); }catch(e){}
   try{
    if(!publico.length||!crearPublico()){requestAnimationFrame(animarPublico);return}
    var cam=null;try{cam=(W&&W.camera)?W.camera.position:null}catch(e){}
@@ -653,6 +653,22 @@ function pasoKart(k,dt,i,m){
     en el ultimo punto de la pista (Sam: me quedo atrapado en una
     carrera que no puedo terminar) */
  if(sup==='hierba'){ k.tFuera=(k.tFuera||0)+dt; } else { k.tFuera=0; }
+ /* 15 dic 2026 - Sam: «te quedas clavado a 0 km/h en el pasto y no hay forma de
+    volver». Fuera del asfalto no hay trazado al que volver, asi que se devuelve
+    el kart al punto mas cercano de la pista. Se espera a que este parado (2,5 s)
+    o a que lleve 6 s fuera, para no teletransportar a quien corta campo a
+    proposito. Antes habia un rescate y se quito entero; ahora solo actua fuera
+    de la pista, que es justo el caso en el que no hay salida. */
+ if(PISTA&&(k.tFuera>2.5&&Math.abs(k.v)<1.2||k.tFuera>6)){
+  var siR=buscarCerca(k.si||0,k.x,k.z,400);
+  var NR=PISTA.N||1;
+  var mR=PISTA.m[((siR%NR)+NR)%NR];
+  if(mR){
+   k.x=mR.x;k.z=mR.z;k.yaw=mR.ang;k.v=0;k.y=0;k.vy=0;k.enAire=0;
+   k.si=siR;k.tFuera=0;k.tClavado=0;k.px=k.x;k.pz=k.z;
+   if(k===karts[0])try{grande('Vuelves a la pista',1400)}catch(e){}
+  }
+ }
  /* clavado = empuja y no avanza. Antes se medía |v| y no servía: al chocar
     de morro contra la valla el kart rebota (v sube a 3 y cae a -0.9), así que
     |v| pasaba de 0.25 casi todo el rato, el contador se reiniciaba y no había
@@ -1397,18 +1413,76 @@ function devolverAvataresTapados(){
    lo vuelve a esconder cada cuadro, asi que se reafirma en el bucle de dibujo.
    Los karts de los bots no se tocan. */
 function ponerAvatarEnKart(){
+ /* 15 dic 2026 - Sam y el probador: «el cuerpo real del jugador se queda de pie
+    en la carretera, detras del kart». El avatar del jugador (__samAvatar.obj) lo
+    recoloca sam-avatar.js pegado a la CAMARA en cada cuadro: si se deja en el
+    arbol, queda un muñeco negro de pie delante de la camara, y ademas este
+    codigo lo volvia a colgar cada cuadro. Montado no se dibuja ninguno: el unico
+    modelo del jugador es el piloto del kart (ponerPilotoEnKart). Aqui solo se
+    saca del arbol y no se fuerza visible. */
+ try{
+  win.__mkMontado=0;
+  var A=win.__samAvatar;
+  if(A&&A.obj){
+   var o=A.obj,raiz=o;
+   while(raiz.parent&&raiz.parent!==escena)raiz=raiz.parent;
+   if(raiz.parent===escena)try{escena.remove(raiz)}catch(e){}
+  }
+ }catch(e){}
+}
+/* 15 dic 2026 - Sam: «el carro rojo va vacio, tiene que ir tu personaje», y
+   main: «fijate como se construyen los pilotos rivales y haz lo mismo para el
+   jugador». Los rivales llevan el piloto de fabrica del kart (torso, cabeza,
+   gorra y visera) recoloreado. El jugador lleva el mismo piloto, con SUS
+   colores: la piel y la ropa salen de la paleta del jugador (window.__pal, la
+   misma que usa el cuerpo del mundo) y la cara se pinta en el frontal de la
+   cabeza. Nada de copiar el cuerpo del juego a mano: esa copia salia oscura. */
+function caraDePiloto(piel,pelo){
+ try{
+  var pal=null;try{pal=window.__pal?window.__pal():null}catch(e){}
+  var cv=document.createElement('canvas');cv.width=8;cv.height=8;
+  var g=cv.getContext('2d');g.imageSmoothingEnabled=false;
+  if(pal&&pal.cara){
+   try{g.drawImage(pal.cara,0,0,8,8)}catch(e){g.fillStyle=piel;g.fillRect(0,0,8,8)}
+  }else{
+   g.fillStyle=piel;g.fillRect(0,0,8,8);
+   g.fillStyle=pelo;g.fillRect(0,0,8,2);
+  }
+  g.fillStyle='#20242c';g.fillRect(1,3,2,2);g.fillRect(5,3,2,2);
+  g.fillStyle='#8a4a3a';g.fillRect(2,6,4,1);
+  var t=new THREE.CanvasTexture(cv);
+  t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;
+  return t;
+ }catch(e){return null}
+}
+var pilotoPintado=0;
+function ponerPilotoEnKart(){
  try{
   var p=karts[0];if(!p||!p.g)return;
-  var A=win.__samAvatar;if(!A||!A.obj)return;
-  var o=A.obj;
-  if(p.g.userData.piloto){for(var i=0;i<p.g.userData.piloto.length;i++)p.g.userData.piloto[i].visible=false}
-  if(o.parent!==escena){try{escena.add(o)}catch(e){}}
-  win.__mkMontado=1;
-  forzarVisibleAvatar(o);
-  o.position.set(p.x,TY+1+(p.y||0)-0.35,p.z);
-  o.rotation.y=p.yaw;
-  try{ if(o.__mkEsc===undefined)o.__mkEsc=o.scale.x||1; o.scale.setScalar(o.__mkEsc*0.8); }catch(e){}
+  var pil=p.g.userData.piloto;if(!pil)return;
+  if(!pilotoPintado){
+   pilotoPintado=1;
+   var pal=null;try{pal=window.__pal?window.__pal():null}catch(e){}
+   var piel=(pal&&pal.piel)||'#e8b98f',pelo=(pal&&pal.pelo)||'#4a3220';
+   var ropa=(pal&&pal.ropa)||null;
+   if(!ropa){try{ropa='#'+new THREE.Color().setHSL(((W.me.hue||200)%360)/360,.62,.5).getHexString()}catch(e){ropa='#2f6fd0'}}
+   var torso=pil[0],cabeza=pil[1],gorra=pil[2],visera=pil[3];
+   try{ torso.material=matCol(new THREE.Color(ropa).getHex()) }catch(e){}
+   var sk=null,hr=null;
+   try{ sk=new THREE.MeshBasicMaterial({color:new THREE.Color(piel).getHex()}); hr=new THREE.MeshBasicMaterial({color:new THREE.Color(pelo).getHex()}) }catch(e){}
+   var tex=caraDePiloto(piel,pelo);
+   var caraM=tex?new THREE.MeshBasicMaterial({map:tex}):sk;
+   /* la cara va en el frontal de la cabeza. El piloto mira al morro del kart,
+      que esta en -Z, o sea la cara -Z de la caja: indice 5. */
+   if(sk)cabeza.material=[sk,sk,hr,sk,hr,caraM];
+   try{ gorra.material=matCol(p.color||0xd42a2a); visera.material=matCol(p.color||0xd42a2a) }catch(e){}
+  }
+  for(var i=0;i<pil.length;i++)pil[i].visible=true;
  }catch(e){}
+}
+function quitarPilotoDelKart(){
+ try{ if(pilotoKart&&pilotoKart.parent)pilotoKart.parent.remove(pilotoKart) }catch(e){}
+ pilotoKart=null;
 }
 /* 15 dic 2026 - Sam: «al caminar en Mario Kart desaparece mi personaje al estar
    en 2da y 3ra persona». Medido a pie en el mundo del kart: el objeto del
@@ -1498,6 +1572,7 @@ function ajustarPiloto(){
 }
 function montar(){
  if(estado==='kart'||!PISTA||!W)return;
+ arranqueHecho=1;
  crearHud();crearControles();cargarMejor();cargarVista();aplicarVista();quitarBotonCorrer();quitarHudPrincipal();quitarAvatarDelArbol();
  try{setTimeout(pintarBotonOjo,600);setTimeout(pintarBotonOjo,2000);setTimeout(pintarBotonOjo,4000);
   setInterval(function(){if(estado==='kart')pintarBotonOjo()},500)}catch(e){}
@@ -1540,6 +1615,7 @@ function bajar(){
  try{ if(karts[0]&&karts[0].g&&karts[0].g.userData.piloto){var pp=karts[0].g.userData.piloto;for(var qi=0;qi<pp.length;qi++)pp[qi].visible=true} }catch(e){}
  try{ devolverAvataresTapados() }catch(e){}
  try{ quitarAvatarDelKart() }catch(e){}
+ try{ quitarPilotoDelKart() }catch(e){}
  estado='libre';
  try{aplicarCuerpoKartPropio()}catch(e){}
  try{devolverHudPrincipal()}catch(e){}
@@ -2541,8 +2617,19 @@ function instalarTeclado(){
    (que es cuando el cuerpo taparia la vista). No se toca personaje.js ni
    sam-avatar.js: se corrige el resultado cada cuadro. */
 var cuerpoJuegoMK=null,cuerpoJuegoMKT=0;
+/* 15 dic 2026 - el cuerpo del jugador se guarda ANTES de quitarlo del arbol: es
+   el que se copia para el piloto del kart. Sin esta referencia, cuando toca
+   montar el piloto el cuerpo ya no esta en la escena y no habia nada que copiar
+   (medido: 0 pilotos en el kart). */
+var cuerpoGuardado=null;
 function vigilarCuerpoJuego(){
  try{
+  /* 15 dic 2026 - el cuerpo generico del motor se quita SOLO mientras se
+     conduce. A pie tiene que existir: es el cuerpo real, el que va en la
+     posicion del jugador con su rotacion. Si se quita a pie, lo unico que
+     queda es la copia del muñeco que sigue a la CAMARA, y por eso la camara
+     acaba dentro de la cabeza (pantalla negra). */
+  if(estado!=='kart'){cuerpoJuegoMK=null;cuerpoJuegoMKT=0;return}
   var ahora=performance.now(),w=win.__w,me=w&&w.me;
   if(!cuerpoJuegoMK||ahora-cuerpoJuegoMKT>3000){
    cuerpoJuegoMKT=ahora;cuerpoJuegoMK=null;
@@ -2551,7 +2638,7 @@ function vigilarCuerpoJuego(){
       mapa puede haber varios grupos asi (los bots del mundo principal). Se elige
       el que esta pegado a la posicion del jugador, no el primero que aparezca. */
    var cand=[];
-   var juntar=function(r){try{r.traverse(function(o){if(o.isGroup&&o.userData&&o.userData.headG&&o.userData.legL)cand.push(o)})}catch(e){}};
+   var juntar=function(r){try{r.traverse(function(o){if(o.isGroup&&o.userData&&o.userData.headG&&o.userData.legL&&!o.userData.__mkPiloto)cand.push(o)})}catch(e){}};
    if(raiz)juntar(raiz);
    if(!cand.length){var Av=win.__samAvatar;if(Av&&Av.escena&&Av.escena!==raiz)juntar(Av.escena)}
    if(cand.length){
@@ -2576,6 +2663,7 @@ function vigilarCuerpoJuego(){
      principal NO se manda a la capa 31 ni se apaga: se QUITA del arbol. Si el
      motor lo vuelve a colgar, se vuelve a quitar en la siguiente pasada. */
   try{
+   if(!cuerpoGuardado&&g2)cuerpoGuardado=g2;
    if(g2.parent)g2.parent.remove(g2);
    cuerpoJuegoMK=null;cuerpoJuegoMKT=0;
   }catch(e){}
@@ -2757,7 +2845,11 @@ function paso(dt){
     al kart cuando la celda del kart esta libre: el kart nunca se recoloca solo,
     y el motor no tiene motivo para rescatar al muñeco. */
  var libreKart=true;
- try{libreKart=!solidoEn(apiMundo(),p.x,TY,p.z)}catch(e){libreKart=true}
+ /* 15 dic 2026 - medido: el minimapa se quedaba congelado en la parrilla
+    porque aqui se miraba el bloque del SUELO (TY, que es el asfalto: solido)
+    y entonces nunca se copiaba la posicion del kart al jugador. Se mira la
+    celda de arriba, que es donde va el cuerpo. */
+ try{libreKart=!solidoEn(apiMundo(),p.x,TY+1,p.z)}catch(e){libreKart=true}
  if(libreKart){W.me.x=p.x;W.me.y=TY+1;W.me.z=p.z;W.me.yaw=p.yaw;
  W.me.vx=0;W.me.vz=0;}
  /* El cielo, la luz, las estrellas y las nubes los lleva el motor. Antes se
@@ -3356,25 +3448,47 @@ function marcaMundoMario(){
  try{var w=window.__w;var m=!!(w&&w.WORLD&&esMario(w.WORLD));
   document.documentElement.classList.toggle('mkMundo',m)}catch(e){}
 }
-/* 15 dic 2026 - Sam: al entrar al mundo de kart no se aparece a pie: se arranca
-   la carrera, ya en el kart, en la parrilla y en tercera persona. Antes el
-   motor dejaba al jugador a pie 27 m atras y habia que caminar hasta el kart (y
-   la camara caia dentro de su propio muñeco, que es la pantalla negra).
-   Se hace UNA vez por entrada: si el jugador se baja, no se le vuelve a montar
-   solo (Sam: «no quiero que posiciones automatico»). */
-var entradaHecha=0;
-function entradaEnCarrera(){
+/* 15 dic 2026 - Sam: se entra A PIE, con su personaje, sobre la carretera, y se
+   camina con el pad. Al montarse empieza la carrera. No hay cuenta atras antes.
+   El punto de aparicion NO se toca desde aqui: lo pone el motor con
+   MUNDOS.spawn[mundo], que este modulo ya deja en un punto de la pista (ver
+   generarPista). Antes lo movia a mano y eso dejaba al muñeco desincronizado de
+   la posicion del jugador: la camara acababa DENTRO de su cabeza (pantalla negra
+   con la oreja y el ojo del personaje). Sin teletransporte, el motor coloca
+   jugador y muñeco en el mismo sitio. */
+/* 15 dic 2026 - a pie la camara del motor arranca en 1RA (dentro de la cabeza
+   del personaje: pantalla negra con la oreja). Se pone la misma tercera persona
+   que usan los demas mundos para caminar, UNA vez, sin mover al jugador. */
+var camaraPuesta=0;
+/* 15 dic 2026 - Sam, ultima palabra: «ya no le ponga a su personaje caminando y
+   esas cosas, nada mas que empiece el juego y que tenga el personaje dentro del
+   carro». El mundo de kart arranca MONTADO: en cuanto el lobby se cierra y la
+   pista y el jugador existen, se sube al kart una sola vez. La marca
+   arranqueHecho impide que se vuelva a montar solo despues de bajarse con
+   "Bajarte". */
+var arranqueHecho=0,arranqueEspera=0;
+function arranqueMontado(){
  try{
-  if(entradaHecha)return;
-  var w=window.__w;
-  if(!w||!w.me||!PISTA||!karts.length)return;
+  if(arranqueHecho||estado==='kart')return;
   if(document.body.classList.contains('lb-on'))return;
-  var lb=document.getElementById('lb');
-  if(lb&&getComputedStyle(lb).display!=='none')return;
-  entradaHecha=1;
-  vistaKart=2;                                  /* 2 = 3ª persona */
-  try{localStorage.setItem('mk_vista','2')}catch(e){}
-  montar();                                     /* parrilla + cuenta atras */
+  var lb=document.getElementById('lb');if(lb&&getComputedStyle(lb).display!=='none')return;
+  if(!W||!PISTA||!W.me)return;
+  var ahora=performance.now();
+  if(!arranqueEspera){arranqueEspera=ahora;return}
+  if(ahora-arranqueEspera<900)return;
+  montar();
+ }catch(e){}
+}
+function entradaCamara(){
+ try{
+  if(camaraPuesta)return;
+  var w=window.__w;
+  if(!w||!w.me||estado==='kart')return;
+  if(document.body.classList.contains('lb-on'))return;
+  var lb=document.getElementById('lb');if(lb&&getComputedStyle(lb).display!=='none')return;
+  camaraPuesta=1;
+  w.setCamView(1);
+  var tp=document.getElementById('tip');if(tp){tp.style.opacity=0;tp.textContent=''}
  }catch(e){}
 }
 (function cuidadoPresentacion(){
@@ -3382,7 +3496,7 @@ function entradaEnCarrera(){
  setTimeout(function(){manoFuera();marcaMundoMario()},600);
  setTimeout(function(){manoFuera();marcaMundoMario()},2200);
  vigilarHudPrincipal();
- setInterval(function(){manoFuera();marcaMundoMario();entradaEnCarrera();if(document.body.classList.contains('mk-conduciendo')){quitarHudPrincipal();quitarAvatarDelArbol()}},300);
+ setInterval(function(){manoFuera();marcaMundoMario();arranqueMontado();if(document.body.classList.contains('mk-conduciendo')){quitarHudPrincipal();quitarAvatarDelArbol()}},300);
 })();
 
 /* ---------------------- API para el dron del motor ------------------------ */
