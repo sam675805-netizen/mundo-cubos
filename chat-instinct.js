@@ -1139,6 +1139,7 @@
   window.__mcChat.abrirHilo = abrirHilo;
   window.__mcChat.cerrarUI = cerrar;
   window.__mcChat.convOS = true;
+  window.__mcChat.hiloActual = function () { return abiertoHilo; };
   window.__mcChat.recibir = function (nombre, texto, mio) { apunta(nombre, mio ? 'yo' : 'el', texto); if (abiertoHilo === nombre) hilo(nombre, window.__mcChat.esBotNombre(nombre)); };
   window.__mcChat.conversaciones = function () { var o = {}; Object.keys(convos).forEach(function (k) { o[k] = convos[k].length; }); return o; };
   window.__mcChat.esBotNombre = window.__mcChat.esBotNombre || function (n) { return false; };
@@ -1385,7 +1386,7 @@
   var PREFIJO = 'mundocubos-sam675805-v3/ch/';
   var V = 1;
 
-  var pw = '', clave = null, topico = '', sala = '', cli = null, estado = 'sin';
+  var pw = '', clave = null, topico = '', sala = '', cli = null, estado = 'sin', raiz = null;
   var miK = Math.random().toString(36).slice(2, 10);   // para no duplicar lo que yo mando
   try { pw = localStorage.getItem(LS_PW) || ''; } catch (e) { pw = ''; }
 
@@ -1405,6 +1406,7 @@
     try {
       var base = await crypto.subtle.importKey('raw', enc(pw), 'PBKDF2', false, ['deriveBits']);
       var bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc(SAL), iterations: ITER, hash: 'SHA-256' }, base, 256);
+      raiz = bits;
       clave = await crypto.subtle.importKey('raw', bits, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
       // el topico sale de un hash de la llave (no de la llave: asi no se filtra ni un bit)
       var h = await crypto.subtle.digest('SHA-256', junto(bits, '|topico'));
@@ -1428,6 +1430,112 @@
     return JSON.parse(new TextDecoder().decode(pt));
   }
 
+  /* 16 dic: privado de verdad. Cada pareja de jugadores tiene su propio tema,
+     que sale de la llave de la sala y de los dos nombres ordenados. Quien no es
+     uno de los dos no esta suscrito, asi que no le llega. El cifrado es el mismo
+     de la sala. */
+  /* el mismo nombre tiene que dar el mismo tema siempre: sin acentos, minusculas,
+     espacios de sobra fuera y uno solo entre palabras */
+  function norm(s) {
+    var t = '';
+    try { t = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { t = String(s || ''); }
+    return t.toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+  function parNorm(a1, b1) { return [norm(a1), norm(b1)].sort().join('|'); }
+  async function topicoPareja(a1, b1) {
+    if (!raiz) return '';
+    var h = await crypto.subtle.digest('SHA-256', junto(raiz, '|pv|' + parNorm(a1, b1)));
+    return PREFIJO + 'pv/' + hex(h).slice(0, 16);
+  }
+  /* 16 dic: el privado se cifra con una llave que solo tienen los dos. Se saca con
+     ECDH (P-256) sobre el mismo tema de la pareja: cada uno manda su llave publica
+     y con la del otro saca el secreto. Quien mire el tema ve las llaves publicas,
+     que no sirven para descifrar. La llave de la sala NO se usa para esto. */
+  var parejas = {};          // par normalizado -> {tema, mio, secreto, cola}
+  function parejaPorTema(tema) {
+    for (var k in parejas) if (parejas[k].tema === tema) return parejas[k];
+    return null;
+  }
+  async function parejaDe(a1, b1) {
+    var par = parNorm(a1, b1);
+    var p = parejas[par];
+    if (!p) {
+      p = parejas[par] = { par: par, tema: await topicoPareja(a1, b1), otro: (norm(a1) === norm(nombre()) ? b1 : a1), mio: null, secreto: null, cola: [] };
+    }
+    return p;
+  }
+  async function mandaMiLlave(p) {
+    if (p.mio) return p.mio;
+    p.mio = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+    var pub = await crypto.subtle.exportKey('raw', p.mio.publicKey);
+    try { cli.publish(p.tema, JSON.stringify({ t: 'pvk', n: nombre(), k: b64(pub) }), { qos: 0 }); window.__mcPvkPub = (window.__mcPvkPub || 0) + 1; } catch (e) { window.__mcPvkErr = String(e); }
+    return p.mio;
+  }
+  async function recibeLlave(p, txt) {
+    var o = null;
+    try { o = JSON.parse(txt); } catch (e) { return; }
+    if (!o || o.t !== 'pvk' || !o.k) return;
+    if (norm(o.n) === norm(nombre())) return;          // mi propia llave
+    /* solo vale la llave del OTRO de esta pareja: si alguien mas publica la suya
+       en este tema, se ignora (si no, podria meterse en medio del trato) */
+    if (!p.otro || norm(o.n) !== norm(p.otro)) return;
+    if (!p.mio) await mandaMiLlave(p);                 // contesto con la mia
+    if (p.secreto) return;
+    try {
+      var ajeno = await crypto.subtle.importKey('raw', deb64(o.k), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+      var bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: ajeno }, p.mio.privateKey, 256);
+      p.secreto = await crypto.subtle.importKey('raw', bits, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+    } catch (e) { return; }
+    // lo que se quedo esperando, ahora si
+    var cola = p.cola.slice(); p.cola.length = 0;
+    for (var i = 0; i < cola.length; i++) { try { await mandaPareja(p, cola[i]); } catch (e) {} }
+  }
+  async function mandaPareja(p, texto) {
+    /* sin llave todavia: se guarda y se manda en cuanto se cierre el trato, pero
+       para quien escribe el mensaje SI salio (antes le salia "no se pudo mandar") */
+    if (!p.secreto) { p.cola.push(texto); await mandaMiLlave(p); return true; }
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, p.secreto, enc(JSON.stringify({ n: nombre(), t: String(texto).slice(0, 140), h: hora(), ts: Date.now(), k: miK })));
+    try { cli.publish(p.tema, JSON.stringify({ v: 2, iv: b64(iv), c: b64(ct) }), { qos: 0 }); return true; } catch (e) { return false; }
+  }
+  async function recibePareja(p, txt) {
+    var o = null;
+    try { o = JSON.parse(txt); } catch (e) { return; }
+    if (!o) return;
+    if (o.t === 'pvk') { await recibeLlave(p, txt); return; }   // llave publica del otro
+    if (o.v !== 2 || !o.iv || !o.c) return;
+    if (!p.secreto) { try { await recibeLlave(p, txt); } catch (e) {} return; }
+    try {
+      var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deb64(o.iv) }, p.secreto, deb64(o.c));
+      var m = JSON.parse(new TextDecoder().decode(pt));
+      if (!m || !m.t) return;
+      if (m.k && m.k === miK) return;
+      /* 16 dic: el aviso va ANTES de tocar la lista del chat: si la lista falla
+         (por ejemplo porque la ventana no esta montada), el aviso sale igual. */
+      avisaLlegada(m.n || 'Jugador', String(m.t));
+      try { if (window.__mcChat && window.__mcChat.recibir) window.__mcChat.recibir(m.n || 'Jugador', String(m.t), false); } catch (e2) {}
+    } catch (e) { /* no era para mi: no se puede descifrar */ }
+  }
+
+  var parejasVistas = {};
+  async function repasaParejas() {
+    if (!raiz || !cli || !cli.connected) return;
+    var nombres = {};
+    try {
+      var p = window.__w && window.__w.peers;
+      if (p && p.forEach) p.forEach(function (v) { if (v && v.name) nombres[v.name] = 1; });
+    } catch (e) {}
+    try { if (window.__mcChat && window.__mcChat.conversaciones) { var c = window.__mcChat.conversaciones(); for (var k in c) if (k && k !== 'Mundo') nombres[k] = 1; } } catch (e) {}
+    for (var n in nombres) {
+      if (!n || n === nombre()) continue;
+      var p = await parejaDe(nombre(), n);
+      if (!p.tema || parejasVistas[p.tema]) continue;
+      parejasVistas[p.tema] = 1;
+      try { cli.subscribe(p.tema, { qos: 0 }); } catch (e) {}
+    }
+  }
+  setInterval(repasaParejas, 5000);
+
   // ---------- red ----------
   function conecta() {
     if (cli) { try { cli.end(true); } catch (e) {} cli = null; }
@@ -1444,24 +1552,69 @@
     c.on('offline', function () { estado = 'conectando'; pinta(); });
     c.on('close', function () { estado = 'conectando'; pinta(); });
     c.on('error', function () { estado = 'error'; pinta(); });
-    c.on('message', function (t, buf) { if (t !== topico) return; recibe(buf ? buf.toString() : ''); });
+    c.on('message', function (t, buf) {
+      if (t === topico) { recibe(buf ? buf.toString() : ''); return; }
+      if (t && t.indexOf(PREFIJO + 'pv/') === 0) {
+        var txt = buf ? buf.toString() : '';
+        var p = parejaPorTema(t);
+        if (p) { recibePareja(p, txt); return; }
+        try { if (JSON.parse(txt).t === 'pvk') { return; } } catch (e) {}
+        return;
+      }
+    });
   }
 
-  async function recibe(txt) {
+  /* aviso o pitido, nunca las dos */
+  function avisaLlegada(quien, texto) {
+    var viendo = false;
+    try {
+      viendo = !document.hidden && window.__mcChat && window.__mcChat.abierto && window.__mcChat.abierto() &&
+               window.__mcChat.hiloActual && window.__mcChat.hiloActual() === quien;
+    } catch (e) { viendo = false; }
+    if (viendo) return;
+    if (!notifica(quien, texto)) { try { if (window.__mcChatPitar) window.__mcChatPitar(); } catch (e) {} }
+  }
+
+  function notifica(titulo, texto) {
+    try {
+      if (typeof Notification === 'undefined') return false;
+      if (Notification.permission === 'granted') {
+        try { new Notification(String(titulo || 'Mensaje'), { body: String(texto || '').slice(0, 120), tag: 'mcChat', silent: false }); return true; } catch (e) { return false; }
+      }
+      if (Notification.permission !== 'denied') { try { Notification.requestPermission(); } catch (e) {} }
+    } catch (e) {}
+    return false;
+  }
+  /* el permiso se pide con el primer toque, que es cuando los navegadores lo aceptan */
+  (function pidePermiso() {
+    function pide() {
+      try { if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+      try { document.removeEventListener('pointerdown', pide, true); } catch (e) {}
+    }
+    try { document.addEventListener('pointerdown', pide, true); } catch (e) {}
+  })();
+
+  async function recibe(txt, privado) {
     if (!clave || !txt) return;
     try {
       var o = await descifra(txt);
       if (!o || !o.t) return;
       if (o.k && o.k === miK) return;   // es el eco de un mensaje mio: ya lo puse al enviarlo
-      if (window.__mcChat && window.__mcChat.recibir) window.__mcChat.recibir(o.n || 'Jugador', String(o.t), false);
-      try { if (window.__mcChatPitar) window.__mcChatPitar(); } catch (e) {}
+      avisaLlegada(o.n || 'Jugador', String(o.t));
+      try { if (window.__mcChat && window.__mcChat.recibir) window.__mcChat.recibir(o.n || 'Jugador', String(o.t), false); } catch (e2) {}
     } catch (e) { /* de otra sala, roto o manipulado: se ignora */ }
   }
 
-  async function manda(texto) {
+  async function manda(texto, destino) {
     if (!clave || !cli) return false;
     try {
       var payload = await cifra({ n: nombre(), t: String(texto).slice(0, 140), h: hora(), ts: Date.now(), k: miK });
+      if (destino && destino !== 'Mundo') {
+        var p = await parejaDe(nombre(), destino);
+        if (!p.tema) return false;
+        try { cli.subscribe(p.tema, { qos: 0 }); } catch (e) {}
+        return await mandaPareja(p, texto);
+      }
       cli.publish(topico, payload, { qos: 0 });
       return true;
     } catch (e) { return false; }
@@ -1622,9 +1775,16 @@
     if (!pw) { avisa('Pon una contrasena para usar el chat.'); abrePanel(); return; }
     if (!clave) { avisa('Preparando el cifrado, espera un momento.'); return; }
     if (!cli) { avisa('Sin conexion: el mensaje no salio.'); return; }
-    var ok = await manda(texto);
+    var destino = 'Mundo';
+    try {
+      if (window.__mcChatApartado === 'privado' && window.__mcChat && window.__mcChat.hiloActual) {
+        var h = window.__mcChat.hiloActual();
+        if (h && h !== 'Mundo') destino = h;
+      }
+    } catch (e) { destino = 'Mundo'; }
+    var ok = await manda(texto, destino);
     if (!ok) { avisa('No se pudo mandar el mensaje.'); return; }
-    if (!eco && window.__mcChat && window.__mcChat.recibir) window.__mcChat.recibir('Mundo', texto, true);
+    if (!eco && window.__mcChat && window.__mcChat.recibir) window.__mcChat.recibir(destino, texto, true);
   }
   function engancha() {
     var g = document.getElementById('chatGo');
@@ -1659,13 +1819,14 @@
      derivar su propio canal sin tocar la sal ni la llave de aqui. Devuelve SOLO el
      texto: ni la sal, ni la llave derivada, ni el canal. Vacio si no hay. */
   window.__mcChatSala = function () { return String(pw || ''); };
+  window.__mcParejaPrueba = async function (a1, b1) { try { return await topicoPareja(a1, b1); } catch (e) { return 'ERR ' + e.message; } };
   /* 16 dic: para que la sala privada pueda publicar su codigo en el chat general.
      Manda como un mensaje normal y lo apunta en la lista, igual que el boton de enviar. */
-  window.__mcChatManda = async function (t) {
+  window.__mcChatManda = async function (t, destino) {
     var txt = String(t || '');
-    var ok = await manda(txt);
+    var ok = await manda(txt, destino);
     /* igual que el boton de enviar: el mensaje propio se apunta en el hilo general */
-    if (ok && window.__mcChat && window.__mcChat.recibir) { try { window.__mcChat.recibir('Mundo', txt, true); } catch (e) {} }
+    if (ok && window.__mcChat && window.__mcChat.recibir) { try { window.__mcChat.recibir(destino && destino !== 'Mundo' ? destino : 'Mundo', txt, true); } catch (e) {} }
     return ok;
   };
 })();

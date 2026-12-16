@@ -123,26 +123,118 @@
   }
 
   // ---------- invitar a un jugador de los que estan aqui ----------
+  /* 16 dic: la lista sale de la presencia por MUNDO, no de la sala, para que
+     puedas invitar a cualquiera que este en el mundo aunque este en el publico. */
   function jugadores() {
     var out = [];
     try {
-      var p = window.__w && window.__w.peers;
-      if (p && p.forEach) p.forEach(function (v, k) { if (v && v.name) out.push({ id: k, n: v.name }); });
+      var lista = window.__mcPresencia ? window.__mcPresencia() : [];
+      var mio = window.__mcIdEstable || '';
+      for (var i = 0; i < lista.length; i++) {
+        var p = lista[i];
+        if (!p || !p.est || p.est === mio) continue;
+        out.push({ id: p.est, ses: p.id || '', n: p.n || 'Jugador' });
+      }
     } catch (e) {}
     out.sort(function (a, b) { return String(a.n).localeCompare(String(b.n)); });
     return out;
   }
+  function buzonDe(idEstable) { return 'mundocubos-sam675805-v3/buzon/' + String(idEstable || ''); }
+
+  /* ---------- llave del aparato (16 dic) ----------
+     Una sola por aparato, guardada en localStorage["mc_dev_key"]. Su publica viaja en
+     la presencia (campo pk) y con ella se cifran las invitaciones, para que el codigo
+     de la sala no vaya en claro por un broker publico. El servicio del APK lee la
+     privada del mismo sitio y descifra igual.
+     Formato guardado: {"tipo":"ecdh-p256","clave":"<PKCS8 base64>","pub":"<SPKI base64>"}
+     (pub es un extra nuestro: WebCrypto no deja sacar la publica de la privada). */
+  var LS_DEV = 'mc_dev_key';
+  var llaveAparato = null;
+
+  function b64buf(buf) {
+    var v = new Uint8Array(buf), s = '';
+    for (var i = 0; i < v.length; i++) s += String.fromCharCode(v[i]);
+    return btoa(s);
+  }
+  function bufDe(txt) {
+    var a = atob(txt), v = new Uint8Array(a.length);
+    for (var i = 0; i < a.length; i++) v[i] = a.charCodeAt(i);
+    return v;
+  }
+  function guardaDev(o) { try { localStorage.setItem(LS_DEV, JSON.stringify(o)); } catch (e) {} }
+
+  async function preparaLlaveAparato() {
+    if (llaveAparato) return llaveAparato;
+    var guardada = null;
+    try { guardada = JSON.parse(localStorage.getItem(LS_DEV) || 'null'); } catch (e) { guardada = null; }
+    var priv = null, pub = null;
+    if (guardada && guardada.tipo === 'ecdh-p256' && guardada.clave) {
+      try {
+        priv = await crypto.subtle.importKey('pkcs8', bufDe(guardada.clave), { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+        pub = guardada.pub || '';
+      } catch (e) { priv = null; }
+    }
+    if (!priv) {
+      var kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+      priv = kp.privateKey;
+      var pkcs8 = await crypto.subtle.exportKey('pkcs8', kp.privateKey);
+      var spki = await crypto.subtle.exportKey('spki', kp.publicKey);
+      guardada = { tipo: 'ecdh-p256', clave: b64buf(pkcs8), pub: b64buf(spki) };
+      guardaDev(guardada);
+    }
+    llaveAparato = { priv: priv, pub: guardada.pub || '' };
+    window.__mcPkAparato = llaveAparato.pub;   // la publica, para la presencia
+    return llaveAparato;
+  }
+  preparaLlaveAparato().catch(function () {});
+
+  /* cifra para la llave publica del otro: ECDH -> SHA-256 -> AES-256-GCM */
+  async function cifraPara(pubSpkiB64, obj) {
+    var efimera = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    var ajena = await crypto.subtle.importKey('spki', bufDe(pubSpkiB64), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    var bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: ajena }, efimera.privateKey, 256);
+    var h = await crypto.subtle.digest('SHA-256', bits);
+    var clave = await crypto.subtle.importKey('raw', h, { name: 'AES-GCM' }, false, ['encrypt']);
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, clave, new TextEncoder().encode(JSON.stringify(obj)));
+    var epk = await crypto.subtle.exportKey('spki', efimera.publicKey);
+    return { v: 1, tipo: 'ecdh-p256', epk: b64buf(epk), iv: b64buf(iv), c: b64buf(ct) };
+  }
+  async function descifraMio(sobre) {
+    var k = await preparaLlaveAparato();
+    var epk = await crypto.subtle.importKey('spki', bufDe(sobre.epk), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    var bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: epk }, k.priv, 256);
+    var h = await crypto.subtle.digest('SHA-256', bits);
+    var clave = await crypto.subtle.importKey('raw', h, { name: 'AES-GCM' }, false, ['decrypt']);
+    var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bufDe(sobre.iv) }, clave, bufDe(sobre.c));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+  function limpiaMiBuzon() {
+    try {
+      if (window.__mcRedEnviaAbs && window.__mcIdEstable) window.__mcRedEnviaAbs(buzonDe(window.__mcIdEstable), '', true);
+    } catch (e) {}
+  }
   function enCarrera() {
     try { return !!(window.__mcPartida && window.__mcPartida.estado && window.__mcPartida.estado().enCarrera); } catch (e) { return false; }
   }
-  function invitar(id, nombre) {
-    if (!window.__mcRedEnvia) { avisa('La invitacion necesita el mundo cargado.'); return; }
-    var mio = '';
-    try { mio = (window.__w && window.__w.me && window.__w.me.id) || ''; } catch (e) {}
-    var carga = JSON.stringify({ t: 'inv', de: mio, nombre: (window.__w && window.__w.me && window.__w.me.name) || 'Alguien', sala: codigo, mundo: mundo(), ts: Date.now() });
-    var ok = false;
-    try { ok = window.__mcRedEnvia('/inv/' + id, carga); } catch (e) { ok = false; }
-    avisa(ok ? ('Invitacion mandada a ' + nombre + '.') : 'No se pudo mandar la invitacion.');
+  function pkDe(idEstable) {
+    try {
+      var lista = window.__mcPresencia ? window.__mcPresencia() : [];
+      for (var i = 0; i < lista.length; i++) if (lista[i] && lista[i].est === idEstable) return lista[i].pk || '';
+    } catch (e) {}
+    return '';
+  }
+  function invitar(idEstable, nombre) {
+    if (!window.__mcRedEnviaAbs) { avisa('La invitacion necesita el mundo cargado.'); return; }
+    var pk = pkDe(idEstable);
+    if (!pk) { avisa(nombre + ' no ha publicado su llave todavia. Prueba en unos segundos.'); return; }
+    var mio = window.__mcIdEstable || '';
+    var dentro = { de: mio, nombre: (window.__w && window.__w.me && window.__w.me.name) || 'Alguien', sala: codigo, mundo: mundo(), ts: Date.now() };
+    cifraPara(pk, dentro).then(function (sobre) {
+      var ok = false;
+      try { ok = window.__mcRedEnviaAbs(buzonDe(idEstable), JSON.stringify(sobre), true); } catch (e) { ok = false; }
+      avisa(ok ? ('Invitacion mandada a ' + nombre + '.') : 'No se pudo mandar la invitacion.');
+    }, function () { avisa('No se pudo cifrar la invitacion.'); });
   }
   function listaJugadores() {
     var d = document.getElementById('mcInvPanel');
@@ -190,7 +282,15 @@
   function recibirInvitacion(txt) {
     var o = null;
     try { o = JSON.parse(txt); } catch (e) { return; }
-    if (!o || o.t !== 'inv' || !o.sala) return;
+    if (!o) return;
+    if (o.v === 1 && o.epk && o.iv && o.c) {
+      descifraMio(o).then(function (dentro) { if (dentro && dentro.sala) pintaInvitacion(dentro); }, function () { avisa('Llego una invitacion que no se pudo abrir.'); });
+      return;
+    }
+    if (o.t === 'inv' && o.sala) { pintaInvitacion(o); return; }
+  }
+  function pintaInvitacion(o) {
+    if (!o || !o.sala) return;
     var d = document.getElementById('mcInvAviso');
     if (!d) {
       d = document.createElement('div');
@@ -229,6 +329,7 @@
       si.textContent = 'Aceptar y entrar';
       si.style.cssText = 'width:100%;padding:12px;border-radius:10px;border:1px solid #3a4a66;background:#2c7a3f;color:#fff;font:800 14px system-ui;cursor:pointer';
       si.onclick = function () {
+        limpiaMiBuzon();
         try { sessionStorage.setItem(SS, o.sala); } catch (e) {}
         location.href = enlace(o.sala);
       };
@@ -237,7 +338,7 @@
     var no = document.createElement('button');
     no.textContent = bloqueo ? 'Cerrar' : 'Rechazar';
     no.style.cssText = 'width:100%;padding:12px;margin-top:8px;border-radius:10px;border:1px solid #3a4a66;background:#1b2637;color:#fff;font:800 14px system-ui;cursor:pointer';
-    no.onclick = cerrarAviso;
+    no.onclick = function () { limpiaMiBuzon(); cerrarAviso(); };
     d.appendChild(no);
     d.style.display = 'block';
   }
