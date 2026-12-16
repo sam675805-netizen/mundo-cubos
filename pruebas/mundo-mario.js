@@ -3218,7 +3218,7 @@ function conectarRed(){
  if(redCli||typeof win.mqtt==='undefined')return;
  try{
   var cid='mkk_'+Math.random().toString(36).slice(2,9);
-  redCli=win.mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:cid,clean:true,connectTimeout:8000,reconnectPeriod:4000});
+  redCli=window.MC_BROKER.cliente(win.mqtt,{clientId:cid,clean:true,connectTimeout:8000,reconnectPeriod:4000});
   redCli.on('connect',function(){try{redCli.subscribe(canalRed()+'/p/+',{qos:0});redCli.subscribe(canalRed()+'/mkc/+',{qos:0});redCli.subscribe(canalRed()+'/mkT',{qos:0});redCli.subscribe(canalRed()+'/mkH',{qos:0})}catch(e){}});
   redCli.on('message',function(t,p){
    try{
