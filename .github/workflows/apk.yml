@@ -1,7 +1,17 @@
-# Compila el APK de Mundo Cubos en GitHub Actions y lo publica como asset del release v850-apk.
+# Compila el APK de Mundo Cubos en GitHub Actions y lo publica como release.
+#
+# El release lleva SIEMPRE dos nombres del mismo archivo:
+#   MundoCubos-<ver>.apk   el de la version (para saber cual es cual)
+#   MundoCubos.apk         el fijo, el que lee la app para actualizarse
+# porque la app apunta a
+#   https://github.com/sam675805-netizen/mundo-cubos/releases/latest/download/MundoCubos.apk
+# y esa direccion no puede cambiar entre versiones. Por eso el release tiene que
+# quedar como ultimo release normal: ni borrador ni pre-release, porque "latest"
+# los ignora.
+#
 # Secretos necesarios en el repo (Settings > Secrets and variables > Actions):
-#   KEYSTORE_B64  = base64 de mundo-cubos-firma.jks
-#   KEYSTORE_PASS = la contrasena del keystore
+# KEYSTORE_B64 = base64 de mundo-cubos-firma.jks
+# KEYSTORE_PASS = la contrasena del keystore
 name: APK Mundo Cubos
 on:
   workflow_dispatch:
@@ -22,18 +32,29 @@ jobs:
           KSPASS: ${{ secrets.KEYSTORE_PASS }}
           KSALIAS: mundocubos
         run: |
+          set -e
           echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > firma.jks
-          bash apk/build.sh "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/MundoCubos-850.apk"
-          ls -l "$GITHUB_WORKSPACE/MundoCubos-850.apk"
-          sha256sum "$GITHUB_WORKSPACE/MundoCubos-850.apk"
-      - name: Publicar release
+          VER=$(python3 -c "import json;print(json.load(open('manifiesto-mundos2.json'))['ver'])")
+          echo "version del juego: $VER"
+          echo "versionCode que tiene que llevar: $((10000+VER))"
+          bash apk/build.sh "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/MundoCubos-$VER.apk"
+          ls -l "MundoCubos-$VER.apk"
+          sha256sum "MundoCubos-$VER.apk"
+          cp "MundoCubos-$VER.apk" MundoCubos.apk
+          echo "VER=$VER" >> "$GITHUB_ENV"
+      - name: Publicar release con los dos nombres
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v850-apk >/dev/null 2>&1; then
-            gh release upload v850-apk "$GITHUB_WORKSPACE/MundoCubos-850.apk" --clobber
+          set -e
+          TAG="v$VER-apk"
+          TITULO="Mundo Cubos $VER (APK)"
+          NOTAS="Mundo Cubos $VER, el juego completo en un APK para Android. Para instalarlo: descarga MundoCubos.apk, permite instalar desde esta fuente en los ajustes del telefono e instala; no hace falta Play Store. La app se actualiza sola: al abrir avisa cuando hay version nueva y la baja."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "MundoCubos-$VER.apk" MundoCubos.apk --clobber
+            gh release edit "$TAG" --title "$TITULO" --notes "$NOTAS" --latest
           else
-            gh release create v850-apk "$GITHUB_WORKSPACE/MundoCubos-850.apk" \
-              --title "Mundo Cubos 850 (APK)" \
-              --notes "Mundo Cubos 850, el juego completo en un APK para Android. Para instalarlo: descarga el archivo, permite instalar desde esta fuente en los ajustes del telefono e instala; no hace falta Play Store."
+            gh release create "$TAG" "MundoCubos-$VER.apk" MundoCubos.apk --title "$TITULO" --notes "$NOTAS" --latest
           fi
+          echo "release: $TAG"
+          gh release view "$TAG" --json tagName,isLatest,isDraft,isPrerelease,assets --jq '{tag:.tagName,latest:.isLatest,draft:.isDraft,pre:.isPrerelease,assets:[.assets[]|{name,size}]}'
