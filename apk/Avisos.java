@@ -48,8 +48,12 @@ public class Avisos {
     public interface Huella { void guardar(String h); }
 
     public interface Entrega {
-        /** titulo: "Mundo Cubos" o el nombre del mundo; texto: lo que se avisa. */
-        void aviso(String titulo, String texto, String mundo, String llamada);
+        /** titulo: "Mundo Cubos" o el nombre del mundo; texto: lo que se avisa.
+         *  responderA: el tema al que se puede contestar desde la notificacion, o
+         *  null si ese aviso no se puede contestar. Solo el chat de sala se
+         *  contesta: es el unico que se cifra con la llave de la sala y viaja por
+         *  su tema. Lo demas (equipo, buzon, llamada) no ofrece responder. */
+        void aviso(String titulo, String texto, String mundo, String llamada, String responderA);
     }
 
     public static final String BROKER = "tcp://broker.hivemq.com:1883";
@@ -220,6 +224,8 @@ public class Avisos {
     }
 
     public String topicoChat() { return topicoChat; }
+    /** Si hay llave de sala: sin ella no se puede cifrar nada de la sala. */
+    public boolean hayLlaveSala() { return llave != null; }
     public String prefijo() { return prefijo; }
 
     /** Conecta y se suscribe. Bloquea hasta conectar (o lanza excepcion). */
@@ -398,7 +404,7 @@ public class Avisos {
             if (par == null) return;
             String nombre = par[0], cuerpo = par[1];
             if (cuerpo.length() == 0) return;
-            entrega.aviso(nombre + " en " + nombreMundo(), cuerpo, mundo, null);
+            entrega.aviso(nombre + " en " + nombreMundo(), cuerpo, mundo, null, topicoChat);
             return;
         }
         if (topicoEquipo != null && topico.equals(topicoEquipo)) {
@@ -407,7 +413,7 @@ public class Avisos {
             if (sobre == null) return;
             String[] par = descifrarCon(llaveEquipo, sobre);
             if (par == null || par[1].length() == 0) return;
-            entrega.aviso("Equipo " + equipo + ": " + par[0], par[1], mundo, null);
+            entrega.aviso("Equipo " + equipo + ": " + par[0], par[1], mundo, null, null);
             return;
         }
         if (topicoBuzon != null && topico.equals(topicoBuzon)) {
@@ -417,7 +423,7 @@ public class Avisos {
             String[] par = descifrarDispositivo(txt);
             if (par == null) return;
             String de = par[0], sala = par[1];
-            entrega.aviso("Mundo Cubos: te invitan", de + " te invita a " + sala, mundo, null);
+            entrega.aviso("Mundo Cubos: te invitan", de + " te invita a " + sala, mundo, null, null);
             return;
         }
         if (topico.startsWith(prefijo + "/rtc/")) {
@@ -430,7 +436,7 @@ public class Avisos {
                 String dato = (cid == null ? "" : cid) + "|" + (de == null ? "" : de);
                 entrega.aviso("Mundo Cubos: te llaman",
                         (quien == null || quien.length() == 0 ? "Alguien" : quien)
-                                + " te llama en " + nombreMundo(), mundo, dato);
+                                + " te llama en " + nombreMundo(), mundo, dato, null);
             }
         }
     }

@@ -13,6 +13,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.util.Log;
 
+import com.mundocubos.avisos.AvisoRuta;
 import com.mundocubos.avisos.Avisos;
 import com.mundocubos.avisos.ColaSalida;
 
@@ -42,6 +43,9 @@ public class ServicioAvisos extends Service {
     /** Responder desde el propio aviso, con la app cerrada. */
     static final String ACCION_RESPUESTA = "com.mundocubos.avisos.RESPONDER";
     static final String EXTRA_TEXTO = "respuesta";
+    /** Tema al que va la respuesta. Sin el, o si no es el de la sala, no se manda:
+     *  asi una respuesta nacida de un aviso que no era de la sala no se publica. */
+    static final String EXTRA_TEMA = "tema";
     static final String ACCION_INVITAR = "com.mundocubos.avisos.INVITAR";
     static final String EXTRA_ID = "id";
     static final String EXTRA_PK = "pk";
@@ -63,7 +67,8 @@ public class ServicioAvisos extends Service {
                 android.os.Bundle r = android.app.RemoteInput.getResultsFromIntent(intent);
                 if (r != null) t = r.getCharSequence(EXTRA_TEXTO);
             } catch (Throwable e) { Log.w(TAG, "respuesta del aviso", e); }
-            if (t != null && t.toString().trim().length() > 0) encolarYEnviar(t.toString());
+            final String tema = intent.getStringExtra(EXTRA_TEMA);
+            if (t != null && t.toString().trim().length() > 0) encolarYEnviar(t.toString(), tema);
         }
         if (intent != null && ACCION_INVITAR.equals(intent.getAction())) {
             final String id = intent.getStringExtra(EXTRA_ID);
@@ -87,8 +92,8 @@ public class ServicioAvisos extends Service {
                 try {
                     if (avisos != null) avisos.parar();
                     avisos = new Avisos(new Avisos.Entrega() {
-                        @Override public void aviso(String titulo, String texto, String mundo, String llamada) {
-                            notificar(titulo, texto, mundo, llamada);
+                        @Override public void aviso(String titulo, String texto, String mundo, String llamada, String responderA) {
+                            notificar(titulo, texto, mundo, llamada, responderA);
                         }
                     });
                     avisos.huellaPrevia(p.getString("huella_inv", ""));
@@ -99,6 +104,9 @@ public class ServicioAvisos extends Service {
                     });
                     avisos.configurar(mundo, clave, id, equipo);
                     avisos.configurarLlaveDispositivo(dispTipo, dispClave);
+                    /* la pagina tambien manda por aqui: deja anotado el tema de la
+                       sala para que una respuesta sepa a donde va (o no vaya) */
+                    p.edit().putString("tema_sala", avisos.topicoChat() == null ? "" : avisos.topicoChat()).apply();
                     avisos.arrancar();
                     fija("Conectado. Te avisamos aunque cierres el juego.");
                 } catch (Throwable e) {
@@ -114,11 +122,19 @@ public class ServicioAvisos extends Service {
 
     /** Cifra con el mismo esquema de la web, lo guarda en la cola y prueba a
      *  mandarlo. Si no hay red, se queda guardado y la bomba lo reintenta. */
-    private void encolarYEnviar(String texto) {
+    private void encolarYEnviar(String texto, String tema) {
         try {
             if (avisos == null) { Log.w(TAG, "sin conexion todavia: no puedo cifrar"); return; }
+            if (!AvisoRuta.sePuedeResponder(tema, avisos.topicoChat()) || !avisos.hayLlaveSala()) {
+                Log.w(TAG, "respuesta sin tema de sala: no se manda");
+                return;
+            }
             String[] sobre = avisos.cifrar(texto);
             if (sobre == null) { Log.w(TAG, "sin llave de sala: no puedo cifrar"); return; }
+            if (!AvisoRuta.sePuedeResponder(sobre[0], tema)) {
+                Log.w(TAG, "la respuesta no es del tema pedido: no se manda");
+                return;
+            }
             long id = cola.encolar(sobre[0], sobre[1]);
             if (id < 0) return;
             if (avisos.publicar(sobre[0], sobre[1])) {
@@ -228,7 +244,7 @@ public class ServicioAvisos extends Service {
         return n;
     }
 
-    private void notificar(String titulo, String texto, String mundo, String llamada) {
+    private void notificar(String titulo, String texto, String mundo, String llamada, String responderA) {
         try {
             Notification.Builder b = (Build.VERSION.SDK_INT >= 26)
                     ? new Notification.Builder(this, CANAL_AVISOS)
@@ -241,19 +257,27 @@ public class ServicioAvisos extends Service {
                     .setWhen(System.currentTimeMillis())
                     .setContentIntent(abrir(mundo, llamada));
             if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_DEFAULT);
-            // Responder sin abrir el juego: el texto va al servicio, se cifra y se manda.
-            try {
-                Intent r = new Intent(this, ServicioAvisos.class).setAction(ACCION_RESPUESTA);
-                int fr = PendingIntent.FLAG_UPDATE_CURRENT;
-                if (Build.VERSION.SDK_INT >= 23) fr |= PendingIntent.FLAG_MUTABLE;
-                PendingIntent pr = PendingIntent.getService(this, 7, r, fr);
-                android.app.RemoteInput ri = new android.app.RemoteInput.Builder(EXTRA_TEXTO)
-                        .setLabel("Responder").build();
-                Notification.Action accion = new Notification.Action.Builder(
-                        android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_stat_cubo),
-                        "Responder", pr).addRemoteInput(ri).build();
-                b.addAction(accion);
-            } catch (Throwable e) { Log.w(TAG, "boton responder", e); }
+            /* Responder sin abrir el juego: el texto va al servicio, se cifra con la
+               llave de la sala y se publica en el tema de la sala. Solo se ofrece si
+               el aviso vino de ese tema: si el aviso era del equipo, del buzon o de
+               una llamada, responder lo publicaria en el chat publico. */
+            boolean puede = avisos != null && avisos.hayLlaveSala()
+                    && AvisoRuta.sePuedeResponder(responderA, avisos.topicoChat());
+            if (puede) {
+                try {
+                    Intent r = new Intent(this, ServicioAvisos.class).setAction(ACCION_RESPUESTA);
+                    r.putExtra(EXTRA_TEMA, responderA);
+                    int fr = PendingIntent.FLAG_UPDATE_CURRENT;
+                    if (Build.VERSION.SDK_INT >= 23) fr |= PendingIntent.FLAG_MUTABLE;
+                    PendingIntent pr = PendingIntent.getService(this, 7, r, fr);
+                    android.app.RemoteInput ri = new android.app.RemoteInput.Builder(EXTRA_TEXTO)
+                            .setLabel("Responder").build();
+                    Notification.Action accion = new Notification.Action.Builder(
+                            android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_stat_cubo),
+                            "Responder", pr).addRemoteInput(ri).build();
+                    b.addAction(accion);
+                } catch (Throwable e) { Log.w(TAG, "boton responder", e); }
+            }
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(siguiente++, b.build());
         } catch (Throwable e) { Log.w(TAG, "notificar", e); }

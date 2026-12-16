@@ -268,6 +268,9 @@ public class MainActivity extends Activity {
             if (texto == null || texto.trim().length() == 0) return;
             Intent i = new Intent(MainActivity.this, ServicioAvisos.class);
             i.setAction(ServicioAvisos.ACCION_RESPUESTA);
+            /* el tema de la sala, tal como lo dejo el servicio: sin el, no se manda */
+            i.putExtra(ServicioAvisos.EXTRA_TEMA,
+                    getSharedPreferences("avisos", MODE_PRIVATE).getString("tema_sala", ""));
             android.os.Bundle b = new android.os.Bundle();
             b.putCharSequence(ServicioAvisos.EXTRA_TEXTO, texto);
             android.app.RemoteInput.addResultsToIntent(
