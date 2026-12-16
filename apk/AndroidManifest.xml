@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- versionCode: lo escribe build.sh (10000 + la version del juego). No tocarlo a mano. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.mundocubos.app"
-    <!-- versionCode: lo escribe build.sh (10000 + la version del juego). No tocarlo a mano. -->
     android:versionCode="5"
     android:versionName="1.2-849">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
@@ -55,8 +55,8 @@
             </intent-filter>
         </receiver>
         <provider
-            android:name=".ApkProvider"
-            android:authorities="com.mundocubos.app.apk"
+            android:name=".ActualizadorApk"
+            android:authorities="${applicationId}.actualizador"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>

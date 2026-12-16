@@ -175,6 +175,8 @@ public class MainActivity extends Activity {
         arriba.gravity = android.view.Gravity.TOP;
         caja.addView(franja, arriba);
         setContentView(caja);
+        prepararActualizador(caja);
+        actualizador.revisar();
 
         if (fallo == null) {
             web.loadUrl("http://127.0.0.1:" + servidor.puerto() + "/index.html" + colaAviso(getIntent()));
@@ -382,11 +384,16 @@ public class MainActivity extends Activity {
         return null;
     }
 
+    @Override protected void onActivityResult(int codigo, int resultado, Intent datos) {
+        super.onActivityResult(codigo, resultado, datos);
+        if (actualizador != null) actualizador.onActivityResult(codigo, resultado, datos);
+    }
+
     @Override protected void onResume() {
         super.onResume();
         if (pendienteAuto) { pendienteAuto = false; abrirAutoarranque(); }
         // Cada vez que el jugador vuelve a la app se mira si hay version nueva.
-        revisarVersion();
+        if (actualizador != null) actualizador.onResume();
     }
 
     private void crearCanal() {
@@ -655,116 +662,26 @@ public class MainActivity extends Activity {
 
     // -------------------------------------------------- aviso de version nueva
 
-    static final String MANIFIESTO = "https://sam675805-netizen.github.io/mundo-cubos/manifiesto-mundos2.json";
+    /** El actualizador es una pieza comun a todas las apps: se configura aqui y
+     *  no sabe nada del juego. */
+    private Actualizador actualizador;
 
-    /** La version del juego que va dentro de este APK (assets/version.txt = "847-4"). */
-    private int versionInstalada() {
+    /** Version del juego que va dentro de este APK (assets/version.txt = "847-4"). */
+    private String versionInstalada() {
         try {
             String v = leerAsset("version.txt").trim();
             int g = v.indexOf('-');
-            return Integer.parseInt((g > 0 ? v.substring(0, g) : v).trim());
-        } catch (Exception e) { return 0; }
+            return (g > 0 ? v.substring(0, g) : v).trim();
+        } catch (Exception e) { return ""; }
     }
 
-    /** Mira si hay version nueva. Se llama al abrir y cada vez que la app vuelve
-     *  a primer plano, que es cuando el jugador esta delante. */
-    private void revisarVersion() {
-        new Thread(new Runnable() { public void run() {
-            try {
-                final int aqui = versionInstalada();
-                HttpURLConnection c = (HttpURLConnection) new java.net.URL(MANIFIESTO).openConnection();
-                c.setConnectTimeout(8000); c.setReadTimeout(8000);
-                c.setRequestProperty("Cache-Control", "no-cache");
-                java.io.InputStream in = c.getInputStream();
-                java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
-                byte[] buf = new byte[8192]; int n;
-                while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
-                in.close(); c.disconnect();
-                org.json.JSONObject j = new org.json.JSONObject(new String(o.toByteArray(), "UTF-8"));
-                final int alla = j.optInt("ver", 0);
-                final String nota = j.optString("nota", "");
-                final String apk = j.optString("apk", "");
-                Log.i(TAG, "version instalada " + aqui + ", publicada " + alla);
-                if (alla > aqui && alla > 0) {
-                    runOnUiThread(new Runnable() { public void run() {
-                        mostrarAvisoVersion(alla, nota, apk);
-                    }});
-                }
-            } catch (Throwable e) {
-                Log.i(TAG, "sin conexion para revisar la version: " + e);
-            }
-        } }, "revisar-version").start();
-    }
-
-    /** Franja arriba con que hay version nueva, que trae, y el boton de instalar. */
-    private void mostrarAvisoVersion(final int ver, final String nota, final String apk) {
-        if (franja == null || avisoVersionMostrado) return;
-        avisoVersionMostrado = true;
-        String texto = "Hay una versión nueva (" + ver + ")";
-        if (nota != null && nota.trim().length() > 0) texto += ": " + nota.trim();
-        franja.setText(texto);
-        franja.setVisibility(View.VISIBLE);
-        franja.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { bajarEInstalar(apk); }
-        });
-    }
-
-    private boolean avisoVersionMostrado = false;
-
-    /** Baja el APK nuevo y abre el instalador de Android. El jugador solo toca
-     *  Instalar: no hay que buscar archivos ni entrar a ninguna pagina. */
-    private void bajarEInstalar(final String url) {
-        if (url == null || url.trim().length() == 0) {
-            franja.setText("Hay una versión nueva, pero todavía no tiene enlace de descarga. Avisa a Sam.");
-            return;
-        }
-        franja.setText("Bajando la versión nueva…");
-        new Thread(new Runnable() { public void run() {
-            File destino = new File(getCacheDir(), "actualizacion.apk");
-            try {
-                HttpURLConnection c = (HttpURLConnection) new java.net.URL(url).openConnection();
-                c.setInstanceFollowRedirects(true);
-                c.setConnectTimeout(15000); c.setReadTimeout(60000);
-                java.io.InputStream in = c.getInputStream();
-                java.io.FileOutputStream out = new java.io.FileOutputStream(destino);
-                byte[] buf = new byte[65536]; int n; long hecho = 0, total = c.getContentLength();
-                int ultimo = -1;
-                while ((n = in.read(buf)) > 0) {
-                    out.write(buf, 0, n); hecho += n;
-                    if (total > 0) {
-                        final int p = (int) (hecho * 100 / total);
-                        if (p / 10 != ultimo) {
-                            ultimo = p / 10;
-                            runOnUiThread(new Runnable() { public void run() {
-                                franja.setText("Bajando la versión nueva… " + p + "%");
-                            }});
-                        }
-                    }
-                }
-                out.close(); in.close(); c.disconnect();
-                runOnUiThread(new Runnable() { public void run() { instalar(destino); } });
-            } catch (Throwable e) {
-                Log.w(TAG, "no se pudo bajar la actualizacion", e);
-                runOnUiThread(new Runnable() { public void run() {
-                    franja.setText("No se pudo bajar la versión nueva. Revisa la conexión y vuelve a abrir.");
-                }});
-            }
-        } }, "bajar-apk").start();
-    }
-
-    private void instalar(File apk) {
-        try {
-            franja.setText("Toca Instalar en la ventana de Android.");
-            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
-            i.setDataAndType(android.net.Uri.parse("content://com.mundocubos.app.apk/" + apk.getName()),
-                    "application/vnd.android.package-archive");
-            i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-        } catch (Throwable e) {
-            Log.w(TAG, "no pude abrir el instalador", e);
-            franja.setText("No se pudo abrir el instalador de Android: " + e.getMessage());
-        }
+    private void prepararActualizador(FrameLayout caja) {
+        actualizador = new Actualizador(this, caja,
+                "sam675805-netizen/mundo-cubos",   // dueno/repo
+                "MundoCubos.apk",                  // nombre fijo del APK en el release
+                "Mundo Cubos",                     // nombre que se muestra
+                versionInstalada());
+        actualizador.usarFranja(franja);
     }
 
     // ---------------------------------------------------------------- servidor
