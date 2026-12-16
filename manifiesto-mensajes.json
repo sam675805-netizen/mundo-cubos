@@ -1,5 +1,5 @@
 {
-  "ver": 1,
-  "nota": "Primera version: cuenta propia, huella, enlace por QR y mensajes cifrados de telefono a telefono.",
-  "apk": "https://github.com/sam675805-netizen/mensajes/releases/tag/v1-apk"
+  "ver": 2,
+  "nota": "Mensajes 2: corrige el conflicto de instalacion con otras apps (autoridad del proveedor).",
+  "apk": "https://github.com/sam675805-netizen/mensajes/releases/tag/v2-apk"
 }
