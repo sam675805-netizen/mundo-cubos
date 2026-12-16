@@ -1,5 +1,7 @@
 package com.mundocubos.avisos;
 
+import android.util.Log;
+
 import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken;
 import org.eclipse.paho.client.mqttv3.MqttCallback;
 import org.eclipse.paho.client.mqttv3.MqttClient;
@@ -38,6 +40,9 @@ import javax.crypto.spec.SecretKeySpec;
  * Donde <prefijo> es "mundocubos-sam675805-v3" o "mundocubos-sam675805-v3-<mundo>".
  */
 public class Avisos {
+
+    static final String TAG = "MundoCubos";
+
 
     /** Para guardar la huella de la ultima invitacion avisada. */
     public interface Huella { void guardar(String h); }
@@ -80,6 +85,16 @@ public class Avisos {
 
     /** mundo: "principal", "mario"...; clave: contrasena de la sala ("" si no hay);
      *  equipo: nombre del equipo ("" si no esta en ninguno). */
+    /** Nombre con el que firma este telefono y su marca de mensaje propio (k),
+     *  para que la pagina no repita como ajeno lo que ya mando el. */
+    private String nombreYo = "Jugador";
+    private String miK = "";
+
+    public void identidad(String nombre, String marca) {
+        if (nombre != null && nombre.trim().length() > 0) this.nombreYo = nombre.trim();
+        if (marca != null && marca.trim().length() > 0) this.miK = marca.trim();
+    }
+
     public void configurar(String mundo, String clave, String miId, String equipo) {
         this.mundo = (mundo == null || mundo.length() == 0) ? "principal" : mundo;
         this.miId = miId == null ? "" : miId;
@@ -249,6 +264,129 @@ public class Avisos {
     }
 
     public boolean conectado() { return cli != null && cli.isConnected(); }
+
+    /** Cifra un mensaje de chat de sala EXACTAMENTE como la web (chat-instinct.js):
+     *  mismo objeto {n,t,h,ts,k}, mismo AES-GCM de 256 con IV de 12 bytes, mismo
+     *  sobre {v:1, iv, c} en base64. Devuelve {tema, carga} o null si no hay llave. */
+    public String[] cifrar(String texto) {
+        if (llave == null || topicoChat == null) return null;
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("n", nombreYo);
+            String t = texto == null ? "" : texto.trim();
+            if (t.length() > 140) t = t.substring(0, 140);
+            o.put("t", t);
+            o.put("h", hora());
+            o.put("ts", System.currentTimeMillis());
+            o.put("k", miK);
+            byte[] iv = new byte[12];
+            new SecureRandom().nextBytes(iv);
+            javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(javax.crypto.Cipher.ENCRYPT_MODE, llave,
+                    new javax.crypto.spec.GCMParameterSpec(128, iv));
+            byte[] ct = c.doFinal(o.toString().getBytes(UTF8));
+            org.json.JSONObject sobre = new org.json.JSONObject();
+            sobre.put("v", 1);
+            sobre.put("iv", Base64.getEncoder().encodeToString(iv));
+            sobre.put("c", Base64.getEncoder().encodeToString(ct));
+            return new String[]{topicoChat, sobre.toString()};
+        } catch (Throwable e) {
+            Log.w(TAG, "no pude cifrar el mensaje", e);
+            return null;
+        }
+    }
+
+    /** Invitacion a un jugador concreto, por su buzon. Mismo esquema que la web
+     *  (sala-privada.js, cifraPara): llave efimera ECDH P-256 contra la publica
+     *  del otro, SHA-256 del secreto, AES-GCM 256, y el sobre {epk, iv, c}.
+     *  El contenido es el mismo de la web: {de, nombre, sala, mundo, ts}.
+     *
+     *  Devuelve {tema, carga} o null. null con motivo en el log si falta la llave
+     *  del aparato (sin ella no se puede cifrar para otro). */
+    public String[] invitar(String idEstable, String pkSpkiBase64, String sala, String mundo) {
+        if (idEstable == null || idEstable.trim().length() == 0) return null;
+        if (llaveDispPriv == null) {
+            Log.w(TAG, "invitar: no hay llave del aparato (ecdh-p256) para cifrar");
+            return null;
+        }
+        if (pkSpkiBase64 == null || pkSpkiBase64.trim().length() == 0) {
+            Log.w(TAG, "invitar: falta la llave publica del otro");
+            return null;
+        }
+        try {
+            java.security.KeyFactory kf = java.security.KeyFactory.getInstance("EC");
+            java.security.PublicKey ajena = kf.generatePublic(
+                    new java.security.spec.X509EncodedKeySpec(
+                            Base64.getDecoder().decode(pkSpkiBase64.trim())));
+
+            // pareja efimera, como la web
+            java.security.KeyPairGenerator g = java.security.KeyPairGenerator.getInstance("EC");
+            g.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));
+            java.security.KeyPair efimera = g.generateKeyPair();
+
+            javax.crypto.KeyAgreement ka = javax.crypto.KeyAgreement.getInstance("ECDH");
+            ka.init(efimera.getPrivate());
+            ka.doPhase(ajena, true);
+            byte[] secreto = ka.generateSecret();
+            byte[] bits = MessageDigest.getInstance("SHA-256").digest(secreto);
+            SecretKeySpec clave = new SecretKeySpec(bits, "AES");
+
+            org.json.JSONObject dentro = new org.json.JSONObject();
+            dentro.put("de", miId == null ? "" : miId);
+            dentro.put("nombre", nombreYo);
+            dentro.put("sala", sala == null ? "" : sala);
+            dentro.put("mundo", mundo == null ? this.mundo : mundo);
+            dentro.put("ts", System.currentTimeMillis());
+
+            byte[] iv = new byte[12];
+            new SecureRandom().nextBytes(iv);
+            javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(javax.crypto.Cipher.ENCRYPT_MODE, clave, new javax.crypto.spec.GCMParameterSpec(128, iv));
+            byte[] ct = c.doFinal(dentro.toString().getBytes(UTF8));
+
+            org.json.JSONObject sobre = new org.json.JSONObject();
+            sobre.put("epk", Base64.getEncoder().encodeToString(efimera.getPublic().getEncoded()));
+            sobre.put("iv", Base64.getEncoder().encodeToString(iv));
+            sobre.put("c", Base64.getEncoder().encodeToString(ct));
+
+            String tema = RAIZ + "/buzon/" + idEstable.trim();
+            return new String[]{tema, sobre.toString()};
+        } catch (Throwable e) {
+            Log.w(TAG, "no pude cifrar la invitacion", e);
+            return null;
+        }
+    }
+
+    /** Publica tal cual, con qos 0.
+     *
+     *  Retain SOLO en el buzon, y por una razon concreta: el buzon es un buzon. La
+     *  web ya lo hace asi (sala-privada.js:214 y 235 publican con retain true), y
+     *  sin el, una invitacion a alguien que no esta conectado se pierde. En el chat
+     *  y en las llamadas va SIN retain: son eventos, no estados; si el broker los
+     *  guardara, quien entre manana recibiria la conversacion vieja como si
+     *  acabara de pasar.
+     *
+     *  Se decide por el tema, que es el que manda: lo que va a /buzon/ es buzon. */
+    public boolean publicar(String tema, String carga) {
+        try {
+            if (cli == null || !cli.isConnected() || tema == null || carga == null) return false;
+            boolean buzon = tema.indexOf("/buzon/") >= 0;
+            MqttMessage m = new MqttMessage(carga.getBytes(UTF8));
+            m.setQos(0);
+            m.setRetained(buzon);
+            cli.publish(tema, m);
+            return true;
+        } catch (Throwable e) {
+            Log.w(TAG, "no pude publicar", e);
+            return false;
+        }
+    }
+
+    private static String hora() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        return String.format(java.util.Locale.US, "%02d:%02d",
+                c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE));
+    }
 
     // ------------------------------------------------------------------ entrada
 

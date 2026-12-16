@@ -14,6 +14,7 @@ import android.os.Looper;
 import android.util.Log;
 
 import com.mundocubos.avisos.Avisos;
+import com.mundocubos.avisos.ColaSalida;
 
 /**
  * Servicio en primer plano que mantiene la conexion con el broker y avisa con
@@ -34,15 +35,46 @@ public class ServicioAvisos extends Service {
     private Avisos avisos;
     private Handler ui;
     private int siguiente = ID_AVISO;
+    private ColaSalida cola;
+    private volatile boolean vivo = true;
+    private Thread bomba;
+
+    /** Responder desde el propio aviso, con la app cerrada. */
+    static final String ACCION_RESPUESTA = "com.mundocubos.avisos.RESPONDER";
+    static final String EXTRA_TEXTO = "respuesta";
+    static final String ACCION_INVITAR = "com.mundocubos.avisos.INVITAR";
+    static final String EXTRA_ID = "id";
+    static final String EXTRA_PK = "pk";
+    static final String EXTRA_SALA = "sala";
+    static final String EXTRA_MUNDO = "mundo";
 
     @Override public void onCreate() {
         super.onCreate();
         ui = new Handler(Looper.getMainLooper());
         canales();
+        cola = new ColaSalida(this);
         startForeground(ID_FIJA, fija("Conectando con Mundo Cubos..."));
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACCION_RESPUESTA.equals(intent.getAction())) {
+            CharSequence t = null;
+            try {
+                android.os.Bundle r = android.app.RemoteInput.getResultsFromIntent(intent);
+                if (r != null) t = r.getCharSequence(EXTRA_TEXTO);
+            } catch (Throwable e) { Log.w(TAG, "respuesta del aviso", e); }
+            if (t != null && t.toString().trim().length() > 0) encolarYEnviar(t.toString());
+        }
+        if (intent != null && ACCION_INVITAR.equals(intent.getAction())) {
+            final String id = intent.getStringExtra(EXTRA_ID);
+            final String pk = intent.getStringExtra(EXTRA_PK);
+            final String sala = intent.getStringExtra(EXTRA_SALA);
+            final String mundo = intent.getStringExtra(EXTRA_MUNDO);
+            new Thread(new Runnable() { @Override public void run() {
+                encolarYEnviarSobre(id, pk, sala, mundo);
+            } }, "invitar").start();
+        }
+        arrancarBomba();
         final SharedPreferences p = getSharedPreferences("avisos", MODE_PRIVATE);
         final String mundo = p.getString("mundo", "principal");
         final String clave = p.getString("clave", "");
@@ -80,7 +112,75 @@ public class ServicioAvisos extends Service {
         return START_STICKY;
     }
 
+    /** Cifra con el mismo esquema de la web, lo guarda en la cola y prueba a
+     *  mandarlo. Si no hay red, se queda guardado y la bomba lo reintenta. */
+    private void encolarYEnviar(String texto) {
+        try {
+            if (avisos == null) { Log.w(TAG, "sin conexion todavia: no puedo cifrar"); return; }
+            String[] sobre = avisos.cifrar(texto);
+            if (sobre == null) { Log.w(TAG, "sin llave de sala: no puedo cifrar"); return; }
+            long id = cola.encolar(sobre[0], sobre[1]);
+            if (id < 0) return;
+            if (avisos.publicar(sobre[0], sobre[1])) {
+                cola.listo(id);
+                Log.i(TAG, "mensaje enviado");
+            } else {
+                cola.fallo(id);
+                Log.i(TAG, "sin conexion: el mensaje queda en la cola (" + cola.pendientes() + ")");
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "encolarYEnviar", e);
+        }
+    }
+
+    /** Invitacion a un jugador: cifra para su llave publica, guarda en la cola y
+     *  prueba a mandarla. Igual que el chat: si no hay red, se reintenta sola. */
+    private void encolarYEnviarSobre(String id, String pk, String sala, String mundo) {
+        try {
+            if (avisos == null) { Log.w(TAG, "invitar: sin conexion todavia"); return; }
+            String[] sobre = avisos.invitar(id, pk, sala, mundo);
+            if (sobre == null) { Log.w(TAG, "invitar: no pude cifrar (falta llave del aparato o la del otro)"); return; }
+            long fila = cola.encolar(sobre[0], sobre[1]);
+            if (fila < 0) return;
+            if (avisos.publicar(sobre[0], sobre[1])) { cola.listo(fila); Log.i(TAG, "invitacion enviada"); }
+            else { cola.fallo(fila); Log.i(TAG, "invitacion en la cola"); }
+        } catch (Throwable e) {
+            Log.w(TAG, "encolarYEnviarSobre", e);
+        }
+    }
+
+    /** Vacía la cola sola: cada 5 s mira que toca y reintenta con espera creciente. */
+    private void arrancarBomba() {
+        if (bomba != null) return;
+        bomba = new Thread(new Runnable() {
+            @Override public void run() {
+                while (vivo) {
+                    try {
+                        java.util.List<String[]> pend = cola.vencidos(10);
+                        for (int i = 0; i < pend.size(); i++) {
+                            String[] f = pend.get(i);
+                            boolean ok = avisos != null && avisos.publicar(f[1], f[2]);
+                            if (ok) { cola.listo(Long.parseLong(f[0])); }
+                            else { cola.fallo(Long.parseLong(f[0])); }
+                        }
+                        if (pend.size() > 0) {
+                            fija(cola.pendientes() > 0
+                                    ? "Sin conexion. " + cola.pendientes() + " mensaje(s) esperando."
+                                    : "Conectado. Te avisamos aunque cierres el juego.");
+                        }
+                    } catch (Throwable e) {
+                        Log.w(TAG, "bomba de la cola", e);
+                    }
+                    try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
+                }
+            }
+        }, "cola-salida");
+        bomba.setDaemon(true);
+        bomba.start();
+    }
+
     @Override public void onDestroy() {
+        vivo = false;
         if (avisos != null) avisos.parar();
         super.onDestroy();
     }
@@ -141,6 +241,19 @@ public class ServicioAvisos extends Service {
                     .setWhen(System.currentTimeMillis())
                     .setContentIntent(abrir(mundo, llamada));
             if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_DEFAULT);
+            // Responder sin abrir el juego: el texto va al servicio, se cifra y se manda.
+            try {
+                Intent r = new Intent(this, ServicioAvisos.class).setAction(ACCION_RESPUESTA);
+                int fr = PendingIntent.FLAG_UPDATE_CURRENT;
+                if (Build.VERSION.SDK_INT >= 23) fr |= PendingIntent.FLAG_MUTABLE;
+                PendingIntent pr = PendingIntent.getService(this, 7, r, fr);
+                android.app.RemoteInput ri = new android.app.RemoteInput.Builder(EXTRA_TEXTO)
+                        .setLabel("Responder").build();
+                Notification.Action accion = new Notification.Action.Builder(
+                        android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_stat_cubo),
+                        "Responder", pr).addRemoteInput(ri).build();
+                b.addAction(accion);
+            } catch (Throwable e) { Log.w(TAG, "boton responder", e); }
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(siguiente++, b.build());
         } catch (Throwable e) { Log.w(TAG, "notificar", e); }

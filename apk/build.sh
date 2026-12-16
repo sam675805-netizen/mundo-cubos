@@ -21,7 +21,7 @@ BT="$TRAB/android-14"; AJ="$TRAB/android-34/android.jar"
 mkdir -p proj/res/values proj/assets proj/java/com/mundocubos/app proj/java/com/mundocubos/avisos
 cp "$AQUI/MainActivity.java" "$AQUI/ServicioAvisos.java" "$AQUI/ArranqueAlEncender.java" \
    "$AQUI/Actualizador.java" "$AQUI/ActualizadorApk.java" proj/java/com/mundocubos/app/
-cp "$AQUI/Avisos.java" proj/java/com/mundocubos/avisos/
+cp "$AQUI/Avisos.java" "$AQUI/ColaSalida.java" proj/java/com/mundocubos/avisos/
 cp "$AQUI/AndroidManifest.xml" proj/
 cp "$AQUI/strings.xml" proj/res/values/
 mkdir -p proj/res/mipmap-xxxhdpi proj/res/drawable

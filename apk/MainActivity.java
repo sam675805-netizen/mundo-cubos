@@ -248,6 +248,34 @@ public class MainActivity extends Activity {
         public boolean tienePermiso() { return permisoNotificaciones(); }
 
         /** La pagina manda mundo, contrasena de sala y su id; se guarda y arranca el servicio. */
+        /** La pagina invita a un jugador concreto: le pasa su id estable y su
+         *  llave publica (las dos cosas las tiene en la presencia) y el telefono
+         *  cifra para el y lo encola. */
+        @JavascriptInterface
+        public void invitar(final String idEstable, final String pk, final String sala, final String mundo) {
+            Intent i = new Intent(MainActivity.this, ServicioAvisos.class);
+            i.setAction(ServicioAvisos.ACCION_INVITAR);
+            i.putExtra(ServicioAvisos.EXTRA_ID, idEstable);
+            i.putExtra(ServicioAvisos.EXTRA_PK, pk);
+            i.putExtra(ServicioAvisos.EXTRA_SALA, sala);
+            i.putExtra(ServicioAvisos.EXTRA_MUNDO, mundo);
+            startService(i);
+        }
+
+        /** La pagina manda el texto y el telefono lo cifra y lo publica. */
+        @JavascriptInterface
+        public void enviarChat(final String texto) {
+            if (texto == null || texto.trim().length() == 0) return;
+            Intent i = new Intent(MainActivity.this, ServicioAvisos.class);
+            i.setAction(ServicioAvisos.ACCION_RESPUESTA);
+            android.os.Bundle b = new android.os.Bundle();
+            b.putCharSequence(ServicioAvisos.EXTRA_TEXTO, texto);
+            android.app.RemoteInput.addResultsToIntent(
+                    new android.app.RemoteInput[]{new android.app.RemoteInput.Builder(
+                            ServicioAvisos.EXTRA_TEXTO).build()}, i, b);
+            startService(i);
+        }
+
         @JavascriptInterface
         public void configurarAvisos(final String json) {
             runOnUiThread(new Runnable() {
