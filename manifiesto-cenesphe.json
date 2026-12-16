@@ -1,7 +1,9 @@
 {
- "ver": 28,
- "nombre": "1.30-movil",
+ "ver": 29,
+ "nombre": "1.31-movil",
  "fecha": "2026-12-16",
- "apk": "https://drive.usercontent.google.com/download?id=1pxVUeOEGUcpJA8S32VouAQMH2hq68oP7&export=download&confirm=t",
- "asset": "CENESPHE-1.30.apk"
+ "apk": "https://drive.usercontent.google.com/download?id=106rKUtOUjep9EQq8_rWNCjJtgftvPvno&export=download&confirm=t",
+ "asset": "CENESPHE-1.31.apk",
+ "sha256": "99c2f9f7504658ed568d24dbaea2451de9b7aff532337fcc47a20726a0f4b2f9",
+ "bytes": 17337093
 }
