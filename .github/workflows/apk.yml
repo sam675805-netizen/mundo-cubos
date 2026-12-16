@@ -1,4 +1,4 @@
-# Compila el APK de Mundo Cubos en GitHub Actions y lo publica como asset del release v849-apk.
+# Compila el APK de Mundo Cubos en GitHub Actions y lo publica como asset del release v850-apk.
 # Secretos necesarios en el repo (Settings > Secrets and variables > Actions):
 #   KEYSTORE_B64  = base64 de mundo-cubos-firma.jks
 #   KEYSTORE_PASS = la contrasena del keystore
@@ -23,17 +23,17 @@ jobs:
           KSALIAS: mundocubos
         run: |
           echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > firma.jks
-          bash apk/build.sh "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/MundoCubos-849.apk"
-          ls -l "$GITHUB_WORKSPACE/MundoCubos-849.apk"
-          sha256sum "$GITHUB_WORKSPACE/MundoCubos-849.apk"
+          bash apk/build.sh "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/MundoCubos-850.apk"
+          ls -l "$GITHUB_WORKSPACE/MundoCubos-850.apk"
+          sha256sum "$GITHUB_WORKSPACE/MundoCubos-850.apk"
       - name: Publicar release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v849-apk >/dev/null 2>&1; then
-            gh release upload v849-apk "$GITHUB_WORKSPACE/MundoCubos-849.apk" --clobber
+          if gh release view v850-apk >/dev/null 2>&1; then
+            gh release upload v850-apk "$GITHUB_WORKSPACE/MundoCubos-850.apk" --clobber
           else
-            gh release create v849-apk "$GITHUB_WORKSPACE/MundoCubos-849.apk" \
-              --title "Mundo Cubos 849 (APK)" \
-              --notes "Mundo Cubos 849, el juego completo en un APK para Android. Para instalarlo: descarga el archivo, permite instalar desde esta fuente en los ajustes del telefono e instala; no hace falta Play Store."
+            gh release create v850-apk "$GITHUB_WORKSPACE/MundoCubos-850.apk" \
+              --title "Mundo Cubos 850 (APK)" \
+              --notes "Mundo Cubos 850, el juego completo en un APK para Android. Para instalarlo: descarga el archivo, permite instalar desde esta fuente en los ajustes del telefono e instala; no hace falta Play Store."
           fi
