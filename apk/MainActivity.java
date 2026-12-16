@@ -77,7 +77,9 @@ public class MainActivity extends Activity {
     private WebView web;
     private Servidor servidor;
     private File raiz;
-    private PermissionRequest permisoPendiente;
+    /* peticiones de microfono de la pagina que esperan la respuesta de Android */
+    private final java.util.List<PermissionRequest> microPendiente = new java.util.ArrayList<PermissionRequest>();
+    private boolean microPidiendo = false;
     private int idAviso = 1000;
     private boolean pendienteAuto = false;
 
@@ -192,6 +194,10 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override public void run() { pedirMicro(request); }
                 });
+            }
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                try { microPendiente.remove(request); } catch (Throwable e) { }
             }
         });
     }
@@ -415,21 +421,52 @@ public class MainActivity extends Activity {
         } catch (Throwable e) { Log.w(TAG, "aviso", e); }
     }
 
-    /** El juego tiene voz; el permiso del microfono se pide cuando la pagina lo usa. */
+    /**
+     * Microfono: se concede sin volver a preguntar.
+     * Android pregunta una sola vez (el permiso del sistema); a partir de ahi cada
+     * getUserMedia de la pagina se concede al instante. Solo se pregunta a Android
+     * cuando el permiso todavia no esta dado, y todas las peticiones que lleguen
+     * mientras el dialogo esta abierto se contestan juntas con esa respuesta, en vez
+     * de abrir otro dialogo por cada una.
+     */
     private void pedirMicro(PermissionRequest req) {
-        boolean quiereAudio = false;
-        for (String r : req.getResources()) {
-            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) quiereAudio = true;
+        try {
+            if (!origenDelJuego(req.getOrigin())) { req.deny(); return; }
+            boolean quiereAudio = false;
+            for (String r : req.getResources()) {
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) quiereAudio = true;
+            }
+            if (!quiereAudio) { req.deny(); return; }
+            if (tieneMicro()) {
+                req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                return;
+            }
+            if (!microPendiente.contains(req)) microPendiente.add(req);
+            if (microPidiendo) return;              // ya hay un dialogo abierto: no se abre otro
+            microPidiendo = true;
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 77);
+        } catch (Throwable e) {
+            Log.w(TAG, "micro", e);
+            try { req.deny(); } catch (Throwable x) { }
         }
-        if (!quiereAudio) { req.deny(); return; }
-        if (Build.VERSION.SDK_INT < 23
-                || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
-            return;
-        }
-        permisoPendiente = req;
-        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 77);
     }
+
+    private boolean tieneMicro() {
+        try {
+            return Build.VERSION.SDK_INT < 23
+                    || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable e) { return false; }
+    }
+
+    /** Solo el propio juego (el servidor local) puede pedir el microfono. */
+    private boolean origenDelJuego(android.net.Uri origen) {
+        try {
+            if (origen == null) return false;
+            String host = origen.getHost();
+            return "127.0.0.1".equals(host) || "localhost".equals(host);
+        } catch (Throwable e) { return false; }
+    }
+
 
     @Override
     public void onRequestPermissionsResult(int code, String[] p, int[] res) {
@@ -444,13 +481,17 @@ public class MainActivity extends Activity {
             }
             return;
         }
-        if (code == 77 && permisoPendiente != null) {
-            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) {
-                permisoPendiente.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
-            } else {
-                permisoPendiente.deny();
+        if (code == 77) {
+            boolean dado = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+            microPidiendo = false;
+            /* todas las peticiones que esperaban, con esta sola respuesta */
+            for (PermissionRequest req : new java.util.ArrayList<PermissionRequest>(microPendiente)) {
+                try {
+                    if (dado) req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    else req.deny();
+                } catch (Throwable e) { }
             }
-            permisoPendiente = null;
+            microPendiente.clear();
         }
     }
 
