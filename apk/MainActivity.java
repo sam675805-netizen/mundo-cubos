@@ -287,6 +287,24 @@ public class MainActivity extends Activity {
         }
 
         /** La pagina deja su llave privada de dispositivo; se guarda para cuando llegue el sobre. */
+        /** Copia al portapapeles del telefono (los enlaces de invitacion, por ejemplo). */
+        @JavascriptInterface
+        public void copiar(final String texto) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        if (texto == null || texto.length() == 0) return;
+                        android.content.ClipboardManager cm =
+                                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (cm != null) {
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("Mundo Cubos", texto));
+                            avisoCorto("Copiado: ya lo puedes pegar");
+                        }
+                    } catch (Throwable e) { Log.w(TAG, "copiar", e); }
+                }
+            });
+        }
+
         /** Muestra el QR de vinculacion de este aparato (nombre, id y llave publica). */
         @JavascriptInterface
         public void mostrarVinculo(final String nombre, final String id) {
