@@ -13,15 +13,17 @@ cd "$TRAB"
 curl -sSL -o bt.zip https://dl.google.com/android/repository/build-tools_r34-linux.zip
 curl -sSL -o pf.zip https://dl.google.com/android/repository/platform-34-ext7_r03.zip
 curl -sSL -o ecj.jar https://repo1.maven.org/maven2/org/eclipse/jdt/ecj/3.33.0/ecj-3.33.0.jar
+# el QR de vinculacion: zxing-core es Java puro, sin Android y sin cuenta ni servicio
+curl -sSL -o zxing.jar https://repo1.maven.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar
 curl -sSL -o paho.jar https://repo1.maven.org/maven2/org/eclipse/paho/org.eclipse.paho.client.mqttv3/1.2.5/org.eclipse.paho.client.mqttv3-1.2.5.jar
 unzip -q bt.zip; unzip -q pf.zip
 BT="$TRAB/android-14"; AJ="$TRAB/android-34/android.jar"
 
 # 2. proyecto
 mkdir -p proj/res/values proj/assets proj/java/com/mundocubos/app proj/java/com/mundocubos/avisos
-cp "$AQUI/MainActivity.java" "$AQUI/ServicioAvisos.java" "$AQUI/ArranqueAlEncender.java" \
+cp "$AQUI/MainActivity.java" "$AQUI/ServicioAvisos.java" "$AQUI/ArranqueAlEncender.java" "$AQUI/QrAndroid.java" \
    "$AQUI/Actualizador.java" "$AQUI/ActualizadorApk.java" proj/java/com/mundocubos/app/
-cp "$AQUI/Avisos.java" "$AQUI/ColaSalida.java" "$AQUI/AvisoRuta.java" proj/java/com/mundocubos/avisos/
+cp "$AQUI/Avisos.java" "$AQUI/ColaSalida.java" "$AQUI/AvisoRuta.java" "$AQUI/Vinculo.java" proj/java/com/mundocubos/avisos/
 cp "$AQUI/AndroidManifest.xml" proj/
 cp "$AQUI/strings.xml" proj/res/values/
 mkdir -p proj/res/mipmap-xxxhdpi proj/res/drawable
@@ -93,7 +95,7 @@ cd proj
   --java build/gen -A assets --min-sdk-version 26 --target-sdk-version 34 \
   --version-code "$VERSION_CODE" --version-name "1.0-$VERSION" --auto-add-overlay
 find build/gen -name '*.java' > build/fuentes.txt; find java -name '*.java' >> build/fuentes.txt
-java -jar "$TRAB/ecj.jar" -source 8 -target 8 -bootclasspath "$AJ" -classpath "$AJ:$TRAB/paho.jar" -nowarn -d build/classes @build/fuentes.txt
+java -jar "$TRAB/ecj.jar" -source 8 -target 8 -bootclasspath "$AJ" -classpath "$AJ:$TRAB/paho.jar:$TRAB/zxing.jar" -nowarn -d build/classes @build/fuentes.txt
 # Tercera red: el manifiesto que de verdad queda en el APK.
 if "$BT/aapt2" dump xmltree build/base.apk --file AndroidManifest.xml 2>/dev/null | grep -q '\${'; then
   echo "FALLA: el APK quedo con marcadores sin sustituir en el manifiesto:"
@@ -102,7 +104,7 @@ if "$BT/aapt2" dump xmltree build/base.apk --file AndroidManifest.xml 2>/dev/nul
 fi
 echo "   manifiesto del APK: sin marcadores sin sustituir"
 
-"$BT/d8" --lib "$AJ" --min-api 26 --release --output build/dex $(find build/classes -name '*.class') "$TRAB/paho.jar"
+"$BT/d8" --lib "$AJ" --min-api 26 --release --output build/dex $(find build/classes -name '*.class') "$TRAB/paho.jar" "$TRAB/zxing.jar"
 cp build/base.apk build/unsign.apk
 (cd build && zip -q -j unsign.apk dex/classes.dex)
 "$BT/zipalign" -f -p 4 build/unsign.apk build/aligned.apk

@@ -495,7 +495,7 @@ public class Avisos {
             0x03, 0x01, 0x07, 0x03, 0x42, 0x00};
 
     /** SPKI -> cruda (los 65 ultimos bytes). null si no parece P-256. */
-    static byte[] crudaDeSpki(byte[] spki) {
+    public static byte[] crudaDeSpki(byte[] spki) {
         if (spki == null || spki.length < 65) return null;
         byte[] raw = new byte[65];
         System.arraycopy(spki, spki.length - 65, raw, 0, 65);
@@ -509,6 +509,17 @@ public class Avisos {
         System.arraycopy(CABECERA_SPKI_P256, 0, spki, 0, CABECERA_SPKI_P256.length);
         System.arraycopy(raw, 0, spki, CABECERA_SPKI_P256.length, 65);
         return spki;
+    }
+
+    /** La huella de 8 de una llave que puede venir cruda (65) o SPKI (91). Asi el QR,
+     *  lo que llega por el tema y lo guardado siempre se comparan sobre lo mismo. */
+    public static String huellaDe(String pubB64) {
+        try {
+            byte[] k = Base64.getDecoder().decode(pubB64);
+            byte[] raw = crudaDeSpki(spkiDeLoQueVenga(k));
+            if (raw == null) return "";
+            return Vinculo.huella(Base64.getEncoder().encodeToString(raw));
+        } catch (Throwable e) { return ""; }
     }
 
     /** Acepta la llave del otro cruda (65) o SPKI (91) y devuelve SPKI para importar. */
@@ -555,11 +566,14 @@ public class Avisos {
     /** Un trato con otro jugador: su tema, su llave publica y el secreto ya sacado. */
     public static final class Pareja {
         public String otro = "";          // nombre del otro, tal como lo escribe el
-        public String tema = "";
-        public String pubAjena = "";      // SPKI base64 de su llave de aparato
+        public String tema = "";          // tema de encuentro (sale de la llave de sala)
+        public String temaS;              // tema del contenido (sale del secreto), si ya hay
+        public String pubAjena = "";      // su llave publica, en base64 (cruda o SPKI)
         public SecretKeySpec secreto;
         public boolean pvkMio;
         public int fallos;                // privados que llegaron y no se pudieron abrir
+        public String huella;             // la del QR: si esta, manda ella
+        public boolean verificado;        // la llave que uso es la del QR
     }
 
     public Pareja parejaPorNombre(String otro) {
@@ -576,8 +590,57 @@ public class Avisos {
     }
 
     public Pareja parejaPorTema(String tema) {
-        for (Pareja p : parejas.values()) if (p.tema != null && p.tema.equals(tema)) return p;
+        for (Pareja p : parejas.values()) {
+            if (p.tema != null && p.tema.equals(tema)) return p;
+            if (p.temaS != null && p.temaS.equals(tema)) return p;
+        }
         return null;
+    }
+
+    /** Se suscribe a un tema nuevo sin reconectar (el de contenido aparece despues). */
+    void suscribir(String tema) {
+        try {
+            if (cli != null && cli.isConnected() && tema != null && tema.length() > 0) {
+                cli.subscribe(tema, 0);
+            }
+        } catch (Throwable e) { Log.w(TAG, "no pude suscribir a la pareja", e); }
+    }
+
+    /** El tema del contenido: sale del secreto, asi que quien solo tenga la contrasena
+     *  de la sala ya no lo puede calcular. */
+    String temaDeSecreto(Pareja p) {
+        if (p == null || p.secreto == null) return null;
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            md.update(p.secreto.getEncoded());
+            md.update("|tema".getBytes(UTF8));
+            return RAIZ + "/ch/pv/" + hex(md.digest()).substring(0, 16);
+        } catch (Throwable e) { return null; }
+    }
+
+    /** Fija la llave del otro con lo que vino del QR (o solo su huella, si la dictaron).
+     *  Con la llave fijada, cualquier otra llave que llegue con ese nombre se rechaza. */
+    public String[] vincular(String nombre, String llaveOHuella) {
+        if (nombre == null || nombre.trim().length() == 0) return null;
+        Pareja p = parejaPorNombre(nombre.trim());
+        if (p == null) return null;
+        String dato = llaveOHuella == null ? "" : llaveOHuella.trim();
+        try {
+            byte[] k = Base64.getDecoder().decode(dato);
+            if (k.length == 65 || k.length == 91) {
+                byte[] spki = spkiDeLoQueVenga(k);
+                if (spki != null) {
+                    p.pubAjena = Base64.getEncoder().encodeToString(spki);
+                    p.huella = huellaDe(p.pubAjena);
+                }
+            }
+        } catch (Throwable e) { /* no era una llave */ }
+        if (p.huella == null && dato.matches("[0-9a-fA-F]{8}")) p.huella = dato.toLowerCase();
+        if (p.huella == null) return null;
+        if (p.pubAjena.length() > 0 && p.huella.equals(huellaDe(p.pubAjena))) {
+            if (deriva(p)) mandaPvk(p);
+        }
+        return new String[]{p.otro, p.huella, p.verificado ? "1" : "0"};
     }
 
     /** Publica mi llave publica en el tema de la pareja, una vez por trato. */
@@ -611,6 +674,10 @@ public class Avisos {
             byte[] k = new byte[32];
             System.arraycopy(bits, 0, k, 0, 32);
             p.secreto = new SecretKeySpec(k, "AES");
+            p.verificado = p.huella != null && p.huella.length() > 0
+                    && p.huella.equals(huellaDe(p.pubAjena));
+            p.temaS = temaDeSecreto(p);
+            suscribir(p.temaS);
             return true;
         } catch (Throwable e) {
             Log.w(TAG, "no pude sacar el secreto de la pareja", e);
@@ -638,6 +705,19 @@ public class Avisos {
             if ("pvk".equals(tipo)) {
                 String k = campo(txt, "k");
                 if (k == null || k.length() == 0) return;
+                if (p.huella != null && p.huella.length() > 0) {
+                    String h = huellaDe(k);
+                    if (!p.huella.equals(h)) {
+                        /* no es la llave del QR: no se usa, y se dice */
+                        p.fallos++;
+                        if (p.fallos == 1) {
+                            entrega.aviso("Mundo Cubos: llave que no cuadra",
+                                    p.otro + " manda una llave que no es la de su QR. No la uso.",
+                                    mundo, null, null);
+                        }
+                        return;
+                    }
+                }
                 boolean cambio = p.secreto != null && p.pubAjena.length() > 0 && !p.pubAjena.equals(k);
                 p.pubAjena = k;
                 boolean listo = deriva(p);
@@ -666,7 +746,8 @@ public class Avisos {
             if (cuerpo == null || cuerpo.length() == 0) return;
             String marca = campo(claro, "k");
             if (marca != null && marca.equals(miK)) return;     // eco de lo mio
-            entrega.aviso((quien == null ? "Jugador" : quien) + " (privado)", cuerpo, mundo, null, p.tema);
+            entrega.aviso((quien == null ? "Jugador" : quien) + (p.verificado ? " (privado verificado)" : " (privado sin verificar)"),
+                    cuerpo, mundo, null, topico);
         } catch (Throwable e) {
             /* Llego un privado de esta pareja y no se pudo abrir: o el otro tiene llave
                nueva (reinstalo) o el trato quedo a medias. No se deja en silencio: se
@@ -695,6 +776,8 @@ public class Avisos {
     public String[] cifrarPareja(String tema, String texto) {
         Pareja p = parejaPorTema(tema);
         if (p == null || p.secreto == null) return null;
+        /* una vez hay secreto, el contenido va por el tema que sale del secreto */
+        String destino = (p.temaS != null && p.temaS.length() > 0) ? p.temaS : p.tema;
         try {
             byte[] iv = new byte[12];
             azar.nextBytes(iv);
@@ -707,7 +790,7 @@ public class Avisos {
             String sobre = "{\"v\":2,\"de\":" + comillas(nombreYo)
                     + ",\"iv\":" + comillas(Base64.getEncoder().encodeToString(iv))
                     + ",\"c\":" + comillas(Base64.getEncoder().encodeToString(ct)) + "}";
-            return new String[]{p.tema, sobre, "pareja:" + p.otro};
+            return new String[]{destino, sobre, "pareja:" + p.otro};
         } catch (Throwable e) {
             Log.w(TAG, "no pude cifrar el privado", e);
             return null;

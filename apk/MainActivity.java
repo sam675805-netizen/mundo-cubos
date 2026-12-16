@@ -287,6 +287,26 @@ public class MainActivity extends Activity {
         }
 
         /** La pagina deja su llave privada de dispositivo; se guarda para cuando llegue el sobre. */
+        /** Muestra el QR de vinculacion de este aparato (nombre, id y llave publica). */
+        @JavascriptInterface
+        public void mostrarVinculo(final String nombre, final String id) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { dialogoVinculo(nombre, id); }
+            });
+        }
+
+        /** Fija la llave del otro: el texto del QR, o su nombre y la huella de 8. */
+        @JavascriptInterface
+        public void vincular(final String nombre, final String llave) {
+            try {
+                Intent i = new Intent(MainActivity.this, ServicioAvisos.class);
+                i.setAction(ServicioAvisos.ACCION_VINCULAR);
+                i.putExtra(ServicioAvisos.EXTRA_NOMBRE, nombre);
+                i.putExtra(ServicioAvisos.EXTRA_LLAVE, llave);
+                startService(i);
+            } catch (Throwable e) { Log.w(TAG, "vincular", e); }
+        }
+
         @JavascriptInterface
         public void guardarLlaveDispositivo(final String json) {
             runOnUiThread(new Runnable() {
@@ -333,6 +353,41 @@ public class MainActivity extends Activity {
     }
 
     /** Guarda tipo y material de la llave privada de dispositivo (solo en las preferencias de la app). */
+    /** El QR con la llave publica del aparato, y su huella para poder dictarla. */
+    private void dialogoVinculo(String nombre, String id) {
+        try {
+            String pubSpki = getSharedPreferences("avisos", MODE_PRIVATE).getString("disp_pub", "");
+            byte[] cruda = Avisos.crudaDeSpki(android.util.Base64.decode(pubSpki, android.util.Base64.DEFAULT));
+            if (cruda == null) { avisoCorto("Todavia no hay llave del aparato."); return; }
+            String pk = android.util.Base64.encodeToString(cruda, android.util.Base64.NO_WRAP);
+            String carga = com.mundocubos.avisos.Vinculo.carga(nombre, id, pk);
+            String huella = com.mundocubos.avisos.Vinculo.huella(pk);
+            android.graphics.Bitmap bm = QrAndroid.dibuja(com.mundocubos.avisos.Vinculo.qr(carga, 640));
+            android.widget.ImageView iv = new android.widget.ImageView(this);
+            iv.setImageBitmap(bm);
+            int pad = (int) (16 * getResources().getDisplayMetrics().density);
+            iv.setPadding(pad, pad, pad, pad);
+            iv.setBackgroundColor(android.graphics.Color.WHITE);
+            android.widget.LinearLayout caja = new android.widget.LinearLayout(this);
+            caja.setOrientation(android.widget.LinearLayout.VERTICAL);
+            caja.addView(iv);
+            android.widget.TextView tv = new android.widget.TextView(this);
+            tv.setText("Huella: " + huella + "\nQue el otro la vea y la compare antes de vincular.");
+            tv.setTextSize(13);
+            tv.setPadding(pad, pad, pad, pad);
+            caja.addView(tv);
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Mi vinculo")
+                    .setView(caja)
+                    .setPositiveButton("Cerrar", null)
+                    .show();
+        } catch (Throwable e) { Log.w(TAG, "dialogo vinculo", e); avisoCorto("No pude armar el QR."); }
+    }
+
+    private void avisoCorto(String t) {
+        try { android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_SHORT).show(); } catch (Throwable e) { }
+    }
+
     private void guardarDispositivo(String json) {
         try {
             String tipo = Avisos.campo(json, "tipo");

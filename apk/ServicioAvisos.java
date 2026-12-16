@@ -47,6 +47,10 @@ public class ServicioAvisos extends Service {
      *  asi una respuesta nacida de un aviso que no era de la sala no se publica. */
     static final String EXTRA_TEMA = "tema";
     static final String ACCION_INVITAR = "com.mundocubos.avisos.INVITAR";
+    /** Fijar la llave del otro con lo que vino de su QR. */
+    static final String ACCION_VINCULAR = "com.mundocubos.avisos.VINCULAR";
+    static final String EXTRA_NOMBRE = "nombre";
+    static final String EXTRA_LLAVE = "llave";
     static final String EXTRA_ID = "id";
     static final String EXTRA_PK = "pk";
     static final String EXTRA_SALA = "sala";
@@ -69,6 +73,18 @@ public class ServicioAvisos extends Service {
             } catch (Throwable e) { Log.w(TAG, "respuesta del aviso", e); }
             final String tema = intent.getStringExtra(EXTRA_TEMA);
             if (t != null && t.toString().trim().length() > 0) encolarYEnviar(t.toString(), tema);
+        }
+        if (intent != null && ACCION_VINCULAR.equals(intent.getAction())) {
+            final String nombre = intent.getStringExtra(EXTRA_NOMBRE);
+            final String llave = intent.getStringExtra(EXTRA_LLAVE);
+            new Thread(new Runnable() { @Override public void run() {
+                try {
+                    if (avisos == null) { Log.w(TAG, "vincular: sin servicio todavia"); return; }
+                    String[] r = avisos.vincular(nombre, llave);
+                    Log.i(TAG, "vincular: " + (r == null ? "no pude (revisa el nombre o la llave)"
+                            : (r[0] + " huella " + r[1] + (("1".equals(r[2])) ? " verificado" : " sin verificar"))));
+                } catch (Throwable e) { Log.w(TAG, "vincular", e); }
+            } }, "vincular").start();
         }
         if (intent != null && ACCION_INVITAR.equals(intent.getAction())) {
             final String id = intent.getStringExtra(EXTRA_ID);
