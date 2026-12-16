@@ -19,7 +19,8 @@ BT="$TRAB/android-14"; AJ="$TRAB/android-34/android.jar"
 
 # 2. proyecto
 mkdir -p proj/res/values proj/assets proj/java/com/mundocubos/app proj/java/com/mundocubos/avisos
-cp "$AQUI/MainActivity.java" "$AQUI/ServicioAvisos.java" "$AQUI/ArranqueAlEncender.java" proj/java/com/mundocubos/app/
+cp "$AQUI/MainActivity.java" "$AQUI/ServicioAvisos.java" "$AQUI/ArranqueAlEncender.java" \
+   "$AQUI/ApkProvider.java" proj/java/com/mundocubos/app/
 cp "$AQUI/Avisos.java" proj/java/com/mundocubos/avisos/
 cp "$AQUI/AndroidManifest.xml" proj/
 cp "$AQUI/strings.xml" proj/res/values/
@@ -27,7 +28,24 @@ mkdir -p proj/res/mipmap-xxxhdpi proj/res/drawable
 cp "$AQUI/icono/ic_launcher.png" proj/res/mipmap-xxxhdpi/
 cp "$AQUI/icono/ic_stat_cubo.png" proj/res/drawable/
 VERSION=$(python3 -c "import json;print(json.load(open('$REPO/manifiesto-mundos2.json'))['ver'])" 2>/dev/null || echo "0")
+# versionCode: 10000 + la version del juego (el "ver" del manifiesto, que solo
+# crece). Hoy 847 -> 10847. Antes estaba fijo en 1, y con el fijo un dia Android
+# habria rechazado la actualizacion como "downgrade" y Sam habria tenido que
+# desinstalar, perdiendo las partidas. Nunca se escribe a mano.
+case "$VERSION" in
+  ''|*[!0-9]*) echo "FALLA: la version del juego no es un numero ('$VERSION'). Revisa manifiesto-mundos2.json"; exit 1 ;;
+esac
+if [ "$VERSION" -lt 2 ]; then
+  echo "FALLA: la version del juego es $VERSION y tiene que ser 2 o mayor (el APK publicado ya tiene codigo 1)"
+  exit 1
+fi
+VERSION_CODE=$((10000 + VERSION))
+echo "version del juego: $VERSION  ->  versionCode: $VERSION_CODE"
 echo "$VERSION-4" > proj/assets/version.txt
+# aapt2 ignora --version-code si el manifiesto ya trae el atributo, asi que el
+# numero se escribe en la copia del manifiesto. El que sale es el calculado.
+sed -i -E "s/android:versionCode=\"[0-9]+\"/android:versionCode=\"$VERSION_CODE\"/" proj/AndroidManifest.xml
+grep -o 'android:versionCode=\"[0-9]*\"' proj/AndroidManifest.xml
 
 # 3. parches a la copia empaquetada (NO tocan la web publicada)
 rm -rf copia && mkdir copia
@@ -37,7 +55,7 @@ import sys
 p=sys.argv[1]; s=open(p,encoding='utf-8').read()
 s=s.replace("if('serviceWorker' in navigator)","if(false /* APK: archivos locales */ && 'serviceWorker' in navigator)")
 i=s.find('<head>')
-s=s[:i+6]+'\n<style>#mcDescargaBoton{display:none!important}</style>\n'+s[i+6:]
+s=s[:i+6]+'\n<style>#mcDescargaBoton,#mcDescargaPanel{display:none!important}</style>\n'+s[i+6:]
 open(p,'w',encoding='utf-8').write(s)
 PY
 printf '\nwindow.__mcPuedeJugarSinRed=function(){return true;};\n' >> copia/mundos-offline570.js
@@ -49,7 +67,7 @@ cd proj
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$AJ" --manifest AndroidManifest.xml -R build/res.zip \
   --java build/gen -A assets --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 5 --version-name "1.0-$VERSION" --auto-add-overlay
+  --version-code "$VERSION_CODE" --version-name "1.0-$VERSION" --auto-add-overlay
 find build/gen -name '*.java' > build/fuentes.txt; find java -name '*.java' >> build/fuentes.txt
 java -jar "$TRAB/ecj.jar" -source 8 -target 8 -bootclasspath "$AJ" -classpath "$AJ:$TRAB/paho.jar" -nowarn -d build/classes @build/fuentes.txt
 "$BT/d8" --lib "$AJ" --min-api 26 --release --output build/dex $(find build/classes -name '*.class') "$TRAB/paho.jar"

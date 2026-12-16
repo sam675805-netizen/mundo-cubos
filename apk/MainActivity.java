@@ -19,6 +19,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -39,6 +40,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
+import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -75,6 +77,7 @@ public class MainActivity extends Activity {
     static final String CANAL = "mundo-cubos";
 
     private WebView web;
+    private TextView franja;
     private Servidor servidor;
     private File raiz;
     /* peticiones de microfono de la pagina que esperan la respuesta de Android */
@@ -134,7 +137,17 @@ public class MainActivity extends Activity {
         String fallo = null;
         try {
             raiz = extraer();
-            servidor = new Servidor(raiz, PUERTO_BASE);
+            servidor = new Servidor(raiz, PUERTO_BASE, new AvisoPuerto() {
+                public void esperando(final int intento, final int total) {
+                    runOnUiThread(new Runnable() { public void run() {
+                        if (franja != null) {
+                            franja.setVisibility(View.VISIBLE);
+                            franja.setText("Esperando su turno para arrancar\u2026 (intento "
+                                    + (intento + 1) + " de " + total + ")");
+                        }
+                    }});
+                }
+            });
             Thread h = new Thread(servidor, "http-local");
             h.setDaemon(true);
             h.start();
@@ -149,6 +162,18 @@ public class MainActivity extends Activity {
         configurar(web);
         caja.addView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        franja = new TextView(this);
+        franja.setTextColor(Color.WHITE);
+        franja.setTextSize(15);
+        franja.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        franja.setBackgroundColor(Color.rgb(13, 24, 42));
+        franja.setPadding(24, 14, 24, 14);
+        franja.setVisibility(View.GONE);
+        FrameLayout.LayoutParams arriba = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        arriba.gravity = android.view.Gravity.TOP;
+        caja.addView(franja, arriba);
         setContentView(caja);
 
         if (fallo == null) {
@@ -360,6 +385,8 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (pendienteAuto) { pendienteAuto = false; abrirAutoarranque(); }
+        // Cada vez que el jugador vuelve a la app se mira si hay version nueva.
+        revisarVersion();
     }
 
     private void crearCanal() {
@@ -623,6 +650,123 @@ public class MainActivity extends Activity {
         f.delete();
     }
 
+    /** Avisa en pantalla mientras se espera el puerto fijo. */
+    interface AvisoPuerto { void esperando(int intento, int total); }
+
+    // -------------------------------------------------- aviso de version nueva
+
+    static final String MANIFIESTO = "https://sam675805-netizen.github.io/mundo-cubos/manifiesto-mundos2.json";
+
+    /** La version del juego que va dentro de este APK (assets/version.txt = "847-4"). */
+    private int versionInstalada() {
+        try {
+            String v = leerAsset("version.txt").trim();
+            int g = v.indexOf('-');
+            return Integer.parseInt((g > 0 ? v.substring(0, g) : v).trim());
+        } catch (Exception e) { return 0; }
+    }
+
+    /** Mira si hay version nueva. Se llama al abrir y cada vez que la app vuelve
+     *  a primer plano, que es cuando el jugador esta delante. */
+    private void revisarVersion() {
+        new Thread(new Runnable() { public void run() {
+            try {
+                final int aqui = versionInstalada();
+                HttpURLConnection c = (HttpURLConnection) new java.net.URL(MANIFIESTO).openConnection();
+                c.setConnectTimeout(8000); c.setReadTimeout(8000);
+                c.setRequestProperty("Cache-Control", "no-cache");
+                java.io.InputStream in = c.getInputStream();
+                java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+                in.close(); c.disconnect();
+                org.json.JSONObject j = new org.json.JSONObject(new String(o.toByteArray(), "UTF-8"));
+                final int alla = j.optInt("ver", 0);
+                final String nota = j.optString("nota", "");
+                final String apk = j.optString("apk", "");
+                Log.i(TAG, "version instalada " + aqui + ", publicada " + alla);
+                if (alla > aqui && alla > 0) {
+                    runOnUiThread(new Runnable() { public void run() {
+                        mostrarAvisoVersion(alla, nota, apk);
+                    }});
+                }
+            } catch (Throwable e) {
+                Log.i(TAG, "sin conexion para revisar la version: " + e);
+            }
+        } }, "revisar-version").start();
+    }
+
+    /** Franja arriba con que hay version nueva, que trae, y el boton de instalar. */
+    private void mostrarAvisoVersion(final int ver, final String nota, final String apk) {
+        if (franja == null || avisoVersionMostrado) return;
+        avisoVersionMostrado = true;
+        String texto = "Hay una versión nueva (" + ver + ")";
+        if (nota != null && nota.trim().length() > 0) texto += ": " + nota.trim();
+        franja.setText(texto);
+        franja.setVisibility(View.VISIBLE);
+        franja.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { bajarEInstalar(apk); }
+        });
+    }
+
+    private boolean avisoVersionMostrado = false;
+
+    /** Baja el APK nuevo y abre el instalador de Android. El jugador solo toca
+     *  Instalar: no hay que buscar archivos ni entrar a ninguna pagina. */
+    private void bajarEInstalar(final String url) {
+        if (url == null || url.trim().length() == 0) {
+            franja.setText("Hay una versión nueva, pero todavía no tiene enlace de descarga. Avisa a Sam.");
+            return;
+        }
+        franja.setText("Bajando la versión nueva…");
+        new Thread(new Runnable() { public void run() {
+            File destino = new File(getCacheDir(), "actualizacion.apk");
+            try {
+                HttpURLConnection c = (HttpURLConnection) new java.net.URL(url).openConnection();
+                c.setInstanceFollowRedirects(true);
+                c.setConnectTimeout(15000); c.setReadTimeout(60000);
+                java.io.InputStream in = c.getInputStream();
+                java.io.FileOutputStream out = new java.io.FileOutputStream(destino);
+                byte[] buf = new byte[65536]; int n; long hecho = 0, total = c.getContentLength();
+                int ultimo = -1;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n); hecho += n;
+                    if (total > 0) {
+                        final int p = (int) (hecho * 100 / total);
+                        if (p / 10 != ultimo) {
+                            ultimo = p / 10;
+                            runOnUiThread(new Runnable() { public void run() {
+                                franja.setText("Bajando la versión nueva… " + p + "%");
+                            }});
+                        }
+                    }
+                }
+                out.close(); in.close(); c.disconnect();
+                runOnUiThread(new Runnable() { public void run() { instalar(destino); } });
+            } catch (Throwable e) {
+                Log.w(TAG, "no se pudo bajar la actualizacion", e);
+                runOnUiThread(new Runnable() { public void run() {
+                    franja.setText("No se pudo bajar la versión nueva. Revisa la conexión y vuelve a abrir.");
+                }});
+            }
+        } }, "bajar-apk").start();
+    }
+
+    private void instalar(File apk) {
+        try {
+            franja.setText("Toca Instalar en la ventana de Android.");
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+            i.setDataAndType(android.net.Uri.parse("content://com.mundocubos.app.apk/" + apk.getName()),
+                    "application/vnd.android.package-archive");
+            i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable e) {
+            Log.w(TAG, "no pude abrir el instalador", e);
+            franja.setText("No se pudo abrir el instalador de Android: " + e.getMessage());
+        }
+    }
+
     // ---------------------------------------------------------------- servidor
 
     /** Sirve la carpeta extraida a la vista web por 127.0.0.1 (http, no file://). */
@@ -662,16 +806,27 @@ public class MainActivity extends Activity {
             TIPOS.put("ttf", "font/ttf");
         }
 
-        Servidor(File raiz, int puertoBase) throws IOException {
+        Servidor(File raiz, int puertoFijo, AvisoPuerto aviso) throws IOException {
             this.raiz = raiz;
             ServerSocket elegido = null;
             IOException ultimo = null;
-            for (int p = puertoBase; p < puertoBase + 12 && elegido == null; p++) {
+            // El puerto NO cambia nunca: el origen (http://127.0.0.1:8734) es donde
+            // el navegador guarda las partidas. Si se abriera en otro puerto, el
+            // jugador veria el juego vacio. Por eso se espera y se reintenta.
+            int[] esperas = {0, 500, 1000, 1500, 2000, 3000, 3000, 4000, 4000, 5000, 5000};
+            for (int i = 0; i < esperas.length && elegido == null; i++) {
+                if (esperas[i] > 0) {
+                    try { Thread.sleep(esperas[i]); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+                    if (aviso != null) aviso.esperando(i, esperas.length);
+                }
                 try {
-                    elegido = new ServerSocket(p, 128, InetAddress.getByName("127.0.0.1"));
+                    elegido = new ServerSocket(puertoFijo, 128, InetAddress.getByName("127.0.0.1"));
                 } catch (IOException e) { ultimo = e; }
             }
-            if (elegido == null) throw ultimo == null ? new IOException("sin puerto") : ultimo;
+            if (elegido == null) {
+                throw new IOException("El puerto " + puertoFijo + " esta ocupado por otra aplicacion. "
+                        + "Cierra las demas apps y vuelve a abrir el juego.");
+            }
             this.ss = elegido;
         }
 

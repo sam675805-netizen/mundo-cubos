@@ -18,3 +18,31 @@ Parches que aplica a la copia empaquetada (la web publicada no se toca):
 3. index.html: oculta el boton del panel de descarga (no aplica).
 
 Para una version nueva: subir versionCode/versionName en AndroidManifest.xml y firmar con el MISMO keystore.
+
+
+VERSIONCODE (importante, no fijarlo a mano)
+-------------------------------------------
+build.sh lo calcula solo: versionCode = 10000 + la version del juego (el campo
+"ver" de manifiesto-mundos2.json, que solo crece).
+
+  hoy: ver 847  ->  versionCode 10847
+  el siguiente: ver 848  ->  10848
+
+El APK publicado antes de este cambio tenia codigo 1, asi que cualquier build
+nuevo es mayor y se instala encima sin desinstalar (y sin perder las partidas).
+Si el "ver" no fuera un numero, o fuera menor que 2, build.sh se detiene con un
+mensaje claro en vez de sacar un APK con un codigo que rompa la actualizacion.
+
+ACTUALIZACION DENTRO DE LA APP
+------------------------------
+La app mira el manifiesto publicado al abrir y cada vez que vuelve a primer
+plano. Si la version publicada es mayor que la que trae el APK, muestra una
+franja arriba con que hay version nueva y una linea de lo que trae (campo "nota"
+del manifiesto). Al tocarla baja el APK y abre el instalador de Android.
+
+Para que la descarga funcione, el manifiesto tiene que traer el enlace del APK:
+
+  "apk": "https://.../MundoCubos.apk"
+
+Si el campo no esta, la franja avisa de la version nueva pero no puede bajar
+nada. No hay ninguna URL publicada del APK hoy: hay que subirlo y poner el campo.
