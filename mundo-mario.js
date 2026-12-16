@@ -424,7 +424,8 @@ function generarPista(ctx,id){
     var g=crearCartel(TXT[i][0],i);
     var lado=(i%2)?1:-1;
     g.position.set(pm2.x+pm2.nx*lado*(WALL+3),TY+3.6,pm2.z+pm2.nz*lado*(WALL+3));
-    g.rotation.y=Math.atan2(-pm2.nx*lado,-pm2.nz*lado);
+    /* de cara al que llega por la pista, no al centro del circuito */
+    g.rotation.y=pm2.ang;
     carteles.push(g);
    }
   }catch(e){}
@@ -1521,6 +1522,13 @@ function mostrarMeta(){
    '<div style="text-align:center;font:800 15px system-ui;color:#fff;margin:2px 0 8px">Quedaste '+karts[0].place+'º de '+karts.length+' · '+fmt((st.tFin||0)-st.t0)+'</div>'+
    '<div style="display:flex;gap:6px;padding:0 8px"><span style="flex:1;white-space:nowrap;font:800 10px system-ui;color:#8fa3b8">PILOTO</span><span style="white-space:nowrap;font:800 10px system-ui;color:#8fa3b8">TIEMPO</span><span style="width:86px;white-space:nowrap;text-align:right;font:800 10px system-ui;color:#8fa3b8">MEJOR VUELTA</span></div>'+
    rows+
+   '<div style="margin-top:10px;padding:8px;border-radius:8px;background:#ffffff10">'+
+    '<div style="font:800 12px system-ui;color:#8fa3b8;margin-bottom:6px">RESUMEN DE LA CARRERA</div>'+
+    '<video id="mkVidResumen" controls playsinline style="display:none;width:100%;border-radius:6px;margin-bottom:6px"></video>'+
+    '<div style="display:flex;gap:8px">'+
+     '<button id="mkVerResumen" style="flex:1;padding:11px;border:0;border-radius:8px;background:#2f5f9a;color:#fff;font:800 14px system-ui;touch-action:manipulation">Ver resumen</button>'+
+     '<button id="mkBajarResumen" disabled style="flex:1;padding:11px;border:0;border-radius:8px;background:#3a7a3a;color:#fff;font:800 14px system-ui;touch-action:manipulation;opacity:.6">Preparando…</button>'+
+    '</div></div>'+
    '<div style="display:flex;gap:8px;margin-top:12px">'+
    '<button id="mkOtra" style="flex:1;padding:14px;border:0;border-radius:10px;background:#1f9a3f;color:#fff;font:900 16px system-ui;touch-action:manipulation">Correr otra vez</button>'+
    '<button id="mkSalir2" style="flex:0 0 104px;padding:14px;border:0;border-radius:10px;background:#b32d2d;color:#fff;font:900 16px system-ui;touch-action:manipulation">Salir</button></div>'+
@@ -1531,6 +1539,11 @@ function mostrarMeta(){
   if(zPanelModal()<9000){try{metaEl.style.zIndex='200'}catch(e){}}
   metaEl.querySelector('#mkOtra').addEventListener('click',function(e){e.stopPropagation();reiniciar()});
   metaEl.querySelector('#mkSalir2').addEventListener('click',function(e){e.stopPropagation();bajar()});
+  var vres=metaEl.querySelector('#mkVerResumen');
+  if(vres)vres.addEventListener('click',function(e){e.stopPropagation();verResumen()});
+  var bres=metaEl.querySelector('#mkBajarResumen');
+  if(bres)bres.addEventListener('click',function(e){e.stopPropagation();bajarResumen()});
+  if(mkResumen)ponerResumenEnPanel();
  }catch(e){}
 }
 function reiniciar(){
@@ -1683,11 +1696,17 @@ function crearEscenaMario(){
   var pc=PISTA.m[idx2%PISTA.N];
   var ox=pc.x-centro.x,oz=pc.z-centro.z,ol=Math.hypot(ox,oz)||1;ox/=ol;oz/=ol;
   var px=pc.x+ox*(WALL+6.6),pz=pc.z+oz*(WALL+6.6);
-  cartel(carteles[t2],6.4,1.75,px,TY+4.1,pz,Math.atan2(-ox,-oz));
+  /* antes miraban al centro del circuito y desde la recta se veian de canto;
+     ahora miran en el sentido de la pista, como el arco de meta */
+  cartel(carteles[t2],6.4,1.75,px,TY+4.1,pz,pc.ang);
  }
  // cartel grande sobre el arco de meta
  var pm=PISTA.m[1];
- cartel(MUNDO2?'COPA DESIERTO':'MARIO KART',11,2.2,pm.x,TY+8.4,pm.z,Math.atan2(-pm.nx,-pm.nz));
+ /* 15 dic 2026 - defecto publicado: este cartel se veia DE CANTO. Su rotation.y
+    salia de la normal lateral (1,57 rad, o sea girado 90 grados respecto a la
+    pista) y desde la parrilla solo se veia una franja. Ahora mira en el sentido
+    de la pista, que es el que hace que se lea de frente al llegar. */
+ cartel(MUNDO2?'COPA DESIERTO':'MARIO KART',11,2.2,pm.x,TY+8.4,pm.z,pm.ang);
  // semaforo de salida y ambiente de pista
  crearLuces();
  arcoPista(Math.floor(PISTA.N*0.34),MUNDO2?'DUNAS DEL SUR':'CHAMPIÑÓN CUP');
@@ -1916,7 +1935,202 @@ function recogerCajas(){
   }
  }
 }
+/* ====================== DRONES DE RETRANSMISION ==========================
+   15 dic 2026 - Sam: «quiero que los drones sean autonomos en cuanto a video,
+   grabar y sacar las mejores escenas de cada competencia». Cuatro drones con
+   papel fijo (persecucion, lateral, aerea y meta). Cada uno calcula su plano;
+   el director elige cual esta en antena y se corta en seco entre ellos cuando
+   pasa algo (adelantamiento, choque, ultima vuelta, llegada). La grabacion va
+   sobre el lienzo del juego: se graba solo cuando hay algo que grabar. */
+var DRONES=[],dronEnAntena=0,dronCambio=0,dronMotivo='salida',dronPlaceUlt=0,dronChUlt=0;
+function crearDrones(){
+ if(DRONES.length||!escena)return;
+ var colores=[0xff5533,0x33aaff,0xffcc33,0x66dd66];
+ for(var i=0;i<4;i++){
+  var g=new THREE.Group();
+  var cuerpo=new THREE.Mesh(new THREE.BoxGeometry(0.52,0.16,0.52),matCol(colores[i]));
+  g.add(cuerpo);
+  for(var b=0;b<4;b++){
+   var rot=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.04,0.12),matCol(0x222222));
+   rot.position.set((b%2?1:-1)*0.34,0.08,(b<2?1:-1)*0.34);g.add(rot);
+  }
+  g.userData.dron=i;escena.add(g);DRONES.push(g);
+ }
+}
+function poseDron(i){
+ var k=karts[0],mm=PISTA&&PISTA.m;if(!k||!mm)return null;
+ var si=((k.si||0)%PISTA.N+PISTA.N)%PISTA.N,p=mm[si];
+ var fx=-Math.sin(k.yaw||0),fz=-Math.cos(k.yaw||0),px=-fz,pz=fx;
+ var o={x:k.x,y:TY+3,z:k.z,tx:k.x,ty:TY+1.5,tz:k.z,fov:70};
+ if(i===0){                       /* persecucion: detras y bajo */
+  o.x=k.x-fx*6.4;o.z=k.z-fz*6.4;o.y=TY+2.6;
+  o.tx=k.x+fx*5;o.tz=k.z+fz*5;o.ty=TY+1.5;o.fov=74;
+ }else if(i===1){                 /* lateral: al lado, a la altura del kart */
+  var lado=(Math.floor(((k.total||0)/140))%2)?1:-1;
+  o.x=k.x+px*lado*7.2;o.z=k.z+pz*lado*7.2;o.y=TY+2.1;
+  o.tx=k.x;o.tz=k.z;o.ty=TY+1.3;o.fov=60;
+ }else if(i===2){                 /* aerea: alto, mirando al grupo */
+  o.x=k.x-fx*9;o.z=k.z-fz*9;o.y=TY+15;
+  o.tx=k.x+fx*9;o.tz=k.z+fz*9;o.ty=TY+1;o.fov=56;
+ }else{                           /* meta: fija en la linea */
+  var m0=mm[3]||p;
+  o.x=m0.x+m0.nx*7.5;o.z=m0.z+m0.nz*7.5;o.y=TY+4.2;
+  o.tx=k.x;o.tz=k.z;o.ty=TY+1.4;o.fov=44;
+ }
+ return o;
+}
+function directorDrones(ahora){
+ try{
+  if(!DRONES.length)crearDrones();
+  if(!karts[0])return;
+  var k=karts[0],vv=vueltaDe(k),quiero=dronEnAntena,motivo=dronMotivo;
+  if(st.fase==='fin'){quiero=3;motivo='llegada'}
+  else if(vv>=VUELTAS-1&&vv>0){quiero=2;motivo='ultima vuelta'}
+  else if((k.choques||0)>dronChUlt){quiero=1;motivo='choque'}
+  else if(dronPlaceUlt&&(k.place||1)<dronPlaceUlt){quiero=1;motivo='adelantamiento'}
+  /* se guardan DESPUES de comparar: antes se comparaba contra el valor de este
+     mismo cuadro y no saltaba nunca */
+  if((k.choques||0)>dronChUlt)dronChUlt=k.choques||0;
+  if(k.place)dronPlaceUlt=k.place;
+  var enganche=Math.max(2.6,ahora-dronCambio);
+  if(motivo==='choque'&&(k.choques||0)<=dronChUlt&&dronEnAntena===1&&dronMotivo==='choque'){motivo=dronMotivo;quiero=dronEnAntena}
+  if(quiero!==dronEnAntena&&(ahora-dronCambio>2600||motivo==='llegada'||motivo==='choque')){
+   dronEnAntena=quiero;dronCambio=ahora;dronMotivo=motivo;
+   try{tramoResumen(motivo,motivo==='llegada'?4000:2600)}catch(e){}
+  }
+  try{dibujarCamaraDron()}catch(e){}
+  for(var i=0;i<DRONES.length;i++){
+   var g=DRONES[i],o=poseDron(i);if(!g||!o)continue;
+   g.position.set(o.x,o.y,o.z);
+   g.lookAt(o.tx,o.ty,o.tz);
+   g.visible=(i!==0||estado==='kart');
+  }
+ }catch(e){}
+}
+/* ------------------------ grabacion del resumen ------------------------- */
+var grabador=null,grabPausado=true,grabTrozos=[],grabTotal=0,grabMax=30000,mkResumen=null,grabListo=0;
+/* 15 dic 2026 - Sam: «no quiere una grabacion de pantalla. Quiere que se grabe
+   DENTRO del juego, desde la vista del dron en movimiento». Se dibuja un segundo
+   lienzo de 480x270 con la camara del dron en antena y se graba ESE lienzo, no
+   el que ve el jugador. Solo se dibuja mientras hay un tramo grabando, asi que
+   fuera de los momentos buenos no cuesta nada. */
+var cvDron=null,renDron=null,camDron=null;
+function prepararCamaraDron(){
+ if(renDron)return true;
+ try{
+  cvDron=document.createElement('canvas');cvDron.width=480;cvDron.height=270;
+  renDron=new THREE.WebGLRenderer({canvas:cvDron,antialias:false,alpha:false});
+  renDron.setSize(480,270,false);
+  camDron=new THREE.PerspectiveCamera(70,480/270,0.1,420);
+  return true;
+ }catch(e){cvDron=null;renDron=null;return false}
+}
+function dibujarCamaraDron(){
+ if(!grabador||grabPausado||!renDron)return;
+ try{
+  var o=poseDron(dronEnAntena);if(!o)return;
+  camDron.position.set(o.x,o.y,o.z);
+  camDron.lookAt(o.tx,o.ty,o.tz);
+  if(Math.abs(camDron.fov-o.fov)>0.3){camDron.fov=o.fov;camDron.updateProjectionMatrix()}
+  renDron.render(escena,camDron);
+ }catch(e){}
+}
+function arrancarGrabacion(){
+ try{
+  if(grabador)return;
+  if(!window.MediaRecorder)return;
+  if(!prepararCamaraDron())return;
+  var stm=cvDron.captureStream(30);
+  /* audio del propio juego: el motor ya lo genera con WebAudio; se engancha su
+     salida a la grabacion sin archivos externos */
+  try{
+   if(!ac)audioOn();
+   if(ac&&ac.createMediaStreamDestination){
+    var dest=ac.createMediaStreamDestination();
+    if(ganM){try{ganM.connect(dest)}catch(e){}}
+    var at=dest.stream.getAudioTracks();
+    for(var a=0;a<at.length;a++)stm.addTrack(at[a]);
+    win.__mkAudioGrab=at.length;
+   }
+  }catch(e){}
+  grabador=new MediaRecorder(stm,{mimeType:'video/webm;codecs=vp8',videoBitsPerSecond:2500000});
+  grabTrozos=[];grabTotal=0;mkResumen=null;grabListo=0;
+  grabador.ondataavailable=function(e){if(e.data&&e.data.size)grabTrozos.push(e.data)};
+  grabador.start(250);grabador.pause();grabPausado=true;
+ }catch(e){grabador=null}
+}
+function tramoResumen(motivo,ms){
+ try{
+  if(!grabador||grabTotal>=grabMax)return 0;
+  if(!grabPausado)return 0;
+  var dur=Math.min(ms||2600,grabMax-grabTotal);
+  grabador.resume();grabPausado=false;grabTotal+=dur;
+  setTimeout(function(){try{if(grabador&&!grabPausado){grabador.pause();grabPausado=true}}catch(e){}},dur);
+  return dur;
+ }catch(e){return 0}
+}
+function cerrarResumen(){
+ try{
+  if(!grabador)return;
+  if(!grabPausado){grabador.pause();grabPausado=true}
+  var g2=grabador;
+  g2.onstop=function(){
+   try{
+    mkResumen=new Blob(grabTrozos,{type:g2.mimeType||'video/webm'});
+    grabListo=1;win.__mkResumenBytes=mkResumen.size;
+    try{ponerResumenEnPanel()}catch(e){}
+   }catch(e){}
+  };
+  g2.stop();grabador=null;
+ }catch(e){}
+}
+function ponerResumenEnPanel(){
+ try{
+  var b=document.getElementById('mkBajarResumen');if(!b||!mkResumen)return;
+  b.disabled=false;
+  b.textContent='Descargar resumen ('+(mkResumen.size/1048576).toFixed(1)+' MB)';
+ }catch(e){}
+}
+function verResumen(){
+ try{
+  if(!mkResumen)return;
+  var url=URL.createObjectURL(mkResumen);
+  var v=document.getElementById('mkVidResumen');
+  if(v){v.src=url;v.style.display='block';v.play();}
+ }catch(e){}
+}
+function bajarResumen(){
+ try{
+  if(!mkResumen)return;
+  var url=URL.createObjectURL(mkResumen);
+  var a=document.createElement('a');
+  a.href=url;a.download='mundo-cubos-resumen.webm';
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){try{a.remove();URL.revokeObjectURL(url)}catch(e){}},4000);
+ }catch(e){}
+}
+win.__mkDrones=function(){
+ return {enAntena:dronEnAntena,motivo:dronMotivo,cuantos:DRONES.length,
+  grabadoMs:grabTotal,bytes:mkResumen?mkResumen.size:0,listo:grabListo};
+};
+win.__mkTramo=tramoResumen;
+win.__mkBlobResumen=function(){return mkResumen};
+win.__mkDronCam=function(){return {ancho:cvDron?cvDron.width:0,alto:cvDron?cvDron.height:0,audio:win.__mkAudioGrab||0}};
+win.__mkCerrarResumen=cerrarResumen;
+win.__mkGrabar=arrancarGrabacion;
 function camaraKart(){
+ /* si hay drones, la camara es la del dron en antena: corte de retransmision */
+ try{
+  if(estado==='kart'&&DRONES.length){
+   var o=poseDron(dronEnAntena);
+   if(o){
+    W.camera.position.set(o.x,o.y,o.z);
+    W.camera.lookAt(o.tx,o.ty,o.tz);
+    if(Math.abs(W.camera.fov-o.fov)>0.3){W.camera.fov=o.fov;W.camera.updateProjectionMatrix()}
+    return;
+   }
+  }
+ }catch(e){}
  var p=karts[0],fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw);
  var dist=7.2+Math.abs(p.v)*0.08;
  var cx=p.x-fx*dist,cz=p.z-fz*dist,cy=TY+1+3.9;
@@ -2124,6 +2338,7 @@ function paso(dt){
   var falta=st.tCuenta-ahora;
   if(falta<=0){
    st.fase='corre';st.t0=st.reloj;p.lapT=st.reloj;
+   try{arrancarGrabacion()}catch(e){}
    for(var q=1;q<karts.length;q++)karts[q].lapT=st.reloj;
    grande('¡YA!',800);
   }else{
@@ -2145,6 +2360,7 @@ function paso(dt){
   for(i=1;i<karts.length;i++){var b=karts[i];avanzar(b,buscarCerca(b.si,b.x,b.z,100))}
   pasoShells(dt);
   posiciones();
+  try{directorDrones(performance.now())}catch(e){}
   for(i=0;i<karts.length;i++){
    var kk=karts[i],vv=vueltaDe(kk);
    if(vv>kk.vuelta){
@@ -2153,7 +2369,7 @@ function paso(dt){
     if(vv>=VUELTAS&&!kk.fin){kk.fin=st.reloj-st.t0;if(metaEl&&i>0){posiciones();mostrarMeta()}}
     if(i===0&&st.fase==='corre'){
      if(kk.bestLap&&tl<=kk.bestLap)guardarMejor(tl);
-     if(vv>=VUELTAS){st.fase='fin';st.tFin=st.reloj;grande('¡META! '+fmt(ahora-st.t0),2600);posiciones();mostrarMeta()}
+     if(vv>=VUELTAS){st.fase='fin';st.tFin=st.reloj;grande('¡META! '+fmt(ahora-st.t0),2600);posiciones();try{cerrarResumen()}catch(e){};mostrarMeta()}
      else grande('VUELTA '+(vv+1)+'/'+VUELTAS+'   '+fmt(tl),1400);
     }
    }
