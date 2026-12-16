@@ -40,7 +40,17 @@
     try { if (window.__mundoActual) return window.__mundoActual; } catch (e) {}
     try { return localStorage.getItem('mc_world') || 'principal'; } catch (e) { return 'principal'; }
   }
-  function base() { return location.origin + location.pathname; }
+  /* La direccion publica del juego: es la que se comparte. Dentro del APK la pagina
+     se sirve desde http://127.0.0.1:8734, y un enlace a esa direccion no le sirve a
+     nadie mas (16 dic 2026: se compartia esa y no abria en ningun otro telefono). */
+  var PUBLICO = 'https://sam675805-netizen.github.io/mundo-cubos/';
+  function enLaApp() {
+    try { return /^(127\.0\.0\.1|localhost)$/.test(location.hostname); } catch (e) { return false; }
+  }
+  function base() {
+    if (enLaApp()) return PUBLICO;
+    return location.origin + location.pathname;
+  }
   function enlace(c) { return base() + '?w=' + encodeURIComponent(mundo()) + '&sala=' + c; }
   function enlacePublico() { return base() + '?w=' + encodeURIComponent(mundo()); }
   function nuevoCodigo() {
@@ -85,12 +95,26 @@
   }
 
   function copiar(txt) {
+    /* dentro del APK manda el portapapeles de Android: el del navegador no siempre
+       esta en una vista web, y el boton tiene que hacer algo de verdad */
     try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).then(function () { avisa('Enlace copiado.'); }, function () { avisa('No se pudo copiar: selecciona el enlace y copialo a mano.'); });
+      if (window.AndroidNotify && window.AndroidNotify.copiar) {
+        window.AndroidNotify.copiar(String(txt));
+        avisa('Enlace copiado. Pegalo donde quieras.');
         return;
       }
     } catch (e) {}
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { avisa('Enlace copiado.'); }, function () { selecciona(txt); });
+        return;
+      }
+    } catch (e) {}
+    selecciona(txt);
+  }
+  /* ultimo recurso: que el enlace se pueda seleccionar y copiar a mano */
+  function selecciona(txt) {
+    try { window.prompt('Copia el enlace:', String(txt)); return; } catch (e) {}
     avisa('Selecciona el enlace y copialo a mano.');
   }
 
@@ -100,11 +124,12 @@
     var url = enlace(c);
     var datos = { title: 'Mundo Cubos', text: 'Entra a mi sala privada de Mundo Cubos (codigo ' + c + ')', url: url };
     try {
-      if (navigator.share) {
+      if (navigator.share && !enLaApp()) {
         navigator.share(datos).then(function () { avisa('Enlace compartido.'); }, function () { /* lo cerro: no se hace nada */ });
         return;
       }
     } catch (e) {}
+    /* en la app no hay compartir del sistema: se copia y se avisa */
     copiar(url);
   }
 
