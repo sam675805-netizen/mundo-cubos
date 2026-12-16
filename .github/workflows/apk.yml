@@ -70,23 +70,10 @@ jobs:
           # releases/latest: el 847 esta fijado como latest a mano y latest
           # respeta ese fijado, no la fecha. Si se desfasan, el telefono baja una
           # version vieja. El "ver" y el "apk" salen siempre del mismo release.
-          VER="$VER" python3 - <<'PY'
-import json, os, sys
-p = 'manifiesto-mundos2.json'
-ver = os.environ['VER']
-url = 'https://github.com/sam675805-netizen/mundo-cubos/releases/download/v%s-apk/MundoCubos.apk' % ver
-s = open(p, encoding='utf-8').read()
-d = json.loads(s)
-if d.get('apk') == url and str(d.get('ver')) == ver:
-    print('el manifiesto ya apunta al release de esta version')
-    sys.exit(0)
-s = s.replace('{"version"', '{"apk":"%s","version"' % url, 1) if '"apk"' not in s else s
-import re
-s = re.sub(r'"apk":"[^"]*"', '"apk":"%s"' % url, s, count=1)
-s = re.sub(r'"ver":\s*[0-9]+', '"ver":%s' % ver, s, count=1)
-open(p, 'w', encoding='utf-8').write(s)
-print('manifiesto: ver %s y apk %s' % (ver, url))
-PY
+          URL="https://github.com/sam675805-netizen/mundo-cubos/releases/download/v$VER-apk/MundoCubos.apk"
+          echo "enlace del manifiesto: $URL"
+          sed -i "s#\"apk\":\"[^\"]*\"#\"apk\":\"$URL\"#" manifiesto-mundos2.json
+          python3 -c "import json;d=json.load(open('manifiesto-mundos2.json'));print('ver:',d.get('ver'),'apk:',d.get('apk'))"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add manifiesto-mundos2.json
