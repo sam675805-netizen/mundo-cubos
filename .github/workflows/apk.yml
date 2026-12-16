@@ -1,4 +1,5 @@
-# Compila el APK de Mundo Cubos en GitHub Actions y lo publica como release.
+# Compila el APK de Mundo Cubos en GitHub Actions, lo publica como release y deja
+# la direccion del APK escrita en el manifiesto de la pagina del juego.
 #
 # El release lleva SIEMPRE dos nombres del mismo archivo:
 #   MundoCubos-<ver>.apk   el de la version (para saber cual es cual)
@@ -8,6 +9,10 @@
 # y esa direccion no puede cambiar entre versiones. Por eso el release tiene que
 # quedar como ultimo release normal: ni borrador ni pre-release, porque "latest"
 # los ignora.
+#
+# La pagina del juego (Pages) es la unica puerta: ahi se juega en el navegador y
+# ahi se descarga el APK. Por eso el mismo paso que publica el APK escribe el
+# campo "apk" del manifiesto, para que la pagina y el APK nunca queden desfasados.
 #
 # Secretos necesarios en el repo (Settings > Secrets and variables > Actions):
 # KEYSTORE_B64 = base64 de mundo-cubos-firma.jks
@@ -49,7 +54,7 @@ jobs:
           set -e
           TAG="v$VER-apk"
           TITULO="Mundo Cubos $VER (APK)"
-          NOTAS="Mundo Cubos $VER, el juego completo en un APK para Android. Para instalarlo: descarga MundoCubos.apk, permite instalar desde esta fuente en los ajustes del telefono e instala; no hace falta Play Store. La app se actualiza sola: al abrir avisa cuando hay version nueva y la baja."
+          NOTAS="Mundo Cubos $VER, el juego completo en un APK para Android. Para instalarlo: descarga MundoCubos.apk, permite instalar desde esta fuente en los ajustes del telefono e instala; no hace falta Play Store. La app se actualiza sola: al abrir avisa cuando hay version nueva y la baja. Se juega igual, sin instalar nada, en la pagina del juego."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "MundoCubos-$VER.apk" MundoCubos.apk --clobber
             gh release edit "$TAG" --title "$TITULO" --notes "$NOTAS" --latest
@@ -57,4 +62,25 @@ jobs:
             gh release create "$TAG" "MundoCubos-$VER.apk" MundoCubos.apk --title "$TITULO" --notes "$NOTAS" --latest
           fi
           echo "release: $TAG"
-          gh release view "$TAG" --json tagName,isLatest,isDraft,isPrerelease,assets --jq '{tag:.tagName,latest:.isLatest,draft:.isDraft,pre:.isPrerelease,assets:[.assets[]|{name,size}]}'
+          gh release view "$TAG" --json tagName,isDraft,isPrerelease,assets --jq '{tag:.tagName,draft:.isDraft,pre:.isPrerelease,assets:[.assets[]|{name,size}]}'
+      - name: Escribir la direccion del APK en el manifiesto de la pagina
+        run: |
+          set -e
+          python3 - <<'PY'
+import sys
+p = 'manifiesto-mundos2.json'
+s = open(p, encoding='utf-8').read()
+url = 'https://github.com/sam675805-netizen/mundo-cubos/releases/latest/download/MundoCubos.apk'
+if '"apk"' in s:
+    print('el manifiesto ya trae el campo apk')
+else:
+    s = s.replace('{"version"', '{"apk":"%s","version"' % url, 1)
+    open(p, 'w', encoding='utf-8').write(s)
+    print('campo apk escrito en el manifiesto')
+PY
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add manifiesto-mundos2.json
+          git commit -m "manifiesto: direccion fija del APK (MundoCubos.apk)" || echo "sin cambios que guardar"
+          git push origin HEAD:main || echo "NO se pudo empujar el manifiesto"
+          python3 -c "import json;d=json.load(open('manifiesto-mundos2.json'));print('ver:',d.get('ver'),'apk:',d.get('apk'))"
