@@ -296,9 +296,15 @@ function generarPista(ctx,id){
   world[idx(x,y0,z)]=sup;
   for(y=y0+1;y<Math.min(SY,y0+16);y++)world[idx(x,y,z)]=0;
   if(d>=WALL-0.5&&d<WALL+0.6){
-   // valla: muro bajo de piedra con poste de madera cada 6 bloques
-   world[idx(x,y0+1,z)]=DES?B.TERRACOTA:B.SBRICK;
-   if(si>=0&&si%(DES?5:6)===0)world[idx(x,y0+2,z)]=DES?B.MADERAOSC:B.TABLON;
+   /* 15 dic 2026 - Sam: «el mapa no esta personalizado para Mario Kart... ni
+      arboles de la aldea, ni casas, ni muro de piedra». Fuera el muro de piedra:
+      aqui va la valla del circuito, blanca y roja a tramos de 3 muestras, dos
+      bloques de alto y remate blanco cada 6. Es el mismo patron del piano, asi
+      que la pista se lee como una pista de karts desde la primera curva. */
+   var tramo=(si>=0?Math.floor(si/3)%2:0);
+   world[idx(x,y0+1,z)]=tramo?B.LADRILLO:B.NIEVE;
+   world[idx(x,y0+2,z)]=tramo?B.LADRILLO:B.NIEVE;
+   if(si>=0&&si%6===0)world[idx(x,y0+3,z)]=B.NIEVE;
   }
  }
 
@@ -504,35 +510,33 @@ function generarPista(ctx,id){
  win.__mkPublicoCreados=function(){var n=0;for(var i=0;i<publico.length;i++)if(publico[i].g)n++;return n};
  requestAnimationFrame(animarPublico);
 
- // árboles fuera del circuito
+ /* --- 5c. MOBILIARIO DE CIRCUITO (15 dic 2026) --------------------------
+    Sam: «el mapa no esta personalizado para Mario Kart». Aqui habia un bosque
+    de la aldea (tronco + copa de hojas) pegado a la valla y en el desierto
+    cactus. Se quita entero: en el circuito no queda ni un arbol, ni una copa,
+    ni un tronco. En su sitio va lo que tiene una pista de karts: pilas de
+    neumaticos, postes con bandera y vallas de publicidad. Ralo a proposito
+    (1,5% de las casillas de la franja) para no tapar la vista ni costar
+    fluidez en el telefono. */
  for(z=3;z<SZ-3;z++)for(x=3;x<SX-3;x++){
   d=dist(x,z);
-  if(d<WALL+4)continue;
+  if(d<WALL+2.2||d>WALL+9)continue;
   var hh=heightMap[z*SX+x];
   if(get(x,hh,z)!==(DES?B.ARENA:B.PASTO))continue;
   var q2=sh(x*5+3,z*11+7,sd+31);
-  if(DES){
-   // desierto despejado: algun cactus suelto y alguna piedra, nada de bosque
-   if(q2<0.965)continue;
-   if(q2<0.99){
-    var rp=1+Math.floor(sh(x*3+1,z*7+2,sd+61)*2);
-    for(var py2=1;py2<=rp;py2++)set(x,hh+py2,z,B.PIEDRA);
-    continue;
-   }
-   var calto=2+Math.floor(sh(x,z,sd+41)*3);
-   for(var cy=1;cy<=calto;cy++)set(x,hh+cy,z,B.HOJAS);
-   if(sh(x+7,z,sd+51)>0.6){set(x+1,hh+2,z,B.HOJAS)}
-   if(sh(x,z+7,sd+53)>0.6){set(x-1,hh+1,z,B.HOJAS)}
-   continue;
-  }
-  if(q2<cfg.dens)continue;
-  var alto2=4+Math.floor(sh(x,z,sd+41)*3),y2;
-  for(y2=1;y2<=alto2;y2++)set(x,hh+y2,z,cfg.tronco);
-  var ty2=hh+alto2;
-  for(var dx2=-2;dx2<=2;dx2++)for(var dz2=-2;dz2<=2;dz2++){
-   if(Math.abs(dx2)===2&&Math.abs(dz2)===2)continue;
-   set(x+dx2,ty2,z+dz2,B.HOJAS);
-   if(Math.abs(dx2)<2&&Math.abs(dz2)<2)set(x+dx2,ty2+1,z+dz2,B.HOJAS);
+  if(q2<0.985)continue;
+  var clase=Math.floor(sh(x*13+1,z*3+7,sd+77)*3);
+  if(clase===0){
+   /* pila de neumaticos: dos bloques oscuros */
+   set(x,hh+1,z,B.MADERAOSC);set(x,hh+2,z,B.MADERAOSC);
+  }else if(clase===1){
+   /* poste blanco con bandera */
+   set(x,hh+1,z,B.NIEVE);set(x,hh+2,z,B.NIEVE);
+   set(x,hh+3,z,q2>0.996?B.LADRILLO:B.NIEVE);
+  }else{
+   /* valla de publicidad baja */
+   set(x,hh+1,z,B.NIEVE);
+   if(sh(x+3,z+9,sd+91)>0.5)set(x+1,hh+1,z,B.LADRILLO);
   }
  }
 
@@ -1176,7 +1180,10 @@ function actualizarHud(ahora){
  var t=st.fase==='corre'?((st.reloj||0)-st.t0):(st.fase==='fin'?((st.tFin||0)-st.t0):0);
  el=hud.querySelector('#mkTiempo');if(el)el.textContent=fmt(t)+(st.pausa?' (pausa)':'');
  var pos=p.place||1;
- el=hud.querySelector('#mkPos');if(el)el.textContent=pos+'º/'+karts.length;
+ /* 15 dic 2026 - medido: el texto del marcador es «1º/16», pero el simbolo º
+    pegado al 1 se lee como «19» en pantalla de telefono. Se separa con un
+    espacio para que no se confunda con un puesto imposible. */
+ el=hud.querySelector('#mkPos');if(el)el.textContent=pos+'º / '+karts.length;
  el=hud.querySelector('#mkVel');
  if(el)el.textContent=Math.round(Math.abs(p.v)*3.1)+' km/h'+(p.turbo>0?'  ⚡':'');
  el=hud.querySelector('#mkBest');

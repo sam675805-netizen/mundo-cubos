@@ -373,7 +373,31 @@
     return true;
   }
 
+  /* 15 dic 2026 - Sam: en la pista de karts no va ni un botiquin ni una hierba.
+     La comprobacion de arriba solo acierta cuando el mundo viene en la
+     direccion; en el juego normal el mundo se elige en el lobby y aqui todavia
+     no existe window.__w, asi que la medida en la pagina viva daba
+     __mcBotiquinKart = false y los objetos salian igual. Ahora se comprueba en
+     cada pasada, cuando el mundo ya se sabe, y si es de kart se retira lo que
+     hubiera puesto. En los demas mundos no cambia nada. */
+  function esMundoKart() {
+    var ww = '';
+    try { ww = (window.__w && window.__w.WORLD) || ''; } catch (e) {}
+    if (!ww) { try { ww = localStorage.getItem('mc_world') || ''; } catch (e) {} }
+    if (!ww) { try { ww = new URLSearchParams(location.search).get('w') || ''; } catch (e) {} }
+    return /^mario[0-9]?$/.test(ww);
+  }
+  function retirarTodo() {
+    for (var i = 0; i < puestos.length; i++) { try { puestos[i].g.parent && puestos[i].g.parent.remove(puestos[i].g); } catch (e) {} }
+    puestos.length = 0;
+  }
   function repartir() {
+    if (esMundoKart()) {
+      window.__mcBotiquinKart = true;
+      if (puestos.length) retirarTodo();
+      return;
+    }
+    window.__mcBotiquinKart = false;
     var m = me(); if (!m) return;
     var intentos = 0;
     while (cuantosTipo('kit') < KITS_CERCA && intentos++ < 8) poner('kit');
@@ -498,6 +522,9 @@
     listo = true;
     return true;
   }
+
+  /* medicion: cuantos objetos hay puestos ahora mismo, en cualquier mundo */
+  window.__mcBotiquinPuestos = function () { return puestos.length; };
 
   var intentos = 0;
   (function esperar() {
