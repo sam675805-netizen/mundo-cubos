@@ -630,6 +630,13 @@ function pasoKart(k,dt,i,m){
  /* Sam (11 dic 07:34): B frena, y cuando el kart ya esta parado mete REVERSA.
     Es la forma de salir de un choque ahora que nadie lo recoloca solo. */
  if(freno){ if(k.v>0.15)k.v=Math.max(0,k.v-30*dt); else k.v=Math.max(-6.5,k.v-9*dt); }
+ /* 15 dic 2026 - Sam: «lo de la reversa era facil de hacer, pero ahora ni
+    siquiera puedo hacer reversa». Con el kart rebotando contra un muro la
+    velocidad cambia de signo cada cuadro, asi que al pulsar B casi siempre
+    caia en la rama de frenar y la marcha atras no entraba nunca. Ahora, si el
+    jugador mantiene B, a los 0,3 s la reversa entra igual. */
+ if(freno){ k.tFreno=(k.tFreno||0)+dt; if(k.tFreno>0.3)k.v=Math.max(-6.5,k.v-9*dt); }
+ else k.tFreno=0;
  if(!acel&&!freno){var fr=4.2*dt;if(k.v>0)k.v=Math.max(0,k.v-fr);else if(k.v<0)k.v=Math.min(0,k.v+fr)}
  if(k.v>vmax)k.v=Math.max(vmax,k.v-14*dt);
  if(k.v<-6)k.v=-6;
@@ -2046,6 +2053,13 @@ function poseDron(i){
   o.x=m0.x+m0.nx*7.5;o.z=m0.z+m0.nz*7.5;o.y=TY+4.2;
   o.tx=k.x;o.tz=k.z;o.ty=TY+1.4;o.fov=44;
  }
+ /* 15 dic 2026 - medido: con el kart pegado a la valla, la camara del dron caia
+    dentro del muro y se veia todo ladrillo rojo. Se sube hasta salir del solido,
+    como ya hacia la camara de antes. */
+ try{
+  var mm2=apiMundo();
+  for(var q=0;q<8;q++){if(solidoEn(mm2,o.x,Math.floor(o.y),o.z))o.y+=0.8;else break}
+ }catch(e){}
  return o;
 }
 function directorDrones(ahora){
