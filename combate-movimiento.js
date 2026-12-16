@@ -84,7 +84,7 @@
   function conectar() {
     if (cli || typeof mqtt === 'undefined') return;
     try {
-      cli = mqtt.connect('wss://broker.hivemq.com:8884/mqtt', { clientId: 'mcc_' + Math.random().toString(36).slice(2, 10), reconnectPeriod: 3000, clean: true });
+      cli = window.MC_BROKER.cliente(mqtt, { clientId: 'mcc_' + Math.random().toString(36).slice(2, 10), reconnectPeriod: 3000, clean: true });
       cli.on('connect', function () {});
     } catch (e) { cli = null; }
   }

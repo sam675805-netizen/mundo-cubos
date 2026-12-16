@@ -1591,7 +1591,7 @@
     if (!topico) return;
     if (typeof mqtt === 'undefined') { estado = 'error'; pinta(); return; }
     estado = 'conectando'; pinta();
-    var c = mqtt.connect('wss://broker.hivemq.com:8884/mqtt', {
+    var c = window.MC_BROKER.cliente(mqtt, {
       clientId: 'mcc_' + Math.random().toString(36).slice(2, 10),
       clean: true, connectTimeout: 8000, reconnectPeriod: 3000
     });

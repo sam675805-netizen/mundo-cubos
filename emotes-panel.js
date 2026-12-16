@@ -624,7 +624,7 @@
     var id = 'mce_' + ((m && m.id) || Math.random().toString(36).slice(2, 10));
     var c;
     try {
-      c = mqtt.connect('wss://broker.hivemq.com:8884/mqtt', {
+      c = window.MC_BROKER.cliente(mqtt, {
         clientId: id, clean: true, reconnectPeriod: 3000, connectTimeout: 8000
       });
     } catch (e) { return null; }

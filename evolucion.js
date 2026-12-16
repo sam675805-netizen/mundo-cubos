@@ -234,7 +234,7 @@
     pidiendo = true;
     try {
       var w = W(), id = (w && w.me && w.me.id) || 'ev';
-      cli = window.mqtt.connect('wss://broker.hivemq.com:8884/mqtt', {
+      cli = window.MC_BROKER.cliente(window.mqtt, {
         clientId: 'mcev_' + id + '_' + Math.random().toString(36).slice(2, 7),
         reconnectPeriod: 4000, connectTimeout: 8000, clean: true
       });

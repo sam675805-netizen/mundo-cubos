@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "actualizado": "2026-12-16",
+  "nota": "Lista ordenada de servidores (brokers MQTT). Todos los jugadores eligen el primero que conecta, asi que la lista tiene que ser la misma para todos. El APK lleva su propia copia de la lista tcp (campo apk) metida en el build.",
+  "web": [
+    "wss://broker.hivemq.com:8884/mqtt",
+    "wss://broker.emqx.io:8084/mqtt",
+    "wss://test.mosquitto.org:8081/"
+  ],
+  "apk": [
+    "tcp://broker.hivemq.com:1883",
+    "tcp://broker.emqx.io:1883",
+    "tcp://test.mosquitto.org:1883"
+  ]
+}

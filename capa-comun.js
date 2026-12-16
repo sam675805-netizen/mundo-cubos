@@ -420,7 +420,7 @@
     if (!yo) { setTimeout(posturaRed, 1200); return; }
     var cli;
     try {
-      cli = mqtt.connect('wss://broker.hivemq.com:8884/mqtt', { clientId: 'mcps_' + yo.id + '_' + Math.random().toString(36).slice(2, 6), clean: true, connectTimeout: 8000, reconnectPeriod: 3000 });
+      cli = window.MC_BROKER.cliente(mqtt, { clientId: 'mcps_' + yo.id + '_' + Math.random().toString(36).slice(2, 6), clean: true, connectTimeout: 8000, reconnectPeriod: 3000 });
     } catch (e) { C.postura = 'sin conexion'; return; }
     C.postura = 'conectando';
     cli.on('connect', function () {

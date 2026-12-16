@@ -1,7 +1,7 @@
 /* juego.js - arranque del mundo. Solo se carga cuando se pulsa INICIAR (orden de Sam
    12 dic): en la carga inicial no se pide nada del mundo, solo se pinta el lobby. */
 (function(){
- var SCRIPTS=["three.min.js?v=1", "sam-avatar/sam-avatar.js", "sam-avatar/movimientos.js?v=11", "capa-comun.js?v=6", "creditos.js?v=6", "gltfloader.js?v=1", "brazos.js?v=1", "gltf-adaptador.js?v=1", "mundo-highland.js?v=2", "mundo-canyon.js?v=1", "mundo-arana.js?v=1", "biblioteca/biblioteca.js", "biblioteca/menu-biblioteca.js", "dron/dron.js", "biblioteca/conducir.js", "biblioteca/entrar.js", "biblioteca/pintar.js?v=3", "biblioteca/avatares.js?v=2", "biblioteca/controles.js?v=5", "mqtt.min.js?v=1", "mundo-infinito.js?v=1", "bloques-extra.js?v=5", "elevador.js?v=3", "golpeBots.js?v=4", "combate.js?v=3", "combate-hud.js?v=4", "vigilancia.js?v=3", "drones.js?v=14", "edificios.js?v=36", "ambiente.js?v=8", "texturas-selector.js?v=1", "texturas-biblioteca.js?v=1", "texturas-panel.js?v=1", "biblioteca.js?v=2", "ao.js?v=3", "sam-avatar/control/conectar.js?v=41", "personaje.js?v=17", "equipo.js?v=1", "pad-final.js?v=64", "camara.js?v=2", "mochila.js?v=2", "golpe-cerca.js?v=2", "parche-picar.js?v=1", "piedra-bots.js?v=1", "emotes-panel.js?v=8", "personaje-mundo.js?v=4", "vitrina-3d.js?v=1", "monturas.js?v=6", "mapa.js?v=9", "fps-contador.js?v=1", "guardado-sitio.js?v=2"];
+ var SCRIPTS=["red-broker.js?v=1", "three.min.js?v=1", "sam-avatar/sam-avatar.js", "sam-avatar/movimientos.js?v=11", "capa-comun.js?v=6", "creditos.js?v=6", "gltfloader.js?v=1", "brazos.js?v=1", "gltf-adaptador.js?v=1", "mundo-highland.js?v=2", "mundo-canyon.js?v=1", "mundo-arana.js?v=1", "biblioteca/biblioteca.js", "biblioteca/menu-biblioteca.js", "dron/dron.js", "biblioteca/conducir.js", "biblioteca/entrar.js", "biblioteca/pintar.js?v=3", "biblioteca/avatares.js?v=2", "biblioteca/controles.js?v=5", "mqtt.min.js?v=1", "mundo-infinito.js?v=1", "bloques-extra.js?v=5", "elevador.js?v=3", "golpeBots.js?v=4", "combate.js?v=3", "combate-hud.js?v=4", "vigilancia.js?v=3", "drones.js?v=14", "edificios.js?v=36", "ambiente.js?v=8", "texturas-selector.js?v=1", "texturas-biblioteca.js?v=1", "texturas-panel.js?v=1", "biblioteca.js?v=2", "ao.js?v=3", "sam-avatar/control/conectar.js?v=41", "personaje.js?v=17", "equipo.js?v=1", "pad-final.js?v=64", "camara.js?v=2", "mochila.js?v=2", "golpe-cerca.js?v=2", "parche-picar.js?v=1", "piedra-bots.js?v=1", "emotes-panel.js?v=8", "personaje-mundo.js?v=4", "vitrina-3d.js?v=1", "monturas.js?v=6", "mapa.js?v=9", "fps-contador.js?v=1", "guardado-sitio.js?v=2"];
  /* eleccion del archivo del mundo (antes estaba en el index y hacia document.write) */
 (function(){
 var q='principal';try{q=new URLSearchParams(location.search).get('w')||localStorage.getItem('mc_world')||'principal'}catch(e){}
@@ -1216,7 +1216,7 @@ function onMsg(topic,buf){
 }
 function connect(){
  if(typeof mqtt==='undefined'){netStatus('sin red (solo local)',false);return}
- client=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mc2_'+me.id+'_'+Math.random().toString(36).slice(2,7),reconnectPeriod:2000,connectTimeout:8000,clean:true,browserBufferSize:Number.MAX_SAFE_INTEGER,
+ client=window.MC_BROKER.cliente(mqtt,{clientId:'mc2_'+me.id+'_'+Math.random().toString(36).slice(2,7),reconnectPeriod:2000,connectTimeout:8000,clean:true,browserBufferSize:Number.MAX_SAFE_INTEGER,
   will:{topic:PFX+'/p/'+me.id,payload:'',qos:0,retain:false}});
  client.on('connect',()=>{connected=true;connT=performance.now();netStatus('en línea',true);setTimeout(()=>{try{purgeGhosts()}catch(e){}},9000);client.subscribe([PFX+'/b/#',PFX+'/c/#',PFX+'/s/#',PFX+'/m',PFX+'/mh',PFX+'/mk',PFX+'/d',PFX+'/p/+',PFX+'/voz/+',PFX+'/rtc/'+me.id,PFX+'/ph/'+me.id,PFX+'/ch'],{qos:0})});
  client.on('reconnect',()=>{connected=false;netStatus('reconectando…',false)});
@@ -3406,7 +3406,7 @@ let __mcMenu=null;
 function bumpPlay(k){
  let n=1;try{n=(+(localStorage.getItem('mc_plays_'+k)||0))+1;localStorage.setItem('mc_plays_'+k,n)}catch(e){}
  try{window.__plays=window.__plays||{};window.__plays.local=window.__plays.local||{};window.__plays.local[k]=n}catch(e){}
- try{if(typeof mqtt!=='undefined'){const c=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mcp_'+CID,clean:true,connectTimeout:6000,reconnectPeriod:0});c.on('connect',()=>{try{c.publish('mc/plays/'+k+'/'+CID,String(n),{qos:0,retain:true});setTimeout(()=>{try{c.end(true)}catch(e){}},600)}catch(e){}});c.on('error',()=>{try{c.end(true)}catch(e){}})}}catch(e){}
+ try{if(typeof mqtt!=='undefined'){const c=window.MC_BROKER.cliente(mqtt,{clientId:'mcp_'+CID,clean:true,connectTimeout:6000,reconnectPeriod:0});c.on('connect',()=>{try{c.publish('mc/plays/'+k+'/'+CID,String(n),{qos:0,retain:true});setTimeout(()=>{try{c.end(true)}catch(e){}},600)}catch(e){}});c.on('error',()=>{try{c.end(true)}catch(e){}})}}catch(e){}
  try{if(__mcMenu){__mcMenu.end(true);__mcMenu=null}}catch(e){}
 }
 function startGame(){
@@ -3439,7 +3439,7 @@ function __playTot(){const tot={},cli={};LANZAMIENTO.forEach(k=>{tot[k]=0;cli[k]
    lobby.js. Se borra, no se esconde. */
 // Este bloque solo cuenta partidas por mundo para el directorio. Ver a otros jugadores en vivo
 // va por el canal del juego y no depende de la lista de mundos.
-try{if(typeof mqtt!=='undefined'){__mcMenu=mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:'mcm_'+CID,clean:true,connectTimeout:6000,reconnectPeriod:0});__mcMenu.on('connect',()=>{try{__mcMenu.subscribe(LANZAMIENTO.map(k=>'mc/plays/'+k+'/+'),{qos:0})}catch(e){}});__mcMenu.on('message',(t,b)=>{const p=t.split('/');if(p[0]!=='mc'||p[1]!=='plays')return;const vv=parseInt(b.toString(),10);if(isNaN(vv))return;if(__playMap[t]===vv)return;__playMap[t]=vv});__mcMenu.on('error',()=>{})}}catch(e){}
+try{if(typeof mqtt!=='undefined'){__mcMenu=window.MC_BROKER.cliente(mqtt,{clientId:'mcm_'+CID,clean:true,connectTimeout:6000,reconnectPeriod:0});__mcMenu.on('connect',()=>{try{__mcMenu.subscribe(LANZAMIENTO.map(k=>'mc/plays/'+k+'/+'),{qos:0})}catch(e){}});__mcMenu.on('message',(t,b)=>{const p=t.split('/');if(p[0]!=='mc'||p[1]!=='plays')return;const vv=parseInt(b.toString(),10);if(isNaN(vv))return;if(__playMap[t]===vv)return;__playMap[t]=vv});__mcMenu.on('error',()=>{})}}catch(e){}
 requestAnimationFrame(frame);
 // ================= Elevador (v126) =================
 const LIFTS=[];
