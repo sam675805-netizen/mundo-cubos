@@ -7,7 +7,11 @@ Archivos:
 - icono/ic_launcher.png  icono (sacado de app-cubo-512.svg)
 - build.sh             compila todo sin Gradle: descarga build-tools 34 y platform 34 de dl.google.com,
                        usa ecj para javac, d8 para el dex, zipalign y apksigner para firmar
+- version.py           de donde sale la version del juego (el VER= de index.html) y
+                       la revision del manifiesto
 - apk.yml              el mismo trabajo como GitHub Actions, por si se quiere automatico
+                       (el que vale es .github/workflows/apk.yml; el que esta dentro de
+                       apk/ es una copia vieja)
 
 Compilar a mano (Linux, con java y curl):
   KS=/ruta/mundo-cubos-firma.jks KSPASS=... ./build.sh /ruta/mundo-cubos salida.apk
@@ -20,13 +24,36 @@ Parches que aplica a la copia empaquetada (la web publicada no se toca):
 Para una version nueva: subir versionCode/versionName en AndroidManifest.xml y firmar con el MISMO keystore.
 
 
+DE DONDE SALE LA VERSION (una sola fuente)
+------------------------------------------
+La version del juego se lee de un solo lugar: el VER= de index.html.
+
+  <script>const VER=848; ...</script>
+
+De ese numero salen las tres cosas:
+  - el version.txt que va dentro del APK (build.sh escribe "<VER>-4")
+  - el campo "ver" del manifiesto
+  - el numero del tag del release (v<VER>-apk, lo arma apk.yml)
+
+Ni el manifiesto, ni un contador, ni un numero tecleado a mano. Si el "ver" del
+manifiesto y el VER de index.html no coinciden, la compilacion SE DETIENE con un
+mensaje claro en vez de sacar un APK desfasado. Para arreglarlo:
+
+  python3 apk/version.py --regenerar .     (y commit del manifiesto)
+
+o correr el workflow marcando la casilla "regenerar_manifiesto".
+
+  python3 apk/version.py --ver .        imprime el numero
+  python3 apk/version.py --revisar .    comprueba que el manifiesto coincida
+
 VERSIONCODE (importante, no fijarlo a mano)
 -------------------------------------------
-build.sh lo calcula solo: versionCode = 10000 + la version del juego (el campo
-"ver" de manifiesto-mundos2.json, que solo crece).
+build.sh lo calcula solo: versionCode = 10000 + la version del juego (que solo
+crece). Tambien escribe el versionName, porque aapt2 ignora --version-name si el
+manifiesto ya lo trae (antes decia "1.2-849" a mano y no coincidia con nada).
 
-  hoy: ver 847  ->  versionCode 10847
-  el siguiente: ver 848  ->  10848
+  hoy: VER 848  ->  versionCode 10848, versionName 848
+  el siguiente: VER 849  ->  10849
 
 El APK publicado antes de este cambio tenia codigo 1, asi que cualquier build
 nuevo es mayor y se instala encima sin desinstalar (y sin perder las partidas).
@@ -40,9 +67,11 @@ plano. Si la version publicada es mayor que la que trae el APK, muestra una
 franja arriba con que hay version nueva y una linea de lo que trae (campo "nota"
 del manifiesto). Al tocarla baja el APK y abre el instalador de Android.
 
-Para que la descarga funcione, el manifiesto tiene que traer el enlace del APK:
+El enlace del APK sale del mismo manifiesto, campo "apk". Lo escribe el workflow
+en el mismo paso que publica el release, con la direccion exacta de ESE release
+(no "latest": latest esta fijado a mano y puede apuntar a otro):
 
-  "apk": "https://.../MundoCubos.apk"
+  "apk": "https://github.com/.../releases/download/v848-apk/MundoCubos.apk"
 
-Si el campo no esta, la franja avisa de la version nueva pero no puede bajar
-nada. No hay ninguna URL publicada del APK hoy: hay que subirlo y poner el campo.
+Si el campo no esta, la app avisa de la version nueva pero no baja nada, y no
+adivina ninguna direccion.

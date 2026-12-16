@@ -27,13 +27,17 @@ cp "$AQUI/strings.xml" proj/res/values/
 mkdir -p proj/res/mipmap-xxxhdpi proj/res/drawable
 cp "$AQUI/icono/ic_launcher.png" proj/res/mipmap-xxxhdpi/
 cp "$AQUI/icono/ic_stat_cubo.png" proj/res/drawable/
-VERSION=$(python3 -c "import json;print(json.load(open('$REPO/manifiesto-mundos2.json'))['ver'])" 2>/dev/null || echo "0")
-# versionCode: 10000 + la version del juego (el "ver" del manifiesto, que solo
-# crece). Hoy 847 -> 10847. Antes estaba fijo en 1, y con el fijo un dia Android
-# habria rechazado la actualizacion como "downgrade" y Sam habria tenido que
-# desinstalar, perdiendo las partidas. Nunca se escribe a mano.
+# La version del juego sale de un solo lugar: el VER= de index.html.
+VERSION=$(python3 "$AQUI/version.py" --ver "$REPO")
+# El manifiesto tiene que decir lo mismo; si no, se detiene aqui en vez de sacar
+# un APK con la version de atras.
+python3 "$AQUI/version.py" --revisar "$REPO"
+# versionCode: 10000 + la version del juego (que solo crece). Hoy 848 -> 10848.
+# Antes estaba fijo en 1, y con el fijo un dia Android habria rechazado la
+# actualizacion como "downgrade" y Sam habria tenido que desinstalar, perdiendo
+# las partidas. Nunca se escribe a mano.
 case "$VERSION" in
-  ''|*[!0-9]*) echo "FALLA: la version del juego no es un numero ('$VERSION'). Revisa manifiesto-mundos2.json"; exit 1 ;;
+  ''|*[!0-9]*) echo "FALLA: la version del juego no es un numero ('$VERSION'). Revisa el VER= de index.html"; exit 1 ;;
 esac
 if [ "$VERSION" -lt 2 ]; then
   echo "FALLA: la version del juego es $VERSION y tiene que ser 2 o mayor (el APK publicado ya tiene codigo 1)"
@@ -45,7 +49,11 @@ echo "$VERSION-4" > proj/assets/version.txt
 # aapt2 ignora --version-code si el manifiesto ya trae el atributo, asi que el
 # numero se escribe en la copia del manifiesto. El que sale es el calculado.
 sed -i -E "s/android:versionCode=\"[0-9]+\"/android:versionCode=\"$VERSION_CODE\"/" proj/AndroidManifest.xml
-grep -o 'android:versionCode=\"[0-9]*\"' proj/AndroidManifest.xml
+# versionName: aapt2 tambien ignora --version-name si el manifiesto lo trae, asi
+# que se escribe aqui. Antes decia "1.2-849" escrito a mano y no coincidia con
+# nada; ahora es el numero del juego.
+sed -i -E "s/android:versionName=\"[^\"]*\"/android:versionName=\"$VERSION\"/" proj/AndroidManifest.xml
+grep -oE 'android:version(Code|Name)=\"[^\"]*\"' proj/AndroidManifest.xml
 
 # 3. parches a la copia empaquetada (NO tocan la web publicada)
 rm -rf copia && mkdir copia
