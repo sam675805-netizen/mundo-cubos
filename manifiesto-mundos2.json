@@ -1,6 +1,6 @@
 {
  "version": 843,
- "ver": 847,
+ "ver":848,
  "fecha": "2026-12-15",
  "base": "./",
  "mundos": {
@@ -2376,5 +2376,5 @@
   "bytes": 100935009
  },
  "nota": "Arreglado: el selector de personaje ya muestra la cuadricula con todas las caras, y el juego abre directo en el lobby sin ventanas.",
- "apk": "https://github.com/sam675805-netizen/mundo-cubos/releases/download/v847-apk/MundoCubos.apk"
+ "apk": "https://github.com/sam675805-netizen/mundo-cubos/releases/download/v848-apk/MundoCubos.apk"
 }
