@@ -494,10 +494,64 @@ function generarPista(ctx,id){
   }
  }
  var tUltLimpieza=0;
+ /* 15 dic 2026 - Sam y el probador: «la camara se mete dentro del arco y se ve
+    el ladrillo por dentro». El motor comprueba la camara solo contra BLOQUES
+    (setCam -> libreCam usa get(), el voxel) y ademas arranca la prueba a 4 m:
+    si el primer punto ya esta dentro de algo, encoge la distancia sin mirar la
+    malla del arco, que es un Mesh y nunca ve. Aqui se corrige en los mundos de
+    kart, despues del motor: si la camara cae dentro de un bloque o dentro de un
+    poste del arco, se saca hacia fuera, sin cambiar la direccion de la vista. */
+ var postesArco=null;
+ /* El arco del juego son dos POSTES de bloques (generarPista, paso 4) a RH+1,4
+    del centro de la pista en la muestra 1, de TY+1 a TY+6, y la viga a TY+6/TY+7.
+    Aqui se miden esos postes en coordenadas de mundo para poder sacar la camara
+    de dentro si cae en uno. El cartel MARIO KART (mArco) es un plano aparte. */
+ function medirPostesArco(){
+  try{
+   postesArco=[];
+   if(!PISTA||!PISTA.m||!PISTA.m[1])return;
+   var pm=PISTA.m[1],nx=pm.nx||0,nz=pm.nz||0;
+   for(var lado=-1;lado<=1;lado+=2){
+    postesArco.push({x:Math.round(pm.x+nx*(RH+1.4)*lado),y:TY+3.5,z:Math.round(pm.z+nz*(RH+1.4)*lado),r:0.8,alto:3.2});
+   }
+  }catch(e){postesArco=null}
+ }
+ function sacarCamaraDelArco(){
+  try{
+   if(estado!=='kart'||!W||!W.camera)return;
+   var c=W.camera.position;
+   /* 1) la camara dentro de un bloque: se acerca al jugador hasta salir */
+   if(typeof W.get==='function'){
+    for(var k=0;k<12;k++){
+     if(W.get(Math.floor(c.x),Math.floor(c.y),Math.floor(c.z))===0)break;
+     var px=W.me.x-c.x,py=(W.me.y+1.35)-c.y,pz=W.me.z-c.z;
+     var pl=Math.hypot(px,py,pz)||1;
+     c.x+=px/pl*0.45;c.y+=py/pl*0.45;c.z+=pz/pl*0.45;
+     if(Math.hypot(W.me.x-c.x,W.me.y+1.35-c.y,W.me.z-c.z)<1.2)break;
+    }
+   }
+   /* 2) la camara dentro de un poste del arco (malla) */
+   if(!postesArco)medirPostesArco();
+   if(postesArco&&postesArco.length){
+    for(var i=0;i<postesArco.length;i++){
+     var q=postesArco[i];
+     if(c.y<q.y-q.alto||c.y>q.y+q.alto)continue;
+     var dx=c.x-q.x,dz=c.z-q.z,dh=Math.sqrt(dx*dx+dz*dz);
+     if(dh>=q.r)continue;
+     var f=(q.r+0.05)/(dh||0.001);
+     c.x=q.x+dx*f;c.z=q.z+dz*f;
+     try{W.camera.lookAt(W.me.x,W.me.y+1.35,W.me.z)}catch(e){}
+    }
+   }
+  }catch(e){}
+ }
+ try{ win.__mkArco=function(){try{if(!postesArco)medirPostesArco();return postesArco}catch(e){return null}};
+      win.__mkSacarCam=sacarCamaraDelArco; }catch(e){}
  function animarPublico(t){
   try{engancharCarteles()}catch(e){}
   try{ if(estado==='kart'&&t-tUltLimpieza>500){tUltLimpieza=t;limpiarAvataresSobreKarts()} }catch(e){}
   try{ if(estado==='kart'&&st.fase!=='meta'){ponerAvatarEnKart();ponerPilotoEnKart()} else asegurarAvatarAPie(); }catch(e){}
+  try{ sacarCamaraDelArco() }catch(e){}
   try{
    if(!publico.length||!crearPublico()){requestAnimationFrame(animarPublico);return}
    var cam=null;try{cam=(W&&W.camera)?W.camera.position:null}catch(e){}
@@ -1605,10 +1659,43 @@ function montar(){
  audioOn();
  try{cargarComentarista()}catch(e){}
  try{ ajustarPiloto(); setTimeout(ajustarPiloto,600); setTimeout(ajustarPiloto,1800); }catch(e){}
+ try{ medirPostesArco(); setTimeout(medirPostesArco,800); }catch(e){}
+ try{ repasarCinta(); setTimeout(repasarCinta,1200); setTimeout(repasarCinta,3000); }catch(e){}
  /* ocultarAvataresBots(): probado y NO quita los dos grupos de 18-19 piezas
     que flotan sobre la pista (siguen visibles despues de ocultar W.bots), asi
     que queda desactivado hasta identificar esos grupos. */
  limpiarEstorbos();setTimeout(limpiarEstorbos,700);setTimeout(limpiarEstorbos,2200);setTimeout(limpiarEstorbos,5000);
+}
+/* 15 dic 2026 - Sam: «el asfalto se borra en un tramo, no es que me salga».
+   Medido sobre el trazado completo (934 muestras, mario3): 929 tienen asfalto en
+   el centro y 5 no. Cuatro de esas cinco son un HUECO de verdad, en los indices
+   876-877 (celdas 87;252 y 86;252) y 882-883 (82;251): ahi el bloque del centro
+   esta en AIRE y el de debajo tambien, o sea un pozo de hasta 2 bloques en mitad
+   de la cinta. La quinta (indice 1) es la linea de meta a cuadros, que va en K1 a
+   proposito. No falla la condicion de pintado: esas celdas se pintan y algo que
+   corre despues las deja vacias. Repasando la cinta entera y volviendo a poner el
+   asfalto, el hueco no vuelve (medido: tapado a mano con setBlock, 4 s despues
+   sigue tapado). Aqui se hace ese repaso: al arrancar el mundo y otra vez al
+   montar, cuando ya no queda nadie escribiendo. */
+function repasarCinta(){
+ try{
+  if(!PISTA||!PISTA.m||!W||typeof W.setBlock!=='function')return -1;
+  var N=PISTA.N,ancho=Math.max(1,Math.floor(RH-0.6)),puestos=0;
+  for(var i=0;i<N;i++){
+   var p=PISTA.m[i];if(!p)continue;
+   var nx=p.nx||0,nz=p.nz||0;
+   for(var o=-ancho;o<=ancho;o++){
+    var x=Math.round(p.x+nx*o),z=Math.round(p.z+nz*o);
+    /* solo se tapa lo que esta en AIRE: la linea de meta a cuadros y los pianos
+       son bloques de verdad y se quedan como estan. */
+    if(W.get(x,TY,z)!==0)continue;
+    try{W.setBlock(x,TY,z,ROAD)}catch(e){}
+    try{ if(W.get(x,TY-1,z)===0)W.setBlock(x,TY-1,z,B.TIERRA) }catch(e){}
+    puestos++;
+   }
+  }
+  return puestos;
+ }catch(e){return -1}
 }
 function bajar(){
  if(estado!=='kart')return;
@@ -3610,6 +3697,10 @@ function kartDeFuera(cfg){
   };
  }catch(e){return null}
 }
+/* gancho de prueba, solo lectura: el trazado y los tipos de bloque del asfalto,
+   para poder medir la continuidad de la cinta desde fuera sin tocar nada. */
+win.__mkPista=function(){try{return {N:PISTA?PISTA.N:0,ROAD:ROAD,K1:K1,K2:K2,TY:TY,WALL:WALL,RH:RH,
+ m:(PISTA&&PISTA.m)?PISTA.m.map(function(p){return{x:p.x,z:p.z,ang:p.ang,nx:p.nx,nz:p.nz}}):[]}}catch(e){return null}};
 win.MARIO={version:'2.6f',kartDeFuera:kartDeFuera,montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
  usar:usarItem,orden:function(){return posiciones().map(function(k){return {n:k.nombre,pos:k.place,fin:k.fin,best:k.bestLap,vuelta:k.vuelta}})},
  luces:function(){return luces.map(function(m){return m.material.color.getHex()})},
