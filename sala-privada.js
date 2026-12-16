@@ -276,11 +276,23 @@
         while (x.length % 4) x += '=';
         return atob(x);
       }
-      try {
-        quien = decodeURIComponent(escape(b64url(p[1])));
-        var pk = b64url(p[3]);
-        llave = b64buf(bufDe(pk));
-      } catch (e) { avisa('Ese QR no se pudo leer.'); return; }
+      if (p.length === 4) {
+        avisa('Ese QR es de una version vieja y ya no sirve. Que genere uno nuevo.');
+        return;
+      }
+      if (p.length !== 5) { avisa('Ese QR no se pudo leer.'); return; }
+      var nombreQr = '';
+      try { nombreQr = decodeURIComponent(escape(b64url(p[1]))); } catch (e) { nombreQr = ''; }
+      /* la caducidad la mira el que escanea, con su reloj: si vencio no se fija nada */
+      var exp = parseInt(p[4], 10);
+      var ahora = Math.floor(Date.now() / 1000);
+      if (!exp || exp <= ahora) {
+        avisa('El QR de ' + (nombreQr || nombre) + ' ya vencio. Pidele que genere uno nuevo y vuelve a intentar.');
+        return;
+      }
+      /* se manda el texto completo: el servicio vuelve a mirar la hora antes de fijar */
+      quien = nombreQr || nombre;
+      llave = t;
     } else if (/^[0-9a-fA-F]{8}$/.test(t)) {
       /* solo la huella: el nombre es el del jugador */
     } else {
