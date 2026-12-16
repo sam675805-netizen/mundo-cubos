@@ -2703,7 +2703,10 @@ var redCli=null,redRemotos={},redVistos=0;
 function canalRed(){
  try{
   var w=win.__w,O=(w&&w.WORLD)||'';
-  return 'mundocubos-sam675805-v3'+(O==='principal'?'':(O?'-'+O:''));
+  /* la carrera va por el mismo canal que el mundo, y en sala privada tambien:
+     si no, la tabla y el mando de la carrera se colarian en el canal publico. */
+  var sala=(win.__mcSala?('-sala'+win.__mcSala):'');
+  return 'mundocubos-sam675805-v3'+(O==='principal'?'':(O?'-'+O:''))+sala;
  }catch(e){return 'mundocubos-sam675805-v3'}
 }
 function conectarRed(){

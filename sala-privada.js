@@ -1,0 +1,232 @@
+/* Mundo Cubos - SALA PRIVADA POR ENLACE
+   ------------------------------------------------------------------
+   Dos modos, como los aprobo Sam:
+
+     - PUBLICO (el de siempre): todos los que estan en el mismo mundo se ven.
+       Es el canal del mundo, tal cual esta. Este archivo no lo toca.
+     - PRIVADO: se crea un codigo y un enlace de invitacion
+       (?w=MUNDO&sala=CODIGO). Quien abre ese enlace entra a un canal propio y
+       solo ve a los de esa sala; quien no lo tenga se queda en el publico y no
+       aparece. Sin cuentas y sin servidores: el codigo forma parte del nombre
+       del canal, igual que la contrasena del chat.
+
+   El canal lo decide el motor (juego572.js) leyendo ?sala= al arrancar; este
+   archivo solo pone el boton, el panel, el enlace y la vuelta al publico.
+
+   Volver del privado al publico se hace recargando, a proposito: el motor
+   engancha su cliente y sus temas una sola vez al arrancar, y cambiar de canal
+   en caliente obligaria a soltar y rehacer todo eso (bloques, jugadores, voz,
+   karts) con riesgo de quedarse a medias. Recargar es un segundo y no deja
+   restos. */
+(function () {
+  'use strict';
+  if (window.__mcSalaPrivada) return;
+  window.__mcSalaPrivada = 1;
+
+  var LS = 'mc_sala_ultima';      // ultimo codigo que se creo, para volver a el
+  var SS = 'mc_sala';             // la sala en la que estas, en esta pestana
+  var codigo = '';
+  /* El arranque directo del juego limpia la direccion (deja solo ?v=), asi que el
+     ?sala= se guarda en la sesion de la pestana en cuanto se ve, y a partir de ahi
+     manda la sesion. Es lo que hace que la sala aguante la recarga y el arranque. */
+  try {
+    var q = (new URLSearchParams(location.search).get('sala') || '')
+      .toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+    if (q) { codigo = q; try { sessionStorage.setItem(SS, q); } catch (e2) {} }
+    else { try { codigo = sessionStorage.getItem(SS) || ''; } catch (e3) { codigo = ''; } }
+  } catch (e) { codigo = ''; }
+
+  function mundo() {
+    try { if (window.__mundoActual) return window.__mundoActual; } catch (e) {}
+    try { return localStorage.getItem('mc_world') || 'principal'; } catch (e) { return 'principal'; }
+  }
+  function base() { return location.origin + location.pathname; }
+  function enlace(c) { return base() + '?w=' + encodeURIComponent(mundo()) + '&sala=' + c; }
+  function enlacePublico() { return base() + '?w=' + encodeURIComponent(mundo()); }
+  function nuevoCodigo() {
+    var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '';
+    for (var i = 0; i < 6; i++) s += a[Math.floor(Math.random() * a.length)];
+    return s;
+  }
+  function ultimo() { try { return localStorage.getItem(LS) || ''; } catch (e) { return ''; } }
+  function guardaUltimo(c) { try { localStorage.setItem(LS, c); } catch (e) {} }
+  function cuantos() {
+    var n = 1;
+    try { if (window.__w && window.__w.peers && window.__w.peers.size) n += window.__w.peers.size; } catch (e) {}
+    return n;
+  }
+
+  // ---------- aviso pequeño, igual que el del chat ----------
+  var tAviso = null;
+  function avisa(txt) {
+    var d = document.getElementById('mcSalaAviso');
+    if (!d) {
+      d = document.createElement('div');
+      d.id = 'mcSalaAviso';
+      d.style.cssText = 'position:fixed;left:50%;bottom:24%;transform:translateX(-50%);z-index:2147483005;' +
+        'max-width:86vw;background:rgba(0,0,0,.9);border:1px solid #3a4a66;border-left:4px solid #fd5;' +
+        'color:#fff;font:700 12.5px/1.3 system-ui,sans-serif;padding:9px 13px;border-radius:12px;' +
+        'box-shadow:0 4px 14px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .18s';
+      document.body.appendChild(d);
+    }
+    d.textContent = txt;
+    d.style.opacity = '1';
+    clearTimeout(tAviso);
+    tAviso = setTimeout(function () { d.style.opacity = '0'; }, 4200);
+  }
+
+  function boton(txt, fondo, fn) {
+    var b = document.createElement('button');
+    b.textContent = txt;
+    b.style.cssText = 'width:100%;padding:11px;margin-top:8px;border-radius:9px;border:1px solid #3a4a66;' +
+      'background:' + fondo + ';color:#fff;font:800 13px system-ui;cursor:pointer';
+    b.onclick = function (e) { if (e) e.stopPropagation(); fn(); };
+    return b;
+  }
+
+  function copiar(txt) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { avisa('Enlace copiado.'); }, function () { avisa('No se pudo copiar: selecciona el enlace y copialo a mano.'); });
+        return;
+      }
+    } catch (e) {}
+    avisa('Selecciona el enlace y copialo a mano.');
+  }
+
+  // ---------- panel ----------
+  function pintaPanel() {
+    var d = document.getElementById('mcSalaPanel');
+    if (!d) return;
+    var c = d.querySelector('.mcSalaCaja');
+    if (!c) return;
+    c.innerHTML = '';
+    var h = document.createElement('div');
+    h.textContent = 'Sala privada';
+    h.style.cssText = 'font:800 15px system-ui;margin-bottom:6px';
+    c.appendChild(h);
+
+    var privada = !!codigo;
+    var sub = document.createElement('div');
+    sub.textContent = privada
+      ? 'Estas en una sala privada. Solo se ven los que tengan este enlace.'
+      : 'Estas en el modo publico: te ve todo el que este en este mundo.';
+    sub.style.cssText = 'font:700 11.5px/1.35 system-ui;color:#9fb4d0;margin-bottom:8px';
+    c.appendChild(sub);
+
+    var quien = document.createElement('div');
+    quien.textContent = 'Aqui dentro ahora: ' + cuantos();
+    quien.style.cssText = 'font:800 11px system-ui;color:#8f8;margin-bottom:8px';
+    c.appendChild(quien);
+
+    if (privada) {
+      var cod = document.createElement('div');
+      cod.textContent = 'CODIGO ' + codigo;
+      cod.style.cssText = 'font:800 20px/1.1 system-ui;letter-spacing:2px;color:#9fe0a8;margin:2px 0 8px';
+      c.appendChild(cod);
+
+      var inp = document.createElement('input');
+      inp.readOnly = true;
+      inp.value = enlace(codigo);
+      inp.style.cssText = 'width:100%;box-sizing:border-box;padding:9px;border-radius:8px;border:1px solid #3a4a66;' +
+        'background:#0f1622;color:#fff;font:700 12px system-ui;margin-bottom:4px';
+      inp.onclick = function () { try { inp.select(); } catch (e) {} };
+      c.appendChild(inp);
+
+      c.appendChild(boton('Copiar enlace de invitacion', '#2c7a3f', function () { copiar(enlace(codigo)); }));
+      c.appendChild(boton('Salir de la sala (volver al publico)', '#7a2f2f', function () {
+        try { sessionStorage.removeItem(SS); } catch (e) {}
+        codigo = '';
+        location.href = enlacePublico();
+      }));
+    } else {
+      var u = ultimo();
+      if (u) {
+        var ult = document.createElement('div');
+        ult.textContent = 'Tu ultima sala privada fue ' + u + '.';
+        ult.style.cssText = 'font:700 11px system-ui;color:#fd5;margin-bottom:6px';
+        c.appendChild(ult);
+        c.appendChild(boton('Volver a mi sala ' + u, '#2b4a7a', function () {
+          try { sessionStorage.setItem(SS, u); } catch (e) {}
+          location.href = enlace(u);
+        }));
+      }
+      c.appendChild(boton('Crear sala privada nueva', '#2c7a3f', function () {
+        var n = nuevoCodigo();
+        guardaUltimo(n);
+        codigo = n;
+        try { sessionStorage.setItem(SS, n); } catch (e) {}
+        pintaPanel();
+        avisa('Sala ' + n + ' creada. Copia el enlace y mandaselo a quien quieras. Entra tu con "Entrar a mi sala".');
+      }));
+      c.appendChild(boton('Entrar a mi sala ahora', '#2c7a3f', function () {
+        var u2 = ultimo();
+        if (!u2) { avisa('Primero crea una sala.'); return; }
+        try { sessionStorage.setItem(SS, u2); } catch (e) {}
+        location.href = enlace(u2);
+      }));
+      if (u) {
+        c.appendChild(boton('Copiar el enlace de ' + u, '#2b4a7a', function () { copiar(enlace(u)); }));
+      }
+    }
+
+    c.appendChild(boton('Cerrar', '#1b2637', cierraPanel));
+  }
+
+  function abrePanel() {
+    var d = document.getElementById('mcSalaPanel');
+    if (!d) {
+      d = document.createElement('div');
+      d.id = 'mcSalaPanel';
+      d.style.cssText = 'position:fixed;inset:0;z-index:2147483004;display:flex;align-items:center;' +
+        'justify-content:center;background:rgba(0,0,0,.55);padding:12px';
+      var c = document.createElement('div');
+      c.className = 'mcSalaCaja';
+      c.style.cssText = 'width:min(92vw,360px);max-height:86vh;overflow:auto;background:#0d1420;' +
+        'border:1px solid #2c3a52;border-radius:14px;padding:14px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.6)';
+      d.appendChild(c);
+      d.addEventListener('pointerdown', function (e) { if (e.target === d) cierraPanel(); }, true);
+      document.body.appendChild(d);
+    }
+    pintaPanel();
+    d.style.display = 'flex';
+  }
+  function cierraPanel() {
+    var d = document.getElementById('mcSalaPanel');
+    if (d) d.style.display = 'none';
+  }
+
+  // ---------- boton en la pantalla ----------
+  function pintaBoton() {
+    if (document.getElementById('mcSalaBtn')) return;
+    if (!document.body) return;
+    var b = document.createElement('button');
+    b.id = 'mcSalaBtn';
+    b.setAttribute('aria-label', 'Sala privada');
+    b.textContent = codigo ? ('SALA ' + codigo) : 'SALA PUBLICA';
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' +
+      'top:calc(max(4px,env(safe-area-inset-top)) + 26px);z-index:58;' +
+      'background:' + (codigo ? 'rgba(20,60,35,.85)' : 'rgba(10,16,26,.82)') + ';' +
+      'border:1px solid ' + (codigo ? '#2c7a3f' : '#2c3a52') + ';border-radius:10px;padding:4px 9px;' +
+      'color:' + (codigo ? '#9fe0a8' : '#cfe0f5') + ';font:800 10px system-ui;cursor:pointer;' +
+      'pointer-events:auto;touch-action:manipulation;white-space:nowrap';
+    b.onclick = function (e) { if (e) e.stopPropagation(); abrePanel(); };
+    document.body.appendChild(b);
+  }
+
+  // el boton se repone si algo lo quita (el lobby y el motor reescriben el DOM)
+  setInterval(function () {
+    pintaBoton();
+    var b = document.getElementById('mcSalaBtn');
+    if (b) {
+      var txt = codigo ? ('SALA ' + codigo) : 'SALA PUBLICA';
+      if (b.textContent !== txt) b.textContent = txt;
+    }
+  }, 1200);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pintaBoton);
+  else pintaBoton();
+
+  window.__mcSalaPrivadaEstado = function () {
+    return { modo: codigo ? 'privada' : 'publica', codigo: codigo, mundo: mundo(), enlace: codigo ? enlace(codigo) : enlacePublico(), dentro: cuantos() };
+  };
+})();
