@@ -23,17 +23,17 @@ jobs:
           KSALIAS: mundocubos
         run: |
           echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > firma.jks
-          bash apk/build.sh "$GITHUB_WORKSPACE" "MundoCubos-847.apk"
-          ls -l MundoCubos-847.apk
-          sha256sum MundoCubos-847.apk
+          bash apk/build.sh "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/MundoCubos-847.apk"
+          ls -l "$GITHUB_WORKSPACE/MundoCubos-847.apk"
+          sha256sum "$GITHUB_WORKSPACE/MundoCubos-847.apk"
       - name: Publicar release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view v847-apk >/dev/null 2>&1; then
-            gh release upload v847-apk MundoCubos-847.apk --clobber
+            gh release upload v847-apk "$GITHUB_WORKSPACE/MundoCubos-847.apk" --clobber
           else
-            gh release create v847-apk MundoCubos-847.apk \
+            gh release create v847-apk "$GITHUB_WORKSPACE/MundoCubos-847.apk" \
               --title "Mundo Cubos 847 (APK)" \
               --notes "Mundo Cubos 847, el juego completo en un APK para Android. Para instalarlo: descarga el archivo, permite instalar desde esta fuente en los ajustes del telefono e instala; no hace falta Play Store."
           fi
