@@ -7,7 +7,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.ComponentName;
 import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.PowerManager;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
@@ -76,6 +79,7 @@ public class MainActivity extends Activity {
     private File raiz;
     private PermissionRequest permisoPendiente;
     private int idAviso = 1000;
+    private boolean pendienteAuto = false;
 
     /** Sustituto de las notificaciones del navegador. Se inyecta en cada pagina. */
     static final String SHIM =
@@ -103,7 +107,13 @@ public class MainActivity extends Activity {
         " try{m=localStorage.getItem('mc_world')||'principal';}catch(e){}" +
         " try{k=localStorage.getItem('mc_chat_pw')||'';}catch(e){}" +
         " try{id=localStorage.getItem('mc_pid')||'';}catch(e){}" +
-        " if(P.configurarAvisos)P.configurarAvisos(JSON.stringify({mundo:m,clave:k,id:id}));" +
+        " var eq='';try{var oe=JSON.parse(localStorage.getItem('mc_equipo')||'null');if(oe&&oe.nombre)eq=String(oe.nombre);}catch(e){}" +
+        " if(P.configurarAvisos)P.configurarAvisos(JSON.stringify({mundo:m,clave:k,id:id,equipo:eq}));" +
+        " try{var nk=['mc_dev_key','mc_device_key','mc_llave_dispositivo','mc_dev_priv'];" +
+        "  for(var i=0;i<nk.length;i++){var v=localStorage.getItem(nk[i]);if(!v)continue;var t='',c=v;" +
+        "   try{var o=JSON.parse(v);if(o&&o.clave){t=o.tipo||'';c=o.clave;}}catch(e){}" +
+        "   if(P.guardarLlaveDispositivo)P.guardarLlaveDispositivo(JSON.stringify({tipo:t,clave:c}));break;}" +
+        " }catch(e){}" +
         "}catch(e){}},5000);" +
         "}catch(e){}})();";
 
@@ -116,6 +126,7 @@ public class MainActivity extends Activity {
 
         crearCanal();
         pedirPermisoNotificaciones();
+        pedirBateriaUnaVez();
         if (getSharedPreferences("avisos", MODE_PRIVATE).getBoolean("activo", false)) arrancarServicioAvisos();
 
         String fallo = null;
@@ -139,7 +150,7 @@ public class MainActivity extends Activity {
         setContentView(caja);
 
         if (fallo == null) {
-            web.loadUrl("http://127.0.0.1:" + servidor.puerto() + "/index.html");
+            web.loadUrl("http://127.0.0.1:" + servidor.puerto() + "/index.html" + colaAviso(getIntent()));
         } else {
             TextView t = new TextView(this);
             t.setText("No se pudieron preparar los archivos del juego.\n" + fallo);
@@ -211,6 +222,20 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** La pagina deja su llave privada de dispositivo; se guarda para cuando llegue el sobre. */
+        @JavascriptInterface
+        public void guardarLlaveDispositivo(final String json) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { guardarDispositivo(json); }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean hayLlaveDispositivo() {
+            return getSharedPreferences("avisos", MODE_PRIVATE)
+                    .getString("disp_clave", "").length() > 0;
+        }
+
         @JavascriptInterface
         public boolean avisosActivos() {
             return getSharedPreferences("avisos", MODE_PRIVATE).getBoolean("activo", false);
@@ -230,15 +255,31 @@ public class MainActivity extends Activity {
             String mundo = Avisos.campo(json, "mundo");
             String clave = Avisos.campo(json, "clave");
             String id = Avisos.campo(json, "id");
+            String equipo = Avisos.campo(json, "equipo");
             SharedPreferences p = getSharedPreferences("avisos", MODE_PRIVATE);
             p.edit()
                     .putString("mundo", mundo == null || mundo.length() == 0 ? "principal" : mundo)
                     .putString("clave", clave == null ? "" : clave)
                     .putString("id", id == null ? "" : id)
+                    .putString("equipo", equipo == null ? "" : equipo)
                     .putBoolean("activo", true)
                     .apply();
             arrancarServicioAvisos();
         } catch (Throwable e) { Log.w(TAG, "configurar avisos", e); }
+    }
+
+    /** Guarda tipo y material de la llave privada de dispositivo (solo en las preferencias de la app). */
+    private void guardarDispositivo(String json) {
+        try {
+            String tipo = Avisos.campo(json, "tipo");
+            String clave = Avisos.campo(json, "clave");
+            if (clave == null || clave.length() == 0) return;
+            getSharedPreferences("avisos", MODE_PRIVATE).edit()
+                    .putString("disp_tipo", tipo == null ? "" : tipo)
+                    .putString("disp_clave", clave)
+                    .apply();
+            Log.i(TAG, "llave de dispositivo guardada (" + (tipo == null ? "sin tipo" : tipo) + ")");
+        } catch (Throwable e) { Log.w(TAG, "llave dispositivo", e); }
     }
 
     private void arrancarServicioAvisos() {
@@ -248,6 +289,71 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(s);
             else startService(s);
         } catch (Throwable e) { Log.w(TAG, "arrancar servicio", e); }
+    }
+
+    /** Pide una sola vez, al abrir por primera vez, la exclusion de la optimizacion de bateria
+     *  y, si el fabricante tiene su propia pantalla de autoarranque, la abre despues.
+     *  Son los dialogos del sistema: la app no pinta nada propio. */
+    private void pedirBateriaUnaVez() {
+        try {
+            SharedPreferences p = getSharedPreferences("avisos", MODE_PRIVATE);
+            if (p.getBoolean("bateria_pedida", false)) return;
+            p.edit().putBoolean("bateria_pedida", true).apply();
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            boolean libre = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+            if (!libre) {
+                Intent i = new Intent("android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS");
+                i.setData(Uri.parse("package:" + getPackageName()));
+                try {
+                    startActivity(i);
+                    pendienteAuto = true;   // el autoarranque, al volver
+                    return;
+                } catch (Throwable e) {
+                    try { startActivity(new Intent("android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS")); }
+                    catch (Throwable e2) { }
+                }
+            }
+            abrirAutoarranque();
+        } catch (Throwable e) { Log.w(TAG, "bateria", e); }
+    }
+
+    /** Pantalla de autoarranque del fabricante, si existe. Solo una vez. */
+    private void abrirAutoarranque() {
+        try {
+            SharedPreferences p = getSharedPreferences("avisos", MODE_PRIVATE);
+            if (p.getBoolean("auto_pedido", false)) return;
+            p.edit().putBoolean("auto_pedido", true).apply();
+            Intent i = pantallaAutoarranque();
+            if (i != null) startActivity(i);
+        } catch (Throwable e) { Log.w(TAG, "autoarranque", e); }
+    }
+
+    private Intent pantallaAutoarranque() {
+        String[][] lista = {
+                {"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"},
+                {"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                {"com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                {"com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"},
+                {"com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"},
+                {"com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity"},
+                {"com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"},
+                {"com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity"},
+                {"com.letv.android.letvsafe", "com.letv.android.letvsafe.AutobootManageActivity"},
+                {"com.asus.mobilemanager", "com.asus.mobilemanager.autostart.AutoStartActivity"}
+        };
+        for (String[] c : lista) {
+            try {
+                Intent i = new Intent();
+                i.setComponent(new ComponentName(c[0], c[1]));
+                if (getPackageManager().resolveActivity(i, 0) != null) return i;
+            } catch (Throwable e) { }
+        }
+        return null;
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (pendienteAuto) { pendienteAuto = false; abrirAutoarranque(); }
     }
 
     private void crearCanal() {
@@ -346,6 +452,45 @@ public class MainActivity extends Activity {
             }
             permisoPendiente = null;
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        /* llega al tocar un aviso con la app ya abierta: se avisa a la pagina */
+        try {
+            final String llamada = intent == null ? null : intent.getStringExtra("llamada");
+            final String mundo = intent == null ? null : intent.getStringExtra("mundo");
+            if (web != null && (llamada != null || mundo != null)) {
+                web.evaluateJavascript("window.__mcAvisoAbierto && window.__mcAvisoAbierto("
+                        + comillasJs(llamada) + "," + comillasJs(mundo) + ")", null);
+            }
+        } catch (Throwable e) { Log.w(TAG, "nuevo intent", e); }
+    }
+
+    /** Lo que se agrega a la URL cuando la app se abre desde un aviso. */
+    private static String colaAviso(Intent i) {
+        try {
+            if (i == null) return "";
+            String llamada = i.getStringExtra("llamada");
+            String de = i.getStringExtra("llamada_de");
+            String mundo = i.getStringExtra("mundo");
+            StringBuilder s = new StringBuilder();
+            if (llamada != null && llamada.length() > 0) s.append("&mc_llamada=").append(uri(llamada));
+            if (de != null && de.length() > 0) s.append("&mc_de=").append(uri(de));
+            if (mundo != null && mundo.length() > 0) s.append("&mc_mundo=").append(uri(mundo));
+            return s.length() == 0 ? "" : "?" + s.substring(1);
+        } catch (Throwable e) { return ""; }
+    }
+
+    private static String uri(String t) {
+        try { return java.net.URLEncoder.encode(t, "UTF-8"); } catch (Throwable e) { return t; }
+    }
+
+    private static String comillasJs(String t) {
+        if (t == null) return "null";
+        return "\"" + t.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
 
     @Override

@@ -13,9 +13,14 @@ import java.security.SecureRandom;
 import java.util.Base64;
 
 import javax.crypto.Cipher;
+import javax.crypto.KeyAgreement;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
+import javax.crypto.spec.SecretKeySpec;
+import java.security.KeyFactory;
+import java.security.PrivateKey;
+import java.security.spec.PKCS8EncodedKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
@@ -34,21 +39,35 @@ import javax.crypto.spec.SecretKeySpec;
  */
 public class Avisos {
 
+    /** Para guardar la huella de la ultima invitacion avisada. */
+    public interface Huella { void guardar(String h); }
+
     public interface Entrega {
         /** titulo: "Mundo Cubos" o el nombre del mundo; texto: lo que se avisa. */
-        void aviso(String titulo, String texto, String mundo);
+        void aviso(String titulo, String texto, String mundo, String llamada);
     }
 
     public static final String BROKER = "tcp://broker.hivemq.com:1883";
     static final String RAIZ = "mundocubos-sam675805-v3";
     static final String SAL = "mundocubos-chat-v1";
     static final int ITER = 150000;
+    static final String SAL_EQUIPO = "mundocubos-equipo-v1";
+    static final int ITER_EQUIPO = 60000;
     static final Charset UTF8 = Charset.forName("UTF-8");
 
     private final Entrega entrega;
+    private Huella alGuardarHuella;
     private MqttClient cli;
     private SecretKeySpec llave;
+    private SecretKeySpec llaveEquipo;
     private String topicoChat;
+    private String topicoEquipo;
+    private String topicoBuzon;
+    private String equipo;
+    /* llave privada de dispositivo que deja la pagina; aun no se usa para leer nada */
+    private String tipoLlaveDisp = "";
+    private SecretKeySpec llaveDispAes;
+    private PrivateKey llaveDispPriv;
     private String prefijo;
     private String mundo;
     private String miId;
@@ -57,13 +76,30 @@ public class Avisos {
 
     public Avisos(Entrega entrega) { this.entrega = entrega; }
 
-    /** mundo: "principal", "mario"...; clave: contrasena de la sala ("" si no hay). */
-    public void configurar(String mundo, String clave, String miId) {
+    public void alGuardarHuella(Huella h) { alGuardarHuella = h; }
+
+    /** mundo: "principal", "mario"...; clave: contrasena de la sala ("" si no hay);
+     *  equipo: nombre del equipo ("" si no esta en ninguno). */
+    public void configurar(String mundo, String clave, String miId, String equipo) {
         this.mundo = (mundo == null || mundo.length() == 0) ? "principal" : mundo;
         this.miId = miId == null ? "" : miId;
+        this.equipo = equipo == null ? "" : equipo.trim();
         this.prefijo = RAIZ + ("principal".equals(this.mundo) ? "" : "-" + this.mundo);
         this.llave = null;
         this.topicoChat = null;
+        this.llaveEquipo = null;
+        this.topicoEquipo = null;
+        this.topicoBuzon = (this.miId.length() > 0) ? RAIZ + "/buzon/" + this.miId : null;
+        if (this.equipo.length() > 0) {
+            try {
+                byte[] bits = pbkdf2(this.equipo.toLowerCase(), SAL_EQUIPO, ITER_EQUIPO, 32);
+                this.llaveEquipo = new SecretKeySpec(bits, "AES");
+                this.topicoEquipo = RAIZ + "/eq";   // el chat del equipo viaja por el canal del equipo
+            } catch (Throwable e) {
+                this.llaveEquipo = null;
+                this.topicoEquipo = null;
+            }
+        }
         if (clave != null && clave.length() > 0) {
             try {
                 byte[] bits = pbkdf2(clave, SAL, ITER, 32);
@@ -77,6 +113,94 @@ public class Avisos {
                 this.llave = null;
                 this.topicoChat = null;
             }
+        }
+    }
+
+    /**
+     * Guarda la llave privada de dispositivo que deja la pagina en el localStorage.
+     * Formatos que entiende (base64 del material):
+     *   "aes-gcm"    32 bytes de llave simetrica (el sobre trae {iv,c})
+     *   "rsa-oaep"   PKCS#8 de una llave RSA (el sobre trae {k,iv,c}: k = llave AES envuelta)
+     *   "ecdh-p256"  PKCS#8 de una llave EC P-256 (el sobre trae {epk,iv,c}: epk = llave publica
+     *                efimera en SPKI; la llave AES sale de SHA-256 del secreto compartido)
+     * Si el material viene sin tipo, se prueba como AES de 32 bytes.
+     */
+    public void configurarLlaveDispositivo(String tipo, String material) {
+        tipoLlaveDisp = tipo == null ? "" : tipo.trim().toLowerCase();
+        llaveDispAes = null;
+        llaveDispPriv = null;
+        if (material == null || material.trim().length() == 0) return;
+        try {
+            byte[] crudo = Base64.getDecoder().decode(material.trim());
+            if (tipoLlaveDisp.length() == 0) {
+                if (crudo.length == 32) { llaveDispAes = new SecretKeySpec(crudo, "AES"); tipoLlaveDisp = "aes-gcm"; }
+                return;
+            }
+            if ("aes-gcm".equals(tipoLlaveDisp)) {
+                if (crudo.length == 32) llaveDispAes = new SecretKeySpec(crudo, "AES");
+            } else if ("rsa-oaep".equals(tipoLlaveDisp)) {
+                llaveDispPriv = KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(crudo));
+            } else if ("ecdh-p256".equals(tipoLlaveDisp) || "ecdh".equals(tipoLlaveDisp)) {
+                llaveDispPriv = KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(crudo));
+            }
+        } catch (Throwable e) {
+            llaveDispAes = null;
+            llaveDispPriv = null;
+        }
+    }
+
+    public boolean hayLlaveDispositivo() { return llaveDispAes != null || llaveDispPriv != null; }
+    public String tipoLlaveDispositivo() { return tipoLlaveDisp; }
+
+    /** Descifra un sobre dirigido a este dispositivo. Devuelve {nombre, texto} o null. */
+    public String[] descifrarDispositivo(String sobre) {
+        try {
+            String ivb = campo(sobre, "iv");
+            String cb = campo(sobre, "c");
+            if (ivb == null || cb == null) return null;
+            byte[] iv = Base64.getDecoder().decode(ivb);
+            byte[] ct = Base64.getDecoder().decode(cb);
+            SecretKeySpec aes = llaveDispAes;
+            if (aes == null && llaveDispPriv != null) {
+                if ("rsa-oaep".equals(tipoLlaveDisp)) {
+                    String kb = campo(sobre, "k");
+                    if (kb == null) return null;
+                    Cipher r = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
+                    /* WebCrypto usa MGF1 con SHA-256; el JCE de Android pone SHA-1 por defecto */
+                    r.init(Cipher.DECRYPT_MODE, llaveDispPriv,
+                            new javax.crypto.spec.OAEPParameterSpec("SHA-256", "MGF1",
+                                    java.security.spec.MGF1ParameterSpec.SHA256,
+                                    javax.crypto.spec.PSource.PSpecified.DEFAULT));
+                    aes = new SecretKeySpec(r.doFinal(Base64.getDecoder().decode(kb)), "AES");
+                } else if ("ecdh-p256".equals(tipoLlaveDisp) || "ecdh".equals(tipoLlaveDisp)) {
+                    String epkb = campo(sobre, "epk");
+                    if (epkb == null) return null;
+                    java.security.PublicKey efimera = KeyFactory.getInstance("EC")
+                            .generatePublic(new java.security.spec.X509EncodedKeySpec(Base64.getDecoder().decode(epkb)));
+                    KeyAgreement ka = KeyAgreement.getInstance("ECDH");
+                    ka.init(llaveDispPriv);
+                    ka.doPhase(efimera, true);
+                    MessageDigest md = MessageDigest.getInstance("SHA-256");
+                    aes = new SecretKeySpec(md.digest(ka.generateSecret()), "AES");
+                }
+            }
+            if (aes == null) return null;
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, aes, new GCMParameterSpec(128, iv));
+            String claro = new String(c.doFinal(ct), UTF8);
+            String n = campo(claro, "n");
+            String t = campo(claro, "t");
+            if (t != null) return new String[]{n == null ? "Jugador" : n, t};
+            /* invitacion del buzon: {de,nombre,sala,mundo,ts} */
+            String nombre = campo(claro, "nombre");
+            String sala = campo(claro, "sala");
+            String mundoInv = campo(claro, "mundo");
+            if (nombre == null && sala == null) return null;
+            String quien = (nombre == null ? "Alguien" : nombre);
+            String donde = (sala == null ? "" : sala) + (mundoInv == null ? "" : " (" + mundoInv + ")");
+            return new String[]{quien, donde.length() == 0 ? "una sala" : donde};
+        } catch (Throwable e) {
+            return null;
         }
     }
 
@@ -109,10 +233,12 @@ public class Avisos {
     }
 
     String[] temas() {
-        if (topicoChat != null) {
-            return new String[]{topicoChat, prefijo + "/rtc/" + miId};
-        }
-        return new String[]{prefijo + "/rtc/" + miId};
+        java.util.List<String> t = new java.util.ArrayList<String>();
+        if (topicoChat != null) t.add(topicoChat);
+        if (topicoEquipo != null) t.add(topicoEquipo);
+        if (topicoBuzon != null) t.add(topicoBuzon);
+        t.add(prefijo + "/rtc/" + miId);
+        return t.toArray(new String[0]);
     }
 
     public void parar() {
@@ -134,18 +260,58 @@ public class Avisos {
             if (par == null) return;
             String nombre = par[0], cuerpo = par[1];
             if (cuerpo.length() == 0) return;
-            entrega.aviso(nombre + " en " + nombreMundo(), cuerpo, mundo);
+            entrega.aviso(nombre + " en " + nombreMundo(), cuerpo, mundo, null);
+            return;
+        }
+        if (topicoEquipo != null && topico.equals(topicoEquipo)) {
+            /* por el canal del equipo tambien viaja quien esta conectado: solo interesan los {z} */
+            String sobre = campo(txt, "z");
+            if (sobre == null) return;
+            String[] par = descifrarCon(llaveEquipo, sobre);
+            if (par == null || par[1].length() == 0) return;
+            entrega.aviso("Equipo " + equipo + ": " + par[0], par[1], mundo, null);
+            return;
+        }
+        if (topicoBuzon != null && topico.equals(topicoBuzon)) {
+            /* invitacion retenida: {v,tipo,epk,iv,c} cifrada para la llave del aparato */
+            if (txt.trim().length() == 0) return;          // vacio = la borraron
+            if (yaVisto(txt)) return;                       // el broker la repite al reconectar
+            String[] par = descifrarDispositivo(txt);
+            if (par == null) return;
+            String de = par[0], sala = par[1];
+            entrega.aviso("Mundo Cubos: te invitan", de + " te invita a " + sala, mundo, null);
             return;
         }
         if (topico.startsWith(prefijo + "/rtc/")) {
             String tipo = campo(txt, "t");
             String quien = campo(txt, "nm");
             if ("call-invite".equals(tipo)) {
-                entrega.aviso("Mundo Cubos: te invitan",
+                String cid = campo(txt, "cid");
+                String de = campo(txt, "f");
+                /* el aviso lleva "cid|idDelQueLlama" para que la app abra en esa llamada */
+                String dato = (cid == null ? "" : cid) + "|" + (de == null ? "" : de);
+                entrega.aviso("Mundo Cubos: te llaman",
                         (quien == null || quien.length() == 0 ? "Alguien" : quien)
-                                + " te invita a una llamada en " + nombreMundo(), mundo);
+                                + " te llama en " + nombreMundo(), mundo, dato);
             }
         }
+    }
+
+    /** Huella de la ultima invitacion avisada, para no repetirla al reconectar. */
+    private String huellaVista;
+    public void huellaPrevia(String h) { huellaVista = h; }
+    public String huella(String sobre) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            return hex(md.digest(sobre.getBytes(UTF8)));
+        } catch (Throwable e) { return String.valueOf(sobre.hashCode()); }
+    }
+    private boolean yaVisto(String sobre) {
+        String h = huella(sobre);
+        if (h.equals(huellaVista)) return true;
+        huellaVista = h;
+        if (alGuardarHuella != null) { try { alGuardarHuella.guardar(h); } catch (Throwable e) { } }
+        return false;
     }
 
     private String nombreMundo() {
@@ -156,8 +322,13 @@ public class Avisos {
     // ------------------------------------------------------------------ cifrado
 
     /** Devuelve {nombre, texto} o null si no se puede abrir. */
-    public String[] descifrar(String sobre) {
-        if (llave == null) return null;
+    public String[] descifrar(String sobre) { return descifrarCon(llave, sobre); }
+
+    /** Igual que descifrar, con la llave del equipo. */
+    public String[] descifrarEquipo(String sobre) { return descifrarCon(llaveEquipo, sobre); }
+
+    public String[] descifrarCon(SecretKeySpec k, String sobre) {
+        if (k == null) return null;
         try {
             String ivb = campo(sobre, "iv");
             String cb = campo(sobre, "c");
@@ -165,12 +336,19 @@ public class Avisos {
             byte[] iv = Base64.getDecoder().decode(ivb);
             byte[] ct = Base64.getDecoder().decode(cb);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.DECRYPT_MODE, llave, new GCMParameterSpec(128, iv));
+            c.init(Cipher.DECRYPT_MODE, k, new GCMParameterSpec(128, iv));
             String claro = new String(c.doFinal(ct), UTF8);
             String n = campo(claro, "n");
             String t = campo(claro, "t");
-            if (t == null) return null;
-            return new String[]{n == null ? "Jugador" : n, t};
+            if (t != null) return new String[]{n == null ? "Jugador" : n, t};
+            /* invitacion del buzon: {de,nombre,sala,mundo,ts} */
+            String nombre = campo(claro, "nombre");
+            String sala = campo(claro, "sala");
+            String mundoInv = campo(claro, "mundo");
+            if (nombre == null && sala == null) return null;
+            String quien = (nombre == null ? "Alguien" : nombre);
+            String donde = (sala == null ? "" : sala) + (mundoInv == null ? "" : " (" + mundoInv + ")");
+            return new String[]{quien, donde.length() == 0 ? "una sala" : donde};
         } catch (Throwable e) {
             return null;
         }
@@ -178,13 +356,22 @@ public class Avisos {
 
     /** Cifra como lo hace la web; se usa para la prueba y para mandar desde el servicio. */
     public String cifrar(String nombre, String texto) throws Exception {
-        if (llave == null) throw new IllegalStateException("sin llave");
+        return cifrarCon(llave, nombre, texto);
+    }
+
+    /** Igual, con la llave del equipo. */
+    public String cifrarEquipo(String nombre, String texto) throws Exception {
+        return cifrarCon(llaveEquipo, nombre, texto);
+    }
+
+    public String cifrarCon(SecretKeySpec k, String nombre, String texto) throws Exception {
+        if (k == null) throw new IllegalStateException("sin llave");
         byte[] iv = new byte[12];
         azar.nextBytes(iv);
         String claro = "{\"n\":" + comillas(nombre) + ",\"t\":" + comillas(texto)
                 + ",\"ts\":" + System.currentTimeMillis() + "}";
         Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-        c.init(Cipher.ENCRYPT_MODE, llave, new GCMParameterSpec(128, iv));
+        c.init(Cipher.ENCRYPT_MODE, k, new GCMParameterSpec(128, iv));
         byte[] ct = c.doFinal(claro.getBytes(UTF8));
         return "{\"v\":1,\"iv\":" + comillas(Base64.getEncoder().encodeToString(iv))
                 + ",\"c\":" + comillas(Base64.getEncoder().encodeToString(ct)) + "}";

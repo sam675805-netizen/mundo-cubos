@@ -49,7 +49,7 @@ cd proj
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$AJ" --manifest AndroidManifest.xml -R build/res.zip \
   --java build/gen -A assets --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 4 --version-name "1.0-$VERSION" --auto-add-overlay
+  --version-code 5 --version-name "1.0-$VERSION" --auto-add-overlay
 find build/gen -name '*.java' > build/fuentes.txt; find java -name '*.java' >> build/fuentes.txt
 java -jar "$TRAB/ecj.jar" -source 8 -target 8 -bootclasspath "$AJ" -classpath "$AJ:$TRAB/paho.jar" -nowarn -d build/classes @build/fuentes.txt
 "$BT/d8" --lib "$AJ" --min-api 26 --release --output build/dex $(find build/classes -name '*.class') "$TRAB/paho.jar"
