@@ -239,7 +239,7 @@ window.__mcVerFechaPublicada=function(){
  }
  function arrancarMundo(){
   if(cargado)return; cargado=true;
-  var s=document.createElement('script'); s.src='juego572.js?v=33'; document.head.appendChild(s);
+  var s=document.createElement('script'); s.src='juego572.js?v=34'; document.head.appendChild(s);
  }
  addEventListener('click',function(ev){
   entrar();
@@ -266,6 +266,11 @@ window.__mcVerFechaPublicada=function(){
     return v;
   }
   function pon(v){ try{ localStorage.setItem('mc_name',v); }catch(e){} }
+  /* 15 dic 2026 - Sam: sin nombre no se puede quedar nadie fuera del mundo.
+     "Jugador" sigue sin contar como nombre puesto (para que el campo se pueda
+     volver a pedir), pero se apunta aparte que el jugador eligio entrar asi. */
+  function marcaSinNombre(v){ try{ if(v) localStorage.setItem('mc_sin_nombre','1'); else localStorage.removeItem('mc_sin_nombre'); }catch(e){} }
+  function sinNombre(){ try{ return localStorage.getItem('mc_sin_nombre')==='1'; }catch(e){ return false; } }
   var caja=null, entrado=0, abierta=0;
   function creaCaja(){
     if(caja||!document.getElementById('lobby')) return caja;
@@ -283,8 +288,12 @@ window.__mcVerFechaPublicada=function(){
     caja.querySelector('#mcNomOk').addEventListener('click',function(ev){
       ev.preventDefault(); ev.stopPropagation();
       var i=caja.querySelector('#mcNomIn'), v=(i.value||'').trim().slice(0,16);
-      if(!v) { i.focus(); return; }
-      pon(v); entrado=1; abierta=0; caja.style.display='none'; pinta();
+      /* 15 dic 2026 - Sam: con el campo vacio, Guardar no hacia nada y la
+         ventana se quedaba abierta. Ahora, sin escribir nada, se entra como
+         "Jugador". */
+      if(!v){ pon('Jugador'); marcaSinNombre(1); }
+      else { pon(v); marcaSinNombre(0); }
+      entrado=1; abierta=0; caja.style.display='none'; pinta();
     },true);
     return caja;
   }
@@ -322,10 +331,10 @@ window.__mcVerFechaPublicada=function(){
     if(fijando) return;
     fijando=true;
     try{
-      var n=guardado(), s=spanNombre(), le=cajaLetra(s);
-      if(le){ var d=n?n.charAt(0).toUpperCase():''; if((le.textContent||'')!==d) le.textContent=d; }
-      if(s && s.textContent!==(n||'')) s.textContent=n||'';
-      bienvenida(n);
+      var n=guardado(), s=spanNombre(), le=cajaLetra(s), mos=n||(sinNombre()?'Jugador':'');
+      if(le){ var d=mos?mos.charAt(0).toUpperCase():''; if((le.textContent||'')!==d) le.textContent=d; }
+      if(s && s.textContent!==mos) s.textContent=mos;
+      bienvenida(mos);
     }catch(e){}
     fijando=false;
   }
@@ -346,7 +355,7 @@ window.__mcVerFechaPublicada=function(){
     /* 15 dic - Sam: se abre sola solo la PRIMERA vez (sin nombre guardado), y
        se abre siempre que el la toque. Si ya hay nombre y nadie la abrio, no
        se pinta. */
-    if(c){ c.style.display = (abierta || !n) ? 'block' : 'none'; }
+    if(c){ c.style.display = (abierta || (!n && !sinNombre())) ? 'block' : 'none'; }
   }
   /* se puede cambiar despues: tocar el nombre de arriba abre el campo con el
      nombre actual puesto, sin que vuelva a preguntar solo. */
@@ -368,13 +377,15 @@ window.__mcVerFechaPublicada=function(){
       try{ i.focus(); i.select(); }catch(e){}
     }
   },true);
-  /* sin nombre no se entra al mundo: el lobby pide el nombre y no avanza */
+  /* 15 dic 2026 - Sam: el INICIAR volvia a abrir la ventana del nombre y no
+     dejaba entrar. Ahora, sin nombre escrito, se entra como "Jugador" y el
+     toque sigue su camino: el mundo arranca igual. */
   document.addEventListener('click',function(ev){
     if(guardado()) return;
     var t=ev.target; if(!t||!t.closest) return;
     if(!t.closest('#lbStart')) return;
-    ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
-    var c=creaCaja(); if(c){ abierta=1; c.style.display='block'; var i=c.querySelector('#mcNomIn'); if(i){ try{i.focus()}catch(e){} } }
+    pon('Jugador'); marcaSinNombre(1); aplica();
+    var c=creaCaja(); if(c){ abierta=0; c.style.display='none'; }
   },true);
   setInterval(pinta,600);
   document.addEventListener('DOMContentLoaded',pinta);

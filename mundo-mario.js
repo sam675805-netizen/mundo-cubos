@@ -554,6 +554,27 @@ function generarPista(ctx,id){
   }
  }
 
+ /* --- 9. CAJA DE SALIDA (15 dic 2026) ----------------------------------
+    Sam: acelerar recto desde la parrilla metia el kart en bloques y lo dejaba a
+    0-1 km/h. Aqui se deja libre un pasillo de 30 m por delante de la parrilla,
+    del ancho del asfalto mas el piano, a la altura del kart (TY+1 a TY+3). Solo
+    se toca ese pasillo: el resto del trazado, los parches y la valla no se
+    mueven. Los bloques que habia dentro se quitan. */
+ (function(){
+  var N2=P.N,si0=((N2-9)%N2+N2)%N2;
+  var paso=P.largo/N2;if(!(paso>0))paso=0.72;
+  var n2=Math.ceil(30/paso)+6,quitados=0;
+  for(var j2=0;j2<=n2;j2++){
+   var q2=P.m[(si0+j2)%N2];
+   for(var off2=-(RH+KERB);off2<=RH+KERB;off2+=0.5){
+    var bx=Math.round(q2.x+q2.nx*off2),bz=Math.round(q2.z+q2.nz*off2);
+    for(var by=TY+1;by<=TY+3;by++){
+     if(get(bx,by,bz)){set(bx,by,bz,0);quitados++}
+    }
+   }
+  }
+  win.__mkCajaSalida=quitados;
+ })();
  M.spawn[id]=[Math.round(P.m[P.N-40].x),Math.round(P.m[P.N-40].z)];
  M.lugares[id]={meta:[Math.round(P.m[0].x),Math.round(P.m[0].z)],tribunas:stands};
  if(ctx.wonders){
@@ -1236,9 +1257,13 @@ function colocarKarts(){
   var row,off;
   if(i===0){row=0;off=0}
   else{var qq=i-1;row=1+Math.floor(qq/2);off=(qq%2?2.2:-2.2)}
-  var si=((N-9-row*6)%N+N)%N,p=PISTA.m[si];
+  var si=((N-9-row*6)%N+N)%N,p=PISTA.m[si],ps=PISTA.m[(si+1)%N];
   karts[i].x=p.x+p.nx*off;karts[i].z=p.z+p.nz*off;
-  karts[i].yaw=p.ang;karts[i].v=0;karts[i].turbo=0;karts[i].total=0;
+  /* 15 dic 2026 - la salida mira SIEMPRE en el sentido de la pista: el angulo se
+     saca del tramo que va de esta muestra a la siguiente, no del que guarde la
+     muestra. Asi acelerar recto desde la parrilla va hacia delante, no hacia la
+     valla. */
+  karts[i].yaw=Math.atan2(-(ps.x-p.x),-(ps.z-p.z));karts[i].v=0;karts[i].turbo=0;karts[i].total=0;
   karts[i].si=si;karts[i].startSi=si;karts[i].vuelta=0;karts[i].lapT=0;karts[i].mejor=0;
   karts[i].choques=0;karts[i].rueda=0;karts[i].slow=0;karts[i].spin=0;
   karts[i].lapTimes=[];karts[i].bestLap=0;karts[i].item=null;karts[i].fin=0;
