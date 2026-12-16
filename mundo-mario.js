@@ -239,6 +239,7 @@ function crearCartel(txt,n){
   new THREE.MeshBasicMaterial({color:0x8a8a8a}));
  poste.position.y=-1.7;
  var grp=new THREE.Group();grp.add(malla);grp.add(poste);
+ textoDoble(malla);
  grp.userData.cartel=1;
  return grp;
 }
@@ -945,6 +946,29 @@ function crearKart(color,casco){
  g.userData.itemSeta=seta;g.userData.itemCap=cap;
  return g;
 }
+/* 15 dic 2026 - Sam: «los carteles estan como espejo su texto». Todos los
+   carteles, arcos y vallas se dibujaban en un plano de doble cara: por detras se
+   veia la textura del reves, espejada. Aqui se convierte cada cartel en DOS
+   planos de una sola cara, el segundo girado media vuelta: se mire por donde se
+   mire, el texto se lee derecho. */
+function textoDoble(malla){
+ try{
+  if(!malla||!malla.material||malla.userData&&malla.userData.__doble)return malla;
+  malla.material.side=THREE.FrontSide;
+  malla.material.needsUpdate=true;
+  var gemela=new THREE.Mesh(malla.geometry,malla.material);
+  gemela.position.copy(malla.position);
+  gemela.rotation.copy(malla.rotation);
+  gemela.rotation.y+=Math.PI;
+  gemela.position.x+=Math.sin(malla.rotation.y)*0.012;
+  gemela.position.z+=Math.cos(malla.rotation.y)*0.012;
+  gemela.userData.__doble=1;
+  malla.userData=malla.userData||{};
+  malla.userData.__doble=1;
+  if(malla.parent)malla.parent.add(gemela);
+  return malla;
+ }catch(e){return malla}
+}
 function texturaTexto(txt,bg,fg,ancho,alto,fs){
  var cv=document.createElement('canvas');cv.width=ancho||512;cv.height=alto||128;
  var g=cv.getContext('2d');
@@ -959,7 +983,8 @@ function texturaTexto(txt,bg,fg,ancho,alto,fs){
 function cartel(txt,ancho,alto,px,py,pz,ry){
  var m=new THREE.Mesh(new THREE.PlaneGeometry(ancho,alto),
   new THREE.MeshBasicMaterial({map:texturaTexto(txt,'#111111','#ffe066'),side:THREE.DoubleSide}));
- m.position.set(px,py,pz);m.rotation.y=ry;escena.add(m);decor.push(m);return m;
+ m.position.set(px,py,pz);m.rotation.y=ry;escena.add(m);decor.push(m);
+ textoDoble(m);return m;
 }
 
 /* ------------------------- estilo del modo carrera ------------------------ */
@@ -1575,7 +1600,7 @@ function arcoPista(si,txt){
  viga.position.y=5.6;g.add(viga);
  var cart=new THREE.Mesh(new THREE.PlaneGeometry(ancho-0.6,2.1),
   new THREE.MeshBasicMaterial({map:texturaTexto(txt,'#1b3a8a','#ffe066'),side:THREE.DoubleSide}));
- cart.position.set(0,7.0,0);g.add(cart);
+ cart.position.set(0,7.0,0);g.add(cart);textoDoble(cart);
  escena.add(g);decor.push(cart);
  return g;
 }
