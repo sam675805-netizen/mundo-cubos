@@ -48,6 +48,22 @@ echo "version del juego: $VERSION  ->  versionCode: $VERSION_CODE"
 echo "$VERSION-4" > proj/assets/version.txt
 # aapt2 ignora --version-code si el manifiesto ya trae el atributo, asi que el
 # numero se escribe en la copia del manifiesto. El que sale es el calculado.
+# Android NO sustituye ${applicationId}: eso lo hace Gradle, y aqui se compila con
+# aapt2 a pelo. Si el marcador llega al APK, TODAS las apps que usen este manifiesto
+# quedan con la MISMA autoridad de proveedor y Android rechaza la instalacion
+# ("autoridad ya registrada"): es lo que paso con el 851 en el telefono de Sam.
+# Paso 1: resolverlo con el paquete que declara el propio manifiesto.
+PAQUETE=$(sed -n 's/.*package="\([^"]*\)".*/\1/p' proj/AndroidManifest.xml | head -1)
+[ -n "$PAQUETE" ] || { echo "FALLA: el manifiesto no declara package="; exit 1; }
+sed -i "s/\${applicationId}/$PAQUETE/g" proj/AndroidManifest.xml
+# Paso 2: si queda cualquier ${...}, no se compila.
+if grep -q '\${' proj/AndroidManifest.xml; then
+  echo "FALLA: quedan marcadores sin sustituir en el manifiesto:"
+  grep -n '\${' proj/AndroidManifest.xml
+  exit 1
+fi
+echo "   paquete: $PAQUETE | autoridad del actualizador: $PAQUETE.actualizador"
+
 sed -i -E "s/android:versionCode=\"[0-9]+\"/android:versionCode=\"$VERSION_CODE\"/" proj/AndroidManifest.xml
 # versionName: aapt2 tambien ignora --version-name si el manifiesto lo trae, asi
 # que se escribe aqui. Antes decia "1.2-849" escrito a mano y no coincidia con
@@ -78,6 +94,14 @@ cd proj
   --version-code "$VERSION_CODE" --version-name "1.0-$VERSION" --auto-add-overlay
 find build/gen -name '*.java' > build/fuentes.txt; find java -name '*.java' >> build/fuentes.txt
 java -jar "$TRAB/ecj.jar" -source 8 -target 8 -bootclasspath "$AJ" -classpath "$AJ:$TRAB/paho.jar" -nowarn -d build/classes @build/fuentes.txt
+# Tercera red: el manifiesto que de verdad queda en el APK.
+if "$BT/aapt2" dump xmltree build/base.apk --file AndroidManifest.xml 2>/dev/null | grep -q '\${'; then
+  echo "FALLA: el APK quedo con marcadores sin sustituir en el manifiesto:"
+  "$BT/aapt2" dump xmltree build/base.apk --file AndroidManifest.xml | grep '\${' | head -5
+  exit 1
+fi
+echo "   manifiesto del APK: sin marcadores sin sustituir"
+
 "$BT/d8" --lib "$AJ" --min-api 26 --release --output build/dex $(find build/classes -name '*.class') "$TRAB/paho.jar"
 cp build/base.apk build/unsign.apk
 (cd build && zip -q -j unsign.apk dex/classes.dex)

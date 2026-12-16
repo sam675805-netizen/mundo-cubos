@@ -15,7 +15,10 @@ import java.io.FileNotFoundException;
  * APK que la app acaba de bajar. Android 7 o superior no acepta un archivo de
  * la carpeta privada si no viene por un content:// con permiso de lectura.
  *
- * Se declara en el manifiesto con la autoridad "${applicationId}.actualizador".
+ * Se declara en el manifiesto con la autoridad resuelta, con el paquete real
+ * (en el juego: "com.mundocubos.app.actualizador"). Android no sustituye
+ * ${applicationId}: si el marcador llega al APK, dos apps quedan con la misma
+ * autoridad y la instalacion se rechaza. build.sh lo resuelve y falla si sobrevive.
  */
 public class ActualizadorApk extends ContentProvider {
 

@@ -56,7 +56,7 @@
         </receiver>
         <provider
             android:name=".ActualizadorApk"
-            android:authorities="${applicationId}.actualizador"
+            android:authorities="com.mundocubos.app.actualizador"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>
