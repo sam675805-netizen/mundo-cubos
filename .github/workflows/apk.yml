@@ -20,6 +20,11 @@
 name: APK Mundo Cubos
 on:
   workflow_dispatch:
+    inputs:
+      regenerar_manifiesto:
+        description: "Regenerar el ver y el apk del manifiesto desde index.html (hace commit y sigue)"
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
@@ -39,7 +44,19 @@ jobs:
         run: |
           set -e
           echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > firma.jks
-          VER=$(python3 -c "import json;print(json.load(open('manifiesto-mundos2.json'))['ver'])")
+          if [ "${{ inputs.regenerar_manifiesto }}" = "true" ]; then
+            python3 apk/version.py --regenerar "$GITHUB_WORKSPACE"
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add manifiesto-mundos2.json
+            git commit -m "manifiesto: regenerado desde el VER de index.html" || echo "sin cambios que guardar"
+            git push origin HEAD:main || echo "NO se pudo empujar el manifiesto"
+          fi
+          # La version sale del VER= de index.html y de ningun otro lado.
+          VER=$(python3 apk/version.py --ver "$GITHUB_WORKSPACE")
+          # Si el manifiesto no dice lo mismo, aqui se acaba: no se compila un APK
+          # con la version de atras.
+          python3 apk/version.py --revisar "$GITHUB_WORKSPACE"
           echo "version del juego: $VER"
           echo "versionCode que tiene que llevar: $((10000+VER))"
           bash apk/build.sh "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/MundoCubos-$VER.apk"
@@ -70,9 +87,8 @@ jobs:
           # releases/latest: el 847 esta fijado como latest a mano y latest
           # respeta ese fijado, no la fecha. Si se desfasan, el telefono baja una
           # version vieja. El "ver" y el "apk" salen siempre del mismo release.
-          URL="https://github.com/sam675805-netizen/mundo-cubos/releases/download/v$VER-apk/MundoCubos.apk"
-          echo "enlace del manifiesto: $URL"
-          sed -i "s#\"apk\":\"[^\"]*\"#\"apk\":\"$URL\"#" manifiesto-mundos2.json
+          # El manifiesto se regenera desde index.html; no se edita a mano.
+          python3 apk/version.py --regenerar "$GITHUB_WORKSPACE"
           python3 -c "import json;d=json.load(open('manifiesto-mundos2.json'));print('ver:',d.get('ver'),'apk:',d.get('apk'))"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
