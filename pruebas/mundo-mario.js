@@ -70,6 +70,11 @@ var VUELTAS=3;
 M.nombres=M.nombres||{};M.cielo=M.cielo||{};M.noche=M.noche||{};M.clima=M.clima||{};
 M.semillas=M.semillas||{};M.spawn=M.spawn||{};M.lugares=M.lugares||{};
 M.gen=M.gen||{};M.yaGenerado=M.yaGenerado||{};M.mobs=M.mobs||{};
+/* 15 dic 2026 - Sam: en los mundos de kart no existe la rejilla destructible
+   del mundo principal ni el guardado de posicion del mundo principal. El
+   mundo se anuncia aqui y los modulos del nucleo (guardado-sitio.js) lo leen
+   sin que haya que tocar el nucleo. Los demas mundos no cambian. */
+M.kart=M.kart||{};M.kart.mario=1;M.kart.mario2=1;M.kart.mario3=1;M.kart.mario4=1;M.kart.mario5=1;
 M.nombres.mario='Mario Kart';
 M.cielo.mario=0x86c9ff;
 M.noche.mario=0x0b1533;
@@ -583,6 +588,8 @@ var inp={izq:0,der:0,acel:0,freno:0,salto:0};
    item y a Bajarte. Solo expone eso: no cambia ninguna regla del juego. */
 try{win.__mkSalto=function(){return karts[0]?(karts[0].y||0):0};}catch(e){}
 try{win.__mkItemActual=function(){return karts[0]?(karts[0].item||''):''};}catch(e){}
+try{win.__mkCajas={info:function(){var o=[];for(var i=0;i<boxes.length;i++){var b=boxes[i];o.push({i:i,x:+b.x.toFixed(1),z:+b.z.toFixed(1),y:+(b.y||0).toFixed(2),activo:!!b.activo,anim:+(b.anim||0)})}return {n:boxes.length,traza:trazaCajas.slice(-24),cajas:o}},
+ poner:function(x,z,yaw){try{var k=karts[0];k.x=x;k.z=z;if(yaw!==undefined)k.yaw=yaw;k.v=0;k.y=0;k.vy=0;k.enAire=0;k.si=buscarCerca(k.si,x,z,200);return true}catch(e){return false}}}}catch(e){}
 try{win.__mkPuente={inp:inp,estado:function(){return estado},usarItem:function(){usarItem()},bajar:function(){bajar()},recolocar:function(){try{return recolocar(karts[0])}catch(e){return false}}}}catch(e){}
 var autoJugador=false;
 var W=null;            // window.__w del motor
@@ -969,6 +976,7 @@ function inyectarCss(){
   'body.mk-conduciendo #bFly,body.mk-conduciendo #bInv,body.mk-conduciendo #bJump,'+
   'body.mk-conduciendo #bDown,body.mk-conduciendo #stick,body.mk-conduciendo #bMic,'+
   'body.mk-conduciendo #hud,body.mk-conduciendo #status,body.mk-conduciendo #bSet,body.mk-conduciendo #bBuild{display:none!important}'+
+  'body.mk-conduciendo #bRun,body.mk-conduciendo #bCorrer{display:none!important}'+
  'body.mk-conduciendo #wsel{pointer-events:none!important}'+
  'body.mk-conduciendo #nm{display:none!important}'+
  /* Panel de resultados abierto: se apagan los controles del motor y del mundo
@@ -1418,9 +1426,22 @@ function ajustarPiloto(){
 }
 function montar(){
  if(estado==='kart'||!PISTA||!W)return;
- crearHud();crearControles();cargarMejor();
+ crearHud();crearControles();cargarMejor();cargarVista();aplicarVista();quitarBotonCorrer();quitarHudPrincipal();
+ try{setTimeout(pintarBotonOjo,600);setTimeout(pintarBotonOjo,2000);setTimeout(pintarBotonOjo,4000);
+  setInterval(function(){if(estado==='kart')pintarBotonOjo()},500)}catch(e){}
  try{if(metaEl&&metaEl.parentNode)metaEl.parentNode.removeChild(metaEl);metaEl=null}catch(e){}
  colocarKarts();
+ /* 15 dic 2026 - el kart de la parrilla no acaba donde estaba al generar el
+    mundo, asi que el cartel del arco se orienta AQUI, con la posicion real del
+    jugador: su normal apunta al morro y se lee de frente desde la salida. */
+ try{
+  if(mArco&&karts[0]){
+   var vxA=karts[0].x-mArco.position.x,vzA=karts[0].z-mArco.position.z,olA=Math.hypot(vxA,vzA)||1;
+   mArco.rotation.y=Math.atan2(vxA,vzA);
+   mArco.position.x=pm.x+(vxA/olA)*0.65;
+   mArco.position.z=pm.z+(vzA/olA)*0.65;
+  }
+ }catch(e){}
  estado='kart';st.fase='cuenta';st.tCuenta=performance.now()+3200;st.t0=0;st.reloj=0;
  /* si no hay host conocido, se espera 2,5 s (a que llegue la tabla del que ya
     esta corriendo) y solo entonces se reclama el mando. */
@@ -1428,6 +1449,7 @@ function montar(){
  inp.acel=inp.freno=inp.izq=inp.der=0;inp.giro=0;
  try{W.me.fly=false;W.me.vy=0;var tp=document.getElementById('tip');if(tp)tp.style.opacity=0}catch(e){}
  hud.style.display='block';ctl.style.display='block';
+ try{var bv=document.getElementById('mkVista');if(bv){bv.style.display='block';bv.textContent=etiquetaVista()}}catch(e){}
  inyectarCss();document.body.classList.remove('mk-meta');document.body.classList.add('mk-conduciendo');
  if(btnSubir)btnSubir.style.display='none';
  var p=karts[0];
@@ -1447,9 +1469,12 @@ function bajar(){
  try{ devolverAvataresTapados() }catch(e){}
  try{ quitarAvatarDelKart() }catch(e){}
  estado='libre';
+ try{aplicarCuerpoKartPropio()}catch(e){}
+ try{devolverHudPrincipal()}catch(e){}
  inp.acel=inp.freno=inp.izq=inp.der=0;inp.giro=0;
  if(hud)hud.style.display='none';
  if(ctl)ctl.style.display='none';
+ try{var bv2=document.getElementById('mkVista');if(bv2)bv2.style.display='none'}catch(e){}
  try{document.body.classList.remove('mk-meta')}catch(e){}
  document.body.classList.remove('mk-conduciendo');
  var p=karts[0];
@@ -1592,6 +1617,7 @@ function arcoPista(si,txt){
  return g;
 }
 var MUNDO2=false;   // true en la pista del desierto
+var mArco=null;     // cartel grande del arco de salida (se orienta al montarse)
 function crearEscenaMario(){
  escena=W.camera.parent;
  /* 15 dic 2026 - Sam: «el mapa no esta personalizado para Mario Kart». Lo que
@@ -1686,9 +1712,26 @@ function crearEscenaMario(){
     se gira para mirar AL KART de la parrilla (su normal apunta al punto de
     salida, sea cual sea la orientacion de la pista) y sube 1,2 bloques para
     quedar entero por encima del ladrillo. */
+ /* 15 dic 2026 - el cartel del arco se dibuja con UNA sola cara y su normal
+    apuntando al punto de salida, medido en el mundo. Asi se lee de frente desde
+    la parrilla, no hay copia de espaldas que estorbe y no puede quedar de canto:
+    el giro sale del vector real entre el cartel y el kart, no de la normal del
+    trazado. */
  var pk0=PISTA.m[(PISTA.N-9)%PISTA.N];
- var ryArco=Math.atan2(pk0.x-pm.x,pk0.z-pm.z);
- cartel(MUNDO2?'COPA DESIERTO':'MARIO KART',11,2.2,pm.x,TY+8.9,pm.z,ryArco);
+ mArco=new THREE.Mesh(new THREE.PlaneGeometry(11,2.2),
+  new THREE.MeshBasicMaterial({map:texturaTexto(MUNDO2?'COPA DESIERTO':'MARIO KART','#111111','#ffe066'),side:THREE.FrontSide}));
+ /* el cartel va pegado a la cara del arco que mira al jugador, a la altura de
+    la viga: desde la parrilla se lee de frente, no por encima de la cabeza */
+ mArco.position.set(pm.x,TY+5.7,pm.z);
+ /* el giro se saca del kart YA colocado en la parrilla, no de una muestra: asi
+    la normal apunta al morro del jugador con la posicion real */
+ var kr0=(karts[0]&&karts[0].x!==undefined)?karts[0]:pk0;
+ mArco.rotation.y=Math.atan2(kr0.x-mArco.position.x,kr0.z-mArco.position.z);
+ escena.add(mArco);decor.push(mArco);
+ win.__mkArcoNormal=function(){return {ry:+mArco.rotation.y.toFixed(3),
+  nx:+Math.sin(mArco.rotation.y).toFixed(3),nz:+Math.cos(mArco.rotation.y).toFixed(3),
+  ax:+mArco.position.x.toFixed(1),ay:+mArco.position.y.toFixed(1),az:+mArco.position.z.toFixed(1),
+  kx:+(karts[0]?karts[0].x:pk0.x).toFixed(1),kz:+(karts[0]?karts[0].z:pk0.z).toFixed(1)}};
  // semaforo de salida y ambiente de pista
  crearLuces();
  arcoPista(Math.floor(PISTA.N*0.34),MUNDO2?'DUNAS DEL SUR':'CHAMPIÑÓN CUP');
@@ -1888,11 +1931,40 @@ function animarCajas(dt){
  var ahora=performance.now();
  for(var i=0;i<boxes.length;i++){
   var b=boxes[i];
+  if(b.anim>0){
+   b.anim-=dt;
+   var f2=Math.max(0,b.anim/0.5);
+   b.g.rotation.y+=dt*15;b.g.rotation.x+=dt*10;
+   b.g.scale.set(f2,f2,f2);
+   b.g.position.y+=dt*2.2;
+   if(b.anim<=0){b.anim=0;b.g.visible=false;b.g.scale.set(1,1,1);b.g.position.y=TY+2.0}
+   continue;
+  }
   if(!b.activo){if(ahora>b.t){b.activo=true;b.g.visible=true;b.mask=0}continue}
   b.g.rotation.y+=dt*1.6;b.g.rotation.x+=dt*0.7;
   b.g.position.y=TY+2.0+Math.sin(ahora/500+i)*0.12;
  }
  for(var d2=0;d2<decor.length;d2++)decor[d2].rotation.y+=dt*0.25;
+}
+/* 15 dic 2026 - instrumento de medida (solo lectura): guarda las ultimas
+   comprobaciones de cada caja para poder ver POR QUE no se coge. */
+var trazaCajas=[];
+function trazaCaja(r){try{trazaCajas.push(r);if(trazaCajas.length>80)trazaCajas.shift()}catch(e){}}
+function audioCaja(){
+ try{
+  if(!ac)return;
+  var o=ac.createOscillator(),g2=ac.createGain();
+  o.type='square';o.frequency.setValueAtTime(760,ac.currentTime);
+  o.frequency.exponentialRampToValueAtTime(1900,ac.currentTime+0.09);
+  g2.gain.setValueAtTime(0.0001,ac.currentTime);
+  g2.gain.exponentialRampToValueAtTime(0.22,ac.currentTime+0.02);
+  g2.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+0.3);
+  o.connect(g2);g2.connect(ac.destination);o.start();o.stop(ac.currentTime+0.32);
+ }catch(e){}
+}
+/* el cubo revienta: se encoge girando y desaparece, como en Mario Kart */
+function reventarCaja(b){
+ try{b.anim=0.5;b.activo=false;b.t=performance.now()+4000;b.mask=0;b.g.visible=true}catch(e){}
 }
 function recogerCajas(){
  for(var q=0;q<karts.length;q++){
@@ -1903,12 +1975,19 @@ function recogerCajas(){
    if(b.mask&(1<<q))continue;
    var altoCaja=(b.y===undefined)?(TY+2):b.y;
    var altoKart=TY+1+(p.y||0);
-   if(altoCaja-altoKart>0.6)continue;      /* la caja esta por encima: hay que saltar */
+   trazaCaja({q:q,caja:i,d:+Math.hypot(b.x-p.x,b.z-p.z).toFixed(2),ac:altoCaja,ak:+altoKart.toFixed(2),dif:+Math.abs(altoCaja-altoKart).toFixed(2),mask:b.mask});
+   /* 15 dic 2026 - Sam: «de toda la carrera nunca coleccionas nada de los dados».
+      La caja se crea a TY+2 y el kart va a TY+1: la diferencia es 1,0 y el margen
+      era 0,6, asi que TODAS las cajas se descartaban y el ITEM nunca se llenaba.
+      Ahora se mide la distancia vertical en valor absoluto y el margen es la
+      altura real de la caja (1 bloque): pasar por debajo la recoge, una caja
+      muy por encima sigue sin recogerse. */
+   if(Math.abs(altoCaja-altoKart)>1.6)continue;
    if(Math.hypot(b.x-p.x,b.z-p.z)<1.9){
     b.mask|=(1<<q);
     if(b.mask===((1<<karts.length)-1)){b.activo=false;b.g.visible=false;b.t=performance.now()+4000}
     if(!p.bot){
-     if(!p.item){darItem(p);grande(p.item==='seta'?'¡CHAMPIÑÓN!':'¡CAPARAZÓN!',800)}
+     if(!p.item){darItem(p);grande(p.item==='seta'?'¡CHAMPIÑÓN!':'¡CAPARAZÓN!',800);audioCaja();reventarCaja(b)}
     }else{
      p.boxes=(p.boxes||0)+1;
      if(!p.item)p.item=(((p.boxes*7+p.startSi)%5)<3)?'seta':'caparazon';
@@ -2181,14 +2260,157 @@ win.__mkHablar=hablar;
 win.__mkDronCam=function(){return {ancho:cvDron?cvDron.width:0,alto:cvDron?cvDron.height:0,audio:win.__mkAudioGrab||0}};
 win.__mkCerrarResumen=cerrarResumen;
 win.__mkGrabar=arrancarGrabacion;
+/* 15 dic 2026 - Sam: el boton de camaras tiene que cambiar de verdad entre
+   primera, segunda y tercera persona, y recordar la elegida. 2 = tercera (la de
+   siempre), 1 = segunda, 0 = primera. Se guarda en mk_vista y se aplica tambien
+   a W.camView, que es lo que esconde el cuerpo del jugador en primera persona. */
+var vistaKart=2;
+function cargarVista(){try{var v=parseInt(localStorage.getItem('mk_vista')||'2',10);if(v>=0&&v<=2)vistaKart=v}catch(e){}}
+function aplicarVista(){/* 15 dic 2026 - medido: W.camView es un GETTER, asi que
+   asignarlo no cambiaba nada y el motor seguia en 1RA. Se usa su propia funcion
+   setCamView, que es la que ademas apaga el muñeco en primera persona. */
+ try{if(!W)return;var v=(vistaKart===2?1:(vistaKart===1?2:0));
+  if(W.camView!==v){W.setCamView(v);var tp=document.getElementById('tip');if(tp){tp.style.opacity=0;tp.textContent=''}}
+ }catch(e){}}
+function etiquetaVista(){return vistaKart===0?'1ª':(vistaKart===1?'2ª':'3ª')}
+/* 15 dic 2026 - Sam: en primera persona el morro rojo del kart tapaba media
+   pantalla. Se saca el kart del jugador del ARBOL mientras la vista es la
+   primera; la fisica y la posicion (karts[0].x/z/yaw/v) no cambian: solo no se
+   dibuja el tuyo. Al volver a 2a o 3a vuelve a entrar. */
+var kartPropioFuera=0;
+function aplicarCuerpoKartPropio(){
+ try{
+  var k=karts[0];
+  if(!k||!k.g||!escena)return;
+  var sacar=(vistaKart===0&&estado==='kart');
+  if(sacar){if(k.g.parent)escena.remove(k.g);kartPropioFuera=1}
+  else if(!sacar&&!k.g.parent){escena.add(k.g);kartPropioFuera=0}
+ }catch(e){}
+}
+function cicloVista(){
+ vistaKart=(vistaKart+2)%3;          /* 2 -> 1 -> 0 -> 2 */
+ try{localStorage.setItem('mk_vista',String(vistaKart))}catch(e){}
+ aplicarVista();
+ pintarBotonOjo();
+ try{grande('Vista '+etiquetaVista(),700)}catch(e){}
+}
+/* 15 dic 2026 - Sam: del juego principal en la pantalla del kart solo se va el
+   boton de correr. El microfono se QUEDA (lo pidio el 15 dic), y chat y emotes
+   tambien. Se busca por su texto porque el boton lo pinta pad-final597. */
+/* 15 dic 2026 - Sam: en el mundo de kart no queda NINGUNA funcion del mundo
+   principal. Los botones de la mochila, picar, curar, cuerpo, disparar,
+   mirilla, marcar, recargar, correr y moverse se QUITAN del arbol (no se
+   esconden con display:none) mientras se conduce. Se guardan para poder
+   devolverlos si el jugador se baja del kart y vuelve a ir a pie. Se quedan,
+   como pidio Sam: CHAT, EMOTES, MICROFONO, y los controles del kart. */
+var HUD_PRINCIPAL=['inventario','correr','mover','apuntar','marcar','recargar','curar','picar','cuerpo','disparar','evolucion','arma'];
+var hudQuitado=[];
+function quitarHudPrincipal(){
+ try{
+  /* 15 dic 2026 - Sam: en la captura de carrera seguia leyendose RECARGAR y se
+     veia la mira del mundo principal. No son botones del pad: RECARGAR es una
+     etiqueta que crea modo-creativo.js en el body y la mira es del sistema de
+     apuntar. Se quitan del arbol igual que los demas. */
+  var extras=['mcEtqRecargar','mira'];
+  for(var e2=0;e2<extras.length;e2++){
+   var ex=document.getElementById(extras[e2]);
+   if(ex&&ex.parentNode){hudQuitado.push({el:ex,pai:ex.parentNode,her:ex.nextSibling});ex.parentNode.removeChild(ex)}
+  }
+  for(var i=0;i<HUD_PRINCIPAL.length;i++){
+   var els=document.querySelectorAll('#padF [data-k="'+HUD_PRINCIPAL[i]+'"]');
+   for(var j=0;j<els.length;j++){
+    var el=els[j];
+    if(!el||!el.parentNode)continue;
+    hudQuitado.push({el:el,pai:el.parentNode,her:el.nextSibling});
+    el.parentNode.removeChild(el);
+   }
+  }
+ }catch(e){}
+}
+function devolverHudPrincipal(){
+ try{
+  for(var i=hudQuitado.length-1;i>=0;i--){
+   var r=hudQuitado[i];
+   if(!r.el||!r.pai)continue;
+   try{r.pai.insertBefore(r.el,r.her&&r.her.parentNode===r.pai?r.her:null)}catch(e){try{r.pai.appendChild(r.el)}catch(_){}}
+  }
+ }catch(e){}
+ hudQuitado=[];
+}
+function quitarBotonCorrer(){
+ try{
+  var bs=document.querySelectorAll('button,div[role="button"],span');
+  for(var i=0;i<bs.length;i++){
+   var b=bs[i],t=(b.textContent||'').trim();
+   if(/^correr$/i.test(t)&&!b.__mkCorrer){
+    b.__mkCorrer=1;b.style.display='none';
+   }
+  }
+ }catch(e){}
+}
+function botonOjo(){
+ try{
+  var bs=document.querySelectorAll('button');
+  for(var i=0;i<bs.length;i++){
+   var b=bs[i],t=(b.textContent||'').trim();
+   if(/^[123]\s*[aAª]$/.test(t)&&!b.__mkOjo){
+    b.__mkOjo=1;
+    b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();cicloVista()},true);
+    return b;
+   }
+  }
+ }catch(e){}
+ return null;
+}
+var ojoEl=null;
+/* 15 dic 2026 - medido: el boton del ojo que pinta pad-final597 NO se ve mientras
+   se conduce (vive en el HUD que el modo carrera esconde). Asi que el boton de
+   camaras del kart es uno propio, visible solo conduciendo, colocado entre el
+   engranaje y el circulo de ITEM, y ademas se le escribe la etiqueta al del ojo
+   para que las dos cosas digan lo mismo cuando el del ojo se vea. */
+function botonKartVista(){
+ try{
+  if(document.getElementById('mkVista'))return document.getElementById('mkVista');
+  var b=document.createElement('button');b.id='mkVista';b.textContent='3ª';
+  b.style.cssText='position:fixed;right:10px;top:172px;width:52px;height:52px;border-radius:50%;'+
+   'border:3px solid #fff;background:#000d;color:#fff;font:900 16px system-ui;'+
+   'display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0008;'+
+   'touch-action:manipulation;pointer-events:auto;z-index:61';
+  b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();cicloVista()},true);
+  b.addEventListener('touchend',function(e){e.preventDefault();e.stopPropagation();cicloVista()},{passive:false});
+  document.body.appendChild(b);
+  return b;
+ }catch(e){return null}
+}
+function pintarBotonOjo(){
+ try{
+  var t=(vistaKart===0?'1ª':(vistaKart===1?'2ª':'3ª'));
+  var bk=botonKartVista();
+  if(bk){
+   bk.style.display=(estado==='kart')?'flex':'none';
+   if((bk.textContent||'').trim()!==t)bk.textContent=t;
+  }
+  if(!ojoEl||!ojoEl.parentNode)ojoEl=botonOjo();
+  if(ojoEl&&(ojoEl.textContent||'').trim()!==t)ojoEl.textContent=t;
+ }catch(e){}
+}
 function camaraKart(){
+ /* el motor resetea camView cada cuadro: se vuelve a poner aqui para que el
+    cuerpo del jugador se esconda solo en primera persona */
+ try{aplicarVista()}catch(e){}
+ try{pintarBotonOjo()}catch(e){}
+ try{aplicarCuerpoKartPropio()}catch(e){}
  var p=karts[0],fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw);
  var dist=7.2+Math.abs(p.v)*0.08;
- var cx=p.x-fx*dist,cz=p.z-fz*dist,cy=TY+1+3.9;
+ if(vistaKart===1){dist=4.2+Math.abs(p.v)*0.05}
+ else if(vistaKart===0){dist=0.2}
+ var altoV=(vistaKart===0?(TY+1+1.85):(vistaKart===1?(TY+1+2.6):(TY+1+3.9)));
+ var cx=p.x-fx*dist,cz=p.z-fz*dist,cy=altoV;
  var m=apiMundo();
  for(var k=0;k<7;k++){if(solidoEn(m,cx,Math.floor(cy),cz))cy+=0.7;else break}
  W.camera.position.set(cx,cy,cz);
- W.camera.lookAt(p.x+fx*6.5,TY+2.55,p.z+fz*6.5);
+ if(vistaKart===0)W.camera.lookAt(p.x+fx*9,TY+2.1,p.z+fz*9);
+ else W.camera.lookAt(p.x+fx*6.5,TY+2.55,p.z+fz*6.5);
  var fov=72+Math.min(16,Math.abs(p.v)*0.85);
  if(Math.abs(W.camera.fov-fov)>0.3){W.camera.fov=fov;W.camera.updateProjectionMatrix()}
 }
@@ -2247,16 +2469,14 @@ function vigilarCuerpoJuego(){
    }
   }
   var g2=cuerpoJuegoMK;if(!g2)return;
-  var cv=(w&&typeof w.camView==='number')?w.camView:0;
-  g2.traverse(function(o){
-   if(!o.isMesh)return;
-   if(o.__mkCapa===undefined){
-    var orig=(o.__mcCapa!==undefined)?o.__mcCapa:o.layers.mask;
-    o.__mkCapa=(orig===(1<<31))?1:orig;
-   }
-   if(cv!==0){if(o.layers.mask!==o.__mkCapa)o.layers.mask=o.__mkCapa}
-   else{if(o.layers.mask!==(1<<31))o.layers.set(31)}
-  });
+  /* 15 dic 2026 - Sam, textual: «te dije que eliminaras de raiz toda funcion del
+     juego principal, no que solo lo ocultaras». El cuerpo generico del juego
+     principal NO se manda a la capa 31 ni se apaga: se QUITA del arbol. Si el
+     motor lo vuelve a colgar, se vuelve a quitar en la siguiente pasada. */
+  try{
+   if(g2.parent)g2.parent.remove(g2);
+   cuerpoJuegoMK=null;cuerpoJuegoMKT=0;
+  }catch(e){}
  }catch(e){}
 }
 /* 15 dic 2026 - Sam eligio B: los jugadores reales corren la carrera, como en el
@@ -2407,7 +2627,7 @@ function paso(dt){
   if(autoJugador&&st.fase==='corre')pasoBot(p,dt,m);else pasoKart(p,dt,inp,m);
   st.dtMs=+(dt*1000).toFixed(1);
   if(inp.tToque&&inp.lat===null&&Math.abs(p.v)>0.02)inp.lat=Math.round(performance.now()-inp.tToque);
-  for(var i=1;i<karts.length;i++)pasoBot(karts[i],dt,m);
+  for(var i=1;i<karts.length;i++){if(karts[i].fuera)continue;pasoBot(karts[i],dt,m)}
   avanzar(p,buscarCerca(p.si,p.x,p.z,80));
   for(i=1;i<karts.length;i++){var b=karts[i];avanzar(b,buscarCerca(b.si,b.x,b.z,100))}
   pasoShells(dt);
@@ -2432,8 +2652,15 @@ function paso(dt){
   actualizarLuces();
   recogerCajas();
  }
- W.me.x=p.x;W.me.y=TY+1;W.me.z=p.z;W.me.yaw=p.yaw;
- W.me.vx=0;W.me.vz=0;
+ /* 15 dic 2026 - el motor avisa «Te saque de los bloques» y recoloca al muñeco
+    cuando lo encuentra dentro de un bloque. Si el kart se mete en un pilar, ese
+    aviso salta sin que el jugador haya hecho nada. Ahora solo se pega el muñeco
+    al kart cuando la celda del kart esta libre: el kart nunca se recoloca solo,
+    y el motor no tiene motivo para rescatar al muñeco. */
+ var libreKart=true;
+ try{libreKart=!solidoEn(apiMundo(),p.x,TY,p.z)}catch(e){libreKart=true}
+ if(libreKart){W.me.x=p.x;W.me.y=TY+1;W.me.z=p.z;W.me.yaw=p.yaw;
+ W.me.vx=0;W.me.vz=0;}
  /* El cielo, la luz, las estrellas y las nubes los lleva el motor. Antes se
     forzaba el dia mientras conducias, asi que al bajarte el mundo volvia a su
     hora y parecia que algo apagaba el cielo. Ahora el modulo no toca nada. */
@@ -2444,9 +2671,12 @@ function paso(dt){
  try{
   for(var b2=0;b2<W.bots.length;b2++){
    var bb=W.bots[b2];
-   if(!bb.__mk){bb.__mk=1;bb.obra=null;if(bb.g)bb.g.scale.set(0.0001,0.0001,0.0001)}
-   bb.x=4;bb.z=4;bb.y=40;
-   if(bb.g){bb.g.visible=false;bb.g.position.set(4,40,4)}
+   /* 15 dic 2026 - Sam: lo que no es del kart se QUITA del arbol, no se esconde.
+      Los aldeanos del motor se eliminan de la escena en el mundo de kart. */
+   if(!bb.__mk){
+    bb.__mk=1;bb.obra=null;
+    try{if(bb.g&&bb.g.parent)bb.g.parent.remove(bb.g)}catch(e){}
+   }
    bb.job={type:'look',x:bb.x,z:bb.z,until:ahora+1e9};
    bb.preg=null;bb.wait=1e9;
   }
@@ -2891,6 +3121,14 @@ function arrancar(){
  W=win.__w;
  if(!esMario(W.WORLD))return true;
  try{conectarRed()}catch(e){}
+ /* 15 dic 2026 - Sam: «en el mundo de kart la pista no puede usar la rejilla
+    destructible del mundo principal» y el agujero de la captura era la
+    destruccion de bloques del mundo principal activa sobre el asfalto. Se apaga
+    con la llave que ya trae el motor (NOBREAK): puedeRomper() devuelve false y
+    ningun toque, ni el pad, ni un bot, ni el estado que venga del mundo
+    principal puede abrir un hueco en la pista. La pista arranca entera. */
+ try{ if(!W.NOBREAK){ W.setNoBreak(true); var tp0=document.getElementById('tip'); if(tp0){tp0.style.opacity=0;tp0.textContent=''} } }catch(e){}
+ try{ if(W.brk)W.brk.holding=false }catch(e){}
  /* 15 dic 2026 - medido: la banca tardaba 4,1 s en cargar y la cuenta atras son
     3 s, asi que la salida se quedaba sin frase. Se carga al entrar al mundo,
     antes de la parrilla. */
@@ -3019,11 +3257,32 @@ function marcaMundoMario(){
  try{var w=window.__w;var m=!!(w&&w.WORLD&&esMario(w.WORLD));
   document.documentElement.classList.toggle('mkMundo',m)}catch(e){}
 }
+/* 15 dic 2026 - Sam: al entrar al mundo de kart no se aparece a pie: se arranca
+   la carrera, ya en el kart, en la parrilla y en tercera persona. Antes el
+   motor dejaba al jugador a pie 27 m atras y habia que caminar hasta el kart (y
+   la camara caia dentro de su propio muñeco, que es la pantalla negra).
+   Se hace UNA vez por entrada: si el jugador se baja, no se le vuelve a montar
+   solo (Sam: «no quiero que posiciones automatico»). */
+var entradaHecha=0;
+function entradaEnCarrera(){
+ try{
+  if(entradaHecha)return;
+  var w=window.__w;
+  if(!w||!w.me||!PISTA||!karts.length)return;
+  if(document.body.classList.contains('lb-on'))return;
+  var lb=document.getElementById('lb');
+  if(lb&&getComputedStyle(lb).display!=='none')return;
+  entradaHecha=1;
+  vistaKart=2;                                  /* 2 = 3ª persona */
+  try{localStorage.setItem('mk_vista','2')}catch(e){}
+  montar();                                     /* parrilla + cuenta atras */
+ }catch(e){}
+}
 (function cuidadoPresentacion(){
  inyectarCss();manoFuera();marcaMundoMario();
  setTimeout(function(){manoFuera();marcaMundoMario()},600);
  setTimeout(function(){manoFuera();marcaMundoMario()},2200);
- setInterval(function(){manoFuera();marcaMundoMario()},300);
+ setInterval(function(){manoFuera();marcaMundoMario();entradaEnCarrera();if(document.body.classList.contains('mk-conduciendo'))quitarHudPrincipal()},300);
 })();
 
 /* ---------------------- API para el dron del motor ------------------------ */
@@ -3104,7 +3363,40 @@ function dronPeligros(){
 win.MUNDO_DRON={mision:dronMision,peligros:dronPeligros,enemigos:dronEnemigos,
  objetivos:dronObjetivos,fase:dronFase,jugador:dronJugador};
 
-win.MARIO={version:'2.6f',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
+/* 15 dic 2026 - Sam/multijugador: el motor tiene que poder aceptar un kart de
+   fuera (otro jugador real). Se crea con kartDeFuera y su cliente manda
+   posicion y giro cada cuadro; entra en la clasificacion como uno mas y el
+   piloto automatico no lo conduce. Sin choques entre karts (no existen hoy). */
+function kartDeFuera(cfg){
+ try{
+  cfg=cfg||{};
+  if(!escena||!PISTA)return null;
+  var col=cfg.color||0x33aaff;
+  var k={nombre:cfg.nombre||'Jugador',bot:false,fuera:true,off:0,skill:1,
+   color:col,x:0,z:0,yaw:0,v:0,y:0,vy:0,enAire:0,turbo:0,si:0,startSi:0,total:0,
+   vuelta:0,lapT:0,mejor:0,choques:0,lapTimes:[],bestLap:0,item:null,slow:0,
+   spin:0,fin:0,place:karts.length+1,flamas:null,g:crearKart(col,0x111111)};
+  k.g.__mk=1;escena.add(k.g);
+  var et=etiquetaRed(k.nombre);if(et){et.position.set(0,2.15,0);k.g.add(et)}
+  karts.push(k);
+  return {
+   poner:function(x,z,yaw){
+    k.x=x;k.z=z;
+    if(yaw!==undefined)k.yaw=yaw;
+    k.g.position.set(x,TY+1,z);
+    if(yaw!==undefined)k.g.rotation.y=yaw;
+    return k;
+   },
+   quitar:function(){
+    try{escena.remove(k.g)}catch(e){}
+    var i=karts.indexOf(k);if(i>0)karts.splice(i,1);
+    return true;
+   },
+   kart:function(){return k}
+  };
+ }catch(e){return null}
+}
+win.MARIO={version:'2.6f',kartDeFuera:kartDeFuera,montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
  usar:usarItem,orden:function(){return posiciones().map(function(k){return {n:k.nombre,pos:k.place,fin:k.fin,best:k.bestLap,vuelta:k.vuelta}})},
  luces:function(){return luces.map(function(m){return m.material.color.getHex()})},
  item:function(){return karts[0]?karts[0].item:null},
@@ -3309,12 +3601,11 @@ win.MARIO={version:'2.6f',montar:montar,bajar:bajar,medir:medirTodo,correr:reini
    var p=win.__mkPuente;
    var item='';
    try{item=window.__mkItemActual?window.__mkItemActual():''}catch(e){}
-   var txt=(item==='seta')?'CHAMPIÑON':(item==='caparazon'?'CAPARAZON':'SIN ITEM');
+   var txt=(item==='seta')?'\uD83C\uDF44 CHAMPIÑON':(item==='caparazon'?'\uD83D\uDC1A CAPARAZON':'SIN ITEM');
    barra.innerHTML='<span class="it">ITEM <span class="num">'+txt+'</span></span>'+
     '<span class="it">USADOS <span class="num">'+usados+'</span></span>';
   }
   setInterval(function(){try{pintarBarra()}catch(e){}},400);
  })();
 })();
-
 })();

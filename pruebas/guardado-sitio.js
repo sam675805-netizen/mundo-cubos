@@ -39,6 +39,22 @@
   }
   function ranuraDe(k) { try { return JSON.parse(localStorage.getItem('mc_sitio_' + k) || 'null'); } catch (e) { return null; } }
 
+  /* 15 dic 2026 - Sam: «en el mundo de kart la pista no puede usar la rejilla
+     destructible del mundo principal» y el arranque lo manda la parrilla del
+     modulo del kart. Este guardado devolvia la posicion y la camara VIEJAS del
+     mundo principal 300 ms despues de entrar, asi que el jugador aparecia
+     dentro del terreno (el agujero de la pista) y en primera persona. En los
+     mundos de kart no se guarda ni se restaura nada: ni posicion, ni camara, ni
+     inventario. Cada mundo de kart se anuncia solo con MUNDOS.kart[mundo], asi
+     que los demas mundos siguen exactamente igual. */
+  function esMundoKart() {
+    try {
+      var M = window.MUNDOS;
+      if (!M || !M.kart) return false;
+      return !!M.kart[mundo()];
+    } catch (e) { return false; }
+  }
+
   function solido(x, y, z) {
     try { var b = window.__w.get(x, y, z); return b !== 0 && b !== 10; } catch (e) { return true; }
   }
@@ -68,6 +84,7 @@
     var w = window.__w, me = w && w.me;
     if (!me || me.dead) return;
     if (enLobby()) return;
+    if (esMundoKart()) return;          /* el kart no usa esta ranura */
     var cam = '1RA';
     try { cam = NOMBRE[w.camView] || '1RA'; } catch (e) {}
     var d = {
@@ -82,6 +99,7 @@
   function restaurar() {
     var w = window.__w, me = w && w.me;
     if (!me || me.dead) return false;
+    if (esMundoKart()) return false;    /* la parrilla del kart manda */
     var d = null;
     try { d = JSON.parse(localStorage.getItem(clave()) || 'null'); } catch (e) {}
     if (!d || d.v !== 1 || !seguro(d)) return false;
@@ -153,6 +171,6 @@
   /* para medir desde fuera sin adivinar */
   window.__mcSitioVer = function () {
     var d = null; try { d = JSON.parse(localStorage.getItem(clave()) || 'null'); } catch (e) {}
-    return { mundo: mundo(), clave: clave(), guardado: d, aplicado: aplicado };
+    return { mundo: mundo(), clave: clave(), guardado: d, aplicado: aplicado, esKart: esMundoKart() };
   };
 })();
