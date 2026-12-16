@@ -1,41 +1,40 @@
 # Actualizador: la misma pieza para las tres apps
 
-Una clase, sin nada del juego adentro. Sirve igual para Mundo Cubos, CENESPHE y Hermes.
-No hay cuentas, ni llaves, ni tokens: solo lee el release público del repositorio.
+Una clase, sin nada de la app adentro. Sirve igual para Mundo Cubos, CENESPHE y Hermes.
+Lee el manifiesto de la página publicada de cada app. No usa cuentas, ni llaves, ni tokens, ni el repositorio.
 
 ## Qué hace
 
-1. Al abrir la app, y cada vez que vuelve a primer plano, pregunta cuál es la última versión publicada.
-2. Si la publicada es más nueva que la instalada, muestra una franja arriba con lo que trae la versión nueva y un botón.
-3. Al tocar, baja el APK con barra de progreso (se ve el porcentaje y los MB).
-4. Al terminar, abre el instalador de Android. Si falta el permiso de "instalar apps desconocidas", lleva a la pantalla del permiso y, al volver, sigue sola.
-5. Si no puede revisar (sin internet, el repositorio no tiene releases, etc.), lo dice con palabras normales en la misma franja. No se queda callada.
+1. Al abrir la app, y cada vez que vuelve a primer plano, lee el manifiesto de la página.
+2. Compara la versión publicada (`ver`) con la instalada. Si la publicada es mayor, muestra arriba lo que trae la versión nueva (`nota`) y un botón.
+3. Al tocar, baja el APK desde el enlace del campo `apk`, con porcentaje y MB.
+4. Antes de instalar, revisa que el archivo bajado sí sea más nuevo que el instalado. Si no lo es, no lo instala y lo dice.
+5. Abre el instalador de Android. Si falta el permiso de instalar apps desconocidas, lleva a la pantalla del permiso y al volver sigue sola.
+6. Si no puede revisar, o si el manifiesto no dice dónde está el APK, lo dice con palabras normales. No adivina ninguna dirección.
 
-## Lo que necesita cada repositorio (los tres igual)
+## Los tres campos del manifiesto
 
-| Requisito | Por qué |
+El mismo archivo que ya usa la página del juego. No hay que crear nada nuevo.
+
+| Campo | Para qué |
 |---|---|
-| El repositorio tiene que ser **público** | El teléfono lee `api.github.com` sin cuenta. Con repositorio privado esto no funciona (haría falta un token, y eso no lo vamos a meter en la app). |
-| Cada release con etiqueta que lleve el número: `v850`, `v850-apk`, `10847` | Se toma el primer número de la etiqueta y se compara con la versión instalada. Conviene que todas las etiquetas tengan la misma forma; hoy Mundo Cubos usa `v850-apk`. |
-| En **cada** release hay que subir el APK con el **nombre fijo** | La dirección de descarga nunca cambia, así que el aviso funciona desde la primera versión instalada. |
+| `ver` | la versión publicada. Si no está, se usa `version`. |
+| `nota` | lo que se muestra en el aviso ("qué trae la versión nueva"). |
+| `apk` | el enlace del APK. Puede ser una dirección completa o un nombre de archivo relativo al manifiesto. |
 
-Nombres fijos ya decididos:
+Ejemplo de cómo queda en Mundo Cubos:
 
-- Mundo Cubos: `MundoCubos.apk` en `sam675805-netizen/mundo-cubos`
-- CENESPHE: `CENESPHE.apk`
-- Hermes: `Hermes.apk`
-
-La dirección que se usa para bajar queda así, y no cambia entre versiones:
-
-```
-https://github.com/DUEÑO/REPO/releases/latest/download/NOMBRE_FIJO.apk
+```json
+"ver": 847,
+"nota": "Arreglado: el selector de personaje ya muestra la cuadricula...",
+"apk": "https://github.com/sam675805-netizen/mundo-cubos/releases/download/v847-apk/MundoCubos.apk"
 ```
 
-Si el release sube el APK con otro nombre (por ejemplo `MundoCubos-850.apk`), la descarga da 404. El archivo puede estar también con el nombre viejo, pero el de nombre fijo tiene que estar siempre.
+Regla para publicar: el `ver` del manifiesto y el `apk` tienen que salir **del mismo release**. Si el `apk` apunta a `releases/latest/download/...`, cualquier release nuevo sin el nombre fijo rompe la descarga, y si `latest` no es el release más nuevo, el teléfono baja una versión vieja y el aviso vuelve a salir para siempre. Por eso conviene el enlace exacto del release, como en el ejemplo.
 
 ## Lo que necesita cada app
 
-**Archivos que se copian tal cual, sin tocarlos:**
+**Archivos que se copian tal cual:**
 
 - `Actualizador.java`
 - `ActualizadorApk.java`
@@ -50,21 +49,20 @@ Si el release sube el APK con otro nombre (por ejemplo `MundoCubos-850.apk`), la
     android:grantUriPermissions="true" />
 ```
 
-Y arriba, junto a los otros permisos:
+Y arriba, con los otros permisos:
 
 ```xml
-<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 <uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 ```
 
-**En la actividad principal, cuatro valores:**
+**En la actividad principal, tres valores y el contenedor:**
 
 ```java
-actualizador = new Actualizador(this, contenedor,   // contenedor = el ViewGroup raíz de la pantalla
-        "sam675805-netizen/mundo-cubos",            // dueño/repo
-        "MundoCubos.apk",                           // nombre fijo del APK en el release
-        "Mundo Cubos",                              // nombre que se muestra en el aviso
-        versionInstalada());                        // la versión que trae ESTE apk
+actualizador = new Actualizador(this, contenedor,      // el ViewGroup raíz de la pantalla
+        "https://sam675805-netizen.github.io/mundo-cubos/manifiesto-mundos2.json",
+        "Mundo Cubos",                                  // nombre que se muestra en el aviso
+        versionInstalada());                            // la versión que trae ESTE apk
 ```
 
 **Tres llamadas:**
@@ -76,20 +74,27 @@ actualizador.revisar();
 // en onResume
 actualizador.onResume();
 
-// en onActivityResult (para cuando vuelve de la pantalla del permiso)
+// en onActivityResult (vuelve de la pantalla del permiso)
 actualizador.onActivityResult(requestCode, resultCode, data);
 ```
 
-Si la app ya tiene una franja de texto arriba, se le puede decir que use esa en vez de crear otra:
-`actualizador.usarFranja(miFranja);`
+Si la app ya tiene una franja de texto arriba, se le puede pedir que use esa: `actualizador.usarFranja(miFranja);`
 
-## De dónde sale "la versión instalada"
+## De dónde sale la versión instalada
 
-Cada app la tiene que saber. En Mundo Cubos sale de `assets/version.txt` (formato `847-4`: el número antes del guion es la versión). En CENESPHE y Hermes hay que usar lo que cada una ya tenga: el `versionName` del manifiesto o un archivo propio. Lo único importante es que ese número suba en cada publicación y que sea el mismo que va en la etiqueta del release.
+Cada app la sabe. En Mundo Cubos, de `assets/version.txt` (formato `847-4`: el número antes del guion). En CENESPHE y Hermes hay que usar lo que cada una ya tenga. Lo importante es que ese número suba en cada publicación y sea el mismo que el `ver` del manifiesto.
+
+## Sobre CORS, permisos y servidor
+
+- Desde la app **no hay CORS**: el actualizador usa la conexión HTTP de Android, no un navegador. CORS solo aplica a páginas web.
+- La página publicada ya manda `access-control-allow-origin: *`, así que incluso una página de otro dominio podría leer el manifiesto.
+- No hay que tocar el servidor local del juego ni permisos nuevos: `INTERNET` ya está declarado.
+- La dirección del manifiesto tiene que ser `https`. Android bloquea `http` sin cifrar desde Android 9, y una página de GitHub Pages siempre es `https`.
+- GitHub Pages guarda el archivo hasta 10 minutos (`cache-control: max-age=600`): un cambio recién publicado puede tardar eso en verse.
 
 ## Lo que no hace
 
-- No revisa solo cada tanto: revisa al abrir y al volver a la app.
-- No instala sin permiso del usuario: Android siempre muestra su pantalla de instalar.
+- No revisa cada tanto por su cuenta: al abrir y al volver a la app.
+- No instala sin que el usuario pase por la pantalla de Android.
 - No baja nada si la versión publicada es igual o menor.
-- No guarda el APK: lo deja en la caché de la app y borra lo que quedó a medias si la descarga falla.
+- No deja basura: borra el APK a medias si la descarga falla, y borra el archivo si no era más nuevo.

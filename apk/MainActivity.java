@@ -677,8 +677,7 @@ public class MainActivity extends Activity {
 
     private void prepararActualizador(FrameLayout caja) {
         actualizador = new Actualizador(this, caja,
-                "sam675805-netizen/mundo-cubos",   // dueno/repo
-                "MundoCubos.apk",                  // nombre fijo del APK en el release
+                "https://sam675805-netizen.github.io/mundo-cubos/manifiesto-mundos2.json",
                 "Mundo Cubos",                     // nombre que se muestra
                 versionInstalada());
         actualizador.usarFranja(franja);

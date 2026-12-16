@@ -1,8 +1,17 @@
 package com.mundocubos.app;
 
+// Actualizador: pieza comun a todas las apps (Mundo Cubos, CENESPHE, Hermes).
+// No sabe nada de la app: se le pasan la direccion del manifiesto de la pagina
+// publicada, el nombre que se muestra y la version que trae este APK.
+//
+// De ese mismo manifiesto sale todo:
+//   ver / version  -> la version publicada
+//   nota           -> lo que trae la version nueva
+//   apk            -> el enlace del APK (absoluto, o relativo al manifiesto)
+//
+// Si el manifiesto no dice donde esta el APK, la app lo dice y no adivina.
+
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -19,46 +28,11 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Locale;
 
-/**
- * Actualizador reutilizable para cualquier app de este repositorio.
- *
- * No sabe nada de la app que lo usa: recibe cuatro datos y hace el resto igual
- * en todas.
- *
- *   1. ownerRepo  "dueno/repo" en GitHub
- *   2. asset      nombre fijo del APK en el release (siempre el mismo)
- *   3. nombre     como se llama la app, para los mensajes
- *   4. version    la version que tiene ESTA instalada, en el mismo formato que
- *                 los tags del repo (por ejemplo "10847" o "v10847")
- *
- * Que hace:
- *   - Lee la ultima version publicada del release mas reciente:
- *     https://api.github.com/repos/OWNER/REPO/releases/latest  -> tag_name
- *   - Compara con la version instalada. Si es mas nueva, pinta una franja
- *     arriba con lo que trae y un toque para actualizar.
- *   - Baja el APK de una direccion que no cambia nunca:
- *     https://github.com/OWNER/REPO/releases/latest/download/ASSET
- *     con progreso, a un archivo .parcial, y lo borra si se corta.
- *   - Abre el instalador de Android. Si falta el permiso de instalar apps
- *     desconocidas, lleva a la pantalla del permiso y, si vuelve sin darlo, lo
- *     dice con una frase clara.
- *   - Se llama al abrir y al volver a primer plano. Si no puede revisar, lo dice
- *     en una frase y no molesta mas.
- *
- * Requiere en el AndroidManifest de la app que lo usa:
- *   <uses-permission android:name="android.permission.INTERNET" />
- *   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
- *   <provider android:name=".ActualizadorApk"
- *             android:authorities="${applicationId}.actualizador"
- *             android:exported="false"
- *             android:grantUriPermissions="true" />
- * y en la Activity: onResume() -> actualizador.onResume();
- *                    onActivityResult(...) -> actualizador.onActivityResult(...);
- */
 public class Actualizador {
 
     private static final String TAG = "Actualizador";
@@ -66,8 +40,7 @@ public class Actualizador {
 
     private final Activity act;
     private final ViewGroup contenedor;
-    private final String ownerRepo;
-    private final String asset;
+    private final String urlManifiesto;
     private final String nombre;
     private final String version;
 
@@ -76,23 +49,13 @@ public class Actualizador {
     private boolean revisando = false;
     private String apkUrl = "";
 
-    public Actualizador(Activity act, ViewGroup contenedor, String ownerRepo,
-                        String asset, String nombre, String versionInstalada) {
+    public Actualizador(Activity act, ViewGroup contenedor, String urlManifiesto,
+                        String nombre, String versionInstalada) {
         this.act = act;
         this.contenedor = contenedor;
-        this.ownerRepo = ownerRepo;
-        this.asset = asset;
+        this.urlManifiesto = urlManifiesto;
         this.nombre = nombre;
         this.version = versionInstalada == null ? "" : versionInstalada;
-    }
-
-    /** Direccion fija del APK: no cambia entre versiones. */
-    public static String urlApk(String ownerRepo, String asset) {
-        return "https://github.com/" + ownerRepo + "/releases/latest/download/" + asset;
-    }
-
-    public static String urlUltimoRelease(String ownerRepo) {
-        return "https://api.github.com/repos/" + ownerRepo + "/releases/latest";
     }
 
     /** Usa una franja que la app ya tiene en pantalla, en vez de crear otra. */
@@ -126,6 +89,12 @@ public class Actualizador {
         }});
     }
 
+    public void ocultar() {
+        act.runOnUiThread(new Runnable() { public void run() {
+            if (franja != null) franja.setVisibility(View.GONE);
+        }});
+    }
+
     /** Se llama al abrir y cada vez que la app vuelve a primer plano. */
     public void onResume() {
         revisar();
@@ -136,38 +105,62 @@ public class Actualizador {
         revisando = true;
         new Thread(new Runnable() { public void run() {
             try {
-                JSONObject j = new JSONObject(bajarTexto(urlUltimoRelease(ownerRepo), 10000));
-                String tag = j.optString("tag_name", "").trim();
-                String nota = j.optString("name", "").trim();
-                if (nota.length() == 0) nota = j.optString("body", "").trim();
+                JSONObject j = new JSONObject(bajarTexto(urlManifiesto, 10000));
+                String publicada = j.optString("ver", "").trim();
+                if (publicada.length() == 0) publicada = j.optString("version", "").trim();
+                String nota = j.optString("nota", "").trim();
                 if (nota.length() > 120) nota = nota.substring(0, 117) + "...";
-                Log.i(TAG, nombre + ": instalada " + version + ", publicada " + tag);
-                if (tag.length() > 0 && masNueva(tag, version)) {
-                    apkUrl = urlApk(ownerRepo, asset);
-                    final String texto = "Hay una versión nueva de " + nombre + " (" + tag + ")"
-                            + (nota.length() > 0 ? ": " + nota.replace('\n', ' ') : "");
-                    mostrado = true;
-                    di(texto);
-                    act.runOnUiThread(new Runnable() { public void run() {
-                        franja().setOnClickListener(new View.OnClickListener() {
-                            public void onClick(View v) { bajarEInstalar(); }
-                        });
-                    }});
+                String apk = j.optString("apk", "").trim();
+                if (apk.length() == 0) apk = j.optString("apkUrl", "").trim();
+                Log.i(TAG, nombre + ": instalada " + version + ", publicada " + publicada
+                        + ", apk " + apk);
+                if (publicada.length() == 0) {
+                    if (!mostrado) di("No pude revisar si hay versión nueva: la página de "
+                            + nombre + " no dice qué versión es.");
+                    return;
                 }
+                if (!masNueva(publicada, version)) return;
+                if (apk.length() == 0) {
+                    if (!mostrado) di("Hay una versión nueva de " + nombre
+                            + ", pero la página no dice dónde está el APK. No lo puedo bajar.");
+                    return;
+                }
+                apkUrl = resuelve(urlManifiesto, apk);
+                final String texto = "Hay una versión nueva de " + nombre + " (" + publicada + ")"
+                        + (nota.length() > 0 ? ": " + nota.replace('\n', ' ') : "");
+                mostrado = true;
+                di(texto);
+                act.runOnUiThread(new Runnable() { public void run() {
+                    franja().setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View v) { bajarEInstalar(); }
+                    });
+                }});
             } catch (Throwable e) {
                 Log.i(TAG, "no pude revisar la version: " + e);
-                if (!mostrado) di("No se pudo revisar si hay versión nueva. Sigue jugando tranquilo.");
+                if (!mostrado) di("No pude revisar si hay versión nueva. Sigue usando " + nombre + ".");
             } finally {
                 revisando = false;
             }
         } }, "actualizador").start();
     }
 
+    /** Resuelve un enlace relativo contra la direccion del manifiesto. */
+    static String resuelve(String base, String enlace) {
+        if (enlace == null) return "";
+        enlace = enlace.trim();
+        if (enlace.length() == 0) return "";
+        if (enlace.matches("(?i)https?://.*")) return enlace;
+        try {
+            return new URL(new URL(base), enlace).toString();
+        } catch (Throwable e) {
+            return enlace;
+        }
+    }
+
     private String bajarTexto(String url, int ms) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(ms);
         c.setReadTimeout(ms);
-        c.setRequestProperty("Accept", "application/vnd.github+json");
         c.setRequestProperty("Cache-Control", "no-cache");
         InputStream in = c.getInputStream();
         java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
@@ -180,9 +173,9 @@ public class Actualizador {
     }
 
     /** Compara lo publicado con lo instalado usando el primer numero que aparezca.
-     *  Sirve para etiquetas como "v850", "v850-apk", "1.2.847" o "847-4". */
-    static boolean masNueva(String tag, String actual) {
-        String na = numero(tag), nb = numero(actual);
+     *  Sirve para valores como 850, "v850", "847-4" o "1.2.847". */
+    static boolean masNueva(String publicado, String actual) {
+        String na = numero(publicado), nb = numero(actual);
         if (na.length() == 0) return false;
         if (nb.length() == 0) return true;
         String[] pa = na.split("\\."), pb = nb.split("\\.");
@@ -204,7 +197,10 @@ public class Actualizador {
     }
 
     private void bajarEInstalar() {
-        if (apkUrl.length() == 0) apkUrl = urlApk(ownerRepo, asset);
+        if (apkUrl.length() == 0) {
+            di("No sé de dónde bajar la versión nueva.");
+            return;
+        }
         di("Bajando la versión nueva…");
         new Thread(new Runnable() { public void run() {
             File destino = new File(act.getCacheDir(), "actualizacion.apk");
@@ -212,88 +208,109 @@ public class Actualizador {
             try {
                 if (parcial.isFile()) parcial.delete();
                 HttpURLConnection c = (HttpURLConnection) new URL(apkUrl).openConnection();
-                c.setInstanceFollowRedirects(true);
                 c.setConnectTimeout(15000);
-                c.setReadTimeout(60000);
+                c.setReadTimeout(20000);
+                c.setInstanceFollowRedirects(true);
+                int total = c.getContentLength();
                 InputStream in = c.getInputStream();
-                FileOutputStream out = new FileOutputStream(parcial);
-                byte[] buf = new byte[65536];
-                int n;
-                long hecho = 0, total = c.getContentLength();
-                int ultimo = -1;
+                OutputStream out = new FileOutputStream(parcial);
+                byte[] buf = new byte[16384];
+                long leido = 0;
+                int n, ultimo = -1;
                 while ((n = in.read(buf)) > 0) {
                     out.write(buf, 0, n);
-                    hecho += n;
-                    if (total > 0) {
-                        final int p = (int) (hecho * 100 / total);
-                        if (p / 10 != ultimo) {
-                            ultimo = p / 10;
-                            di("Bajando la versión nueva… " + p + "%");
-                        }
+                    leido += n;
+                    int pct = total > 0 ? (int) (leido * 100 / total) : -1;
+                    if (pct != ultimo) {
+                        ultimo = pct;
+                        di(pct >= 0
+                            ? "Bajando la versión nueva… " + pct + "% ("
+                              + (leido / 1048576) + " de " + (total / 1048576) + " MB)"
+                            : "Bajando la versión nueva… " + (leido / 1048576) + " MB");
                     }
                 }
                 out.close();
                 in.close();
                 c.disconnect();
-                if (total > 0 && hecho != total) {
-                    parcial.delete();
-                    di("La descarga se cortó. No se guardó nada; toca el aviso para reintentar.");
-                    return;
-                }
                 if (destino.isFile()) destino.delete();
-                if (!parcial.renameTo(destino)) {
-                    parcial.delete();
-                    throw new Exception("no pude dejar el APK");
+                if (!parcial.renameTo(destino)) throw new Exception("no pude guardar el archivo");
+                int suyo = versionCodeDe(destino), mio = versionCodeInstalada();
+                if (suyo > 0 && mio > 0 && suyo <= mio) {
+                    destino.delete();
+                    di("El archivo que hay en la página no es más nuevo que el que ya tienes. "
+                            + "No lo instalo.");
+                    return;
                 }
                 instalar(destino);
             } catch (Throwable e) {
-                Log.w(TAG, "no se pudo bajar la actualizacion", e);
-                parcial.delete();
-                di("No se pudo bajar la versión nueva. Revisa la conexión y toca el aviso otra vez.");
+                Log.i(TAG, "fallo la descarga: " + e);
+                if (parcial.isFile()) parcial.delete();
+                di("No pude bajar la versión nueva. Revisa la conexión y toca aquí para reintentar.");
             }
-        } }, "actualizador-apk").start();
+        } }, "descarga").start();
     }
 
-    private void instalar(final File apk) {
-        act.runOnUiThread(new Runnable() { public void run() {
-            try {
-                if (Build.VERSION.SDK_INT >= 26 && !act.getPackageManager().canRequestPackageInstalls()) {
-                    di("Falta permitir instalar apps en este teléfono. Te llevo a ese ajuste.");
-                    Intent p = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
-                    p.setData(Uri.parse("package:" + act.getPackageName()));
-                    act.startActivityForResult(p, PERMISO_INSTALAR);
-                    return;
-                }
-                di("Toca Instalar en la ventana de Android.");
-                Intent i = new Intent(Intent.ACTION_VIEW);
-                i.setDataAndType(ActualizadorApk.uri(act, apk.getName()),
-                        "application/vnd.android.package-archive");
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                act.startActivity(i);
-            } catch (Throwable e) {
-                Log.w(TAG, "no pude abrir el instalador", e);
-                di("No se pudo abrir el instalador de Android: " + e.getMessage());
-            }
-        }});
-    }
-
-    /** Hay que llamarlo desde onActivityResult de la Activity. */
-    public void onActivityResult(int codigo, int resultado, Intent datos) {
-        if (codigo != PERMISO_INSTALAR) return;
-        if (Build.VERSION.SDK_INT >= 26 && act.getPackageManager().canRequestPackageInstalls()) {
-            File apk = new File(act.getCacheDir(), "actualizacion.apk");
-            if (apk.isFile()) instalar(apk);
-            else di("Ya está el permiso. Toca el aviso para bajar la versión nueva.");
-        } else {
-            di("Sin ese permiso Android no deja instalar la versión nueva. Actívalo en "
-                    + "Ajustes > Apps > " + nombre + " > Instalar apps desconocidas.");
+    /** versionCode que trae un APK en disco, o 0 si no se puede leer. */
+    private int versionCodeDe(File apk) {
+        try {
+            android.content.pm.PackageInfo pi = act.getPackageManager()
+                    .getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            return pi == null ? 0 : pi.versionCode;
+        } catch (Throwable e) {
+            Log.i(TAG, "no pude leer el versionCode del archivo: " + e);
+            return 0;
         }
     }
 
-    /** Cierra el aviso, por si la app quiere quitarlo. */
-    public void ocultar() {
-        act.runOnUiThread(new Runnable() { public void run() {
-            if (franja != null) franja.setVisibility(View.GONE);
-        }});
+    /** versionCode de la app instalada, o 0 si no se puede leer. */
+    private int versionCodeInstalada() {
+        try {
+            return act.getPackageManager()
+                    .getPackageInfo(act.getPackageName(), 0).versionCode;
+        } catch (Throwable e) {
+            return 0;
+        }
+    }
+
+    private void instalar(File apk) {
+        if (Build.VERSION.SDK_INT >= 26 && !act.getPackageManager().canRequestPackageInstalls()) {
+            di("Para instalar la versión nueva, Android necesita tu permiso. Te llevo a activarlo.");
+            try {
+                Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + act.getPackageName()));
+                act.startActivityForResult(i, PERMISO_INSTALAR);
+                return;
+            } catch (Throwable e) {
+                Log.i(TAG, "no pude abrir el permiso: " + e);
+            }
+        }
+        abrirInstalador(apk);
+    }
+
+    private void abrirInstalador(File apk) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(Uri.parse("content://" + act.getPackageName() + ".actualizador/"
+                    + apk.getName()), "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            act.startActivity(i);
+            di("Sigue los pasos de Android para instalar la versión nueva.");
+        } catch (Throwable e) {
+            Log.i(TAG, "no pude abrir el instalador: " + e);
+            di("Bajé la versión nueva pero Android no abrió el instalador. "
+                    + "Toca aquí para reintentar.");
+        }
+    }
+
+    public void onActivityResult(int codigo, int resultado, Intent datos) {
+        if (codigo != PERMISO_INSTALAR) return;
+        if (Build.VERSION.SDK_INT >= 26 && !act.getPackageManager().canRequestPackageInstalls()) {
+            di("Sin ese permiso Android no deja instalar la versión nueva. "
+                    + "Actívalo en Ajustes > Apps > " + nombre + " > Instalar apps desconocidas.");
+            return;
+        }
+        File apk = new File(act.getCacheDir(), "actualizacion.apk");
+        if (apk.isFile()) abrirInstalador(apk);
+        else di("Ya está el permiso. Toca el aviso para bajar la versión nueva.");
     }
 }
