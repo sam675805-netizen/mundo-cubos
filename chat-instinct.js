@@ -653,7 +653,7 @@
     ops.forEach(function (o) {
       var b = document.createElement('button');
       b.innerHTML = o[0];
-      b.style.cssText = 'flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:2px;padding:3px 1px;border:0;background:transparent;color:#cfe0f5;font:800 8.5px system-ui;cursor:pointer;white-space:nowrap';
+      b.style.cssText = 'flex:1.15 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:2px;padding:3px 1px;border:0;background:transparent;color:#cfe0f5;font:800 7.6px system-ui;cursor:pointer;white-space:nowrap';
       b.onclick = function (e) { if (e) e.stopPropagation(); o[1](); };
       n.appendChild(b);
     });
@@ -1642,7 +1642,23 @@
 
   // el boton de ubicacion tambien pasa por aqui (nada de texto en claro)
   prepara();
+  /* 16 dic (tarde): este archivo se carga desde index.html antes de que el motor
+     inyecte mqtt.min.js, asi que al arrancar con la contrasena ya guardada mqtt
+     todavia no existe y el chat se quedaba en "error" para siempre: solo volvia a
+     intentarlo al guardar la contrasena otra vez. Ahora, mientras no haya cliente,
+     se vuelve a intentar cada poco; en cuanto mqtt aparece, conecta solo. No toca
+     el transporte ni el cifrado: es el mismo conecta() de siempre, llamado otra vez. */
+  setInterval(function () {
+    if (cli) return;                       // ya hay cliente: el se reconecta solo
+    if (!topico) return;                   // sin contrasena no hay nada que hacer
+    if (typeof mqtt === 'undefined') return;  // mqtt todavia no ha llegado
+    conecta();
+  }, 1200);
   window.__mcCifradoEstado = function () { return { pw: !!pw, sala: sala, estado: estado, topico: topico }; };
+  /* 16 dic: la contrasena de la sala, para que otros modulos (la carrera) puedan
+     derivar su propio canal sin tocar la sal ni la llave de aqui. Devuelve SOLO el
+     texto: ni la sal, ni la llave derivada, ni el canal. Vacio si no hay. */
+  window.__mcChatSala = function () { return String(pw || ''); };
 })();
 
 /* ---------- v33 (11 dic 2026): tamano del chat con botones claros ----------
@@ -1688,10 +1704,66 @@
     return Math.max(220, Math.round(m));
   }
 
+  /* ---------- la franja libre cuando el kart esta montado (16 dic) ----------
+     Con el kart montado, la ventana del chat abierta tapaba el volante. Aqui se
+     calcula la franja que queda entre la columna de la izquierda (volante,
+     BAJARTE, emotes, el icono del chat) y la de la derecha (B, A, ITEM), y ahi
+     se mete la ventana. Se mide con las cajas reales: si manana cambian de
+     tamano o de sitio, la franja se recalcula sola. */
+  function cajaDe(e) {
+    if (!e) return null;
+    var r = e.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    var s = getComputedStyle(e);
+    if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0) return null;
+    return { x: r.left, y: r.top, w: r.width, h: r.height, der: r.right, abajo: r.bottom };
+  }
+  function franjaCarro() {
+    try {
+      if (!document.body || !/\bpf-carro\b/.test(document.body.className)) return null;
+    } catch (e) { return null; }
+    var W = innerWidth, H = innerHeight, izq = 0, der = W, i, c;
+    var sel = ['#pcVol', '#pcBajar', '#padF .pf[data-k="emotes"]', '#padF .pf[data-k="chat"]'];
+    for (i = 0; i < sel.length; i++) {
+      c = cajaDe(document.querySelector(sel[i]));
+      if (c && c.x < W * 0.5) izq = Math.max(izq, c.der);
+    }
+    /* Los controles del kart no son <button>: A, B e ITEM son cajas dentro de
+       #padCarro. Se recorren todas y se parte por donde esta cada una: las de la
+       izquierda marcan el borde izquierdo de la franja y las de la derecha el
+       derecho. */
+    var hijos = document.querySelectorAll('#padCarro *');
+    for (i = 0; i < hijos.length; i++) {
+      c = cajaDe(hijos[i]);
+      if (!c || c.w < 24 || c.h < 24) continue;
+      var centro = c.x + c.w / 2;
+      if (centro < W * 0.5) izq = Math.max(izq, c.der);
+      else der = Math.min(der, c.x);
+    }
+    var x = Math.round(izq + 6), w = Math.round(der - 6 - x);
+    if (w < 220) return null;              // no cabe: se usa el calculo de siempre
+    var y = 4, h = H - 8;
+    var hud = cajaDe(document.getElementById('mkHud'));
+    if (hud && hud.y < H * 0.35) {         // el marcador de la carrera, arriba
+      y = Math.round(hud.abajo + 6);
+      h = H - y - 6;
+      if (h < 190) { y = 4; h = H - 8; }
+    }
+    return { x: x, y: y, w: Math.min(w, W - x - 4), h: h };
+  }
+
   function medidas(n) {
     var vw = innerWidth, vh = innerHeight;
     var x = 8, y = 4;
     var w, h;
+    var fr = franjaCarro();
+    if (fr) {
+      // con el kart montado, la ventana vive en la franja libre: no toca ni el
+      // volante ni A, B, ITEM, BAJARTE ni EMOTES
+      var fw = Math.max(220, Math.min(fr.w, vw - fr.x - 4));
+      var fh = Math.max(190, Math.min(fr.h, vh - 8));
+      return { x: fr.x, y: fr.y, w: Math.round(fw), h: Math.round(fh) };
+    }
     // los tres salen del mismo tope de abajo, para que chico < mediano < grande
     // siempre, en vertical y en horizontal.
     var tope = topeAbajo();
@@ -1838,4 +1910,173 @@
     'backdrop-filter:blur(1.5px);-webkit-backdrop-filter:blur(1.5px)}' +
     TEXTO + '{text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 3px rgba(0,0,0,.75)}';
   (document.head || document.documentElement).appendChild(st);
+})();
+
+/* ---------- el boton del chat con el kart montado (16 dic) ----------
+   Sam: «al subir al auto ya no se ve ese icono». La causa esta en el pad del
+   carro: al montarse pone el cuerpo en modo carro y esa regla apaga TODOS los
+   botones del pad (pf-carro #padF .pf{display:none!important}); solo vuelve a
+   encender EMOTES. El del chat se queda apagado y no hay como abrirlo.
+
+   Aqui se vuelve a encender ESE MISMO boton, el del pad, para que abra el MISMO
+   chat del mundo: no hay chat nuevo ni aparte.
+
+   Y se le busca sitio midiendo, porque la columna del pad choca con el volante.
+   El orden importa: primero se saca el boton del flujo (position:fixed), y solo
+   despues se miden los demas, porque al sacarlo los otros botones del pad se
+   acomodan. Medir antes de mover fue justo lo que lo dejo encima de EMOTES. */
+(function () {
+  if (window.__mcChatCarro) return;
+  window.__mcChatCarro = 1;
+
+  var st = document.createElement('style');
+  st.id = 'mcChatCarroCss';
+  st.textContent = 'body.pf-carro #padF .pf[data-k="chat"]{display:flex!important}';
+  (document.head || document.documentElement).appendChild(st);
+
+  var MARGEN = 6;
+  var fueraDeFlujo = false, ultimo = '', intentos = 0;
+
+  function enCarro() { return document.body && /\bpf-carro\b/.test(document.body.className); }
+  function btnChat() { return document.querySelector('#padF .pf[data-k="chat"]'); }
+
+  function caja(e) {
+    if (!e) return null;
+    var r = e.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    var s = getComputedStyle(e);
+    if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0) return null;
+    return { x: r.left, y: r.top, w: r.width, h: r.height, der: r.right, abajo: r.bottom };
+  }
+  function cruza(a, b) {
+    if (!a || !b) return false;
+    return !(a.der <= b.x - MARGEN || a.x >= b.der + MARGEN || a.abajo <= b.y - MARGEN || a.y >= b.abajo + MARGEN);
+  }
+
+  /* los controles del kart y lo que no se puede tapar */
+  function estorbos(propio) {
+    var out = [], sel = [
+      '#pcVol', '#pcBajar', '#padCarro button', '#padCarro [class*=btn]',
+      '#padF .pf[data-k="emotes"]', '#mkHud', '#mkSubir', '#plist', '#mm',
+      '#hud', '#bar', '#status', '#verTag', '.mcdr-btn'
+    ];
+    for (var i = 0; i < sel.length; i++) {
+      var ns = document.querySelectorAll(sel[i]);
+      for (var j = 0; j < ns.length; j++) {
+        var e = ns[j];
+        if (e === propio || (propio && propio.contains && propio.contains(e))) continue;
+        var c = caja(e);
+        if (c) out.push(c);
+      }
+    }
+    return out;
+  }
+
+  /* El pad va escalado (transform), asi que left/top en el estilo y la caja que
+     se ve no coinciden. Se mueve por la DIFERENCIA medida, no por el valor
+     absoluto: asi da igual la escala o el desplazamiento del contenedor. */
+  function mueveA(b, tx, ty) {
+    var r = b.getBoundingClientRect();
+    var cl = parseFloat(b.style.left), ct = parseFloat(b.style.top);
+    if (!isFinite(cl)) cl = r.left;
+    if (!isFinite(ct)) ct = r.top;
+    var nx = Math.round(cl + (tx - r.left)), ny = Math.round(ct + (ty - r.top));
+    b.style.setProperty('left', nx + 'px', 'important');
+    b.style.setProperty('top', ny + 'px', 'important');
+  }
+
+  function libre(c, est) {
+    var mio = { x: c.x, y: c.y, w: c.w, h: c.h, der: c.x + c.w, abajo: c.y + c.h };
+    for (var k = 0; k < est.length; k++) { if (cruza(mio, est[k])) return false; }
+    return true;
+  }
+
+  function sacaDelFlujo(b) {
+    if (fueraDeFlujo) return;
+    var r = b.getBoundingClientRect();
+    b.style.setProperty('position', 'fixed', 'important');
+    b.style.setProperty('left', '0px', 'important');
+    b.style.setProperty('top', '0px', 'important');
+    b.style.setProperty('right', 'auto', 'important');
+    b.style.setProperty('bottom', 'auto', 'important');
+    b.style.setProperty('z-index', '61', 'important');
+    fueraDeFlujo = true;
+    ultimo = '';
+  }
+  function devuelveAlPad(b) {
+    if (!fueraDeFlujo) return;
+    b.style.removeProperty('position'); b.style.removeProperty('left');
+    b.style.removeProperty('top'); b.style.removeProperty('z-index');
+    b.style.removeProperty('right'); b.style.removeProperty('bottom');
+    fueraDeFlujo = false; ultimo = '';
+  }
+
+  function coloca() {
+    var b = btnChat();
+    if (!b) return;
+    if (!enCarro()) { devuelveAlPad(b); return; }
+    sacaDelFlujo(b);                     // primero fuera del flujo
+    if (!b.getBoundingClientRect().width) return;
+
+    var r = b.getBoundingClientRect();
+    var W = innerWidth, H = innerHeight;
+    var w = Math.round(r.width) || 36, h = Math.round(r.height) || 45;
+    var est = estorbos(b);
+
+    // si donde esta ya no estorba, se queda quieto
+    var aqui = { x: Math.round(r.left), y: Math.round(r.top), w: w, h: h };
+    if (libre(aqui, est)) { ultimo = 'q' + aqui.x + ',' + aqui.y; return; }
+
+    var em = caja(document.querySelector('#padF .pf[data-k="emotes"]'));
+    var baj = caja(document.getElementById('pcBajar'));
+    var cand = [];
+    if (em) {
+      cand.push({ x: em.x, y: em.y - h - MARGEN - 2 });     // encima del emote
+      cand.push({ x: em.x - w - MARGEN - 2, y: em.y });     // a su izquierda
+      cand.push({ x: em.x + em.w + MARGEN + 2, y: em.y });  // a su derecha
+    }
+    if (baj) cand.push({ x: baj.x, y: baj.y - h - MARGEN - 2 });
+    cand.push({ x: 8, y: 8 });
+    cand.push({ x: Math.round(W / 2 - w / 2), y: 8 });
+    for (var gx = 8; gx < W - w; gx += 40) {
+      for (var gy = 8; gy < H - h; gy += 44) cand.push({ x: gx, y: gy });
+    }
+
+    var elegido = null;
+    for (var i = 0; i < cand.length; i++) {
+      var c = cand[i];
+      if (c.x < 2 || c.y < 2 || c.x + w > W - 2 || c.y + h > H - 2) continue;
+      if (libre({ x: c.x, y: c.y, w: w, h: h }, est)) { elegido = c; break; }
+    }
+    if (!elegido) return;
+
+    mueveA(b, elegido.x, elegido.y);
+  }
+
+  setInterval(coloca, 500);
+  addEventListener('resize', function () { ultimo = ''; coloca(); });
+  addEventListener('orientationchange', function () { setTimeout(function () { ultimo = ''; coloca(); }, 400); });
+  try {
+    new MutationObserver(function () { ultimo = ''; coloca(); })
+      .observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
+  window.__mcChatCarroColoca = coloca;
+})();
+
+/* ---------- carga de la carrera en sala (16 dic) ----------
+   La carrera necesita el mundo del kart cargado. Se engancha sola en cuanto
+   aparece window.MARIO, para no meter otro script en la lista del motor. */
+(function () {
+  if (window.__mcCargaCarrera) return;
+  window.__mcCargaCarrera = 1;
+  var puesto = false;
+  setInterval(function () {
+    if (puesto) return;
+    if (!window.MARIO) return;
+    puesto = true;
+    var s = document.createElement('script');
+    s.src = 'carrera-sala.js?v=1';
+    s.defer = true;
+    document.head.appendChild(s);
+  }, 800);
 })();
