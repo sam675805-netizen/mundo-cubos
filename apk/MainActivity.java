@@ -2,16 +2,22 @@ package com.mundocubos.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.KeyEvent;
-import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -47,16 +53,49 @@ import java.util.zip.ZipInputStream;
  * ahi los sirve a la vista web por http://127.0.0.1:8734. Nada depende del
  * navegador ni de su cache: borrar los datos de Chrome no toca nada de esto.
  * Cuando se instala un APK nuevo (versionCode mayor) se vuelve a extraer.
+ *
+ * Notificaciones nativas (versionCode 3): dentro de un WebView la pagina no
+ * puede usar las notificaciones del navegador. La app expone window.AndroidNotify
+ * al JavaScript y coloca un sustituto de Notification y de
+ * navigator.serviceWorker.ready, para que el codigo que ya existe en el juego
+ * (aviso-version3.js, aviso-version.js, push572.js) siga igual y sus avisos
+ * salgan como notificaciones de Android.
  */
 public class MainActivity extends Activity {
 
     static final String TAG = "MundoCubos";
     static final int PUERTO_BASE = 8734;
+    static final int PEDIR_NOTIF = 91;
+    static final String CANAL = "mundo-cubos";
 
     private WebView web;
     private Servidor servidor;
     private File raiz;
     private PermissionRequest permisoPendiente;
+    private int idAviso = 1000;
+
+    /** Sustituto de las notificaciones del navegador. Se inyecta en cada pagina. */
+    static final String SHIM =
+        "(function(){try{" +
+        "if(window.__mcNotifShim)return;window.__mcNotifShim=1;" +
+        "var P=window.AndroidNotify;if(!P)return;" +
+        "function permiso(){try{return P.tienePermiso()?'granted':'denied';}catch(e){return 'denied';}}" +
+        "var pendiente=null;" +
+        "window.__mcNotifPermiso=function(estado){try{if(pendiente){pendiente(estado);pendiente=null;}}catch(e){}};" +
+        "function Aviso(titulo,opciones){try{P.mostrar(String(titulo||''),String((opciones&&opciones.body)||''));}catch(e){}}" +
+        "try{Object.defineProperty(Aviso,'permission',{configurable:true,get:function(){return permiso();}});}catch(e){Aviso.permission='granted';}" +
+        "Aviso.requestPermission=function(){return new Promise(function(ok){" +
+        " if(permiso()==='granted'){ok('granted');return;}" +
+        " pendiente=ok;try{P.pedirPermiso();}catch(e){}" +
+        " setTimeout(function(){if(pendiente){pendiente(permiso());pendiente=null;}},30000);" +
+        "});};" +
+        "window.Notification=Aviso;" +
+        "if(window.ServiceWorkerContainer){" +
+        " var reg={showNotification:function(t,o){Aviso(t,o);return Promise.resolve();}," +
+        "          getNotifications:function(){return Promise.resolve([]);}};" +
+        " try{Object.defineProperty(ServiceWorkerContainer.prototype,'ready',{configurable:true,get:function(){return Promise.resolve(reg);}});}catch(e){}" +
+        "}" +
+        "}catch(e){}})();";
 
     @Override
     protected void onCreate(Bundle b) {
@@ -64,6 +103,9 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         if (Build.VERSION.SDK_INT >= 19) WebView.setWebContentsDebuggingEnabled(true);
+
+        crearCanal();
+        pedirPermisoNotificaciones();
 
         String fallo = null;
         try {
@@ -111,12 +153,17 @@ public class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setSupportMultipleWindows(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " MundoCubosApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " MundoCubosApp/1.1");
         if (Build.VERSION.SDK_INT >= 21) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
         w.setBackgroundColor(Color.BLACK);
-        w.setWebViewClient(new WebViewClient());
+        /* puente para que la pagina pida notificaciones */
+        w.addJavascriptInterface(new Puente(), "AndroidNotify");
+        w.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView v, String url, Bitmap fav) { inyectar(v); }
+            @Override public void onPageFinished(WebView v, String url) { inyectar(v); }
+        });
         w.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
@@ -125,6 +172,91 @@ public class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    private void inyectar(WebView v) {
+        try { v.evaluateJavascript(SHIM, null); } catch (Throwable e) { Log.w(TAG, "shim", e); }
+    }
+
+    // ---------------------------------------------------------- notificaciones
+
+    /** Lo que la pagina ve como window.AndroidNotify. */
+    public class Puente {
+        @JavascriptInterface
+        public void mostrar(final String titulo, final String texto) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { mostrarAviso(titulo, texto); }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean tienePermiso() { return permisoNotificaciones(); }
+
+        @JavascriptInterface
+        public void pedirPermiso() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { pedirPermisoNotificaciones(); }
+            });
+        }
+    }
+
+    private void crearCanal() {
+        if (Build.VERSION.SDK_INT < 26) return;
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm == null || nm.getNotificationChannel(CANAL) != null) return;
+            NotificationChannel c = new NotificationChannel(CANAL, "Mundo Cubos",
+                    NotificationManager.IMPORTANCE_DEFAULT);
+            c.setDescription("Avisos del juego: version nueva, partidas, equipo.");
+            c.enableVibration(true);
+            nm.createNotificationChannel(c);
+        } catch (Throwable e) { Log.w(TAG, "canal", e); }
+    }
+
+    private boolean permisoNotificaciones() {
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                return checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                        == PackageManager.PERMISSION_GRANTED;
+            }
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            return nm == null || nm.areNotificationsEnabled();
+        } catch (Throwable e) { return false; }
+    }
+
+    private void pedirPermisoNotificaciones() {
+        try {
+            if (Build.VERSION.SDK_INT < 33) return;
+            if (permisoNotificaciones()) return;
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, PEDIR_NOTIF);
+        } catch (Throwable e) { Log.w(TAG, "pedir permiso", e); }
+    }
+
+    /** Pinta el aviso en la barra de estado; al tocarlo vuelve a la app. */
+    private void mostrarAviso(String titulo, String texto) {
+        try {
+            if (titulo == null || titulo.trim().length() == 0) titulo = "Mundo Cubos";
+            if (texto == null) texto = "";
+            Intent i = new Intent(this, MainActivity.class);
+            i.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent pi = PendingIntent.getActivity(this, 0, i, flags);
+            Notification.Builder b = (Build.VERSION.SDK_INT >= 26)
+                    ? new Notification.Builder(this, CANAL)
+                    : new Notification.Builder(this);
+            b.setSmallIcon(R.drawable.ic_stat_cubo)
+                    .setContentTitle(titulo)
+                    .setContentText(texto)
+                    .setStyle(new Notification.BigTextStyle().bigText(texto))
+                    .setAutoCancel(true)
+                    .setWhen(System.currentTimeMillis())
+                    .setContentIntent(pi);
+            if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_DEFAULT);
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            nm.notify(idAviso++, b.build());
+        } catch (Throwable e) { Log.w(TAG, "aviso", e); }
     }
 
     /** El juego tiene voz; el permiso del microfono se pide cuando la pagina lo usa. */
@@ -145,6 +277,17 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] p, int[] res) {
+        if (code == PEDIR_NOTIF) {
+            String estado = (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED)
+                    ? "granted" : "denied";
+            if (web != null) {
+                try {
+                    web.evaluateJavascript("window.__mcNotifPermiso && window.__mcNotifPermiso('"
+                            + estado + "')", null);
+                } catch (Throwable e) { }
+            }
+            return;
+        }
         if (code == 77 && permisoPendiente != null) {
             if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) {
                 permisoPendiente.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
@@ -347,7 +490,7 @@ public class MainActivity extends Activity {
                 OutputStream out = c.getOutputStream();
                 if (!canon.startsWith(raiz.getCanonicalPath()) || !f.isFile()) {
                     responder(out, "404 Not Found", "text/plain; charset=utf-8",
-                            "No está".getBytes("UTF-8"), null);
+                            "No esta".getBytes("UTF-8"), null);
                     c.close();
                     return;
                 }
