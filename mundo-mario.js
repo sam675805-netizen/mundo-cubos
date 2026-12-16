@@ -316,6 +316,9 @@ function generarPista(ctx,id){
    var siO=Math.floor(P.N*(0.12+0.76*(oi+0.5)/cfg.obst));
    var pmO=P.m[siO%P.N];
    var ladoO=(oi%2)?1:-1;
+   /* 15 dic 2026 - Sam: los pilares SE QUEDAN donde estan. Dijo: «hay unos
+      bloques sobre la carretera... y ese es el chiste del juego, tienes que ir
+      manejando atento». No se mueven de la linea de conduccion. */
    var ox2=Math.round(pmO.x+pmO.nx*ladoO*(RH-0.7)),oz2=Math.round(pmO.z+pmO.nz*ladoO*(RH-0.7));
    set(ox2,TY+1,oz2,B.PIEDRA);set(ox2,TY+2,oz2,B.PIEDRA);
   }
@@ -554,27 +557,6 @@ function generarPista(ctx,id){
   }
  }
 
- /* --- 9. CAJA DE SALIDA (15 dic 2026) ----------------------------------
-    Sam: acelerar recto desde la parrilla metia el kart en bloques y lo dejaba a
-    0-1 km/h. Aqui se deja libre un pasillo de 30 m por delante de la parrilla,
-    del ancho del asfalto mas el piano, a la altura del kart (TY+1 a TY+3). Solo
-    se toca ese pasillo: el resto del trazado, los parches y la valla no se
-    mueven. Los bloques que habia dentro se quitan. */
- (function(){
-  var N2=P.N,si0=((N2-9)%N2+N2)%N2;
-  var paso=P.largo/N2;if(!(paso>0))paso=0.72;
-  var n2=Math.ceil(30/paso)+6,quitados=0;
-  for(var j2=0;j2<=n2;j2++){
-   var q2=P.m[(si0+j2)%N2];
-   for(var off2=-(RH+KERB);off2<=RH+KERB;off2+=0.5){
-    var bx=Math.round(q2.x+q2.nx*off2),bz=Math.round(q2.z+q2.nz*off2);
-    for(var by=TY+1;by<=TY+3;by++){
-     if(get(bx,by,bz)){set(bx,by,bz,0);quitados++}
-    }
-   }
-  }
-  win.__mkCajaSalida=quitados;
- })();
  M.spawn[id]=[Math.round(P.m[P.N-40].x),Math.round(P.m[P.N-40].z)];
  M.lugares[id]={meta:[Math.round(P.m[0].x),Math.round(P.m[0].z)],tribunas:stands};
  if(ctx.wonders){
@@ -1257,13 +1239,9 @@ function colocarKarts(){
   var row,off;
   if(i===0){row=0;off=0}
   else{var qq=i-1;row=1+Math.floor(qq/2);off=(qq%2?2.2:-2.2)}
-  var si=((N-9-row*6)%N+N)%N,p=PISTA.m[si],ps=PISTA.m[(si+1)%N];
+  var si=((N-9-row*6)%N+N)%N,p=PISTA.m[si];
   karts[i].x=p.x+p.nx*off;karts[i].z=p.z+p.nz*off;
-  /* 15 dic 2026 - la salida mira SIEMPRE en el sentido de la pista: el angulo se
-     saca del tramo que va de esta muestra a la siguiente, no del que guarde la
-     muestra. Asi acelerar recto desde la parrilla va hacia delante, no hacia la
-     valla. */
-  karts[i].yaw=Math.atan2(-(ps.x-p.x),-(ps.z-p.z));karts[i].v=0;karts[i].turbo=0;karts[i].total=0;
+  karts[i].yaw=p.ang;karts[i].v=0;karts[i].turbo=0;karts[i].total=0;
   karts[i].si=si;karts[i].startSi=si;karts[i].vuelta=0;karts[i].lapT=0;karts[i].mejor=0;
   karts[i].choques=0;karts[i].rueda=0;karts[i].slow=0;karts[i].spin=0;
   karts[i].lapTimes=[];karts[i].bestLap=0;karts[i].item=null;karts[i].fin=0;
@@ -2577,6 +2555,40 @@ function redRemotosVivos(){
  return out;
 }
 win.__mkLimpiar=function(){return limpiarBloquesMundo()};
+/* MEDICION de la parrilla (15 dic 2026). Para cada kart devuelve: posicion, el
+   angulo con el que mira, el angulo de la pista en su muestra y la distancia al
+   primer bloque solido en la direccion en la que mira. Sirve para separar un
+   problema de orientacion de uno de bloques. */
+win.__mkParrilla=function(){
+ var out=[];
+ try{
+  if(!PISTA||!PISTA.m||!W)return out;
+  for(var i=0;i<karts.length;i++){
+   var k=karts[i],N=PISTA.N,si=((k.si%N)+N)%N,p=PISTA.m[si],pn=PISTA.m[(si+1)%N];
+   var angP=Math.atan2(-(pn.x-p.x),-(pn.z-p.z));
+   var fx=-Math.sin(k.yaw),fz=-Math.cos(k.yaw),primero=null,tipo=0;
+   for(var d=1;d<=120&&primero===null;d++){
+    var x=Math.floor(k.x+fx*d),z=Math.floor(k.z+fz*d);
+    for(var y=TY+1;y<=TY+3;y++){var t=W.get(x,y,z);if(t){primero=d;tipo=t;break}}
+   }
+   out.push({i:i,si:si,x:+k.x.toFixed(2),z:+k.z.toFixed(2),
+    yaw:+k.yaw.toFixed(3),angPista:+angP.toFixed(3),
+    dif:+angNorm(k.yaw-angP).toFixed(3),primero:primero,tipo:tipo});
+  }
+ }catch(e){}
+ return out;
+};
+/* pone el kart del jugador en la posicion i de la parrilla (0 = primera fila) */
+win.__mkAlSlot=function(i){
+ try{
+  var N=PISTA.N,row,off;
+  if(i===0){row=0;off=0}else{var qq=i-1;row=1+Math.floor(qq/2);off=(qq%2?2.2:-2.2)}
+  var si=((N-9-row*6)%N+N)%N,p=PISTA.m[si],ps=PISTA.m[(si+1)%N],k=karts[0];
+  k.x=p.x+p.nx*off;k.z=p.z+p.nz*off;k.si=si;k.startSi=si;k.total=0;
+  k.yaw=Math.atan2(-(ps.x-p.x),-(ps.z-p.z));
+  return {i:i,si:si,x:+k.x.toFixed(2),z:+k.z.toFixed(2)};
+ }catch(e){return {error:String(e)}}
+};
 win.__mkRed={canal:canalRed,remotos:redRemotosVivos,vistos:function(){return redVistos},cli:function(){return !!redCli},carrera:function(){var w=win.__w;return {ganador:mkGanador,host:mkHostId,hostVivo:mkHostVivo(),soyHost:mkSoyHost(),entrado:mkEntrado,tablaHost:mkTablaHost,tabla:mkClasificacion(),yo:(w&&w.me&&w.me.name)||'',conectado:!!(redCli&&redCli.connected)}},karts:function(){var o=[];for(var k in kartsRed)o.push({id:k,n:kartsRed[k].nombre,x:+kartsRed[k].g.position.x.toFixed(1),z:+kartsRed[k].g.position.z.toFixed(1)});return o}};
 function arrancar(){
  if(!win.__w||!win.THREE)return false;
