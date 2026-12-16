@@ -1418,6 +1418,9 @@ function ajustarPiloto(){
 }
 function montar(){
  if(estado==='kart'||!PISTA||!W)return;
+  /* 16 dic: la partida se cierra al dar la salida. Si hay una carrera en marcha
+     y tu no estas en ella, no te subes: esperas a la siguiente. */
+  try{if(win.__mcPartida&&win.__mcPartida.puedeMontar&&!win.__mcPartida.puedeMontar())return}catch(e){}
  crearHud();crearControles();cargarMejor();
  try{if(metaEl&&metaEl.parentNode)metaEl.parentNode.removeChild(metaEl);metaEl=null}catch(e){}
  colocarKarts();
@@ -2714,9 +2717,11 @@ function conectarRed(){
  try{
   var cid='mkk_'+Math.random().toString(36).slice(2,9);
   redCli=win.mqtt.connect('wss://broker.hivemq.com:8884/mqtt',{clientId:cid,clean:true,connectTimeout:8000,reconnectPeriod:4000});
-  redCli.on('connect',function(){try{redCli.subscribe(canalRed()+'/p/+',{qos:0});redCli.subscribe(canalRed()+'/mkc/+',{qos:0});redCli.subscribe(canalRed()+'/mkT',{qos:0});redCli.subscribe(canalRed()+'/mkH',{qos:0})}catch(e){}});
+  redCli.on('connect',function(){try{redCli.subscribe(canalRed()+'/p/+',{qos:0});redCli.subscribe(canalRed()+'/mkc/+',{qos:0});redCli.subscribe(canalRed()+'/mkT',{qos:0});redCli.subscribe(canalRed()+'/mkH',{qos:0});redCli.subscribe(canalRed()+'/pt',{qos:0})}catch(e){}});
   redCli.on('message',function(t,p){
    try{
+    /* 16 dic: emparejamiento (partida.js). Va aparte y no toca la carrera. */
+    if(t.indexOf('/pt')>0){try{if(win.__mcPartida&&win.__mcPartida.recibir)win.__mcPartida.recibir(String(p))}catch(e){}return}
     if(!MK_RED_CARRERA&&(t.indexOf('/mkT')>0||t.indexOf('/mkH')>0||t.indexOf('/mkc/')>0))return;
     if(t.indexOf('/mkT')>0){
      try{
@@ -2727,14 +2732,7 @@ function conectarRed(){
        if(mkHostId&&mkHostId!==jt.host&&mkHostVivo())return;
        mkTablaHost=jt.tabla;mkTablaTs=performance.now();mkHostId=jt.host;
        if(jt.ganador)mkGanador=jt.ganador;
-       /* el que llega tarde entra en la vuelta en la que va la carrera, sin reiniciarla */
-       if(!mkEntrado&&!mkSoyHost()&&karts&&karts[0]){
-        mkEntrado=1;
-        for(var q2=0;q2<jt.tabla.length;q2++){
-         var f=jt.tabla[q2];
-         if(f&&f.id===jt.host&&(f.v|0)>(karts[0].vuelta|0)){karts[0].vuelta=f.v|0;break}
-        }
-       }
+       /* 16 dic: la partida se cierra al dar la salida. El que llega tarde ya NO entra en la carrera en marcha: espera a la siguiente. */
       }
      }catch(e){}
      return;
@@ -3107,7 +3105,7 @@ function dronPeligros(){
 win.MUNDO_DRON={mision:dronMision,peligros:dronPeligros,enemigos:dronEnemigos,
  objetivos:dronObjetivos,fase:dronFase,jugador:dronJugador};
 
-win.MARIO={version:'2.6f',montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
+win.MARIO={version:'2.6f',/* 16 dic: el emparejamiento necesita mandar y oir por el mismo canal de la carrera */redPub:function(txt){try{if(redCli&&redCli.connected){redCli.publish(canalRed()+'/pt',String(txt),{qos:0,retain:true});return true}}catch(e){}return false},montar:montar,bajar:bajar,medir:medirTodo,correr:reiniciar,
  usar:usarItem,orden:function(){return posiciones().map(function(k){return {n:k.nombre,pos:k.place,fin:k.fin,best:k.bestLap,vuelta:k.vuelta}})},
  luces:function(){return luces.map(function(m){return m.material.color.getHex()})},
  item:function(){return karts[0]?karts[0].item:null},
