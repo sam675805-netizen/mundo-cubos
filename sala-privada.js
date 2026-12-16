@@ -94,6 +94,34 @@
     avisa('Selecciona el enlace y copialo a mano.');
   }
 
+  /* Compartir del telefono (WhatsApp y lo que haya). Si el aparato no lo tiene,
+     se copia el enlace, que es lo mismo pero a mano. */
+  function comparte(c) {
+    var url = enlace(c);
+    var datos = { title: 'Mundo Cubos', text: 'Entra a mi sala privada de Mundo Cubos (codigo ' + c + ')', url: url };
+    try {
+      if (navigator.share) {
+        navigator.share(datos).then(function () { avisa('Enlace compartido.'); }, function () { /* lo cerro: no se hace nada */ });
+        return;
+      }
+    } catch (e) {}
+    copiar(url);
+  }
+
+  /* Publicar el codigo en el chat general: solo si el chat de sala esta conectado. */
+  function publicarEnChat(c) {
+    var txt = 'Sala privada de Mundo Cubos: ' + c + ' · ' + enlace(c);
+    try {
+      var est = window.__mcCifradoEstado ? window.__mcCifradoEstado() : null;
+      if (!est || !est.pw) { avisa('Primero pon la contrasena de la sala del chat (el candado) y ya se puede publicar.'); return; }
+      if (est.estado !== 'listo') { avisa('El chat de sala todavia no esta conectado.'); return; }
+      if (!window.__mcChatManda) { avisa('No se pudo hablar con el chat.'); return; }
+      Promise.resolve(window.__mcChatManda(txt)).then(function (ok) {
+        avisa(ok ? 'Codigo publicado en el chat general.' : 'No se pudo publicar.');
+      }, function () { avisa('No se pudo publicar.'); });
+    } catch (e) { avisa('No se pudo publicar.'); }
+  }
+
   // ---------- panel ----------
   function pintaPanel() {
     var d = document.getElementById('mcSalaPanel');
@@ -133,7 +161,9 @@
       inp.onclick = function () { try { inp.select(); } catch (e) {} };
       c.appendChild(inp);
 
+      c.appendChild(boton('Compartir enlace (WhatsApp, etc.)', '#2b4a7a', function () { comparte(codigo); }));
       c.appendChild(boton('Copiar enlace de invitacion', '#2c7a3f', function () { copiar(enlace(codigo)); }));
+      c.appendChild(boton('Publicar el codigo en el chat general', '#5a3a8a', function () { publicarEnChat(codigo); }));
       c.appendChild(boton('Salir de la sala (volver al publico)', '#7a2f2f', function () {
         try { sessionStorage.removeItem(SS); } catch (e) {}
         codigo = '';

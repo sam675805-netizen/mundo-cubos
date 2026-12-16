@@ -1659,6 +1659,15 @@
      derivar su propio canal sin tocar la sal ni la llave de aqui. Devuelve SOLO el
      texto: ni la sal, ni la llave derivada, ni el canal. Vacio si no hay. */
   window.__mcChatSala = function () { return String(pw || ''); };
+  /* 16 dic: para que la sala privada pueda publicar su codigo en el chat general.
+     Manda como un mensaje normal y lo apunta en la lista, igual que el boton de enviar. */
+  window.__mcChatManda = async function (t) {
+    var txt = String(t || '');
+    var ok = await manda(txt);
+    /* igual que el boton de enviar: el mensaje propio se apunta en el hilo general */
+    if (ok && window.__mcChat && window.__mcChat.recibir) { try { window.__mcChat.recibir('Mundo', txt, true); } catch (e) {} }
+    return ok;
+  };
 })();
 
 /* ---------- v33 (11 dic 2026): tamano del chat con botones claros ----------
