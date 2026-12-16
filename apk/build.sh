@@ -1,0 +1,67 @@
+#!/bin/bash
+# Compila el APK de Mundo Cubos sin Gradle y sin Android Studio.
+# Necesita: java (JRE 11+), unzip, zip, curl. Descarga solo las herramientas de Android.
+# Uso: ./build.sh <carpeta-del-repo-mundo-cubos> <salida.apk>
+set -e
+REPO="${1:?carpeta del repo}"
+SALIDA="${2:-MundoCubos.apk}"
+AQUI="$(cd "$(dirname "$0")" && pwd)"
+TRAB=$(mktemp -d)
+cd "$TRAB"
+
+# 1. herramientas (una sola vez por compilacion)
+curl -sSL -o bt.zip https://dl.google.com/android/repository/build-tools_r34-linux.zip
+curl -sSL -o pf.zip https://dl.google.com/android/repository/platform-34-ext7_r03.zip
+curl -sSL -o ecj.jar https://repo1.maven.org/maven2/org/eclipse/jdt/ecj/3.33.0/ecj-3.33.0.jar
+unzip -q bt.zip; unzip -q pf.zip
+BT="$TRAB/android-14"; AJ="$TRAB/android-34/android.jar"
+
+# 2. proyecto
+mkdir -p proj/res/values proj/assets proj/java/com/mundocubos/app
+cp "$AQUI/MainActivity.java" proj/java/com/mundocubos/app/
+cp "$AQUI/AndroidManifest.xml" proj/
+cp "$AQUI/strings.xml" proj/res/values/
+mkdir -p proj/res/mipmap-xxxhdpi
+cp "$AQUI/icono/ic_launcher.png" proj/res/mipmap-xxxhdpi/
+VERSION=$(python3 -c "import json;print(json.load(open('$REPO/manifiesto-mundos2.json'))['ver'])" 2>/dev/null || echo "0")
+echo "$VERSION-1" > proj/assets/version.txt
+
+# 3. parches a la copia empaquetada (NO tocan la web publicada)
+rm -rf copia && mkdir copia
+(cd "$REPO" && tar --exclude=.git -cf - .) | (cd copia && tar xf -)
+python3 - "$TRAB/copia/index.html" <<'PY'
+import sys
+p=sys.argv[1]; s=open(p,encoding='utf-8').read()
+s=s.replace("if('serviceWorker' in navigator)","if(false /* APK: archivos locales */ && 'serviceWorker' in navigator)")
+i=s.find('<head>')
+s=s[:i+6]+'\n<style>#mcDescargaBoton{display:none!important}</style>\n'+s[i+6:]
+open(p,'w',encoding='utf-8').write(s)
+PY
+printf '\nwindow.__mcPuedeJugarSinRed=function(){return true;};\n' >> copia/mundos-offline570.js
+(cd copia && zip -q -r -9 "$TRAB/proj/assets/juego.zip" .)
+
+# 4. compilar
+mkdir -p proj/build/gen proj/build/classes proj/build/dex
+cd proj
+"$BT/aapt2" compile --dir res -o build/res.zip
+"$BT/aapt2" link -o build/base.apk -I "$AJ" --manifest AndroidManifest.xml -R build/res.zip \
+  --java build/gen -A assets --min-sdk-version 24 --target-sdk-version 34 \
+  --version-code 1 --version-name "1.0-$VERSION" --auto-add-overlay
+find build/gen -name '*.java' > build/fuentes.txt; find java -name '*.java' >> build/fuentes.txt
+java -jar "$TRAB/ecj.jar" -source 8 -target 8 -bootclasspath "$AJ" -classpath "$AJ" -nowarn -d build/classes @build/fuentes.txt
+"$BT/d8" --lib "$AJ" --min-api 24 --release --output build/dex $(find build/classes -name '*.class')
+cp build/base.apk build/unsign.apk
+(cd build && zip -q -j unsign.apk dex/classes.dex)
+"$BT/zipalign" -f -p 4 build/unsign.apk build/aligned.apk
+
+# 5. firmar (sin la llave, Android no deja actualizar encima)
+if [ -n "$KS" ] && [ -f "$KS" ]; then
+  "$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$KSPASS" --key-pass "pass:$KSPASS" \
+    --ks-key-alias "${KSALIAS:-mundocubos}" --min-sdk-version 24 --out "$SALIDA" build/aligned.apk
+  "$BT/apksigner" verify --verbose "$SALIDA"
+else
+  echo "AVISO: sin keystore (variables KS, KSPASS, KSALIAS). APK sin firmar: build/aligned.apk"
+  cp build/aligned.apk "$SALIDA"
+fi
+sha256sum "$SALIDA"
+echo "listo: $SALIDA"

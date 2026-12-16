@@ -1,0 +1,29 @@
+# .github/workflows/apk.yml  -  compila el APK en GitHub Actions, sin computadora.
+# Antes de usarlo: sube el keystore como secretos del repo (Settings > Secrets):
+#   KEYSTORE_B64  = base64 del archivo mundo-cubos-firma.jks
+#   KEYSTORE_PASS = la contrasena
+name: APK Mundo Cubos
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['index.html', 'juego*.js', 'lobby*.js', 'sw600.js', 'mundo-*.js', 'apk/**']
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Compilar
+        env:
+          KS: ${{ github.workspace }}/firma.jks
+          KSPASS: ${{ secrets.KEYSTORE_PASS }}
+          KSALIAS: mundocubos
+        run: |
+          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > firma.jks
+          bash apk/build.sh . "MundoCubos-$(date +%Y%m%d).apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MundoCubos-APK
+          path: MundoCubos-*.apk

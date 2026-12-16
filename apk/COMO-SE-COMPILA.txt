@@ -1,0 +1,20 @@
+Mundo Cubos - como se construye el APK
+======================================
+Archivos:
+- MainActivity.java   la app: extrae assets/juego.zip a su carpeta privada y sirve el juego por 127.0.0.1:8734
+- AndroidManifest.xml  package com.mundocubos.app, minSdk 24, targetSdk 34, horizontal, sin barra de titulo
+- strings.xml          nombre de la app
+- icono/ic_launcher.png  icono (sacado de app-cubo-512.svg)
+- build.sh             compila todo sin Gradle: descarga build-tools 34 y platform 34 de dl.google.com,
+                       usa ecj para javac, d8 para el dex, zipalign y apksigner para firmar
+- apk.yml              el mismo trabajo como GitHub Actions, por si se quiere automatico
+
+Compilar a mano (Linux, con java y curl):
+  KS=/ruta/mundo-cubos-firma.jks KSPASS=... ./build.sh /ruta/mundo-cubos salida.apk
+
+Parches que aplica a la copia empaquetada (la web publicada no se toca):
+1. index.html: no registra el service worker (con los archivos en disco solo servia JS viejo).
+2. mundos-offline570.js: __mcPuedeJugarSinRed devuelve true (dentro del APK no hay cache que consultar).
+3. index.html: oculta el boton del panel de descarga (no aplica).
+
+Para una version nueva: subir versionCode/versionName en AndroidManifest.xml y firmar con el MISMO keystore.
