@@ -630,13 +630,6 @@ function pasoKart(k,dt,i,m){
  /* Sam (11 dic 07:34): B frena, y cuando el kart ya esta parado mete REVERSA.
     Es la forma de salir de un choque ahora que nadie lo recoloca solo. */
  if(freno){ if(k.v>0.15)k.v=Math.max(0,k.v-30*dt); else k.v=Math.max(-6.5,k.v-9*dt); }
- /* 15 dic 2026 - Sam: «lo de la reversa era facil de hacer, pero ahora ni
-    siquiera puedo hacer reversa». Con el kart rebotando contra un muro la
-    velocidad cambia de signo cada cuadro, asi que al pulsar B casi siempre
-    caia en la rama de frenar y la marcha atras no entraba nunca. Ahora, si el
-    jugador mantiene B, a los 0,3 s la reversa entra igual. */
- if(freno){ k.tFreno=(k.tFreno||0)+dt; if(k.tFreno>0.3)k.v=Math.max(-6.5,k.v-9*dt); }
- else k.tFreno=0;
  if(!acel&&!freno){var fr=4.2*dt;if(k.v>0)k.v=Math.max(0,k.v-fr);else if(k.v<0)k.v=Math.min(0,k.v+fr)}
  if(k.v>vmax)k.v=Math.max(vmax,k.v-14*dt);
  if(k.v<-6)k.v=-6;
@@ -702,26 +695,6 @@ function pasoBot(k,dt,m){
  // linea de carrera: se cierra hacia el interior de la curva
  var apex=clamp(-curv*2.6,-1.5,1.5);
  var off=clamp(k.off+apex,-2.3,2.3);
- /* 15 dic 2026 - medido en la pagina viva: el piloto automatico (y con el los
-    diez simulados) se metia de frente contra un bloque solido de la pista y se
-    quedaba clavado en el mismo punto. Medido en Sierpe: a los 271 tramos el
-    kart paraba en x=124 z=152, 60 choques en 10 s, velocidad -0,3 y cero
-    vueltas. El obstaculo no estaba en su cuenta: solo miraba la linea de
-    carrera y los otros karts. Aqui mira por delante, a media distancia y al
-    final del alcance, y si hay algo solido se aparta al lado libre mas cercano
-    a su linea. */
- var LIBRES=[0,0.9,-0.9,1.7,-1.7,2.5,-2.5],mejorL=null,mejorD=1e9;
- for(var ci=0;ci<LIBRES.length;ci++){
-  var oo=clamp(off+LIBRES[ci],-2.6,2.6);
-  var ai=mm[(si+look)%N],am=mm[(si+Math.round(look*0.5))%N];
-  var t1x=ai.x+ai.nx*oo,t1z=ai.z+ai.nz*oo;
-  var t2x=am.x+am.nx*oo,t2z=am.z+am.nz*oo;
-  if(!solidoEn(m,t1x,TY+1,t1z)&&!solidoEn(m,t1x,TY+2,t1z)&&!solidoEn(m,t2x,TY+1,t2z)){
-   var dO=Math.abs(oo-off);
-   if(dO<mejorD){mejorD=dO;mejorL=oo}
-  }
- }
- if(mejorL!==null)off=mejorL;
  var a=mm[(si+look)%N];
  var ox=a.x+a.nx*off,oz=a.z+a.nz*off;
  // si otro kart va justo delante, se aparta un poco
@@ -753,13 +726,6 @@ function pasoBot(k,dt,m){
   if(obj){lanzarShell(k,1);k.item=null}
   else{var objAtras=kartDetras(k,12);if(objAtras){lanzarShell(k,-1);k.item=null}}
  }
- /* red de seguridad (15 dic 2026): si aun asi se queda clavado, da marcha
-    atras un momento y vuelve a intentarlo. Antes se quedaba ahi para siempre. */
- if((k.tClavado||0)>0.6){
-  k.rev=(k.rev||0)+dt;
-  i2={giro:(k.rev<0.35?1:-1),acel:false,freno:true};
-  if(k.rev>0.9){k.tClavado=0;k.rev=0;k.px=k.x;k.pz=k.z;k.chWin=k.choques||0}
- }else if(k.rev){k.rev=0}
  pasoKart(k,dt,i2,m);
 }
 
@@ -1714,7 +1680,15 @@ function crearEscenaMario(){
     salia de la normal lateral (1,57 rad, o sea girado 90 grados respecto a la
     pista) y desde la parrilla solo se veia una franja. Ahora mira en el sentido
     de la pista, que es el que hace que se lea de frente al llegar. */
- cartel(MUNDO2?'COPA DESIERTO':'MARIO KART',11,2.2,pm.x,TY+8.4,pm.z,pm.ang);
+ /* 15 dic 2026 - medido por el publicador en la escena viva: los dos planos
+    tenian normales (-1,0,0,02) y (0,0,-1), o sea uno de canto y el otro de
+    espaldas al kart, y las letras quedaban cortadas por la viga. Ahora el cartel
+    se gira para mirar AL KART de la parrilla (su normal apunta al punto de
+    salida, sea cual sea la orientacion de la pista) y sube 1,2 bloques para
+    quedar entero por encima del ladrillo. */
+ var pk0=PISTA.m[(PISTA.N-9)%PISTA.N];
+ var ryArco=Math.atan2(pk0.x-pm.x,pk0.z-pm.z);
+ cartel(MUNDO2?'COPA DESIERTO':'MARIO KART',11,2.2,pm.x,TY+9.6,pm.z,ryArco);
  // semaforo de salida y ambiente de pista
  crearLuces();
  arcoPista(Math.floor(PISTA.N*0.34),MUNDO2?'DUNAS DEL SUR':'CHAMPIÑÓN CUP');
@@ -2002,12 +1976,14 @@ function comentarioTick(){
  try{
   if(!comListo||!karts[0]||estado!=='kart')return;
   var k=karts[0],vv=vueltaDe(k);
-  if(comPlace&&(k.place||1)<comPlace)hablar('adelantas');
-  else if(comPlace&&(k.place||1)>comPlace)hablar('te_adelantan');
-  if((k.place||1)===1&&!comPrimero){comPrimero=1;hablar('primero')}
+  /* 15 dic 2026 - el resumen solo grababa choques y llegada. Ahora cada suceso
+     que merece la pena abre tambien su tramo de grabacion. */
+  if(comPlace&&(k.place||1)<comPlace){hablar('adelantas');tramoResumen('adelantamiento',2600)}
+  else if(comPlace&&(k.place||1)>comPlace){hablar('te_adelantan');tramoResumen('te_adelantan',2400)}
+  if((k.place||1)===1&&!comPrimero){comPrimero=1;hablar('primero');tramoResumen('primero',2800)}
   else if((k.place||1)!==1&&comPrimero){comPrimero=0;hablar('pierdes_primero')}
-  if(vv!==comVuelta){comVuelta=vv;if(vv>=VUELTAS-1&&vv>0)hablar('ultima_vuelta')}
-  if(k.bestLap&&(!comMejor||k.bestLap<comMejor-50)){comMejor=k.bestLap;hablar('vuelta_rapida')}
+  if(vv!==comVuelta){comVuelta=vv;if(vv>=VUELTAS-1&&vv>0){hablar('ultima_vuelta');tramoResumen('ultima vuelta',3000)}}
+  if(k.bestLap&&(!comMejor||k.bestLap<comMejor-50)){comMejor=k.bestLap;hablar('vuelta_rapida');tramoResumen('vuelta rapida',2400)}
   comPlace=k.place||1;
  }catch(e){}
 }
@@ -2149,6 +2125,7 @@ function tramoResumen(motivo,ms){
   if(!grabPausado)return 0;
   var dur=Math.min(ms||2600,grabMax-grabTotal);
   grabador.resume();grabPausado=false;grabTotal+=dur;
+  try{(win.__mkTramos=win.__mkTramos||[]).push({motivo:motivo,ms:dur})}catch(e){}
   setTimeout(function(){try{if(grabador&&!grabPausado){grabador.pause();grabPausado=true}}catch(e){}},dur);
   return dur;
  }catch(e){return 0}
@@ -2425,7 +2402,7 @@ function paso(dt){
   if(falta<=0){
    st.fase='corre';st.t0=st.reloj;p.lapT=st.reloj;
    try{arrancarGrabacion()}catch(e){}
-   try{hablar('salida')}catch(e){}
+   try{hablar('salida');tramoResumen('salida',3000)}catch(e){}
    for(var q=1;q<karts.length;q++)karts[q].lapT=st.reloj;
    grande('¡YA!',800);
   }else{
@@ -2926,6 +2903,10 @@ function arrancar(){
  W=win.__w;
  if(!esMario(W.WORLD))return true;
  try{conectarRed()}catch(e){}
+ /* 15 dic 2026 - medido: la banca tardaba 4,1 s en cargar y la cuenta atras son
+    3 s, asi que la salida se quedaba sin frase. Se carga al entrar al mundo,
+    antes de la parrilla. */
+ try{cargarComentarista()}catch(e){}
  try{
   /* DESACTIVADO en esta entrega (main, 15 dic): el borrado de bloques todavia
      no llega a pantalla porque el array que se edita no es el que dibuja el
