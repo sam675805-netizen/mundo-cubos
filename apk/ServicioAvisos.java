@@ -81,8 +81,11 @@ public class ServicioAvisos extends Service {
                 try {
                     if (avisos == null) { Log.w(TAG, "vincular: sin servicio todavia"); return; }
                     String[] r = avisos.vincular(nombre, llave);
-                    Log.i(TAG, "vincular: " + (r == null ? "no pude (revisa el nombre o la llave)"
-                            : (r[0] + " huella " + r[1] + (("1".equals(r[2])) ? " verificado" : " sin verificar"))));
+                    if (r == null) { Log.i(TAG, "vincular: no pude (revisa el nombre o la llave)"); return; }
+                    if ("ok".equals(r[0])) Log.i(TAG, "vincular: " + r[1] + " fijado, huella " + r[2]);
+                    else if ("vencido".equals(r[0])) Log.i(TAG, "vincular: el QR de " + r[1] + " vencio, no se fijo nada");
+                    else if ("viejo".equals(r[0])) Log.i(TAG, "vincular: QR de una version vieja, no se fijo nada");
+                    else Log.i(TAG, "vincular: no entendi el QR, no se fijo nada");
                 } catch (Throwable e) { Log.w(TAG, "vincular", e); }
             } }, "vincular").start();
         }

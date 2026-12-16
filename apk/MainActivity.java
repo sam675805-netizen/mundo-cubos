@@ -360,7 +360,9 @@ public class MainActivity extends Activity {
             byte[] cruda = Avisos.crudaDeSpki(android.util.Base64.decode(pubSpki, android.util.Base64.DEFAULT));
             if (cruda == null) { avisoCorto("Todavia no hay llave del aparato."); return; }
             String pk = android.util.Base64.encodeToString(cruda, android.util.Base64.NO_WRAP);
-            String carga = com.mundocubos.avisos.Vinculo.carga(nombre, id, pk);
+            long ahora = System.currentTimeMillis() / 1000L;
+            long vence = com.mundocubos.avisos.Vinculo.venceEn(ahora);
+            String carga = com.mundocubos.avisos.Vinculo.carga(nombre, id, pk, vence);
             String huella = com.mundocubos.avisos.Vinculo.huella(pk);
             android.graphics.Bitmap bm = QrAndroid.dibuja(com.mundocubos.avisos.Vinculo.qr(carga, 640));
             android.widget.ImageView iv = new android.widget.ImageView(this);
@@ -372,7 +374,12 @@ public class MainActivity extends Activity {
             caja.setOrientation(android.widget.LinearLayout.VERTICAL);
             caja.addView(iv);
             android.widget.TextView tv = new android.widget.TextView(this);
-            tv.setText("Huella: " + huella + "\nQue el otro la vea y la compare antes de vincular.");
+            java.util.Calendar cv = java.util.Calendar.getInstance();
+            cv.setTimeInMillis(vence * 1000L);
+            String hora = String.format(java.util.Locale.US, "%02d:%02d",
+                    cv.get(java.util.Calendar.HOUR_OF_DAY), cv.get(java.util.Calendar.MINUTE));
+            tv.setText("Huella: " + huella
+                    + "\nVale hasta las " + hora + ". Despues de eso ya no sirve: genera otro.");
             tv.setTextSize(13);
             tv.setPadding(pad, pad, pad, pad);
             caja.addView(tv);
@@ -380,6 +387,11 @@ public class MainActivity extends Activity {
                     .setTitle("Mi vinculo")
                     .setView(caja)
                     .setPositiveButton("Cerrar", null)
+                    .setNeutralButton("Generar otro", new android.content.DialogInterface.OnClickListener() {
+                        @Override public void onClick(android.content.DialogInterface d, int w) {
+                            dialogoVinculo(nombre, id);   // se arma al momento, con hora nueva
+                        }
+                    })
                     .show();
         } catch (Throwable e) { Log.w(TAG, "dialogo vinculo", e); avisoCorto("No pude armar el QR."); }
     }

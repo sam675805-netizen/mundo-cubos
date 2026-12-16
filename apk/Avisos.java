@@ -621,10 +621,22 @@ public class Avisos {
     /** Fija la llave del otro con lo que vino del QR (o solo su huella, si la dictaron).
      *  Con la llave fijada, cualquier otra llave que llegue con ese nombre se rechaza. */
     public String[] vincular(String nombre, String llaveOHuella) {
-        if (nombre == null || nombre.trim().length() == 0) return null;
-        Pareja p = parejaPorNombre(nombre.trim());
-        if (p == null) return null;
+        String quien = nombre == null ? "" : nombre.trim();
         String dato = llaveOHuella == null ? "" : llaveOHuella.trim();
+        /* si lo que llega es el texto del QR, manda el QR: se lee aqui y, si vencio, no
+           se fija nada (queda como si no hubiera nada). El reloj que vale es el de este
+           aparato, que es el que escanea. */
+        if (dato.startsWith(Vinculo.PREFIJO + "|")) {
+            Vinculo.Leido l = Vinculo.leer(dato, System.currentTimeMillis() / 1000L);
+            if ("vencido".equals(l.estado)) return new String[]{"vencido", l.nombre.length() > 0 ? l.nombre : quien, ""};
+            if ("viejo".equals(l.estado)) return new String[]{"viejo", quien, ""};
+            if (!"ok".equals(l.estado)) return new String[]{"roto", quien, ""};
+            if (l.nombre.length() > 0) quien = l.nombre;
+            dato = l.pk;
+        }
+        if (quien.length() == 0) return new String[]{"roto", quien, ""};
+        Pareja p = parejaPorNombre(quien);
+        if (p == null) return new String[]{"roto", quien, ""};
         try {
             byte[] k = Base64.getDecoder().decode(dato);
             if (k.length == 65 || k.length == 91) {
@@ -636,11 +648,11 @@ public class Avisos {
             }
         } catch (Throwable e) { /* no era una llave */ }
         if (p.huella == null && dato.matches("[0-9a-fA-F]{8}")) p.huella = dato.toLowerCase();
-        if (p.huella == null) return null;
+        if (p.huella == null) return new String[]{"roto", quien, ""};
         if (p.pubAjena.length() > 0 && p.huella.equals(huellaDe(p.pubAjena))) {
             if (deriva(p)) mandaPvk(p);
         }
-        return new String[]{p.otro, p.huella, p.verificado ? "1" : "0"};
+        return new String[]{"ok", p.otro, p.huella};
     }
 
     /** Publica mi llave publica en el tema de la pareja, una vez por trato. */

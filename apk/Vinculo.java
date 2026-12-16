@@ -42,28 +42,48 @@ public final class Vinculo {
         return new String(Base64.getUrlDecoder().decode(t), UTF8);
     }
 
-    /** La carga que va dentro del QR. */
-    public static String carga(String nombre, String id, String pkCrudaB64) {
-        return PREFIJO + "|" + b64(nombre == null ? "" : nombre) + "|" + b64(id == null ? "" : id)
-                + "|" + b64(pkCrudaB64 == null ? "" : pkCrudaB64);
+    /** Cuanto vale un QR, en segundos. Corto para pasar el telefono de mano en mano y
+     *  que no quede uno viejo sirviendo: 5 minutos. */
+    public static final int VIGENCIA = 300;
+
+    /** Lo que se saca de un QR. estado: ok | vencido | viejo | roto. */
+    public static final class Leido {
+        public String estado = "roto";
+        public String nombre = "";
+        public String id = "";
+        public String pk = "";
+        public long exp;
     }
 
-    /** Devuelve {nombre, id, llave cruda b64} o null si no es un QR nuestro. */
-    public static String[] leer(String carga) {
-        if (carga == null) return null;
-        String t = carga.trim();
-        String[] p = t.split("\\|");
-        if (p.length != 4 || !PREFIJO.equals(p[0])) return null;
+    /** La carga que va dentro del QR. expSeg: cuando vence, en segundos epoch. */
+    public static String carga(String nombre, String id, String pkCrudaB64, long expSeg) {
+        return PREFIJO + "|" + b64(nombre == null ? "" : nombre) + "|" + b64(id == null ? "" : id)
+                + "|" + b64(pkCrudaB64 == null ? "" : pkCrudaB64) + "|" + expSeg;
+    }
+
+    public static long venceEn(long ahoraSeg) { return ahoraSeg + VIGENCIA; }
+
+    /** Lee un QR y dice si vale. ahoraSeg: el reloj de quien escanea. Un QR vencido NO
+     *  devuelve llave: queda como si no hubiera nada. */
+    public static Leido leer(String carga, long ahoraSeg) {
+        Leido l = new Leido();
+        if (carga == null) return l;
+        String[] p = carga.trim().split("\\|");
+        if (p.length == 4 && PREFIJO.equals(p[0])) { l.estado = "viejo"; return l; }
+        if (p.length != 5 || !PREFIJO.equals(p[0])) { l.estado = "roto"; return l; }
         try {
-            String nombre = deb64(p[1]);
-            String id = deb64(p[2]);
-            String pk = deb64(p[3]);
-            if (nombre.length() == 0 || pk.length() == 0) return null;
-            if (Base64.getDecoder().decode(pk).length != 65) return null;
-            return new String[]{nombre, id, pk};
-        } catch (Throwable e) {
-            return null;
-        }
+            l.nombre = deb64(p[1]);
+            l.id = deb64(p[2]);
+            l.pk = deb64(p[3]);
+            l.exp = Long.parseLong(p[4].trim());
+        } catch (Throwable e) { l.estado = "roto"; return l; }
+        if (l.nombre.length() == 0 || l.pk.length() == 0) { l.estado = "roto"; return l; }
+        try {
+            if (Base64.getDecoder().decode(l.pk).length != 65) { l.estado = "roto"; return l; }
+        } catch (Throwable e) { l.estado = "roto"; return l; }
+        if (l.exp <= ahoraSeg) { l.estado = "vencido"; l.pk = ""; return l; }
+        l.estado = "ok";
+        return l;
     }
 
     /** 8 hex de los primeros 4 bytes del SHA-256 de la llave cruda. */
