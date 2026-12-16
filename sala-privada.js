@@ -187,6 +187,19 @@
     return llaveAparato;
   }
   preparaLlaveAparato().catch(function () {});
+  /* el chat privado de pareja usa LA MISMA llave del aparato (16 dic): una sola
+     identidad para el buzon, el QR y el privado, tambien para el servicio del APK. */
+  window.__mcLlaveAparato = function () { return preparaLlaveAparato(); };
+  /* SPKI -> cruda (65 bytes, 04||X||Y): asi viaja la publica por el broker, igual
+     que la manda el servicio del APK. */
+  window.__mcRawDeSpki = function (b64spki) {
+    try {
+      var v = bufDe(b64spki);
+      if (v.length < 65) return '';
+      var raw = v.slice(v.length - 65);
+      return raw[0] === 4 ? b64buf(raw) : '';
+    } catch (e) { return ''; }
+  };
 
   /* cifra para la llave publica del otro: ECDH -> SHA-256 -> AES-256-GCM */
   async function cifraPara(pubSpkiB64, obj) {

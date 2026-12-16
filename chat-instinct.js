@@ -1464,11 +1464,29 @@
     }
     return p;
   }
+  /* 16 dic: la llave del privado es la del APARATO (la misma del buzon y del QR), no
+     una efimera de la sesion. Si fuera efimera, la pagina y el servicio del APK (que
+     usa la del aparato) serian dos identidades distintas y con la app cerrada no se
+     hablarian. Si no hay llave de aparato se cae a la efimera de antes, para no
+     romper nada. */
+  async function llaveDePareja() {
+    try {
+      if (window.__mcLlaveAparato) {
+        var k = await window.__mcLlaveAparato();
+        if (k && k.priv) {
+          var p2 = (k.pub && window.__mcRawDeSpki) ? window.__mcRawDeSpki(k.pub) : '';
+          if (p2) return { priv: k.priv, pub: p2 };
+        }
+      }
+    } catch (e) {}
+    var eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+    return { priv: eph.privateKey, pub: b64(await crypto.subtle.exportKey('raw', eph.publicKey)) };
+  }
   async function mandaMiLlave(p) {
     if (p.mio) return p.mio;
-    p.mio = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
-    var pub = await crypto.subtle.exportKey('raw', p.mio.publicKey);
-    try { cli.publish(p.tema, JSON.stringify({ t: 'pvk', n: nombre(), k: b64(pub) }), { qos: 0 }); window.__mcPvkPub = (window.__mcPvkPub || 0) + 1; } catch (e) { window.__mcPvkErr = String(e); }
+    p.mio = await llaveDePareja();
+    if (!p.mio || !p.mio.pub) return p.mio;
+    try { cli.publish(p.tema, JSON.stringify({ t: 'pvk', n: nombre(), k: p.mio.pub }), { qos: 0 }); window.__mcPvkPub = (window.__mcPvkPub || 0) + 1; } catch (e) { window.__mcPvkErr = String(e); }
     return p.mio;
   }
   async function recibeLlave(p, txt) {
@@ -1480,12 +1498,17 @@
        en este tema, se ignora (si no, podria meterse en medio del trato) */
     if (!p.otro || norm(o.n) !== norm(p.otro)) return;
     if (!p.mio) await mandaMiLlave(p);                 // contesto con la mia
-    if (p.secreto) return;
+    if (p.secreto && p.pubOtra === o.k) return;         // la misma llave de siempre
+    var habia = !!p.secreto;
     try {
       var ajeno = await crypto.subtle.importKey('raw', deb64(o.k), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
       var bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: ajeno }, p.mio.privateKey, 256);
       p.secreto = await crypto.subtle.importKey('raw', bits, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+      p.pubOtra = o.k;
     } catch (e) { return; }
+    /* si ya habia trato y la llave cambio, se dice: puede ser que reinstalo la app, y
+       lo que quedo a medias no se va a poder abrir. En silencio no se deja. */
+    if (habia) avisa((o.n || 'El otro') + ' tiene llave nueva. Lo que mande desde ahora si se lee; lo que quedo a medias, no.');
     // lo que se quedo esperando, ahora si
     var cola = p.cola.slice(); p.cola.length = 0;
     for (var i = 0; i < cola.length; i++) { try { await mandaPareja(p, cola[i]); } catch (e) {} }
@@ -1514,7 +1537,14 @@
          (por ejemplo porque la ventana no esta montada), el aviso sale igual. */
       avisaLlegada(m.n || 'Jugador', String(m.t));
       try { if (window.__mcChat && window.__mcChat.recibir) window.__mcChat.recibir(m.n || 'Jugador', String(m.t), false); } catch (e2) {}
-    } catch (e) { /* no era para mi: no se puede descifrar */ }
+    } catch (e) {
+      /* llego un privado de esta pareja y no se pudo abrir: no se deja en silencio */
+      p.fallos = (p.fallos || 0) + 1;
+      if (p.fallos === 1) {
+        avisa('No pude abrir un privado de ' + (p.otro || 'el otro') + '. Puede tener llave nueva (reinstalo la app).');
+        try { p.mio = null; await mandaMiLlave(p); } catch (e3) {}
+      }
+    }
   }
 
   var parejasVistas = {};
