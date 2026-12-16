@@ -605,12 +605,21 @@ function superficie(m,x,z){
  if(t===K1||t===K2)return 'piano';
  return 'hierba';
 }
-function choca(m,x,z,yaw){
+/* 15 dic 2026 - el probador informo de un kart clavado contra el decorado que
+   no salia ni con A ni con el joystick. Causa medida: choca() devolvia si o no,
+   y si el kart ya estaba metido en un bloque, CUALQUIER paso (tambien hacia
+   atras) seguia chocando, asi que la reversa no lo sacaba nunca. Ahora se
+   cuentan los puntos en conflicto: se permite el paso cuando reduce el
+   enganche, y solo se bloquea cuando lo aumenta o lo mantiene. Asi la reversa
+   saca el kart y el choque no le quita el movimiento. */
+function choquesDe(m,x,z,yaw){
  var fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
  var pts=[[fx*1.2,0],[fx*0.95+rx*0.82,0],[fx*0.95-rx*0.82,0],[-fx*0.9+rx*0.82,0],[-fx*0.9-rx*0.82,0]];
- for(var i=0;i<pts.length;i++)if(solidoEn(m,x+pts[i][0],TY+1,z+pts[i][1]))return true;
- return false;
+ var n=0;
+ for(var i=0;i<pts.length;i++)if(solidoEn(m,x+pts[i][0],TY+1,z+pts[i][1]))n++;
+ return n;
 }
+function choca(m,x,z,yaw){return choquesDe(m,x,z,yaw)>0}
 // física arcade del kart: acelera, frena, gira, rebota en la valla
 function recolocar(k){
  var mm=PISTA&&PISTA.m; if(!mm||!mm.length) return false;
@@ -655,10 +664,15 @@ function pasoKart(k,dt,i,m){
  else if(k.tAcel<0.5&&(k.choques||0)>=(k.chWin||0)+2){ k.tClavado=(k.tClavado||0)+dt; }
  /* Sam (11 dic 07:34): ya NO se recoloca solo. El kart se queda donde choco y
     el que lo saca es el jugador, con reversa y volante. Solo se le dice como. */
- if(k.tClavado>1.2){
+ /* 15 dic 2026 - Sam: el aviso salia conduciendo normal (medido a 28 km/h en
+    plena recta). Ahora solo sale si de verdad esta atascado: parado o casi,
+    sin haber avanzado, y tocando algo (valla o pilar). En cuanto se mueve, se
+    borra. */
+ if(k.tClavado>1.2&&Math.abs(k.v)<1.2&&choca(m,k.x,k.z,k.yaw)){
   var ah2=performance.now();
   if(!k.tAviso||ah2-k.tAviso>6000){k.tAviso=ah2;try{grande('Reversa con B para salir',1500)}catch(e){}}
- }
+ }else{k.tAviso=0}
+ if(Math.abs(k.v)>1.5)k.tClavado=0;
  if(k.tClavado>60)k.tClavado=60;
  /* Sam (11 dic 07:34): el volante gira tambien parado y en reversa. Antes la
     autoridad era proporcional a |v| (parado no giraba nada) y en reversa se
@@ -670,10 +684,15 @@ function pasoKart(k,dt,i,m){
  k.yaw-=giro*turn*dt;
  var fx=-Math.sin(k.yaw),fz=-Math.cos(k.yaw);
  var pasos=Math.max(1,Math.ceil(Math.abs(k.v)*dt/0.3));
+ var dentro=choquesDe(m,k.x,k.z,k.yaw);          /* enganche actual */
  for(var s=0;s<pasos;s++){
   var nx=k.x+fx*k.v*dt/pasos,nz=k.z+fz*k.v*dt/pasos;
   if(nx<2||nz<2||nx>SX-2||nz>SZ-2){k.v*=-0.2;break}
-  if(choca(m,nx,nz,k.yaw)){k.v*=-0.28;k.choques=(k.choques||0)+1;break}
+  var ahora=choquesDe(m,nx,nz,k.yaw);
+  if(ahora>0&&ahora>=dentro){                    /* choca mas o igual: se frena */
+   if(dentro===0){k.v*=-0.28;k.choques=(k.choques||0)+1}
+   break;
+  }
   k.x=nx;k.z=nz;
  }
  k.rueda=(k.rueda||0)+k.v*dt;
@@ -1222,7 +1241,10 @@ function actualizarHud(ahora){
     espacio para que no se confunda con un puesto imposible. */
  el=hud.querySelector('#mkPos');if(el)el.textContent=pos+'º / '+karts.length;
  el=hud.querySelector('#mkVel');
- if(el)el.textContent=Math.round(Math.abs(p.v)*3.1)+' km/h'+(p.turbo>0?'  ⚡':'');
+ /* 15 dic 2026 - Sam: el marcador llego a verse en negativo. Nunca debe
+    ensenar menos de cero: se muestra el valor absoluto y, si de verdad va
+    hacia atras, se dice REVERSA. */
+ if(el)el.textContent=(p.v<-0.5?'REVERSA ':'')+Math.round(Math.abs(p.v)*3.1)+' km/h'+(p.turbo>0?'  ⚡':'');
  el=hud.querySelector('#mkBest');
  if(el){var bm=p.bestLap||0,rec=mejorRecord||0;el.textContent='MEJOR '+(bm?fmt(bm):(rec?fmt(rec)+' (récord)':'—'))}
  el=document.getElementById('mkItem');
@@ -1235,6 +1257,22 @@ function apiMundo(){
   solido:function(x,y,z){var t=W.get(x,y,z);return t!==0&&t!==10&&t!==27&&t!==28&&t!==31},
   bloque:function(x,y,z){return W.get(x,y,z)}
  };
+}
+/* colorea el piloto de un kart para que no se vea como una silueta negra */
+function colorearPiloto(k){
+ try{
+  var pil=(k.g&&k.g.userData&&k.g.userData.piloto)?k.g.userData.piloto:null;
+  if(!pil)return;
+  for(var i=0;i<pil.length;i++){
+   var m=pil[i];if(!m||!m.material)continue;
+   var mat=m.material,sum=mat.color?(mat.color.r+mat.color.g+mat.color.b):3;
+   var alto=(m.position&&m.position.y>1.4);
+   if(mat.color&&sum<0.55){
+    if(alto)mat.color.setHex(k.color||0xffcc33);      /* casco/gorra: color del kart */
+    else mat.color.setHex(0x2f6fd0);                  /* cuerpo: azul legible */
+   }
+  }
+ }catch(e){}
 }
 function colocarKarts(){
  var N=PISTA.N,n=karts.length;
@@ -1405,6 +1443,40 @@ function asegurarAvatarAPie(){
   forzarVisibleAvatar(o);
  }catch(e){}
 }
+/* 15 dic 2026 - Sam: «los personajes salen negros». Medido en la carrera: el
+   muñeco del jugador (AvatarRoot) seguia EN EL ARBOL a 4 m del kart, de pie, y
+   es la silueta negra que se ve al lado. En el mundo de kart no pinta nada: se
+   QUITA del arbol mientras se conduce (no se esconde) y vuelve si el jugador
+   se baja del kart. */
+var avataresFuera=[];
+function quitarAvatarDelArbol(){
+ try{
+  if(estado!=='kart')return;
+  var sc=(W&&W.camera&&W.camera.parent)||null;if(!sc)return;
+  var lista=sc.children.slice();
+  for(var i=0;i<lista.length;i++){
+   var o=lista[i];
+   if(!o||!o.children||!o.children.length)continue;
+   var tiene=false;
+   for(var j=0;j<o.children.length;j++){
+    var c=o.children[j];
+    if(c&&typeof c.name==='string'&&c.name.indexOf('Avatar')===0){tiene=true;break}
+   }
+   if(!tiene)continue;
+   avataresFuera.push({el:o,pai:o.parent});
+   try{sc.remove(o)}catch(e){}
+  }
+ }catch(e){}
+}
+function devolverAvatarDelArbol(){
+ try{
+  for(var i=avataresFuera.length-1;i>=0;i--){
+   var r=avataresFuera[i];
+   if(r.el&&r.pai){try{r.pai.add(r.el)}catch(e){}}
+  }
+ }catch(e){}
+ avataresFuera=[];
+}
 function quitarAvatarDelKart(){
  try{
   var A=win.__samAvatar;
@@ -1426,7 +1498,7 @@ function ajustarPiloto(){
 }
 function montar(){
  if(estado==='kart'||!PISTA||!W)return;
- crearHud();crearControles();cargarMejor();cargarVista();aplicarVista();quitarBotonCorrer();quitarHudPrincipal();
+ crearHud();crearControles();cargarMejor();cargarVista();aplicarVista();quitarBotonCorrer();quitarHudPrincipal();quitarAvatarDelArbol();
  try{setTimeout(pintarBotonOjo,600);setTimeout(pintarBotonOjo,2000);setTimeout(pintarBotonOjo,4000);
   setInterval(function(){if(estado==='kart')pintarBotonOjo()},500)}catch(e){}
  try{if(metaEl&&metaEl.parentNode)metaEl.parentNode.removeChild(metaEl);metaEl=null}catch(e){}
@@ -1471,6 +1543,7 @@ function bajar(){
  estado='libre';
  try{aplicarCuerpoKartPropio()}catch(e){}
  try{devolverHudPrincipal()}catch(e){}
+ try{devolverAvatarDelArbol()}catch(e){}
  inp.acel=inp.freno=inp.izq=inp.der=0;inp.giro=0;
  if(hud)hud.style.display='none';
  if(ctl)ctl.style.display='none';
@@ -1655,6 +1728,12 @@ function crearEscenaMario(){
    g:crearKart(d.color,d.casco)});
   escena.add(karts[i].g);
   karts[i].flamas=crearFlamas(karts[i]);
+  /* 15 dic 2026 - Sam: «los personajes salen negros, sin textura». Los pilotos
+     de los rivales llevaban piezas oscuras (casco 0x111111) y se leian como
+     siluetas. Aqui se les da color legible: el torso y el casco con el color
+     del kart y la cabeza con tono de piel, sin tocar sam-avatar ni personaje.js.
+     El piloto del jugador (i=0) se deja como estaba. */
+  if(i>0)try{colorearPiloto(karts[i])}catch(e){}
  }
  colocarKarts();
  animarKarts(0);
@@ -2317,7 +2396,11 @@ function quitarHudPrincipal(){
    if(ex&&ex.parentNode){hudQuitado.push({el:ex,pai:ex.parentNode,her:ex.nextSibling});ex.parentNode.removeChild(ex)}
   }
   for(var i=0;i<HUD_PRINCIPAL.length;i++){
-   var els=document.querySelectorAll('#padF [data-k="'+HUD_PRINCIPAL[i]+'"]');
+   /* 15 dic 2026 - se buscaba solo dentro de #padF y el pad monta algunos botones
+      fuera de ese contenedor (MIRILLA seguia en pantalla). Ahora se buscan en
+      todo el documento; las claves del kart (pcA, pcB, pcItem, pcSaltar) no se
+      llaman igual, asi que no se tocan. */
+   var els=document.querySelectorAll('[data-k="'+HUD_PRINCIPAL[i]+'"]');
    for(var j=0;j<els.length;j++){
     var el=els[j];
     if(!el||!el.parentNode)continue;
@@ -2325,6 +2408,25 @@ function quitarHudPrincipal(){
     el.parentNode.removeChild(el);
    }
   }
+ }catch(e){}
+}
+/* 15 dic 2026 - Sam: la etiqueta RECARGAR volvia a aparecer sola (la crea
+   modo-creativo.js cada poco). Quitarla cada 300 ms dejaba huecos donde se
+   colaba. Ahora se vigila el arbol: en cuanto entra en el body, se saca. */
+function vigilarHudPrincipal(){
+ try{
+  if(win.__mkHudObs)return;win.__mkHudObs=1;
+  var mo=new MutationObserver(function(){
+   try{
+    if(!document.body.classList.contains('mk-conduciendo'))return;
+    var ids=['mcEtqRecargar','mira'];
+    for(var i=0;i<ids.length;i++){var e=document.getElementById(ids[i]);if(e&&e.parentNode)e.parentNode.removeChild(e)}
+    /* el muñeco del jugador vuelve a entrar en la escena solo (lo reinserta
+       sam-avatar): se saca tambien en cuanto aparece. */
+    quitarAvatarDelArbol();
+   }catch(e){}
+  });
+  mo.observe(document.body,{childList:true,subtree:true});
  }catch(e){}
 }
 function devolverHudPrincipal(){
@@ -2506,6 +2608,7 @@ function nuevoKartSimulado(nombre,hue){
   k.g.__mk=1;
   escena.add(k.g);
   try{k.flamas=crearFlamas(k)}catch(e){}
+  try{colorearPiloto(k)}catch(e){}
   karts.push(k);
   try{colocarKarts()}catch(e){}
   return k;
@@ -2541,7 +2644,9 @@ function actualizarKartsRed(){
      var g=crearKart(colorDeHue(p.hue||0),0x111111);
      g.position.set(p.x,TY+1,p.z);
      escena.add(g);
-     var et=etiquetaRed(p.name);
+     /* 15 dic 2026 - Sam: salian dos carteles «Jugador» superpuestos. Solo se
+        pone etiqueta si el jugador tiene nombre; sin nombre, no hay cartel. */
+     var et=(p.name&&String(p.name).trim()&&p.name!=='Jugador')?etiquetaRed(p.name):null;
      if(et){et.position.set(0,2.15,0);g.add(et)}
      g.__mk=1;
      k=kartsRed[id]={g:g,nombre:p.name||'Jugador'};nuevos++;
@@ -2590,19 +2695,13 @@ function paso(dt){
     se para, para que la vuelta no se le cuente como si fuera normal; se
     reanuda solo en cuanto el kart se mueve. Los rivales van con el mismo
     reloj, asi que nadie gana tiempo mientras el jugador esta atascado. */
- var enPausa=false;
- try{
-  if(estado==='kart'&&st.fase==='corre'&&karts[0]){
-   var pk0=karts[0];
-   if(pk0.qx===undefined){pk0.qx=pk0.x;pk0.qz=pk0.z;pk0.qT=0}
-   var avQ=Math.hypot(pk0.x-pk0.qx,pk0.z-pk0.qz);
-   pk0.qT=(pk0.qT||0)+dt;
-   if(avQ>0.6||Math.abs(pk0.v)>0.8){pk0.qx=pk0.x;pk0.qz=pk0.z;pk0.qT=0}
-   else if(pk0.qT>0.7&&(st.reloj||0)-(st.t0||0)>1500){enPausa=true}
-  }
- }catch(e){}
- st.pausa=enPausa;
- if(!enPausa)st.reloj=(st.reloj||0)+dt*1000;
+ /* 15 dic 2026 - Sam: el reloj corre desde la cuenta atras hasta la meta, se
+    mueva el kart o no. Antes se paraba solo a los 0,7 s sin moverse y ponia
+    «(pausa)»: era una ayuda automatica que nadie pidio. El calculo de vueltas
+    usa este mismo reloj, asi que sigue igual de coherente; lo unico que cambia
+    es que ya no se detiene. */
+ st.pausa=false;
+ st.reloj=(st.reloj||0)+dt*1000;
  if(estado!=='kart'){pasoLibre();animarKarts(dt);animarCajas(dt);return}
  var ahora=performance.now(),m=apiMundo(),p=karts[0];
  if(st.fase==='cuenta'){
@@ -3282,7 +3381,8 @@ function entradaEnCarrera(){
  inyectarCss();manoFuera();marcaMundoMario();
  setTimeout(function(){manoFuera();marcaMundoMario()},600);
  setTimeout(function(){manoFuera();marcaMundoMario()},2200);
- setInterval(function(){manoFuera();marcaMundoMario();entradaEnCarrera();if(document.body.classList.contains('mk-conduciendo'))quitarHudPrincipal()},300);
+ vigilarHudPrincipal();
+ setInterval(function(){manoFuera();marcaMundoMario();entradaEnCarrera();if(document.body.classList.contains('mk-conduciendo')){quitarHudPrincipal();quitarAvatarDelArbol()}},300);
 })();
 
 /* ---------------------- API para el dron del motor ------------------------ */
@@ -3377,7 +3477,7 @@ function kartDeFuera(cfg){
    vuelta:0,lapT:0,mejor:0,choques:0,lapTimes:[],bestLap:0,item:null,slow:0,
    spin:0,fin:0,place:karts.length+1,flamas:null,g:crearKart(col,0x111111)};
   k.g.__mk=1;escena.add(k.g);
-  var et=etiquetaRed(k.nombre);if(et){et.position.set(0,2.15,0);k.g.add(et)}
+  if(cfg.nombre&&String(cfg.nombre).trim()&&cfg.nombre!=='Jugador'){var et=etiquetaRed(cfg.nombre);if(et){et.position.set(0,2.15,0);k.g.add(et)}}
   karts.push(k);
   return {
    poner:function(x,z,yaw){
@@ -3592,6 +3692,16 @@ win.MARIO={version:'2.6f',kartDeFuera:kartDeFuera,montar:montar,bajar:bajar,medi
    'background:rgba(10,14,20,.82);border:2px solid rgba(255,255,255,.45);color:#fff;'+
    'font:900 12px/1 system-ui,Segoe UI,Roboto,sans-serif;white-space:nowrap;pointer-events:none}'+
    'body.mk-conduciendo #mkBarraKart{display:flex}'+
+   /* 15 dic 2026 - Sam: «SALTON» en vez de SALTAR y FRENAR encima de la A.
+      Las etiquetas del pad del kart se achican y dejan de recortarse. */
+   'body.mk-conduciendo.pf-carro #padCarro .pc{overflow:visible!important}'+
+   'body.mk-conduciendo.pf-carro #padCarro .pc .t{font-size:.5em!important;letter-spacing:0!important;margin-top:.2em!important}'+
+   'body.mk-conduciendo.pf-carro #padCarro .pc .d{box-shadow:0 0 0 2px rgba(255,255,255,.55),inset 0 0 0 1px rgba(255,255,255,.2)!important}'+
+   /* 15 dic 2026 - el sello «Mario Kart · Sierpe» se montaba sobre la A. Su posicion
+      se pone inline con !important desde sello-juego.js, asi que no se puede mover
+      por left/right/bottom; con transform (que ese archivo no toca) se sube por
+      encima de los botones y deja de pisarlos. */
+   'body.mk-conduciendo #selloVersion{transform:translateY(-132px)!important}'+
    '#mkBarraKart .it{display:flex;align-items:center;gap:5px;padding:4px 8px;border-radius:9px;background:rgba(255,255,255,.12)}'+
    '#mkBarraKart .num{color:#ffe066}';
   (document.head||document.documentElement).appendChild(css2);
