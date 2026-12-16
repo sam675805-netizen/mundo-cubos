@@ -250,7 +250,7 @@ window.__mcVerFechaPublicada=function(){
  },true);
  addEventListener('touchend',entrar,true);
 })();</script>
-<script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw600.js?v=5',{updateViaCache:'none'}).then(function(){return navigator.serviceWorker.ready}).then(function(r){if(r.active)r.active.postMessage({tipo:'prepara-lobby',ver:VER})}).catch(function(err){console.warn('Instalación de Mundo Cubos:',err)})},{once:true})}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw600.js?v=6',{updateViaCache:'none'}).then(function(){return navigator.serviceWorker.ready}).then(function(r){if(r.active)r.active.postMessage({tipo:'prepara-lobby',ver:VER})}).catch(function(err){console.warn('Instalación de Mundo Cubos:',err)})},{once:true})}</script>
 <script>/* 716 - Sam: "el nombre del jugador no aparece en el lobby, solo dice Jugador".
    El lobby lee el nombre guardado en mc_name; si esta vacio escribe "Jugador".
    Aqui: (1) mientras no haya nombre guardado, el lobby muestra "Sam"; (2) hay un

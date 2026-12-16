@@ -55,7 +55,7 @@
    content-length es el del cuerpo comprimido y no se puede comparar con el
    cuerpo ya descomprimido: en ese caso solo vale que la descompresion acabe
    bien, que es lo que falla si el archivo llega cortado. */
-const RAIZ=self.registration.scope, PREFIJO='mc-mundo-cubos-app-', ACTUAL=PREFIJO+'app-v816';
+const RAIZ=self.registration.scope, PREFIJO='mc-mundo-cubos-app-', ACTUAL=PREFIJO+'app-v817';
 /* 15 dic - Sam: "el juego debe arrancar con lo local". Cambio de fondo: antes,
    con copia guardada, se pedia primero a la red y se esperaba hasta 2,5-3 s
    (y sin red colgada, no arrancaba). Ahora, si la copia esta completa, se sirve
