@@ -1,5 +1,5 @@
 {
-  "ver": 2,
-  "nota": "Mensajes 2: corrige el conflicto de instalacion con otras apps (autoridad del proveedor).",
-  "apk": "https://github.com/sam675805-netizen/mensajes/releases/tag/v2-apk"
+ "ver": 3,
+ "nota": "Mensajes 3: el QR caduca a los 5 minutos y se puede generar otro.",
+ "apk": "https://drive.usercontent.google.com/download?id=1l20ONXQy4-FD5gxNPeKY2PDj-YwwCCTV&export=download&confirm=t"
 }
