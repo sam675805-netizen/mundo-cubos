@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mundo Cubos · limpiar la copia guardada</title>
+<style>
+body{background:#0d1220;color:#dce8ff;font:16px/1.5 system-ui,sans-serif;margin:0;padding:24px}
+#c{max-width:560px;margin:0 auto}h1{font-size:20px;margin:0 0 12px}
+li{margin:6px 0}a{color:#8fc3ff}
+</style>
+</head>
+<body>
+<div id="c">
+<h1>Mundo Cubos · limpiar la copia guardada</h1>
+<p>Esta página borra la copia del juego que el teléfono guardó y lo abre limpio, con la versión publicada.
+No borra tu partida: el nombre, la ropa y el progreso viven aparte.</p>
+<ol id="pasos"><li>Empezando…</li></ol>
+<p id="fin"></p>
+</div>
+<script>
+(function () {
+  var pasos = document.getElementById('pasos'), fin = document.getElementById('fin');
+  function li(t) { var l = document.createElement('li'); l.textContent = t; pasos.appendChild(l); return l; }
+  function abre() { location.replace('./?v=' + Date.now()); }
+  (async function () {
+    try {
+      if ('serviceWorker' in navigator) {
+        var regs = await navigator.serviceWorker.getRegistrations();
+        li('Copias registradas: ' + regs.length);
+        for (var i = 0; i < regs.length; i++) { try { await regs[i].unregister(); } catch (e0) {} }
+        li('Copias dadas de baja.');
+      } else { li('Este navegador no guarda copias del juego.'); }
+      if (window.caches) {
+        var ks = await caches.keys();
+        li('Archivos guardados: ' + ks.length);
+        for (var j = 0; j < ks.length; j++) { try { await caches.delete(ks[j]); } catch (e1) {} }
+        li('Archivos guardados borrados.');
+      }
+      fin.textContent = 'Listo. Abriendo el juego de nuevo…';
+      setTimeout(abre, 1200);
+    } catch (e) {
+      fin.textContent = 'No se pudo limpiar del todo (' + e + '). Abre el juego y toca el botón de descarga para bajar la copia nueva.';
+    }
+  })();
+})();
+</script>
+</body>
+</html>
